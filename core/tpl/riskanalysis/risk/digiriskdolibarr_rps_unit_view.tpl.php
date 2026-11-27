@@ -337,13 +337,14 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
         </div>
     <?php endforeach; ?>
 
-    <?php if (count($rpsUnitLine['orphans']) > 1) :
+    <?php // Anciens risques, un par facteur, que la consolidation archive : un seul suffit a la proposer (#5883)
+    if (!empty($rpsUnitLine['legacyFactors'])) :
         // Les references des risques sont des donnees : echappees a part, puis glissees a la place du second %s
-        $rpsOrphanRefs = implode(', ', array_slice($rpsUnitLine['orphans'], 0, 5)) . (count($rpsUnitLine['orphans']) > 5 ? '…' : ''); ?>
+        $rpsOrphanRefs = implode(', ', array_slice($rpsUnitLine['legacy'], 0, 5)) . (count($rpsUnitLine['legacy']) > 5 ? '…' : ''); ?>
         <div class="rps-note">
             <span>
                 <i class="fas fa-info-circle"></i>
-                <?php echo str_replace('%s', dol_escape_htmltag($rpsOrphanRefs), $langs->trans('PsychosocialOrphansNote', count($rpsUnitLine['orphans']), '%s')); ?>
+                <?php echo str_replace('%s', dol_escape_htmltag($rpsOrphanRefs), $langs->trans('PsychosocialOrphansNote', count($rpsUnitLine['legacy']), '%s')); ?>
             </span>
             <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>">
                 <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateOneLine'); ?>

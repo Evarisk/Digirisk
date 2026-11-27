@@ -778,6 +778,13 @@ $rps-actions-width: 200px;
     cursor: help;
   }
 
+  // Former risks, one per factor, still to consolidate (#5883)
+  .rps-legacy {
+    margin-left: 6px;
+    color: $dr-muted;
+    cursor: help;
+  }
+
   .rps-empty td {
     padding: 26px;
     color: $dr-faint;

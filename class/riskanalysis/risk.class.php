@@ -1060,6 +1060,198 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Psychosocial risks of the former method on a work unit, one per factor, that a consolidation replaces (#5883).
+     *
+     * The consolidated risk of the unit - without factor, its latest assessment coming from the block - is kept.
+     * A risk without factor assessed with its own cotation, entered before the block, is a risk like any other:
+     * it stays. A risk filed before sub_category existed has its factor read on its description (#5884).
+     *
+     * @param  int   $elementId Work unit
+     * @return array|int        sources (risks of a factor 0 to 5: rowid, sub, scale, criterion, label), extraIds
+     *                          (prevention context and impact, 6 and 7, archived with them), keepRiskId and
+     *                          latestDate; -1 if KO
+     */
+    public function getPsychosocialConsolidationSources(int $elementId)
+    {
+        // The RPS-DU grid only exists in French (choice of 03/11): a criterion is found by its name, without
+        // case nor accents
+        $byName = [];
+        foreach (self::getPsychosocialRiskGrid() as $criterion) {
+            $byName[dol_string_unaccent(mb_strtolower(trim($criterion['name'])))] = $criterion;
+        }
+
+        $sql  = 'SELECT r.rowid, r.sub_category, r.description,';
+        $sql .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
+        $sql .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS cotation,';
+        $sql .= ' (SELECT ra.date_riskassessment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
+        $sql .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt,';
+        $sql .= ' CASE WHEN ' . self::getConsolidatedPsychosocialSqlCondition('r') . ' THEN 1 ELSE 0 END AS consolidated';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r';
+        $sql .= ' WHERE r.fk_element = ' . $elementId;
+        $sql .= ' AND r.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION;
+        $sql .= ' AND r.status NOT IN (' . self::STATUS_DELETED . ', ' . self::STATUS_ARCHIVED . ')';
+        $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
+        $sql .= ' ORDER BY r.rowid ASC';
+
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            $this->error = $this->db->lasterror();
+            return -1;
+        }
+
+        $result = ['sources' => [], 'extraIds' => [], 'keepRiskId' => 0, 'latestDate' => ''];
+        while ($obj = $this->db->fetch_object($resql)) {
+            $sub = ($obj->sub_category === null || $obj->sub_category === '') ? null : (int) $obj->sub_category;
+
+            if (($sub === null || $sub < 0) && !empty($obj->consolidated) && $result['keepRiskId'] <= 0) {
+                $result['keepRiskId'] = (int) $obj->rowid;
+                continue;
+            }
+
+            if ($sub === null) {
+                $sub = self::guessPsychosocialFactor((string) $obj->description);
+            }
+
+            // The positions 6 and 7 describe the prevention context and the impact: no exposure factor, but they
+            // come from the same batch of risks and have nothing to do in the list once the unit is consolidated
+            if ($sub === 6 || $sub === 7) {
+                $result['extraIds'][] = (int) $obj->rowid;
+                continue;
+            }
+
+            if ($sub === null || $sub < 0 || $sub > 5) {
+                continue;
+            }
+
+            $matched = $byName[dol_string_unaccent(mb_strtolower(trim((string) $obj->description)))] ?? null;
+
+            $result['sources'][] = [
+                'rowid'     => (int) $obj->rowid,
+                'sub'       => $sub,
+                'scale'     => self::getPsychosocialScaleOfCotation((int) $obj->cotation),
+                'criterion' => $matched ? (int) $matched['position'] : 0,
+                'label'     => (string) $obj->description,
+            ];
+
+            if (!empty($obj->dt)) {
+                $result['latestDate'] = max($result['latestDate'], (string) $obj->dt);
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Consolidate the psychosocial risks of the former method of a work unit, in a transaction of its own.
+     *
+     * They become one assessment of the consolidated risk of the unit, created when missing, at the level of its
+     * most exposed factor (#5880), the level of each factor being kept in its answers. The original risks go to
+     * the archives: out of the active list, not destroyed.
+     *
+     * @param  User  $user      User consolidating
+     * @param  int   $elementId Work unit
+     * @return array            result (1 consolidated, 0 nothing to consolidate, -1 KO), consolidated (number of
+     *                          factor risks), archived (number of risks archived), fk_risk, cotation and error
+     */
+    public function consolidatePsychosocialRisks(User $user, int $elementId): array
+    {
+        global $langs;
+
+        require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
+
+        $report  = ['result' => 0, 'consolidated' => 0, 'archived' => 0, 'fk_risk' => 0, 'cotation' => 0, 'error' => ''];
+        $sources = $this->getPsychosocialConsolidationSources($elementId);
+        if (!is_array($sources)) {
+            return array_merge($report, ['result' => -1, 'error' => $this->error]);
+        }
+        if (empty($sources['sources'])) {
+            return $report;
+        }
+
+        $fail = function (string $error) use ($report): array {
+            $this->db->rollback();
+            return array_merge($report, ['result' => -1, 'error' => $error]);
+        };
+
+        $this->db->begin();
+
+        $riskAssessment      = new RiskAssessment($this->db);
+        $numberingModuleName = [
+            'riskanalysis/' . $this->element           => getDolGlobalString('DIGIRISKDOLIBARR_RISK_ADDON'),
+            'riskanalysis/' . $riskAssessment->element => getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENT_ADDON'),
+        ];
+        list($refRiskMod, $refEvaluationMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
+
+        $keepRiskId = $sources['keepRiskId'];
+        if ($keepRiskId <= 0) {
+            $risk               = new self($this->db);
+            $risk->fk_element   = $elementId;
+            $risk->ref          = $refRiskMod->getNextValue($risk);
+            $risk->category     = self::PSYCHOSOCIAL_CATEGORY_POSITION;
+            $risk->sub_category = self::SUB_CATEGORY_NOT_SPECIFIED;
+            $risk->description  = $langs->transnoentities('PsychosocialRisks');
+            $risk->status       = self::STATUS_VALIDATED;
+            $risk->fk_projet    = getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+
+            if ($risk->create($user) <= 0) {
+                return $fail($risk->errorsToString() ?: $risk->error);
+            }
+            $keepRiskId = $risk->id;
+        }
+
+        $factors = [];
+        foreach ($sources['sources'] as $source) {
+            $factors[$source['sub']] = max($factors[$source['sub']] ?? 0, $source['scale']);
+        }
+
+        $evaluation                      = new RiskAssessment($this->db);
+        $evaluation->fk_risk             = $keepRiskId;
+        $evaluation->ref                 = $refEvaluationMod->getNextValue($evaluation);
+        $evaluation->cotation            = self::PSYCHOSOCIAL_SCALE_COTATIONS[self::getPsychosocialUnitLevel($factors)];
+        $evaluation->status              = RiskAssessment::STATUS_VALIDATED;
+        $evaluation->method              = 'rps';
+        $evaluation->comment             = $langs->transnoentities('PsychosocialConsolidationComment', count($sources['sources']));
+        $evaluation->date_riskassessment = $sources['latestDate'] ? $this->db->jdate($sources['latestDate']) : dol_now();
+
+        if ($evaluation->create($user) <= 0) {
+            return $fail($evaluation->errorsToString() ?: $evaluation->error);
+        }
+
+        $seen = [];
+        foreach ($sources['sources'] as $source) {
+            // The unique key is (assessment, criterion): a criterion seen twice must not make the whole
+            // consolidation fail
+            $criterion = $source['criterion'];
+            while (isset($seen[$criterion])) {
+                $criterion += 1000;
+            }
+            $seen[$criterion] = true;
+
+            $rpsAnswer = new RpsAnswer($this->db);
+            if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) $criterion, $source['label'], (int) $source['sub'], (int) $source['scale']) <= 0) {
+                return $fail($rpsAnswer->errorsToString() ?: $rpsAnswer->error);
+            }
+        }
+
+        $archivedIds = array_merge($sources['extraIds'], array_column($sources['sources'], 'rowid'));
+        $sql         = 'UPDATE ' . MAIN_DB_PREFIX . $this->table_element . ' SET status = ' . self::STATUS_ARCHIVED;
+        $sql        .= ' WHERE rowid IN (' . implode(',', array_map('intval', $archivedIds)) . ')';
+        if (!$this->db->query($sql)) {
+            return $fail($this->db->lasterror());
+        }
+
+        $this->db->commit();
+
+        return array_merge($report, [
+            'result'       => 1,
+            'consolidated' => count($sources['sources']),
+            'archived'     => count($archivedIds),
+            'fk_risk'      => (int) $keepRiskId,
+            'cotation'     => (int) $evaluation->cotation,
+        ]);
+    }
+
+    /**
      * Get the factors of the consolidated psychosocial assessments, by risk
      *
      * A psychosocial risk assessed with the consolidated methods holds one assessment for the
@@ -2570,6 +2762,9 @@ class Risk extends SaturneObject
             $elementFilter   = is_array($reachableIds) ? ' AND t.fk_element IN (' . (implode(',', array_map('intval', $reachableIds)) ?: '0') . ')' : '';
         }
         $filter      = 't.status = ' . self::STATUS_VALIDATED . ($moreParam['filterEntity'] ?? ' AND t.entity = ' . $conf->entity) . $elementFilter . ' AND t.type = \'' . $this->db->escape($type) . '\' AND d.status = ' . DigiriskElement::STATUS_VALIDATED . ' AND ra.status = ' . RiskAssessment::STATUS_VALIDATED;
+        // A psychosocial risk carrying a factor is the detail of an assessment of the former method, one per factor:
+        // the risk list hides it, the charts must not count it either ("2 assessments but 20 risks", #5248 / #5883)
+        $filter     .= ' AND NOT (t.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND t.sub_category IS NOT NULL AND t.sub_category >= 0)';
         $risks       = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => $filter], 'AND', false, false, false, $join, [], $select, $moreSelects);
         if (!is_array($risks) || empty($risks)) {
             return $array;

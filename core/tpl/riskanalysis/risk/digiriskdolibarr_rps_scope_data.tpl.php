@@ -80,6 +80,8 @@ $rpsJsKeys   = [
     'gridImportAmbiguous'   => 'PsychosocialGridImportAmbiguous',
     'consolidating'         => 'PsychosocialConsolidating',
     'consolidationFailed'   => 'PsychosocialConsolidationFailed',
+    'consolidateAllConfirm' => 'PsychosocialConsolidateAllConfirm',
+    'consolidateNoneSelected' => 'PsychosocialConsolidateNoneSelected',
     'updateFailed'          => 'PsychosocialUpdateFailed',
     'actions'               => 'PsychosocialActions',
     'actionsDone'           => 'PsychosocialActionsDone',
@@ -89,7 +91,7 @@ $rpsJsKeys   = [
     'noLinkableAction'      => 'PsychosocialNoLinkableAction',
 ];
 foreach ($rpsJsKeys as $rpsJsKey => $rpsLangKey) {
-    $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s');
+    $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s', '%s');
 }
 
 if (!function_exists('rps_is_descendant')) {
@@ -124,6 +126,10 @@ if (!isset($rpsExistingByElement)) {
     $rpsExistingRefs      = [];
     $rpsExistingDate      = [];
     $rpsExistingTotal     = 0;
+    // Risques de l'ancienne methode, un par facteur, qu'une consolidation archive (#5883) : references, et
+    // nombre de ceux qui portent un facteur d'exposition, sans lesquels il n'y a rien a consolider
+    $rpsLegacyRefs    = [];
+    $rpsLegacyFactors = [];
 
     $sqlRps = 'SELECT r.rowid, r.ref, r.fk_element, r.sub_category, r.description,';
     $sqlRps .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
@@ -132,7 +138,8 @@ if (!isset($rpsExistingByElement)) {
     $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt';
     $sqlRps .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r';
     $sqlRps .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sqlRps .= ' AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
+    // Les risques archives, ceux d'une unite deja consolidee notamment, n'en font plus partie
+    $sqlRps .= ' AND r.status > 0 AND r.status <> ' . Risk::STATUS_ARCHIVED . ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
 
     $resRps = $db->query($sqlRps);
     if ($resRps) {
@@ -146,6 +153,15 @@ if (!isset($rpsExistingByElement)) {
             $subCategory = ($o->sub_category !== null && $o->sub_category !== '')
                 ? (int) $o->sub_category
                 : Risk::guessPsychosocialFactor((string) $o->description);
+
+            // Le contexte de prevention et l'impact (6, 7) partent aux archives avec les facteurs, comme le fait
+            // Risk::consolidatePsychosocialRisks()
+            if ($subCategory !== null && $subCategory >= 0 && $subCategory <= 7) {
+                $rpsLegacyRefs[$o->fk_element][] = $o->ref;
+                if ($subCategory <= 5) {
+                    $rpsLegacyFactors[$o->fk_element] = ($rpsLegacyFactors[$o->fk_element] ?? 0) + 1;
+                }
+            }
 
             // Un risque sans facteur (-1) n'est pas un facteur de l'ancienne methode, ni le contexte et l'impact (6, 7)
             if ($subCategory === null || $subCategory < 0 || $subCategory > 5) {
@@ -301,6 +317,9 @@ if (is_array($activeDigiriskElementList)) {
             'date'    => '',
             'levels'  => [],
             'orphans' => $rpsExistingRefs[$elementId] ?? [],
+            // Anciens risques a consolider, et combien portent un facteur d'exposition (#5883)
+            'legacy'        => $rpsLegacyRefs[$elementId] ?? [],
+            'legacyFactors' => $rpsLegacyFactors[$elementId] ?? 0,
             'tasks'   => $rpsTasksByElement[$elementId] ?? [],
             // Une action se rattache au risque de l'evaluation consolidee : sans elle, rien a quoi la lier
             'assessed' => !empty($rpsAssessmentByElement[$elementId]),
