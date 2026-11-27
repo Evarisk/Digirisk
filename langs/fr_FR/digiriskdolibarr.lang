@@ -1463,6 +1463,9 @@ PsychosocialConfirmDeleteAction          = Supprimer l'action "%s" ?
 PsychosocialActionNotSaved               = Action non enregistrée.
 PsychosocialActionLabelMissing           = Libellé de l'action manquant
 PsychosocialAssessBeforeAction           = Évaluez l'unité avant de lui ajouter une action : l'action se rattache à son évaluation.
+PsychosocialWorkUnitNotFound             = L'élément %s n'est pas une unité de travail active de cette entité.
+PsychosocialReasonRequired               = Le motif de non-exposition est obligatoire pour déclarer une unité non concernée.
+PsychosocialAssessNotConcernedConfirm    = %s est déclarée non concernée par les risques psychosociaux (motif : %s). L'évaluer la repasse en concernée et efface ce motif. Continuer ?
 PsychosocialActionNotFoundOnUnit         = Action introuvable sur cette unité
 PsychosocialActionNotFound               = Action introuvable
 
