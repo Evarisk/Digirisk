@@ -717,6 +717,22 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 				$result = $actioncomm->create($user);
 				break;
 
+            // Psychosocial qualification of a work unit: the event of the work unit keeps the previous state, the new
+            // one and the reason, with its author, so that a non exposure stays justified in the history (#5882)
+            case 'RPSSCOPE_CREATE' :
+            case 'RPSSCOPE_MODIFY' :
+                require_once __DIR__ . '/../../class/riskanalysis/rpsscope.class.php';
+
+                $previousState = isset($object->oldcopy) ? (int) $object->oldcopy->concerned : RpsScope::STATE_TO_QUALIFY;
+
+                $actioncomm->elementtype  = 'digiriskelement@digiriskdolibarr';
+                $actioncomm->fk_element   = $object->fk_element;
+                $actioncomm->label        = $langs->transnoentities('RpsScopeQualificationTrigger', RpsScope::getStateLabel((int) $object->concerned, $langs), RpsScope::getStateLabel($previousState, $langs));
+                $actioncomm->note_private = (int) $object->concerned === RpsScope::STATE_NOT_CONCERNED ? $langs->transnoentities('RpsScopeQualificationReason', (string) $object->reason) : '';
+
+                $result = $actioncomm->create($user);
+                break;
+
 			case 'EVALUATOR_CREATE' :
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 

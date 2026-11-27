@@ -1756,9 +1756,9 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      */
     protected function summarizePsychosocialScope(array $elements, array $psychosocialRisksByGPUT): array
     {
-        global $conf;
+        require_once __DIR__ . '/../../../../class/riskanalysis/rpsscope.class.php';
 
-        $summary = ['units' => 0, 'concerned' => 0, 'notConcerned' => 0, 'toQualify' => 0, 'assessed' => 0, 'assessedConcerned' => 0];
+        $summary =['units' => 0, 'concerned' => 0, 'notConcerned' => 0, 'toQualify' => 0, 'assessed' => 0, 'assessedConcerned' => 0];
 
         $workUnitIds = [];
         foreach ($elements as $elementId => $element) {
@@ -1772,18 +1772,10 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
             return $summary;
         }
 
-        $scope = [];
-        $sql   = 'SELECT fk_element, concerned FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-        $sql  .= ' WHERE entity = ' . (int) $conf->entity;
-        $resql = $this->db->query($sql);
-        if ($resql) {
-            while ($obj = $this->db->fetch_object($resql)) {
-                $scope[(int) $obj->fk_element] = (int) $obj->concerned;
-            }
-        }
+        $scope = RpsScope::getStatesByElement($this->db);
 
         foreach (array_keys($workUnitIds) as $unitId) {
-            $state = $scope[$unitId] ?? -1;
+            $state = $scope[$unitId]['state'] ?? RpsScope::STATE_TO_QUALIFY;
             if ($state === 1) {
                 $summary['concerned']++;
             } elseif ($state === 0) {

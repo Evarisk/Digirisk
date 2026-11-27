@@ -27,6 +27,8 @@ require_once __DIR__ . '/../../lib/digiriskdolibarr_function.lib.php';
 require_once __DIR__ . '/../digiriskelement.class.php';
 dol_include_once('/saturne/class/task/saturnetask.class.php');
 require_once __DIR__ . '/riskassessment.class.php';
+require_once __DIR__ . '/rpsanswer.class.php';
+require_once __DIR__ . '/rpsscope.class.php';
 
 // Load Saturne libraries
 dol_include_once('/saturne/class/saturneobject.class.php');
@@ -1001,47 +1003,7 @@ class Risk extends SaturneObject
             }
         }
 
-        if (empty($riskIds)) {
-            return [];
-        }
-
-        $sql  = 'SELECT ra.fk_risk, ra.rowid AS fk_riskassessment, a.sub_category, a.cotation';
-        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
-        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
-        $sql .= ' WHERE ra.status > 0 AND ra.fk_risk IN (' . implode(',', $riskIds) . ')';
-        $sql .= ' ORDER BY ra.fk_risk ASC, ra.rowid ASC';
-
-        $resql = $db->query($sql);
-        if (!$resql) {
-            return [];
-        }
-
-        $factors    = [];
-        $lastOfRisk = [];
-        while ($obj = $db->fetch_object($resql)) {
-            $riskId       = (int) $obj->fk_risk;
-            $assessmentId = (int) $obj->fk_riskassessment;
-
-            // The query is ordered by assessment: a more recent one replaces the previous
-            if (($lastOfRisk[$riskId] ?? 0) < $assessmentId) {
-                $lastOfRisk[$riskId] = $assessmentId;
-                $factors[$riskId]    = [];
-            }
-
-            if ($lastOfRisk[$riskId] != $assessmentId) {
-                continue;
-            }
-
-            // Positions 6 and 7 describe the prevention context and the impact, not an exposure
-            $subCategory = (int) $obj->sub_category;
-            if ($subCategory < 0 || $subCategory > 5) {
-                continue;
-            }
-
-            $factors[$riskId][$subCategory] = max($factors[$riskId][$subCategory] ?? 0, (int) $obj->cotation);
-        }
-
-        return $factors;
+        return RpsAnswer::fetchFactorCotationsByRisk($db, $riskIds);
     }
 
     /**
