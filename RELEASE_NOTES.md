@@ -48,6 +48,27 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 
 <img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/ticket-close.png" width="60%" alt="Fiche ticket Digirisk : le bouton Fermer le ticket sous les boutons de statut">
 
+### Accidents
+
+* La fiche d'un accident a un bloc **Objets liés** : son ticket et toutes les enquêtes ouvertes sur lui, chacun avec son lien et son statut.
+
+<!-- 📸 Ajouter une screenshot ici : objets liés de la fiche accident -->
+
+### Plan d'actions
+
+* La fenêtre « Ajouter une tâche au risque » propose une **durée prévue**, en heures, à côté du responsable : plus besoin d'ouvrir la fiche de la tâche pour la saisir. Le libellé y est marqué obligatoire.
+
+<!-- 📸 Ajouter une screenshot ici : fenêtre d'ajout d'une tâche -->
+
+### Documents
+
+* Le tableau des registres santé-sécurité (tickets) du Document unique indique le **responsable** de chaque ticket, en ODT comme en PDF.
+* Dans le document d'un plan de prévention, l'**analyse des risques** passe en tête, juste après les entreprises : le document se lit de 1 (Analyse) à 9 (Signatures).
+
+<!-- 📸 Ajouter une screenshot ici : colonne Responsable des registres du DU -->
+
+<!-- 📸 Ajouter une screenshot ici : analyse des risques en tête du plan de prévention -->
+
 ## Améliorations & corrections
 
 ### Document unique
@@ -70,6 +91,7 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 * La fiche action ferme et abandonne un ticket comme la fiche de Dolibarr : date de clôture, avancement à 100 %, événement et notifications de clôture.
 * Configuration d'une catégorie de ticket : un modèle d'e-mail sans destinataire, ou l'inverse, est refusé avec un message (il n'envoyait rien). L'aide du message de succès liste à nouveau les substitutions.
 * La page publique sans entité a un titre et un sous-titre par défaut.
+* Configuration → Tickets : les adresses e-mail à notifier se saisissent une par ligne, et une adresse invalide est refusée avec un message.
 * La génération du QR code de l'interface publique demande le droit d'écriture, comme les autres actions de la page.
 * Le QR code des fiches de groupement et d'unité de travail n'est dessiné qu'une fois par adresse.
 
@@ -77,6 +99,7 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 
 * Filtres de référence, d'élément et d'entité fiabilisés dans les listes de risques et de signalisations.
 * Les noms des groupements et unités de travail ne sont plus coupés au milieu d'un mot dans l'arborescence.
+* Un double toucher sur « Créer » (tablette) ne crée plus deux fois le même groupement ou la même unité de travail.
 * L'onglet des modèles de la bibliothèque des risques affiche la famille de risque en titre de colonne.
 
 ### Utilisateurs et effectifs
@@ -90,6 +113,14 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 
 ## Comparaison des versions [23.10.0](https://github.com/Evarisk/Digirisk/compare/23.10.0...23.11.0) et 23.11.0
 
+* [#4437] [Accident] add: objects linked to the accident on its card [`31ec2eee`](https://github.com/Evarisk/Digirisk/commit/31ec2eee)
+* [#4616] [PreventionPlan] add: the risk analysis is a section of its own in the ODT template [`25165e8a`](https://github.com/Evarisk/Digirisk/commit/25165e8a)
+* [#4616] [PreventionPlan] add: the risk analysis first in the prevention plan document [`1e40a2cb`](https://github.com/Evarisk/Digirisk/commit/1e40a2cb)
+* [#2626] [DigiriskElement] fix: a double tap on Create no longer creates the GP/UT twice [`037ca17b`](https://github.com/Evarisk/Digirisk/commit/037ca17b)
+* [#3018] [Task] add: planned workload in the add task modal of a risk, label marked as mandatory [`588b76a8`](https://github.com/Evarisk/Digirisk/commit/588b76a8)
+* [#3013] [Ticket] fix: email addresses to notify entered in a text area, one per line [`0389e9f3`](https://github.com/Evarisk/Digirisk/commit/0389e9f3)
+* [#3998] [Document] add: the ticket reference keeps its width in the portrait PDF [`37db0b0f`](https://github.com/Evarisk/Digirisk/commit/37db0b0f)
+* [#3998] [Document] add: responsible of each ticket in the registers table of the risk assessment document [`dbd57807`](https://github.com/Evarisk/Digirisk/commit/dbd57807)
 * [#3003] [Evaluator] fix: workforce computed without the users of entity 0 in multicompany [`018d7e2a`](https://github.com/Evarisk/Digirisk/commit/018d7e2a)
 * [Ticket] fix: dossier et adresse du QR code de l'interface publique calculés côté serveur [`67b5fe22`](https://github.com/Evarisk/Digirisk/commit/67b5fe22)
 * [#4489] [Ticket] fix: titre et sous-titre par défaut de la page sans entité de l'interface publique [`4c6230ca`](https://github.com/Evarisk/Digirisk/commit/4c6230ca)
