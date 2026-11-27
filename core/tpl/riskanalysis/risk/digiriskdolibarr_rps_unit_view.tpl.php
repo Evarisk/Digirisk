@@ -198,9 +198,10 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
 
         <div class="rps-unit-score">
             <?php if ($rpsUnitLine['done']) : ?>
-                <b class="rps-num"><?php echo price($rpsUnitLine['average'], 0, $langs, 0, 2, 2); ?></b>
+                <?php // The level of the unit is the one of its most exposed factor (#5880) ?>
+                <b class="rps-num" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialUnitLevelHelp')); ?>"><?php echo (int) $rpsUnitLine['level']; ?></b>
                 <span class="rps-unit-max">/ 4</span>
-                <span class="rps-band" data-scale="<?php echo (int) $rpsUnitLine['band']; ?>"><?php echo $rpsScaleLabels[$rpsUnitLine['band']]; ?></span>
+                <span class="rps-band" data-scale="<?php echo (int) $rpsUnitLine['level']; ?>"><?php echo $rpsScaleLabels[$rpsUnitLine['level']]; ?></span>
             <?php else : ?>
                 <span class="rps-unit-none"><?php echo $langs->trans('PsychosocialUnitNotAssessed'); ?></span>
             <?php endif; ?>

@@ -667,7 +667,7 @@ function digiriskRiskOverviewFactorColumns(array $rpsSubCategories, $outputLangs
  * Content of a cell of the overview, shared by the page and the Excel export.
  *
  * A risk cell holds the number of risks of the category with the level of the worst one, a
- * psychosocial cell the level of a factor or the average of the factors. A cell without anything
+ * psychosocial cell the level of a factor or the level of the element. A cell without anything
  * reads NC, its state telling why.
  *
  * A number leads to the risk list of the element, so it must count what the list shows: a category
@@ -699,13 +699,11 @@ function digiriskRiskOverviewCell(array $row, string $tab, int $position, array 
         return array_merge($cell, ['value' => $count, 'kind' => 'ticket', 'link' => $count > 0, 'category' => $position]);
     }
 
-    // Psychosocial average of the element, or why there is none: it opens the whole list, at the top
-    // of which the psychosocial block shows the factors. The psychosocial tab gives it with a decimal;
-    // among the counts of the risk tab it reads as a whole number, the average rounded, which is the
-    // level of its colour (the levels change at .5)
-    $rpsAverage = function (int $decimals) use ($rps, $cell): array {
-        if ($rps['average'] !== null) {
-            return array_merge($cell, ['value' => round($rps['average'], $decimals), 'scale' => (int) $rps['band'], 'kind' => 'level', 'decimals' => $decimals, 'link' => true]);
+    // Psychosocial level of the element, the one of its most exposed factor (#5880), or why there is none:
+    // it opens the whole list, at the top of which the psychosocial block shows the factors
+    $rpsLevel = function () use ($rps, $cell): array {
+        if ($rps['level'] !== null) {
+            return array_merge($cell, ['value' => (int) $rps['level'], 'scale' => (int) $rps['level'], 'kind' => 'level', 'link' => true]);
         }
         $states = [0 => 'notConcerned', 1 => 'notAssessed', -1 => 'toQualify'];
         return array_merge($cell, ['kind' => 'level', 'state' => $states[$rps['state']] ?? 'noWorkUnit']);
@@ -713,13 +711,13 @@ function digiriskRiskOverviewCell(array $row, string $tab, int $position, array 
 
     if ($tab == 'rps') {
         if ($position < 0) {
-            return $rpsAverage(1);
+            return $rpsLevel();
         }
         if (isset($rps['levels'][$position])) {
-            $level = (float) $rps['levels'][$position];
-            return array_merge($cell, ['value' => round($level, 1), 'scale' => rps_scope_band($level), 'kind' => 'level', 'decimals' => 1, 'link' => true]);
+            $level = (int) $rps['levels'][$position];
+            return array_merge($cell, ['value' => $level, 'scale' => $level, 'kind' => 'level', 'link' => true]);
         }
-        $empty = $rpsAverage(1);
+        $empty = $rpsLevel();
         return array_merge($cell, ['kind' => 'level', 'state' => $empty['value'] !== null ? 'notRated' : $empty['state']]);
     }
 
@@ -750,7 +748,7 @@ function digiriskRiskOverviewCell(array $row, string $tab, int $position, array 
     }
 
     if ($position == Risk::PSYCHOSOCIAL_CATEGORY_POSITION) {
-        return $rpsAverage(0);
+        return $rpsLevel();
     }
 
     $categoryCell = $row['cells'][$position] ?? [];
@@ -838,13 +836,12 @@ function digiriskRiskOverviewCellRisks(array $row, string $tab, int $position, a
  * with the risks of each category and the psychosocial assessment.
  *
  * The risk cells only count the risks of the element itself, as the risk list of the element does. A
- * psychosocial cell reads the consolidated assessment of the work unit; a groupment shows the average
- * of its assessed work units, which carry the psychosocial risks.
+ * psychosocial cell reads the consolidated assessment of the work unit; a groupment shows the highest
+ * level of its assessed work units, which carry the psychosocial risks, factor by factor (#5880).
  *
  * @param  DoliDB $db                        Database handler
  * @param  array  $activeDigiriskElementList Active elements of the entity, by id
  * @param  array  $rpsLines                  Psychosocial lines of the work units, from digiriskdolibarr_rps_scope_data.tpl.php
- *                                           (which also declares rps_scope_band(), used here)
  * @param  array  $rpsSubCategories          Psychosocial factors F1 to F6, by position
  * @param  bool   $withRisks                 False for the psychosocial assessment alone: the risk cells stay
  *                                           empty, and the risks of the entity are not loaded a second time
@@ -867,7 +864,7 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
             'cells'    => [],
             // Whether its risk list holds a psychosocial line
             'psychosocialLine' => false,
-            'rps'      => ['state' => null, 'levels' => [], 'average' => null, 'band' => 0, 'reason' => ''],
+            'rps'      => ['state' => null, 'levels' => [], 'level' => null, 'reason' => ''],
             // Filled by digiriskRiskOverviewAddTickets() when the register tab is shown
             'tickets'  => ['total' => 0, 'unregistered' => 0, 'registers' => [], 'list' => []],
         ];
@@ -931,8 +928,7 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
         $rows[$elementId]['rps'] = [
             'state'   => (int) $rpsLine['state'],
             'levels'  => $rpsLine['levels'],
-            'average' => $rpsLine['done'] ? (float) $rpsLine['average'] : null,
-            'band'    => $rpsLine['done'] ? (int) $rpsLine['band'] : 0,
+            'level'   => $rpsLine['done'] ? (int) $rpsLine['level'] : null,
             // Justification of a work unit out of scope, expected by the single document
             'reason'  => $rpsLine['state'] === 0 ? (string) $rpsLine['reason'] : '',
         ];
@@ -942,7 +938,7 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
         while (isset($rows[$parentId]) && $guard++ < 50) {
             $groupments[$parentId]['states'][] = (int) $rpsLine['state'];
             if ($rpsLine['done']) {
-                $groupments[$parentId]['averages'][] = (float) $rpsLine['average'];
+                $groupments[$parentId]['units'][] = (int) $rpsLine['level'];
                 foreach ($rpsLine['levels'] as $factor => $level) {
                     $groupments[$parentId]['levels'][$factor][] = (int) $level;
                 }
@@ -952,10 +948,11 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
     }
 
     foreach ($groupments as $groupmentId => $groupment) {
-        $averages = $groupment['averages'] ?? [];
-        $levels   = [];
+        // The most exposed of its work units, factor by factor and as a whole (#5880)
+        $units  = $groupment['units'] ?? [];
+        $levels = [];
         foreach ($groupment['levels'] ?? [] as $factor => $factorLevels) {
-            $levels[$factor] = array_sum($factorLevels) / count($factorLevels);
+            $levels[$factor] = Risk::getPsychosocialUnitLevel($factorLevels);
         }
 
         // Concerned when one of its work units is, out of scope when all of them are
@@ -965,8 +962,7 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
         $rows[$groupmentId]['rps'] = [
             'state'   => $state,
             'levels'  => $levels,
-            'average' => empty($averages) ? null : array_sum($averages) / count($averages),
-            'band'    => empty($averages) ? 0 : rps_scope_band(array_sum($averages) / count($averages)),
+            'level'   => empty($units) ? null : Risk::getPsychosocialUnitLevel($units),
             'reason'  => '',
         ];
     }
@@ -975,10 +971,10 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
 }
 
 /**
- * Format a psychosocial level or average for a cell: always one decimal, so that a level and an
- * average read alike in the column.
+ * Format a psychosocial average for a cell, with one decimal. A level of a factor or of an element is a
+ * whole number (#5880): only an average of answers, such as the one of a questionnaire, needs this.
  *
- * @param  float          $value       Level or average from 1 to 4
+ * @param  float          $value       Average from 1 to 4
  * @param  Translate|null $outputLangs Language of the generated document, the user language when null
  * @return string                      "2,5", "3,0"
  */
@@ -1017,7 +1013,7 @@ function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColu
     $ticketColours   = ['E7F3FF', '1E3A5F'];
 
     $tabLabels   = ['risk' => 'RiskOverviewTabRisks', 'penibility' => 'RiskOverviewTabPenibility', 'rps' => 'RiskOverviewTabPsychosocial', 'register' => 'RiskOverviewTabRegisters'];
-    $countLabels = ['risk' => 'RiskOverviewRiskCount', 'penibility' => 'RiskOverviewRiskCount', 'rps' => 'RiskOverviewPsychosocialAverage', 'register' => 'RiskOverviewTicketCount'];
+    $countLabels = ['risk' => 'RiskOverviewRiskCount', 'penibility' => 'RiskOverviewRiskCount', 'rps' => 'RiskOverviewPsychosocialLevel', 'register' => 'RiskOverviewTicketCount'];
     $levelLabels = [1 => 'GreyRisk', 2 => 'OrangeRisk', 3 => 'RedRisk', 4 => 'BlackRisk'];
 
     $fill = function (array $colours, bool $bold = false): array {

@@ -92,47 +92,7 @@ foreach ($rpsJsKeys as $rpsJsKey => $rpsLangKey) {
     $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s');
 }
 
-if (!function_exists('rps_scope_level')) {
-    /**
-     * Traduit une cotation Digirisk (0 a 100) en palier de la grille RPS (1 a 4).
-     *
-     * @param  int $cotation Cotation enregistree sur l'evaluation
-     * @return int           Palier de 1 a 4
-     */
-    function rps_scope_level(int $cotation): int
-    {
-        if ($cotation >= 80) {
-            return 4;
-        }
-        if ($cotation >= 51) {
-            return 3;
-        }
-        if ($cotation >= 48) {
-            return 2;
-        }
-        return 1;
-    }
-
-    /**
-     * Traduit une moyenne de paliers (1 a 4) en palier consolide.
-     *
-     * @param  float $average Moyenne des facteurs evalues
-     * @return int            Palier de 1 a 4
-     */
-    function rps_scope_band(float $average): int
-    {
-        if ($average >= 3.5) {
-            return 4;
-        }
-        if ($average >= 2.5) {
-            return 3;
-        }
-        if ($average >= 1.5) {
-            return 2;
-        }
-        return 1;
-    }
-
+if (!function_exists('rps_is_descendant')) {
     /**
      * Dit si un element descend d'un autre, en remontant les parents.
      *
@@ -226,7 +186,7 @@ if (!isset($rpsExistingByElement)) {
 if (!isset($rpsAssessmentByElement)) {
     $rpsAssessmentByElement = [];
 
-    $sqlAnswers  = 'SELECT r.fk_element, ra.rowid AS fk_riskassessment, ra.date_riskassessment,';
+    $sqlAnswers  = 'SELECT r.fk_element, ra.rowid AS fk_riskassessment, ra.date_riskassessment, ra.cotation,';
     $sqlAnswers .= ' a.criterion, a.sub_category, a.scale';
     $sqlAnswers .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
     $sqlAnswers .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
@@ -247,6 +207,8 @@ if (!isset($rpsAssessmentByElement)) {
                 $rpsAssessmentByElement[$element] = [
                     'id'       => (int) $o->fk_riskassessment,
                     'date'     => $o->date_riskassessment,
+                    // Cotation enregistree : une evaluation passee ne se recalcule pas (#5880)
+                    'cotation' => (int) $o->cotation,
                     'criteria' => [],
                     'factors'  => [],
                 ];
@@ -424,19 +386,19 @@ if (is_array($activeDigiriskElementList)) {
             $line['state'] = 1;
             $line['date']  = $rpsExistingDate[$elementId];
             foreach (($rpsExistingByElement[$elementId] ?? []) as $position => $cotation) {
-                $line['levels'][$position] = rps_scope_level($cotation);
+                $line['levels'][$position] = Risk::getPsychosocialScaleOfCotation($cotation);
             }
         }
 
+        // L'unite prend le niveau de son facteur le plus severe (#5880). Une evaluation consolidee le porte
+        // dans sa cotation, celle que lisent la liste des risques, les statistiques et le DU : c'est elle qui
+        // fait foi, une evaluation enregistree avant cette regle (moyenne des facteurs) ne se recalcule pas
+        $line['level'] = !empty($rpsAssessmentByElement[$elementId])
+            ? Risk::getPsychosocialScaleOfCotation($rpsAssessmentByElement[$elementId]['cotation'])
+            : Risk::getPsychosocialUnitLevel($line['levels']);
+
         $line['done'] = $line['state'] === 1 && count($line['levels']) > 0;
         if ($line['done']) {
-            // La cotation suit la moyenne des facteurs : c'est le chiffre affiche, le palier
-            // doit lui correspondre. Le facteur le plus severe est signale a part plutot que
-            // de tirer toute l'unite vers le haut.
-            $line['average'] = array_sum($line['levels']) / count($line['levels']);
-            $line['band']    = rps_scope_band($line['average']);
-            $line['worst']   = max($line['levels']);
-
             // Un facteur cote Eleve ou Extreme appelle une action de prevention
             $line['toTreat'] = [];
             foreach ($line['levels'] as $rpsFactorPosition => $rpsFactorLevel) {

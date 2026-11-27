@@ -272,25 +272,16 @@ window.digiriskdolibarr.psychosocialScope.label = function(key) {
 };
 
 /**
- * Palier de cotation d'une moyenne de facteurs, avec les bornes de rps_scope_band().
+ * Niveau d'une unité : celui de son facteur le plus exposé, comme Risk::getPsychosocialUnitLevel() (#5880).
  *
  * @since   23.5.1
- * @version 23.5.1
+ * @version 23.10.1
  *
- * @param  {number} average Moyenne des facteurs cotés
- * @return {number}         Palier de 1 à 4
+ * @param  {number[]} levels Niveau de 1 à 4 de chaque facteur coté
+ * @return {number}          Palier de 1 à 4, 0 sans facteur coté
  */
-window.digiriskdolibarr.psychosocialScope.bandOf = function(average) {
-  if (average >= 3.5) {
-    return 4;
-  }
-  if (average >= 2.5) {
-    return 3;
-  }
-  if (average >= 1.5) {
-    return 2;
-  }
-  return 1;
+window.digiriskdolibarr.psychosocialScope.levelOf = function(levels) {
+  return levels.length ? Math.max.apply(null, levels) : 0;
 };
 
 /**
@@ -411,11 +402,10 @@ window.digiriskdolibarr.psychosocialScope.normalize = function(text) {
 
 /**
  * Recalcule l'en-tête et les compteurs des onglets après un changement de qualification.
- * La cotation du bloc est celle de l'unité la plus sévère, comme côté PHP ; la moyenne prend le
- * séparateur décimal de la langue (data-decimal du bloc).
+ * La cotation du bloc est celle de l'unité la plus exposée, comme côté PHP.
  *
  * @since   23.5.1
- * @version 23.7.1
+ * @version 23.10.1
  *
  * @param  {jQuery} block Bloc de qualification
  * @return {void}
@@ -423,7 +413,7 @@ window.digiriskdolibarr.psychosocialScope.normalize = function(text) {
 window.digiriskdolibarr.psychosocialScope.refreshScope = function(block) {
   const scope  = window.digiriskdolibarr.psychosocialScope;
   const counts = {all: 0, '1': 0, '0': 0, '-1': 0};
-  let concerned = 0, assessed = 0, sum = 0, band = 0;
+  let concerned = 0, assessed = 0, band = 0;
 
   block.find('.rps-row').each(function() {
     const state = $(this).attr('data-state');
@@ -433,11 +423,11 @@ window.digiriskdolibarr.psychosocialScope.refreshScope = function(block) {
       return;
     }
     concerned++;
-    const average = parseFloat($(this).attr('data-average'));
-    if (!isNaN(average)) {
+    const level = parseInt($(this).attr('data-level'), 10);
+    if (!isNaN(level)) {
       assessed++;
-      sum += average;
-      band = Math.max(band, scope.bandOf(average));
+      // Niveau de l'unité la plus exposée
+      band = Math.max(band, level);
     }
   });
 
@@ -445,7 +435,7 @@ window.digiriskdolibarr.psychosocialScope.refreshScope = function(block) {
     scope.setText($(this).find('.rps-tab-count'), counts[$(this).attr('data-filter')] || 0);
   });
 
-  scope.setText(block.find('#rps-average'), assessed > 0 ? (sum / assessed).toFixed(2).replace('.', block.closest('.rps-scope').attr('data-decimal') || ',') : '—');
+  scope.setText(block.find('#rps-level'), assessed > 0 ? band : '—');
   scope.setText(block.find('#rps-done'), assessed);
   scope.setText(block.find('#rps-concerned'), concerned);
   block.find('#rps-bar').val(concerned > 0 ? Math.round(100 * assessed / concerned) : 0);
@@ -1236,7 +1226,7 @@ window.digiriskdolibarr.psychosocialScope.refreshAssessment = function() {
   });
 
   const levels = Object.values(factors);
-  const level  = levels.length ? scope.bandOf(levels.reduce((sum, value) => sum + value, 0) / levels.length) : 0;
+  const level  = scope.levelOf(levels);
   scope.setBand(modal.find('#rps-eval-band'), level);
   modal.find('#rps-eval-save').prop('disabled', answered === 0);
 

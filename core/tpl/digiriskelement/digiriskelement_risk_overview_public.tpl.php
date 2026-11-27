@@ -151,8 +151,8 @@ $emptyCellTitles = [
                         <tr>
                             <th class="risk-overview__element" scope="col"><?php echo $langs->trans('RiskOverviewElement'); ?></th>
                             <?php if ($panelTab == 'rps') : ?>
-                                <th class="risk-overview__total" scope="col" title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewPsychosocialAverageHelp')); ?>">
-                                    <?php echo $langs->trans('RiskOverviewPsychosocialAverage'); ?>
+                                <th class="risk-overview__total" scope="col" title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewPsychosocialLevelHelp')); ?>">
+                                    <?php echo $langs->trans('RiskOverviewPsychosocialLevel'); ?>
                                 </th>
                             <?php elseif ($panelTab == 'register') : ?>
                                 <th class="risk-overview__total" scope="col" title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewTicketCountHelp')); ?>">
@@ -217,8 +217,8 @@ $emptyCellTitles = [
                                     // stays for screen readers, or the browser would show it over the tooltip
                                     $cellRisks      = in_array($cell['kind'], ['count', 'total'], true) ? digiriskRiskOverviewCellRisks($overviewRow, $panelTab, (int) $position, $columns) : ['risks' => []];
                                     $hasRiskTooltip = !empty($cellRisks['risks']);
-                                    // A psychosocial average (its column of the risk tab, the average of the psychosocial
-                                    // tab) shows the factors it is made of, F1 to F6
+                                    // A psychosocial level of the element (its column of the risk tab, the level of the
+                                    // psychosocial tab) shows the factors it is the worst of, F1 to F6
                                     $hasPsychosocialTooltip = $cell['kind'] == 'level' && $cell['value'] !== null && ($position < 0 || $position == Risk::PSYCHOSOCIAL_CATEGORY_POSITION);
                                     $titleAttribute         = $hasRiskTooltip || $hasPsychosocialTooltip ? 'aria-label' : 'title';
                                     $tooltipHint    = $cell['link'] ? $openTitle : '';
@@ -243,12 +243,12 @@ $emptyCellTitles = [
                                         <td class="<?php echo $totalClass; ?>risk-overview__cell is-empty" title="<?php echo dol_escape_htmltag($cellTitle); ?>"><?php echo $langs->trans('RiskOverviewNotConcerned'); ?></td>
                                     <?php else :
                                         // A count reads the level of the worst risk, a psychosocial value its level of the scale
-                                        // The psychosocial column of the risk tab shows the rounded average: the exact one in its tooltip
-                                        $cellName  = $position < 0 ? $langs->trans('RiskOverviewPsychosocialAverage') : ($position == Risk::PSYCHOSOCIAL_CATEGORY_POSITION && $panelTab != 'rps' ? $langs->trans('RiskOverviewPsychosocialAverageHelp') . ' : ' . digiriskRiskOverviewFormatLevel((float) $overviewRow['rps']['average']) : $columns[$position]['name']);
+                                        // The psychosocial column of the risk tab shows the level of the most exposed factor: the factors in its tooltip
+                                        $cellName  = $position < 0 ? $langs->trans('RiskOverviewPsychosocialLevel') : ($position == Risk::PSYCHOSOCIAL_CATEGORY_POSITION && $panelTab != 'rps' ? $langs->trans('RiskOverviewPsychosocialLevelHelp') : $columns[$position]['name']);
                                         $cellLevel = $cell['kind'] == 'count' ? $langs->trans($riskLevelLabels[$cell['scale']] ?? 'GreyRisk') : $rpsScale[$cell['scale']]['range'] . ' · ' . $rpsScale[$cell['scale']]['label']; ?>
                                         <td class="<?php echo $totalClass; ?>risk-overview__cell<?php echo $cell['kind'] == 'level' ? ' is-psychosocial' : ''; ?><?php echo $hasRiskTooltip || $hasPsychosocialTooltip ? ' has-risk-tooltip' : ''; ?>" data-scale="<?php echo (int) $cell['scale']; ?>">
                                             <a class="risk-overview__link" href="<?php echo dol_escape_htmltag($elementUrl); ?>" target="_blank" rel="noopener"
-                                               <?php echo $titleAttribute; ?>="<?php echo dol_escape_htmltag($cellName . ' — ' . $cellLevel . '. ' . $openTitle); ?>"><?php echo $cell['decimals'] ? digiriskRiskOverviewFormatLevel((float) $cell['value']) : (int) $cell['value']; ?></a>
+                                               <?php echo $titleAttribute; ?>="<?php echo dol_escape_htmltag($cellName . ' — ' . $cellLevel . '. ' . $openTitle); ?>"><?php echo (int) $cell['value']; ?></a>
                                             <?php if ($hasRiskTooltip) {
                                                 require __DIR__ . '/digiriskelement_risk_overview_tooltip.tpl.php';
                                             } elseif ($hasPsychosocialTooltip) {

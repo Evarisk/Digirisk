@@ -18,17 +18,15 @@
 /**
  * \file    core/tpl/digiriskelement/digiriskelement_risk_overview_psychosocial_tooltip.tpl.php
  * \ingroup digiriskdolibarr
- * \brief   Tooltip of a psychosocial average of the public overview of the risks: the average and the
- *          level of each factor F1 to F6 it is made of, so that the risk tab gives them without a
- *          switch to the psychosocial tab. Shown by js/modules/riskOverview.js, as the risk tooltip.
+ * \brief   Tooltip of a psychosocial level of the public overview of the risks: the level of the element and
+ *          the level of each factor F1 to F6, the worst of which it is (#5880), so that the risk tab gives
+ *          them without a switch to the psychosocial tab. Shown by js/modules/riskOverview.js, as the risk tooltip.
  *
  * Variables : $overviewRow, $rpsColumns (digiriskRiskOverviewFactorColumns()), $rpsScale, $tooltipHint, $elementUrl, $langs
- *             (core/tpl/digiriskelement/digiriskelement_risk_overview_public.tpl.php); rps_scope_band() is
- *             declared by digiriskdolibarr_rps_scope_data.tpl.php
+ *             (core/tpl/digiriskelement/digiriskelement_risk_overview_public.tpl.php)
  */
 
-$rpsAverage = (float) $overviewRow['rps']['average'];
-$rpsBand    = (int) $overviewRow['rps']['band'];
+$rpsBand = (int) $overviewRow['rps']['level'];
 
 ?>
 <template class="risk-overview__risks">
@@ -39,13 +37,13 @@ $rpsBand    = (int) $overviewRow['rps']['band'];
             <?php echo $langs->trans('RiskOverviewTabPsychosocial'); ?>
             <?php // A groupment has no assessment of its own ?>
             <?php if ($overviewRow['type'] == 'groupment') : ?>
-                · <?php echo $langs->trans('RiskOverviewTooltipGroupmentAverage'); ?>
+                · <?php echo $langs->trans('RiskOverviewTooltipGroupmentLevel'); ?>
             <?php endif; ?>
         </span>
     </div>
     <div class="risk-overview__tooltip-average">
-        <span class="krt-cotation" data-scale="<?php echo $rpsBand; ?>"><?php echo digiriskRiskOverviewFormatLevel($rpsAverage); ?></span>
-        <strong><?php echo $langs->trans('RiskOverviewPsychosocialAverage'); ?></strong>
+        <span class="krt-cotation" data-scale="<?php echo $rpsBand; ?>"><?php echo $rpsBand; ?></span>
+        <strong><?php echo $langs->trans('RiskOverviewPsychosocialLevel'); ?></strong>
         <?php if (isset($rpsScale[$rpsBand])) : ?>
             <span>· <?php echo dol_escape_htmltag($rpsScale[$rpsBand]['label']); ?></span>
         <?php endif; ?>
@@ -55,7 +53,7 @@ $rpsBand    = (int) $overviewRow['rps']['band'];
             $factorLevel = $overviewRow['rps']['levels'][$rpsColumn['position']] ?? null; ?>
             <div class="risk-overview__tooltip-factor<?php echo $factorLevel === null ? ' is-empty' : ''; ?>">
                 <?php if ($factorLevel !== null) : ?>
-                    <span class="krt-cotation" data-scale="<?php echo rps_scope_band((float) $factorLevel); ?>"><?php echo digiriskRiskOverviewFormatLevel((float) $factorLevel); ?></span>
+                    <span class="krt-cotation" data-scale="<?php echo (int) $factorLevel; ?>"><?php echo (int) $factorLevel; ?></span>
                 <?php else : ?>
                     <span class="krt-cotation is-empty"><?php echo $langs->trans('RiskOverviewNotConcerned'); ?></span>
                 <?php endif; ?>

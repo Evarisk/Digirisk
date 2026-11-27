@@ -949,12 +949,14 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
         $this->chips($pdf, $factors, $size, $this->categoryColors[7]);
 
         $this->subTitle($pdf, $outputLangs->transnoentities('DigiriskGuideToolsMatching'), $size, 70);
-        $widths = [$width * 0.26, $width * 0.14, $width * 0.34, $width * 0.26];
+        // A psychosocial risk takes the level of the most exposed factor of its unit (#5880)
+        $widths = [$width * 0.20, $width * 0.12, $width * 0.28, $width * 0.18, $width * 0.22];
         $header = [
             ['text' => $outputLangs->transnoentities('DigiriskGuideLevel'), 'align' => 'C'],
             ['text' => $outputLangs->transnoentities('RiskCotation'), 'align' => 'C'],
             $outputLangs->transnoentities('DigiriskGuideToolAsbestos'),
-            $outputLangs->transnoentities('DigiriskGuideToolChemicalShort')
+            $outputLangs->transnoentities('DigiriskGuideToolChemicalShort'),
+            $outputLangs->transnoentities('DigiriskGuideRpsShort')
         ];
         $rows = [];
         foreach ([4 => '80 - 100', 3 => '51 - 79', 2 => '48 - 50', 1 => '0 - 47'] as $level => $range) {
@@ -962,7 +964,8 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
                 $this->levelCell($level, $outputLangs),
                 ['text' => $range, 'align' => 'C', 'bold' => true],
                 $outputLangs->transnoentities('DigiriskGuideAsbestosLevel' . $level),
-                $outputLangs->transnoentities('DigiriskGuideSeirichLevel' . $level)
+                $outputLangs->transnoentities('DigiriskGuideSeirichLevel' . $level),
+                $outputLangs->transnoentities('DigiriskGuideRpsLevel' . $level)
             ];
         }
         $this->table($pdf, $header, $rows, $widths, $size);

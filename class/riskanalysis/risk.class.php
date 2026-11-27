@@ -80,6 +80,12 @@ class Risk extends SaturneObject
      */
     public const SUB_CATEGORY_NOT_SPECIFIED = -1;
 
+    /**
+     * @var array Cotation written for each level of the psychosocial scale (1 Weak to 4 Extreme): the lowest
+     *            cotation of the matching level of Risk::$cotations, so that the level reads back unchanged.
+     */
+    public const PSYCHOSOCIAL_SCALE_COTATIONS = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+
 	/**
 	 * @var string String with name of icon for risk. Must be the part after the 'object_' into object_risk.png
 	 */
@@ -933,6 +939,41 @@ class Risk extends SaturneObject
         return "COALESCE((SELECT ra_last.method FROM " . MAIN_DB_PREFIX . "digiriskdolibarr_riskassessment ra_last"
             . " WHERE ra_last.fk_risk = " . $alias . ".rowid AND ra_last.status > 0"
             . " ORDER BY ra_last.rowid DESC LIMIT 1), 'rps') = 'rps'";
+    }
+
+    /**
+     * Level of the psychosocial scale (1 to 4) of a Digirisk cotation (0 to 100), with the bounds of Risk::$cotations.
+     *
+     * @param  int $cotation Cotation of an assessment
+     * @return int           Level from 1 to 4
+     */
+    public static function getPsychosocialScaleOfCotation(int $cotation): int
+    {
+        if ($cotation >= 80) {
+            return 4;
+        }
+        if ($cotation >= 51) {
+            return 3;
+        }
+        if ($cotation >= 48) {
+            return 2;
+        }
+        return 1;
+    }
+
+    /**
+     * Level of a work unit, or of a groupment, from the levels of its psychosocial factors: the worst of them.
+     *
+     * A factor in red must not be hidden by five factors in green (issue #5880): the unit, and the cotation of its
+     * psychosocial risk read by the risk list, the statistics and the risk assessment document, take the level of
+     * its most exposed factor. A factor itself already takes the worst of its criteria.
+     *
+     * @param  array $factorLevels Level from 1 to 4 of each rated factor
+     * @return int                 Level from 1 to 4, 0 without any rated factor
+     */
+    public static function getPsychosocialUnitLevel(array $factorLevels): int
+    {
+        return empty($factorLevels) ? 0 : (int) max(array_map('intval', $factorLevels));
     }
 
     /**

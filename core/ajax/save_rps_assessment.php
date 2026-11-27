@@ -57,46 +57,6 @@ if (!is_array($data)) {
     exit;
 }
 
-/**
- * Traduit une cotation Digirisk (0 a 100) en palier de la grille RPS (1 a 4).
- *
- * @param  int $cotation Cotation enregistree sur l'evaluation
- * @return int           Palier de 1 a 4
- */
-function rps_cotation_to_scale(int $cotation): int
-{
-    if ($cotation >= 80) {
-        return 4;
-    }
-    if ($cotation >= 51) {
-        return 3;
-    }
-    if ($cotation >= 48) {
-        return 2;
-    }
-    return 1;
-}
-
-/**
- * Traduit une moyenne de paliers (1 a 4) en palier consolide.
- *
- * @param  float $average Moyenne des facteurs evalues
- * @return int            Palier de 1 a 4
- */
-function rps_average_to_scale(float $average): int
-{
-    if ($average >= 3.5) {
-        return 4;
-    }
-    if ($average >= 2.5) {
-        return 3;
-    }
-    if ($average >= 1.5) {
-        return 2;
-    }
-    return 1;
-}
-
 $action    = $data['action'] ?? '';
 $elementId = (int) ($data['fk_element'] ?? 0);
 
@@ -446,7 +406,7 @@ if ($action == 'consolidate') {
         $sources[] = [
             'rowid'     => (int) $o->rowid,
             'sub'       => $sub,
-            'scale'     => rps_cotation_to_scale((int) $o->cotation),
+            'scale'     => Risk::getPsychosocialScaleOfCotation((int) $o->cotation),
             'criterion' => $matched ? (int) $matched['position'] : 0,
             'label'     => (string) $o->description,
         ];
@@ -498,12 +458,12 @@ if ($action == 'consolidate') {
     foreach ($sources as $source) {
         $factors[$source['sub']] = max($factors[$source['sub']] ?? 0, $source['scale']);
     }
-    $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+    $scaleToCotation = Risk::PSYCHOSOCIAL_SCALE_COTATIONS;
 
     $evaluation                      = new RiskAssessment($db);
     $evaluation->fk_risk             = $keepRiskId;
     $evaluation->ref                 = $refEvaluationMod->getNextValue($evaluation);
-    $evaluation->cotation            = $scaleToCotation[rps_average_to_scale(array_sum($factors) / count($factors))];
+    $evaluation->cotation            = $scaleToCotation[Risk::getPsychosocialUnitLevel($factors)];
     $evaluation->status              = 1;
     $evaluation->method              = 'rps';
     $evaluation->comment             = 'Consolidation de ' . count($sources) . ' risques psychosociaux';
@@ -583,8 +543,8 @@ if (empty($answers)) {
     exit;
 }
 
-// La cotation de l'unite est la plus severe de ses facteurs : un facteur rouge ne doit pas
-// etre noye par cinq facteurs verts. La moyenne reste lisible sur le detail des reponses.
+// Un facteur prend le plus severe de ses criteres, et l'unite le plus severe de ses facteurs
+// (Risk::getPsychosocialUnitLevel, #5880) : un facteur rouge ne doit pas etre noye par cinq facteurs verts.
 $byFactor = [];
 foreach ($answers as $answer) {
     $factor = (int) ($answer['sub_category'] ?? 0);
@@ -606,8 +566,8 @@ if (empty($byFactor)) {
     exit;
 }
 
-$scaleToCotation   = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
-$consolidatedValue = $scaleToCotation[rps_average_to_scale(array_sum($byFactor) / count($byFactor))];
+$scaleToCotation   = Risk::PSYCHOSOCIAL_SCALE_COTATIONS;
+$consolidatedValue = $scaleToCotation[Risk::getPsychosocialUnitLevel($byFactor)];
 
 $assessmentDate = !empty($data['date']) ? strtotime($data['date']) : dol_now();
 

@@ -990,7 +990,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             }
             $scale = (int) $cell['scale'];
 
-            return ['chip' => true, 'text' => digiriskRiskOverviewFormatLevel((float) $cell['value'], $outputLangs), 'style' => 'B', 'chipFill' => $this->rpsFill[$scale] ?? $this->rpsFill[1], 'color' => $this->rpsInk[$scale] ?? $this->rpsInk[1]];
+            return ['chip' => true, 'text' => (string) (int) $cell['value'], 'style' => 'B', 'chipFill' => $this->rpsFill[$scale] ?? $this->rpsFill[1], 'color' => $this->rpsInk[$scale] ?? $this->rpsInk[1]];
         };
 
         $rows = [];
@@ -1012,7 +1012,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         foreach ($factorColumns as $factorColumn) {
             $columns[] = ['width' => $factorWidth, 'header' => ['text' => $factorColumn['factor'] . "\n" . $factorColumn['name'], 'align' => 'C', 'size' => 5.6, 'upper' => false], 'align' => 'C'];
         }
-        $columns[] = ['width' => 18, 'header' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'];
+        $columns[] = ['width' => 18, 'header' => $outputLangs->transnoentities('DigiriskDuClassicLevel'), 'align' => 'C'];
 
         $this->gridTable($pdf, $columns, $rows, 7);
         $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsLegend'), $size - 2.5, 'I', $this->inkMuted);
