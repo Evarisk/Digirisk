@@ -6,6 +6,12 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 
 **À installer avant Saturne 23.11.0, ou en même temps.** Avec une version antérieure de Digirisk, Saturne 23.11.0 refuserait la conversion en PDF sur la fiche ticket.
 
+## 🎬 La nouveauté en vidéo
+
+<a href="https://github.com/Evarisk/Digirisk/releases/download/23.11.0/digirisk-23.11.0.mp4"><img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/video_poster_23.11.0.jpeg" alt="Le Document unique en PDF natif et les questionnaires RPS en vidéo (38 s)"></a>
+
+*Cliquez sur l'image pour voir la vidéo (38 s).*
+
 ## Nouvelles fonctionnalités et innovations
 
 ### Document unique
@@ -14,9 +20,9 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 * La fiche du Document unique présente ses textes comme le PDF, et les plans de site se gèrent dans le bloc média.
 * Le bouton « Générer » ouvre une fenêtre de progression. Avec l'archive ZIP, la fiche de chaque groupement et unité de travail est générée l'une après l'autre, chacune avec son état (en attente, en cours, générée, en erreur) et le lien vers son fichier. La génération est plus rapide et plus légère.
 
-<!-- 📸 Ajouter une screenshot ici : DU PDF -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/du-pdf.png" width="70%" alt="Couverture du DU PDF : titre, entreprise, période de la démarche, émetteur, destinataires avec leurs numéros, et chiffres clés (risques évalués, groupements, unités de travail, actions au plan, part du plan d'actions réalisée)">
 
-<!-- 📸 Ajouter une screenshot ici : fenêtre de progression -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/du-progress.png" width="60%" alt="Fenêtre de progression de la génération du Document unique : les fiches des groupements et unités de travail une à une, chacune avec son état et le lien vers son fichier, puis le Document unique et son archive ZIP">
 
 ### Risques psychosociaux
 
@@ -24,15 +30,15 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 * Les sessions se créent dans le nouvel onglet « Questionnaires RPS » de la fiche de la société : un libellé, une catégorie de poste (ou toutes), les unités de travail concernées et le nombre de réponses accepté par unité.
 * Le Document unique reprend la moyenne des réponses par unité de travail et la méthode suivie.
 
-<!-- 📸 Ajouter une screenshot ici : onglet Questionnaires RPS -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/rps-sessions.png" alt="Onglet Questionnaires RPS : une session ouverte avec son lien et son QR code à transmettre aux salariés, puis les réponses et la moyenne par unité de travail, facteur par facteur">
 
-<!-- 📸 Ajouter une screenshot ici : questionnaire public -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/rps-public.png" width="60%" alt="Questionnaire public sur les risques psychosociaux : le salarié choisit son unité de travail et sa catégorie de poste, puis répond aux 26 questions, de « Jamais » à « Toujours »">
 
 ### Bibliothèque des risques
 
 * Bouton **Export Excel** sur l'onglet Bibliothèque des risques : un classeur avec un sommaire (chiffres clés et légende des couleurs) et la grille d'affectation aux groupements et unités de travail, dans l'ordre de l'arborescence.
 
-<!-- 📸 Ajouter une screenshot ici : export Excel -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/risklibrary-xlsx.png" alt="Onglet Affectation aux GP UT du classeur exporté : une ligne par groupement et unité de travail, une colonne par risque de la bibliothèque, avec la cotation, « NC » et son motif ou « ? »">
 
 ### Tickets
 
@@ -40,7 +46,7 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 * En multi-société, un nouveau réglage dans Configuration → Tickets masque la liste des entités sur l'interface publique : un déclarant ne voit plus les autres clients de l'instance.
 * Bouton **Fermer le ticket** sur la fiche ticket Digirisk (celle que le Kanban ouvre), avec une confirmation et le choix des contacts à notifier, comme sur la fiche ticket de Dolibarr.
 
-<!-- 📸 Ajouter une screenshot ici : bouton Fermer le ticket -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/ticket-close.png" width="60%" alt="Fiche ticket Digirisk : le bouton Fermer le ticket sous les boutons de statut">
 
 ## Améliorations & corrections
 
