@@ -52,22 +52,22 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 
 * La fiche d'un accident a un bloc **Objets liés** : son ticket et toutes les enquêtes ouvertes sur lui, chacun avec son lien et son statut.
 
-<!-- 📸 Ajouter une screenshot ici : objets liés de la fiche accident -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/accident-linked.png" width="50%" alt="Bloc Objets liés de la fiche accident : le ticket d'origine et les enquêtes, chacun avec sa référence et son état">
 
 ### Plan d'actions
 
 * La fenêtre « Ajouter une tâche au risque » propose une **durée prévue**, en heures, à côté du responsable : plus besoin d'ouvrir la fiche de la tâche pour la saisir. Le libellé y est marqué obligatoire.
 
-<!-- 📸 Ajouter une screenshot ici : fenêtre d'ajout d'une tâche -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/risk-task-add.png" width="60%" alt="Fenêtre Ajouter une tâche au risque : libellé obligatoire, dates, budget, durée prévue au sablier et responsable">
 
 ### Documents
 
 * Le tableau des registres santé-sécurité (tickets) du Document unique indique le **responsable** de chaque ticket, en ODT comme en PDF.
 * Dans le document d'un plan de prévention, l'**analyse des risques** passe en tête, juste après les entreprises : le document se lit de 1 (Analyse) à 9 (Signatures).
 
-<!-- 📸 Ajouter une screenshot ici : colonne Responsable des registres du DU -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/du-registres.png" alt="Tableau des registres santé-sécurité du DU PDF : numéro, lieu, date, sujet, message initial, responsable, avancement et état de chaque ticket">
 
-<!-- 📸 Ajouter une screenshot ici : analyse des risques en tête du plan de prévention -->
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/pp-analyse.png" width="60%" alt="Première page du plan de prévention PDF : les entreprises, puis l'analyse des risques avec le détail de chaque risque et ses protections">
 
 ## Améliorations & corrections
 
