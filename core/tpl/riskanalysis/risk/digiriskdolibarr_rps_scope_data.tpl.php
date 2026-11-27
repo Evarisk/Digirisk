@@ -125,18 +125,7 @@ if (!isset($rpsExistingByElement)) {
     $rpsExistingDate      = [];
     $rpsExistingTotal     = 0;
 
-    // Rattrapage des risques crees avant que sub_category soit renseignee : le facteur
-    // est alors retrouve sur le libelle, comme le fait deja le document unique.
-    $rpsNeedles = [
-        'exigences' => 0, 'motionnel' => 0,
-        'intensit'  => 1, 'horaires'  => 1,
-        'autonomie' => 2,
-        'rapports'  => 3,
-        'sens'      => 4, 'valeurs'   => 4,
-        'curit'     => 5,
-    ];
-
-    $sqlRps  = 'SELECT r.rowid, r.ref, r.fk_element, r.sub_category, r.description,';
+    $sqlRps = 'SELECT r.rowid, r.ref, r.fk_element, r.sub_category, r.description,';
     $sqlRps .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
     $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS cotation,';
     $sqlRps .= ' (SELECT ra.date_riskassessment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
@@ -152,20 +141,14 @@ if (!isset($rpsExistingByElement)) {
             $rpsExistingRefs[$o->fk_element][] = $o->ref;
             $rpsExistingDate[$o->fk_element]   = max($rpsExistingDate[$o->fk_element] ?? '', (string) $o->dt);
 
-            $subCategory = null;
-            if ($o->sub_category !== null && $o->sub_category !== '') {
-                $subCategory = (int) $o->sub_category;
-            } else {
-                $desc = mb_strtolower((string) $o->description);
-                foreach ($rpsNeedles as $needle => $position) {
-                    if (mb_strpos($desc, $needle) !== false) {
-                        $subCategory = $position;
-                        break;
-                    }
-                }
-            }
+            // Rattrapage des risques crees avant que sub_category soit renseignee : le facteur se lit
+            // sur la description, par les libelles traduits des facteurs (#5884)
+            $subCategory = ($o->sub_category !== null && $o->sub_category !== '')
+                ? (int) $o->sub_category
+                : Risk::guessPsychosocialFactor((string) $o->description);
 
-            if ($subCategory === null || $subCategory > 5) {
+            // Un risque sans facteur (-1) n'est pas un facteur de l'ancienne methode, ni le contexte et l'impact (6, 7)
+            if ($subCategory === null || $subCategory < 0 || $subCategory > 5) {
                 continue;
             }
 
