@@ -742,6 +742,8 @@ class modDigiriskdolibarr extends DolibarrModules
             // chacune reste activable séparément depuis la configuration des risques
             $i++ => ['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 'integer', 1, '', 0, 'current'],
             $i++ => ['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 'integer', 1, '', 0, 'current'],
+            // One psychosocial risk per work unit, in its block; 0 offers again the former windows, one risk per factor (#5885)
+            $i++ => ['DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 'integer', 1, '', 0, 'current'],
             // Public overview of the risks of the GP/UT: closed until opened in the setup, which creates its key
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
             // Its strenuousness, psychosocial and register tabs are shown until switched off
