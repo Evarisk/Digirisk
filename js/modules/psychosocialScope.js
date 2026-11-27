@@ -221,6 +221,11 @@ window.digiriskdolibarr.psychosocialScope.event = function() {
   $(document).on('change', '.rps-action-item .rps-task-owner', scope.saveTaskOwner);
   $(document).on('change', '.rps-action-item .rps-task-due', scope.saveTaskDue);
   $(document).on('click', '.rps-action-item .rps-task-delete', scope.deleteTask);
+  $(document).on('click', '.rps-action-item .rps-task-unlink', scope.unlinkTask);
+  $(document).on('input focus', '.rps-task-link-input', scope.searchLinkableTasks);
+  $(document).on('keydown', '.rps-task-link-input', scope.keepEnter);
+  $(document).on('click', '.rps-task-link-pick', scope.linkTask);
+  $(document).on('click', scope.closeLinkResults);
 
   // Questions complémentaires de l'entité, dans la fenêtre des critères
   $(document).on('click', '#rps_dict_modal .rps-dict-add', scope.newCriterion);
@@ -1627,6 +1632,125 @@ window.digiriskdolibarr.psychosocialScope.deleteTask = function() {
   });
 };
 
+/**
+ * Délie une action liée au risque psychosocial de l'unité, après confirmation : l'action reste dans le plan
+ * d'action du risque pour lequel elle a été créée (#5878).
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.unlinkTask = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const item  = $(this).closest('.rps-action-item');
+  const card  = item.closest('.rps-unit-card');
+
+  if (!window.confirm(scope.label('confirmUnlinkAction', item.find('.rps-action-label').text().trim()))) {
+    return;
+  }
+  scope.saveTask(item, {action: 'task_unlink'}, function() {
+    item.remove();
+    scope.refreshTaskCount(card);
+  });
+};
+
+/**
+ * Cherche, parmi les actions du projet du document unique, celles qui peuvent être liées à l'unité : à la
+ * saisie (après une courte pause) ou à l'entrée dans le champ, les plus récentes d'abord.
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.searchLinkableTasks = function() {
+  const scope   = window.digiriskdolibarr.psychosocialScope;
+  const input   = $(this);
+  const card    = input.closest('.rps-unit-card');
+  const results = input.closest('.rps-task-link').find('.rps-task-link-results');
+
+  window.clearTimeout(scope.linkSearchTimer);
+  scope.linkSearchTimer = window.setTimeout(function() {
+    scope.post({action: 'task_search', fk_element: parseInt(card.attr('data-element'), 10), search: input.val().trim()}).then(function(result) {
+      results.empty();
+      const tasks = (result.ok && result.body.tasks) ? result.body.tasks : [];
+      if (!tasks.length) {
+        results.append($('<div class="rps-task-link-empty"></div>').text(scope.label('noLinkableAction')));
+      }
+      tasks.forEach(function(task) {
+        const pick = $('<button type="button" class="rps-task-link-pick"></button>').attr('data-task', task.id);
+        pick.append($('<b></b>').text(task.ref)).append(document.createTextNode(' ' + task.label));
+        if (task.element) {
+          pick.append($('<span class="rps-task-link-element"></span>').text(task.element));
+        }
+        results.append(pick);
+      });
+      results.prop('hidden', false);
+    });
+  }, 250);
+};
+
+/**
+ * Lie l'action choisie au risque psychosocial de l'unité, puis recharge la page, le détail déplié.
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.linkTask = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const pick  = $(this);
+  const card  = pick.closest('.rps-unit-card');
+
+  pick.prop('disabled', true);
+  scope.post({action: 'task_link', fk_element: parseInt(card.attr('data-element'), 10), task_id: parseInt(pick.attr('data-task'), 10)}).then(function(result) {
+    if (result.ok) {
+      scope.showDetail(card, true, true);
+      scope.refreshTasks();
+      return;
+    }
+    pick.prop('disabled', false);
+    window.alert((result.body && result.body.error) ? result.body.error : scope.label('actionNotSaved'));
+  }).catch(function() {
+    pick.prop('disabled', false);
+    window.alert(scope.label('actionNotSaved'));
+  });
+};
+
+/**
+ * Après l'ajout ou la liaison d'une action : la liste des risques de l'unité est relue (refreshUnit), le détail
+ * reste déplié (showDetail l'a retenu) et la page ne remonte pas. Une page sans liste des risques est rechargée.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.refreshTasks = function() {
+  if (!$('.fichecenter.risklist #searchFormListRisks').length) {
+    window.location.reload();
+    return;
+  }
+  window.digiriskdolibarr.psychosocialScope.refreshUnit();
+};
+
+/**
+ * Referme la liste des actions proposées quand le clic tombe en dehors.
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @param  {Event} event Clic
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.closeLinkResults = function(event) {
+  if (!$(event.target).closest('.rps-task-link').length) {
+    $('.rps-task-link-results').prop('hidden', true);
+  }
+};
+
 /* ---------------------------------------------------------------------------
  * Détail de la ligne de l'unité
  * ------------------------------------------------------------------------ */
@@ -1728,9 +1852,9 @@ window.digiriskdolibarr.psychosocialScope.addTask = function() {
     label: label
   }).then(function(result) {
     if (result.ok) {
-      // La page rechargée reprend l'action avec son responsable et son échéance modifiables
+      // La liste relue reprend l'action avec son responsable et son échéance modifiables
       scope.showDetail(card, true, true);
-      window.location.reload();
+      scope.refreshTasks();
       return;
     }
     button.prop('disabled', false);
