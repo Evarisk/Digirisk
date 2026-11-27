@@ -744,6 +744,8 @@ class modDigiriskdolibarr extends DolibarrModules
             $i++ => ['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 'integer', 1, '', 0, 'current'],
             // Cotation des RPS : la moyenne a chaque etape, ou le niveau le plus eleve une fois active
             $i++ => ['DIGIRISKDOLIBARR_RPS_RATING_WORST', 'integer', 0, '', 0, 'current'],
+            // One psychosocial risk per work unit, in its block; 0 offers again the former windows, one risk per factor (#5885)
+            $i++ => ['DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 'integer', 1, '', 0, 'current'],
             // Public overview of the risks of the GP/UT: closed until opened in the setup, which creates its key
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
             // Its strenuousness, psychosocial and register tabs are shown until switched off

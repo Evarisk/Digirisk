@@ -439,14 +439,17 @@ if ($object->id > 0) {
 		require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_sharedrisklist_view.tpl.php';
 	}
 
-	// Chaque méthode d'évaluation des risques psychosociaux s'active depuis la configuration des
-	// risques, la grille RPS-DU n'étant de surcroît proposée que sur les risques professionnels
-	if (getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 1)) {
-		require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_modal.tpl.php';
-	}
+	// Ancien parcours d'ajout des risques psychosociaux, un risque par facteur : ses deux fenêtres ne sont
+	// incluses que si la configuration des risques le propose encore, comme leurs boutons de la liste (#5885).
+	// Chaque méthode s'active à part, la grille RPS-DU n'étant de surcroît proposée que sur les risques professionnels
+	if (!getDolGlobalInt('DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 1)) {
+		if (getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 1)) {
+			require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_modal.tpl.php';
+		}
 
-	if ($riskType == 'risk' && getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 1)) {
-		require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_grid_modal.tpl.php';
+		if ($riskType == 'risk' && getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 1)) {
+			require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_grid_modal.tpl.php';
+		}
 	}
 }
 
