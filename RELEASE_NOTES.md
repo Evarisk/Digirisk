@@ -8,9 +8,9 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 
 ## 🎬 La nouveauté en vidéo
 
-<a href="https://github.com/Evarisk/Digirisk/releases/download/23.11.0/digirisk-23.11.0.mp4"><img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/video_poster_23.11.0.jpeg" alt="Le Document unique en PDF natif et les questionnaires RPS en vidéo (38 s)"></a>
+<a href="https://youtu.be/IRaFPbtSTAQ"><img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/video_poster_23.11.0.jpeg" alt="Le Document unique en PDF natif et les questionnaires RPS en vidéo (38 s)"></a>
 
-*Cliquez sur l'image pour voir la vidéo (38 s).*
+*Cliquez sur l'image pour voir la vidéo sur YouTube (38 s).*
 
 ## Nouvelles fonctionnalités et innovations
 
@@ -63,7 +63,7 @@ Description : le Document unique complet se génère en PDF natif, avec une fen�
 ### Documents
 
 * Le tableau des registres santé-sécurité (tickets) du Document unique indique le **responsable** de chaque ticket, en ODT comme en PDF.
-* Dans le document d'un plan de prévention, l'**analyse des risques** passe en tête, juste après les entreprises : le document se lit de 1 (Analyse) à 9 (Signatures).
+* Dans le document d'un plan de prévention, en PDF comme en ODT, l'**analyse des risques** passe en tête, juste après les entreprises. Dans le modèle ODT, elle devient la section 1.
 
 <img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.11.0/du-registres.png" alt="Tableau des registres santé-sécurité du DU PDF : numéro, lieu, date, sujet, message initial, responsable, avancement et état de chaque ticket">
 
