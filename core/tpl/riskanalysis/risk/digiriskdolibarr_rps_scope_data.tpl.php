@@ -17,7 +17,7 @@
  *             ne s affiche qu au niveau de l entite, et la ligne du risque psychosocial
  *             n apparait sur une unite de travail que si elle est declaree concernee.
  *
- *             La persistance de la qualification n est pas encore branchee.
+ *             Qualification : RpsScope ; reponses des evaluations consolidees : RpsAnswer.
  *             Referentiels : Risk::getDangerSubCategories() et Risk::getPsychosocialRiskGrid()
  *             (outil RPS-DU de l INRS, ED 6403).
  *
@@ -221,52 +221,8 @@ if (!isset($rpsExistingByElement)) {
  * ----------------------------------------------------------------------- */
 
 if (!isset($rpsAssessmentByElement)) {
-    $rpsAssessmentByElement = [];
-
-    $sqlAnswers  = 'SELECT r.fk_element, ra.rowid AS fk_riskassessment, ra.date_riskassessment,';
-    $sqlAnswers .= ' a.criterion, a.sub_category, a.scale';
-    $sqlAnswers .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
-    $sqlAnswers .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
-    $sqlAnswers .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = ra.fk_risk';
-    $sqlAnswers .= ' WHERE ra.status > 0 AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sqlAnswers .= ' ORDER BY r.fk_element ASC, ra.rowid ASC';
-
-    $resAnswers = $db->query($sqlAnswers);
-    if ($resAnswers) {
-        while ($o = $db->fetch_object($resAnswers)) {
-            $element = (int) $o->fk_element;
-
-            // Les reponses arrivent triees : une evaluation plus recente remplace la precedente
-            if (($rpsAssessmentByElement[$element]['id'] ?? 0) != (int) $o->fk_riskassessment) {
-                if (($rpsAssessmentByElement[$element]['id'] ?? 0) > (int) $o->fk_riskassessment) {
-                    continue;
-                }
-                $rpsAssessmentByElement[$element] = [
-                    'id'       => (int) $o->fk_riskassessment,
-                    'date'     => $o->date_riskassessment,
-                    'criteria' => [],
-                    'factors'  => [],
-                ];
-            }
-
-            $scale = (int) $o->scale;
-            $rpsAssessmentByElement[$element]['criteria'][(int) $o->criterion] = $scale;
-
-            // Les positions 6 et 7 decrivent le contexte de prevention et l'impact : conservees,
-            // mais hors cotation.
-            $factor = (int) $o->sub_category;
-            if ($factor <= 5) {
-                $rpsAssessmentByElement[$element]['factors'][$factor][] = $scale;
-            }
-        }
-    }
-
     // Un facteur prend la moyenne de ses criteres, ou le plus eleve selon la configuration
-    foreach ($rpsAssessmentByElement as $element => $rpsAssessment) {
-        foreach ($rpsAssessment['factors'] as $factor => $rpsCriteria) {
-            $rpsAssessmentByElement[$element]['factors'][$factor] = Risk::getPsychosocialRatingLevel($rpsCriteria);
-        }
-    }
+    $rpsAssessmentByElement = RpsAnswer::fetchLatestByElement($db);
 }
 
 /* --------------------------------------------------------------------------
@@ -369,20 +325,7 @@ if (!isset($rpsUsers)) {
  * ----------------------------------------------------------------------- */
 
 if (!isset($rpsScopeRows)) {
-    $rpsScopeRows = [];
-
-    $sqlScope  = 'SELECT fk_element, concerned, reason FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-    $sqlScope .= ' WHERE entity = ' . (int) $conf->entity;
-
-    $resScope = $db->query($sqlScope);
-    if ($resScope) {
-        while ($o = $db->fetch_object($resScope)) {
-            $rpsScopeRows[(int) $o->fk_element] = [
-                'state'  => (int) $o->concerned,
-                'reason' => (string) $o->reason,
-            ];
-        }
-    }
+    $rpsScopeRows = RpsScope::getStatesByElement($db);
 }
 
 /* --------------------------------------------------------------------------
@@ -399,7 +342,7 @@ if (is_array($activeDigiriskElementList)) {
             continue;
         }
 
-        $scope = $rpsScopeRows[$elementId] ?? ['state' => -1, 'reason' => ''];
+        $scope = $rpsScopeRows[$elementId] ?? ['state' => RpsScope::STATE_TO_QUALIFY, 'reason' => '', 'date' => null];
         $line  = [
             'id'      => $elementId,
             'ref'     => $element->ref,
@@ -407,6 +350,8 @@ if (is_array($activeDigiriskElementList)) {
             'parent'  => (int) $element->fk_parent,
             'state'   => $scope['state'],
             'reason'  => $scope['reason'],
+            // Date de la derniere qualification, attendue par le DU pour une unite non concernee
+            'scopeDate' => $scope['date'],
             'date'    => '',
             'levels'  => [],
             'orphans' => $rpsExistingRefs[$elementId] ?? [],

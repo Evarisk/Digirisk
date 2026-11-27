@@ -110,29 +110,14 @@ if ($action == 'scope') {
 
     $db->begin();
 
-    // Toutes les unites ou aucune : une selection a moitie qualifiee ne se verrait pas dans le tableau
+    // Toutes les unites ou aucune : une selection a moitie qualifiee ne se verrait pas dans le tableau.
+    // Chaque changement passe par RpsScope : il laisse un evenement sur l'unite (#5882)
     foreach ($elementIds as $scopeElementId) {
-        $sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-        $sql .= ' WHERE fk_element = ' . $scopeElementId . ' AND entity = ' . (int) $conf->entity;
-        $resql = $db->query($sql);
-        $existing = ($resql && $db->num_rows($resql) > 0) ? $db->fetch_object($resql)->rowid : 0;
-
-        if ($existing > 0) {
-            $sql  = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-            $sql .= " SET concerned = " . $concerned . ", reason = '" . $db->escape($reason) . "'";
-            $sql .= ', fk_user_modif = ' . (int) $user->id;
-            $sql .= ' WHERE rowid = ' . (int) $existing;
-        } else {
-            $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-            $sql .= ' (entity, date_creation, fk_element, concerned, reason, fk_user_modif) VALUES (';
-            $sql .= (int) $conf->entity . ", '" . $db->idate(dol_now()) . "', " . $scopeElementId . ', ';
-            $sql .= $concerned . ", '" . $db->escape($reason) . "', " . (int) $user->id . ')';
-        }
-
-        if (!$db->query($sql)) {
+        $rpsScope = new RpsScope($db);
+        if ($rpsScope->qualify($user, $scopeElementId, $concerned, $reason) < 0) {
             $db->rollback();
             http_response_code(500);
-            echo json_encode(['error' => $db->lasterror()]);
+            echo json_encode(['error' => $rpsScope->errorsToString() ?: $rpsScope->error]);
             exit;
         }
     }
@@ -502,7 +487,6 @@ if ($action == 'consolidate') {
         exit;
     }
 
-    $now  = $db->idate(dol_now());
     $seen = [];
     foreach ($sources as $source) {
         // La contrainte d'unicite porte sur (evaluation, critere) : un critere vu deux fois
@@ -513,16 +497,11 @@ if ($action == 'consolidate') {
         }
         $seen[$criterion] = true;
 
-        $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
-        $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, fk_user_creat)';
-        $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $evaluation->id . ', ';
-        $sql .= (int) $criterion . ", '" . $db->escape(dol_trunc($source['label'], 255, 'right', 'UTF-8', 1)) . "', ";
-        $sql .= (int) $source['sub'] . ', ' . (int) $source['scale'] . ', ' . $scaleToCotation[$source['scale']] . ', ' . (int) $user->id . ')';
-
-        if (!$db->query($sql)) {
+        $rpsAnswer = new RpsAnswer($db);
+        if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) $criterion, $source['label'], (int) $source['sub'], (int) $source['scale']) <= 0) {
             $db->rollback();
             http_response_code(500);
-            echo json_encode(['error' => $db->lasterror()]);
+            echo json_encode(['error' => $rpsAnswer->errorsToString() ?: $rpsAnswer->error]);
             exit;
         }
     }
@@ -662,24 +641,17 @@ if ($evaluation->create($user) <= 0) {
     exit;
 }
 
-$now = $db->idate(dol_now());
 foreach ($answers as $answer) {
     $scale = (int) ($answer['scale'] ?? 0);
     if ($scale < 1 || $scale > 4) {
         continue;
     }
 
-    $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
-    $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, comment, fk_user_creat)';
-    $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $evaluation->id . ', ';
-    $sql .= (int) ($answer['criterion'] ?? 0) . ", '" . $db->escape(dol_trunc((string) ($answer['label'] ?? ''), 255, 'right', 'UTF-8', 1)) . "', ";
-    $sql .= (int) ($answer['sub_category'] ?? 0) . ', ' . $scale . ', ' . $scaleToCotation[$scale] . ', ';
-    $sql .= "'" . $db->escape((string) ($answer['comment'] ?? '')) . "', " . (int) $user->id . ')';
-
-    if (!$db->query($sql)) {
+    $rpsAnswer = new RpsAnswer($db);
+    if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) ($answer['criterion'] ?? 0), (string) ($answer['label'] ?? ''), (int) ($answer['sub_category'] ?? 0), $scale, (string) ($answer['comment'] ?? '')) <= 0) {
         $db->rollback();
         http_response_code(500);
-        echo json_encode(['error' => $db->lasterror()]);
+        echo json_encode(['error' => $rpsAnswer->errorsToString() ?: $rpsAnswer->error]);
         exit;
     }
 }
@@ -722,16 +694,14 @@ foreach (($data['tasks'] ?? []) as $taskData) {
     }
 }
 
-// La qualification suit l'evaluation : evaluer une unite, c'est la declarer concernee
-$sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-$sql .= ' WHERE fk_element = ' . $elementId . ' AND entity = ' . (int) $conf->entity;
-$resql = $db->query($sql);
-if ($resql && $db->num_rows($resql) > 0) {
-    $db->query('UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope SET concerned = 1, fk_user_modif = ' . (int) $user->id
-        . ' WHERE rowid = ' . (int) $db->fetch_object($resql)->rowid);
-} else {
-    $db->query('INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope (entity, date_creation, fk_element, concerned, fk_user_modif) VALUES ('
-        . (int) $conf->entity . ", '" . $now . "', " . $elementId . ', 1, ' . (int) $user->id . ')');
+// La qualification suit l'evaluation : evaluer une unite, c'est la declarer concernee. Le motif d'une
+// ancienne non-exposition est vide, et l'evaluation ne passe pas si la qualification echoue
+$rpsScope = new RpsScope($db);
+if ($rpsScope->qualify($user, $elementId, RpsScope::STATE_CONCERNED) < 0) {
+    $db->rollback();
+    http_response_code(500);
+    echo json_encode(['error' => $rpsScope->errorsToString() ?: $rpsScope->error]);
+    exit;
 }
 
 $db->commit();
