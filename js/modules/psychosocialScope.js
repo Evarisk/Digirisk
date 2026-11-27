@@ -215,6 +215,7 @@ window.digiriskdolibarr.psychosocialScope.event = function() {
   $(document).on('click', '#rps-eval-save', scope.saveAssessment);
   $(document).on('change', '#rps_eval_modal .rps-grid-import-file', scope.importGrid);
   $(document).on('click', '.rps-consolidate', scope.consolidate);
+  $(document).on('click', '.rps-scope-table .rps-consolidate-all, .rps-scope-table .rps-bulk-consolidate', scope.consolidateUnits);
 
   // Plan d'action de l'unité, tenu depuis le bloc
   $(document).on('change', '.rps-action-item .rps-task-done', scope.saveTaskDone);
@@ -832,6 +833,55 @@ window.digiriskdolibarr.psychosocialScope.bulkApply = function() {
     onSaved: function() {
       block.find('.rps-select').prop('checked', false);
     }
+  });
+};
+
+/**
+ * Consolide les anciens risques psychosociaux de plusieurs unités : toutes celles qui en portent (bouton de la
+ * note), ou celles de la sélection du tableau. Un récapitulatif est confirmé avant de lancer, puis le compte
+ * rendu du serveur s'affiche : unités consolidées, risques archivés, échecs (#5883).
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.consolidateUnits = function() {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const button = $(this);
+  const block  = button.closest('.rps-scope');
+  const all    = button.hasClass('rps-consolidate-all');
+  const rows   = (all ? block.find('.rps-row') : scope.selectedRows(block)).filter(function() {
+    return parseInt($(this).attr('data-legacy'), 10) > 0;
+  });
+
+  if (!rows.length) {
+    window.alert(scope.label('consolidateNoneSelected'));
+    return;
+  }
+
+  const ids  = [];
+  const refs = [];
+  let risks  = 0;
+  rows.each(function() {
+    ids.push(parseInt($(this).attr('data-element'), 10));
+    refs.push($(this).find('.rps-unit-ref').text().trim());
+    risks += parseInt($(this).attr('data-legacy'), 10);
+  });
+
+  const shownRefs = refs.slice(0, 10).join(', ') + (refs.length > 10 ? '…' : '');
+  if (!window.confirm(scope.label('consolidateAllConfirm', ids.length, shownRefs, risks))) {
+    return;
+  }
+
+  const label = button.html();
+  button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
+  scope.post({action: 'consolidate_all', fk_elements: ids}).then(function(result) {
+    window.alert((result.body && (result.body.message || result.body.error)) ? (result.body.message || result.body.error) : scope.label('consolidationFailed'));
+    window.location.reload();
+  }).catch(function() {
+    button.prop('disabled', false).html(label);
+    window.alert(scope.label('consolidationFailed'));
   });
 };
 

@@ -57,32 +57,12 @@ if (!is_array($data)) {
     exit;
 }
 
-/**
- * Traduit une cotation Digirisk (0 a 100) en palier de la grille RPS (1 a 4).
- *
- * @param  int $cotation Cotation enregistree sur l'evaluation
- * @return int           Palier de 1 a 4
- */
-function rps_cotation_to_scale(int $cotation): int
-{
-    if ($cotation >= 80) {
-        return 4;
-    }
-    if ($cotation >= 51) {
-        return 3;
-    }
-    if ($cotation >= 48) {
-        return 2;
-    }
-    return 1;
-}
-
 $action    = $data['action'] ?? '';
 $elementId = (int) ($data['fk_element'] ?? 0);
 
 // La qualification peut viser plusieurs unites d'un coup : la selection du tableau du niveau 0
 $elementIds = $elementId > 0 ? [$elementId] : [];
-if ($action == 'scope' && isset($data['fk_elements']) && is_array($data['fk_elements'])) {
+if (in_array($action, ['scope', 'consolidate_all'], true) && isset($data['fk_elements']) && is_array($data['fk_elements'])) {
     $elementIds = array_values(array_unique(array_filter(array_map('intval', $data['fk_elements']), function ($id) {
         return $id > 0;
     })));
@@ -351,190 +331,63 @@ if ($action == 'task_update' || $action == 'task_delete') {
  * ----------------------------------------------------------------------- */
 
 if ($action == 'consolidate') {
-    // La grille RPS-DU n'existe qu'en francais (choix du 03/11) : un critere se retrouve par son nom,
-    // sans tenir compte de la casse ni des accents
-    $criteria = Risk::getPsychosocialRiskGrid();
-    $byName   = [];
-    foreach ($criteria as $criterion) {
-        $byName[dol_string_unaccent(mb_strtolower(trim($criterion['name'])))] = $criterion;
-    }
+    $risk   = new Risk($db);
+    $report = $risk->consolidatePsychosocialRisks($user, $elementId);
 
-    $sql  = 'SELECT r.rowid, r.sub_category, r.description,';
-    $sql .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
-    $sql .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS cotation,';
-    $sql .= ' (SELECT ra.date_riskassessment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
-    $sql .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt,';
-    $sql .= ' CASE WHEN ' . Risk::getConsolidatedPsychosocialSqlCondition('r') . ' THEN 1 ELSE 0 END AS consolidated';
-    $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r';
-    $sql .= ' WHERE r.fk_element = ' . $elementId;
-    $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sql .= ' AND r.status NOT IN (' . Risk::STATUS_DELETED . ', ' . Risk::STATUS_ARCHIVED . ')';
-    $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sql .= ' ORDER BY r.rowid ASC';
-
-    $resql = $db->query($sql);
-    if (!$resql) {
+    if ($report['result'] < 0) {
         http_response_code(500);
-        echo json_encode(['error' => $db->lasterror()]);
+        echo json_encode(['error' => $report['error']]);
         exit;
     }
-
-    $sources    = [];
-    $extraIds   = [];
-    $keepRiskId = 0;
-    $latestDate = '';
-    while ($o = $db->fetch_object($resql)) {
-        $sub = ($o->sub_category === null || $o->sub_category === '') ? null : (int) $o->sub_category;
-
-        // Le risque consolide est celui qui ne porte pas de facteur et dont la derniere evaluation vient
-        // du bloc : il est conserve. Un risque saisi avant le bloc, avec sa propre cotation, n'en tient pas lieu.
-        if (($sub === null || $sub < 0) && !empty($o->consolidated)) {
-            if ($keepRiskId <= 0) {
-                $keepRiskId = (int) $o->rowid;
-                continue;
-            }
-        }
-
-        // Un risque saisi avant que sub_category soit renseignee : son facteur se lit sur sa description,
-        // par les libelles traduits des facteurs (#5884)
-        if ($sub === null) {
-            $sub = Risk::guessPsychosocialFactor((string) $o->description);
-        }
-
-        // Les positions 6 et 7 decrivent le contexte de prevention et l'impact des RPS : ce ne
-        // sont pas des facteurs d'exposition, mais elles viennent du meme lot de risques et
-        // n'ont rien a faire dans la liste une fois l'unite consolidee.
-        if ($sub === 6 || $sub === 7) {
-            $extraIds[] = (int) $o->rowid;
-            continue;
-        }
-
-        if ($sub === null || $sub < 0 || $sub > 5) {
-            continue;
-        }
-
-        $matched = $byName[dol_string_unaccent(mb_strtolower(trim((string) $o->description)))] ?? null;
-
-        $sources[] = [
-            'rowid'     => (int) $o->rowid,
-            'sub'       => $sub,
-            'scale'     => rps_cotation_to_scale((int) $o->cotation),
-            'criterion' => $matched ? (int) $matched['position'] : 0,
-            'label'     => (string) $o->description,
-        ];
-
-        if (!empty($o->dt)) {
-            $latestDate = max($latestDate, (string) $o->dt);
-        }
-    }
-
-    if (empty($sources)) {
+    if ($report['result'] == 0) {
         echo json_encode(['success' => 0, 'message' => $langs->transnoentities('PsychosocialNothingToConsolidate')]);
         exit;
     }
 
-    $db->begin();
-
-    $risk           = new Risk($db);
-    $riskAssessment = new RiskAssessment($db);
-    $project        = new Project($db);
-
-    $numberingModuleName = [
-        'riskanalysis/' . $risk->element           => $conf->global->DIGIRISKDOLIBARR_RISK_ADDON,
-        'riskanalysis/' . $riskAssessment->element => $conf->global->DIGIRISKDOLIBARR_RISKASSESSMENT_ADDON,
-        $project->element                          => $conf->global->PROJECT_ADDON,
-        'project/task'                             => $conf->global->PROJECT_TASK_ADDON,
-    ];
-    list($refRiskMod, $refEvaluationMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
-
-    if ($keepRiskId <= 0) {
-        $risk               = new Risk($db);
-        $risk->fk_element   = $elementId;
-        $risk->ref          = $refRiskMod->getNextValue($risk);
-        $risk->category     = Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-        $risk->sub_category = Risk::SUB_CATEGORY_NOT_SPECIFIED;
-        $risk->description  = $langs->transnoentities('PsychosocialRisks');
-        $risk->status       = 1;
-        $risk->fk_projet    = $conf->global->DIGIRISKDOLIBARR_DU_PROJECT;
-
-        if ($risk->create($user) <= 0) {
-            $db->rollback();
-            http_response_code(500);
-            echo json_encode(['error' => $risk->errorsToString() ?: $risk->error]);
-            exit;
-        }
-        $keepRiskId = $risk->id;
-    }
-
-    // Un facteur porte par plusieurs risques, puis l'unite, se cotent comme une grille saisie dans le bloc :
-    // moyenne ou niveau le plus eleve, selon la configuration
-    $factorCriteria = [];
-    foreach ($sources as $source) {
-        $factorCriteria[$source['sub']][] = $source['scale'];
-    }
-    $factors = [];
-    foreach ($factorCriteria as $factor => $criteria) {
-        $factors[$factor] = Risk::getPsychosocialRatingLevel($criteria);
-    }
-    $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
-
-    $evaluation                      = new RiskAssessment($db);
-    $evaluation->fk_risk             = $keepRiskId;
-    $evaluation->ref                 = $refEvaluationMod->getNextValue($evaluation);
-    $evaluation->cotation            = $scaleToCotation[Risk::getPsychosocialRatingLevel($factors)];
-    $evaluation->status              = 1;
-    $evaluation->method              = 'rps';
-    $evaluation->comment             = $langs->transnoentities('PsychosocialConsolidationComment', count($sources));
-    $evaluation->date_riskassessment = $latestDate ? $db->jdate($latestDate) : dol_now();
-
-    if ($evaluation->create($user) <= 0) {
-        $db->rollback();
-        http_response_code(500);
-        echo json_encode(['error' => $evaluation->errorsToString() ?: $evaluation->error]);
-        exit;
-    }
-
-    $seen = [];
-    foreach ($sources as $source) {
-        // La contrainte d'unicite porte sur (evaluation, critere) : un critere vu deux fois
-        // ne doit pas faire echouer toute la consolidation
-        $criterion = $source['criterion'];
-        while (isset($seen[$criterion])) {
-            $criterion += 1000;
-        }
-        $seen[$criterion] = true;
-
-        $rpsAnswer = new RpsAnswer($db);
-        if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) $criterion, $source['label'], (int) $source['sub'], (int) $source['scale']) <= 0) {
-            $db->rollback();
-            http_response_code(500);
-            echo json_encode(['error' => $rpsAnswer->errorsToString() ?: $rpsAnswer->error]);
-            exit;
-        }
-    }
-
-    // Les originaux partent aux archives : ils sortent de la liste active sans etre detruits
-    $archivedIds = $extraIds;
-    foreach ($sources as $source) {
-        $archivedIds[] = $source['rowid'];
-    }
-    $sql = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk SET status = ' . Risk::STATUS_ARCHIVED;
-    $sql .= ' WHERE rowid IN (' . implode(',', $archivedIds) . ')';
-    if (!$db->query($sql)) {
-        $db->rollback();
-        http_response_code(500);
-        echo json_encode(['error' => $db->lasterror()]);
-        exit;
-    }
-
-    $db->commit();
-
     echo json_encode([
         'success'  => 1,
-        'archived' => count($archivedIds),
-        'fk_risk'  => $keepRiskId,
-        'cotation' => $evaluation->cotation,
+        'archived' => $report['archived'],
+        'fk_risk'  => $report['fk_risk'],
+        'cotation' => $report['cotation'],
     ]);
+    exit;
+}
+
+/* --------------------------------------------------------------------------
+ * Consolidation de plusieurs unites d'un coup, depuis le niveau 0 (#5883) :
+ * une transaction par unite, puis un compte rendu
+ * ----------------------------------------------------------------------- */
+
+if ($action == 'consolidate_all') {
+    $risk     = new Risk($db);
+    $response = ['success' => 1, 'units' => 0, 'risks' => 0, 'archived' => 0, 'nothing' => [], 'failed' => []];
+
+    foreach ($elementIds as $consolidatedElementId) {
+        $unitRef = $activeEntityElements[$consolidatedElementId]->ref;
+        $report  = $risk->consolidatePsychosocialRisks($user, $consolidatedElementId);
+
+        if ($report['result'] < 0) {
+            $response['failed'][] = ['ref' => $unitRef, 'error' => $report['error']];
+        } elseif ($report['result'] == 0) {
+            $response['nothing'][] = $unitRef;
+        } else {
+            $response['units']++;
+            $response['risks']    += $report['consolidated'];
+            $response['archived'] += $report['archived'];
+        }
+    }
+
+    // Le compte rendu, tel que l'ecran l'affiche
+    $lines = [$langs->transnoentities('PsychosocialConsolidateAllReport', $response['units'], $response['archived'])];
+    if (!empty($response['nothing'])) {
+        $lines[] = $langs->transnoentities('PsychosocialConsolidateAllNothing', implode(', ', $response['nothing']));
+    }
+    foreach ($response['failed'] as $failure) {
+        $lines[] = $langs->transnoentities('PsychosocialConsolidateAllFailed', $failure['ref'], $failure['error']);
+    }
+    $response['message'] = implode("\n", $lines);
+
+    echo json_encode($response);
     exit;
 }
 
