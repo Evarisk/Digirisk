@@ -351,20 +351,13 @@ if ($action == 'task_update' || $action == 'task_delete') {
  * ----------------------------------------------------------------------- */
 
 if ($action == 'consolidate') {
-    $criteria   = Risk::getPsychosocialRiskGrid();
-    $byName     = [];
+    // La grille RPS-DU n'existe qu'en francais (choix du 03/11) : un critere se retrouve par son nom,
+    // sans tenir compte de la casse ni des accents
+    $criteria = Risk::getPsychosocialRiskGrid();
+    $byName   = [];
     foreach ($criteria as $criterion) {
-        $byName[mb_strtolower(trim($criterion['name']))] = $criterion;
+        $byName[dol_string_unaccent(mb_strtolower(trim($criterion['name'])))] = $criterion;
     }
-
-    $needles = [
-        'exigences' => 0, 'motionnel' => 0,
-        'intensit'  => 1, 'horaires'  => 1,
-        'autonomie' => 2,
-        'rapports'  => 3,
-        'sens'      => 4, 'valeurs'   => 4,
-        'curit'     => 5,
-    ];
 
     $sql  = 'SELECT r.rowid, r.sub_category, r.description,';
     $sql .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
@@ -402,14 +395,10 @@ if ($action == 'consolidate') {
             }
         }
 
-        if ($sub === null || $sub > 5) {
-            $description = mb_strtolower(trim((string) $o->description));
-            foreach ($needles as $needle => $position) {
-                if (mb_strpos($description, $needle) !== false) {
-                    $sub = $position;
-                    break;
-                }
-            }
+        // Un risque saisi avant que sub_category soit renseignee : son facteur se lit sur sa description,
+        // par les libelles traduits des facteurs (#5884)
+        if ($sub === null) {
+            $sub = Risk::guessPsychosocialFactor((string) $o->description);
         }
 
         // Les positions 6 et 7 decrivent le contexte de prevention et l'impact des RPS : ce ne
@@ -424,7 +413,7 @@ if ($action == 'consolidate') {
             continue;
         }
 
-        $matched = $byName[mb_strtolower(trim((string) $o->description))] ?? null;
+        $matched = $byName[dol_string_unaccent(mb_strtolower(trim((string) $o->description)))] ?? null;
 
         $sources[] = [
             'rowid'     => (int) $o->rowid,
@@ -440,7 +429,7 @@ if ($action == 'consolidate') {
     }
 
     if (empty($sources)) {
-        echo json_encode(['success' => 0, 'message' => 'Rien a consolider']);
+        echo json_encode(['success' => 0, 'message' => $langs->transnoentities('PsychosocialNothingToConsolidate')]);
         exit;
     }
 
@@ -464,7 +453,7 @@ if ($action == 'consolidate') {
         $risk->ref          = $refRiskMod->getNextValue($risk);
         $risk->category     = Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
         $risk->sub_category = Risk::SUB_CATEGORY_NOT_SPECIFIED;
-        $risk->description  = 'Risques psychosociaux';
+        $risk->description  = $langs->transnoentities('PsychosocialRisks');
         $risk->status       = 1;
         $risk->fk_projet    = $conf->global->DIGIRISKDOLIBARR_DU_PROJECT;
 
@@ -495,7 +484,7 @@ if ($action == 'consolidate') {
     $evaluation->cotation            = $scaleToCotation[Risk::getPsychosocialRatingLevel($factors)];
     $evaluation->status              = 1;
     $evaluation->method              = 'rps';
-    $evaluation->comment             = 'Consolidation de ' . count($sources) . ' risques psychosociaux';
+    $evaluation->comment             = $langs->transnoentities('PsychosocialConsolidationComment', count($sources));
     $evaluation->date_riskassessment = $latestDate ? $db->jdate($latestDate) : dol_now();
 
     if ($evaluation->create($user) <= 0) {
@@ -638,9 +627,7 @@ if ($riskId <= 0) {
     $risk->ref          = $refRiskMod->getNextValue($risk);
     $risk->category     = Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
     $risk->sub_category = Risk::SUB_CATEGORY_NOT_SPECIFIED;
-    $risk->description  = $langs->transnoentities('PsychosocialRisks') != 'PsychosocialRisks'
-        ? $langs->transnoentities('PsychosocialRisks')
-        : 'Risques psychosociaux';
+    $risk->description  = $langs->transnoentities('PsychosocialRisks');
     $risk->status       = 1;
     $risk->fk_projet    = $conf->global->DIGIRISKDOLIBARR_DU_PROJECT;
 

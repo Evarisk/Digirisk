@@ -1111,6 +1111,87 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Psychosocial factor of a risk filed without any sub-category, read on its description (#5884).
+     *
+     * Such a risk comes from the first versions of the module. Its factor is recognised by the translated label
+     * of the psychosocial sub-categories, then by the keywords of each factor (PsychosocialFactorKeywords<position>
+     * of the language files), in French, in the language of the entity and in the one of the user: a base filled
+     * in English recognises its factors as well as a French one. Case and accents are ignored.
+     *
+     * @param  string   $description Description of the risk
+     * @return int|null              Position of the sub-category (0 to 7), null when none is recognised
+     */
+    public static function guessPsychosocialFactor(string $description): ?int
+    {
+        global $conf, $langs;
+
+        static $candidates = null;
+
+        if ($candidates === null) {
+            $candidates = ['labels' => [], 'keywords' => []];
+
+            $languages = ['fr_FR'];
+            $entityLanguage = getDolGlobalString('MAIN_LANG_DEFAULT');
+            if ($entityLanguage !== '' && $entityLanguage !== 'auto') {
+                $languages[] = $entityLanguage;
+            }
+            if (is_object($langs) && !empty($langs->defaultlang)) {
+                $languages[] = $langs->defaultlang;
+            }
+
+            $subCategories = self::getDangerSubCategories()[self::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [];
+            foreach ($subCategories as $subCategory) {
+                $candidates['labels'][] = [(int) $subCategory['position'], (string) $subCategory['name']];
+            }
+
+            foreach (array_unique($languages) as $language) {
+                $outputLangs = new Translate('', $conf);
+                $outputLangs->setDefaultLang($language);
+                $outputLangs->load('digiriskdolibarr@digiriskdolibarr');
+
+                foreach ($subCategories as $subCategory) {
+                    $position = (int) $subCategory['position'];
+                    $label    = $outputLangs->transnoentities($subCategory['label']);
+                    if ($label !== $subCategory['label']) {
+                        $candidates['labels'][] = [$position, $label];
+                    }
+
+                    $keywordsKey = 'PsychosocialFactorKeywords' . $position;
+                    $keywords    = $outputLangs->transnoentities($keywordsKey);
+                    if ($keywords !== $keywordsKey) {
+                        foreach (explode('|', $keywords) as $keyword) {
+                            $candidates['keywords'][] = [$position, $keyword];
+                        }
+                    }
+                }
+            }
+
+            foreach ($candidates as $kind => $list) {
+                foreach ($list as $index => $candidate) {
+                    $candidates[$kind][$index][1] = dol_string_unaccent(mb_strtolower(trim($candidate[1])));
+                }
+                $candidates[$kind] = array_values(array_filter($candidates[$kind], fn($candidate) => $candidate[1] !== ''));
+            }
+        }
+
+        $text = dol_string_unaccent(mb_strtolower(trim($description)));
+        if ($text === '') {
+            return null;
+        }
+
+        // A label first: a keyword of a factor may appear in the label of another one
+        foreach (['labels', 'keywords'] as $kind) {
+            foreach ($candidates[$kind] as $candidate) {
+                if (mb_strpos($text, $candidate[1]) !== false) {
+                    return $candidate[0];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Get the factors of the consolidated psychosocial assessments, by risk
      *
      * A psychosocial risk assessed with the consolidated methods holds one assessment for the

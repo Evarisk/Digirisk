@@ -1548,7 +1548,8 @@ window.digiriskdolibarr.psychosocialScope.consolidate = function() {
       return;
     }
     button.prop('disabled', false).html(label);
-    window.alert((result.body && result.body.error) ? result.body.error : scope.label('consolidationFailed'));
+    // « Rien à consolider » n'est pas une erreur : la réponse porte alors un message
+    window.alert((result.body && (result.body.error || result.body.message)) ? (result.body.error || result.body.message) : scope.label('consolidationFailed'));
   }).catch(function() {
     button.prop('disabled', false).html(label);
     window.alert(scope.label('consolidationFailed'));
