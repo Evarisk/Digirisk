@@ -1335,10 +1335,11 @@ window.digiriskdolibarr.psychosocialScope.showError = function(message) {
 
 /**
  * Enregistre l'évaluation : les réponses du volet actif, et les actions saisies, qui
- * deviennent des tâches du projet préfixées du facteur.
+ * deviennent des tâches du projet préfixées du facteur. Évaluer une unité non concernée demande
+ * une confirmation : l'enregistrement la repasse concernée et efface son motif (#5881).
  *
  * @since   23.5.1
- * @version 23.7.1
+ * @version 23.10.1
  *
  * @return {void}
  */
@@ -1384,24 +1385,35 @@ window.digiriskdolibarr.psychosocialScope.saveAssessment = function() {
   $('#rps-eval-error').prop('hidden', true);
   button.prop('disabled', true);
 
-  scope.post({
+  const payload = {
     action: 'assessment',
     fk_element: parseInt(modal.attr('data-element'), 10),
     date: modal.find('#rps-eval-date').val(),
     comment: modal.find('#rps-eval-comment').val(),
     answers: answers,
     tasks: tasks
-  }).then(function(result) {
-    if (result.ok) {
-      window.location.reload();
-      return;
-    }
-    scope.showError((result.body && result.body.error) ? result.body.error : scope.label('saveFailed'));
-    button.prop('disabled', false);
-  }).catch(function() {
-    scope.showError(scope.label('saveFailed'));
-    button.prop('disabled', false);
-  });
+  };
+
+  const send = function() {
+    scope.post(payload).then(function(result) {
+      if (result.ok) {
+        window.location.reload();
+        return;
+      }
+      // Une unité déclarée non concernée ne repasse concernée qu'avec l'accord explicite de l'utilisateur
+      if (result.body && result.body.code === 'not_concerned' && !payload.confirm_concerned && window.confirm(result.body.error)) {
+        payload.confirm_concerned = 1;
+        send();
+        return;
+      }
+      scope.showError((result.body && result.body.error) ? result.body.error : scope.label('saveFailed'));
+      button.prop('disabled', false);
+    }).catch(function() {
+      scope.showError(scope.label('saveFailed'));
+      button.prop('disabled', false);
+    });
+  };
+  send();
 };
 
 /**

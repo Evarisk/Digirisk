@@ -94,19 +94,37 @@ if (empty($elementIds)) {
     exit;
 }
 
+// Chaque unite visee doit etre une unite de travail active de l'entite (#5881) : ni un groupement, ni un
+// element a la corbeille, ni une unite d'une autre entite. Le perimetre RPS appartient a l'entite courante
+$digiriskElement     = new DigiriskElement($db);
+$activeEntityElements = $digiriskElement->getActiveDigiriskElements();
+foreach ($elementIds as $checkedElementId) {
+    if (!is_array($activeEntityElements) || !isset($activeEntityElements[$checkedElementId]) || $activeEntityElements[$checkedElementId]->element_type != 'workunit') {
+        http_response_code(404);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialWorkUnitNotFound', $checkedElementId)]);
+        exit;
+    }
+}
+
 /* --------------------------------------------------------------------------
  * Qualification du perimetre : une ligne par unite de travail
  * ----------------------------------------------------------------------- */
 
 if ($action == 'scope') {
     $concerned = (int) ($data['concerned'] ?? -1);
-    if (!in_array($concerned, [-1, 0, 1], true)) {
+    if (!in_array($concerned, [RpsScope::STATE_TO_QUALIFY, RpsScope::STATE_NOT_CONCERNED, RpsScope::STATE_CONCERNED], true)) {
         http_response_code(400);
         echo json_encode(['error' => 'Invalid state']);
         exit;
     }
 
+    // Le motif d'une non-exposition est obligatoire : le DU doit pouvoir la justifier (#5881)
     $reason = trim((string) ($data['reason'] ?? ''));
+    if ($concerned === RpsScope::STATE_NOT_CONCERNED && $reason === '') {
+        http_response_code(400);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialReasonRequired')]);
+        exit;
+    }
 
     $db->begin();
 
@@ -545,6 +563,19 @@ $answers = (isset($data['answers']) && is_array($data['answers'])) ? $data['answ
 if (empty($answers)) {
     http_response_code(400);
     echo json_encode(['error' => 'No answer']);
+    exit;
+}
+
+// Evaluer une unite declaree non concernee la repasse concernee et efface son motif : pas sans l'accord
+// explicite de l'utilisateur, que l'ecran demande sur cette reponse (#5881)
+$unitScope = new RpsScope($db);
+if ($unitScope->fetchByElement($elementId) > 0 && (int) $unitScope->concerned === RpsScope::STATE_NOT_CONCERNED && empty($data['confirm_concerned'])) {
+    http_response_code(409);
+    echo json_encode([
+        'error'  => $langs->transnoentities('PsychosocialAssessNotConcernedConfirm', $activeEntityElements[$elementId]->ref, (string) $unitScope->reason),
+        'code'   => 'not_concerned',
+        'reason' => (string) $unitScope->reason,
+    ]);
     exit;
 }
 

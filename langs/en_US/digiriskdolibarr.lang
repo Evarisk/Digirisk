@@ -1458,6 +1458,9 @@ PsychosocialConfirmDeleteAction          = Delete the action "%s"?
 PsychosocialActionNotSaved               = Action not saved.
 PsychosocialActionLabelMissing           = Action label missing
 PsychosocialAssessBeforeAction           = Assess the unit before adding an action to it: the action is attached to its assessment.
+PsychosocialWorkUnitNotFound             = Element %s is not an active work unit of this entity.
+PsychosocialReasonRequired               = The reason of non exposure is required to declare a unit not concerned.
+PsychosocialAssessNotConcernedConfirm    = %s is declared not concerned by the psychosocial risks (reason: %s). Assessing it sets it back to concerned and clears this reason. Continue?
 PsychosocialActionNotFoundOnUnit         = Action not found on this unit
 PsychosocialActionNotFound               = Action not found
 
