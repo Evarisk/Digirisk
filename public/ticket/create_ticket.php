@@ -823,6 +823,8 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
             dol_include_once('/saturne/class/saturnesignature.class.php');
 
             $signatory = new SaturneSignature($db, $moduleNameLowerCase, $object->element);
+            // The signatory is not saved here: a registered status only makes the template show the signature pad
+            $signatory->status = SaturneSignature::STATUS_REGISTERED;
 
             $previousStatus        = $object->status;
             $object->status        = $object::STATUS_READ; // Special case because public answer need draft status object to complete question
