@@ -34,6 +34,7 @@ global $conf, $db, $langs, $user;
 
 // Libraries
 require_once DOL_DOCUMENT_ROOT . "/core/lib/files.lib.php";
+require_once DOL_DOCUMENT_ROOT . '/core/lib/geturl.lib.php';
 require_once DOL_DOCUMENT_ROOT . "/core/lib/images.lib.php";
 require_once DOL_DOCUMENT_ROOT . "/core/lib/admin.lib.php";
 require_once DOL_DOCUMENT_ROOT . "/core/class/html.formother.class.php";
@@ -324,14 +325,21 @@ if ($action == 'generateQRCode' && $permissiontowrite) {
     ob_clean();
 
     // quickchart replaces chart.googleapis.com, which no longer exists; text and size are two distinct parameters, so the size stays out of the encoded URL
-    $QR = imagecreatefrompng('https://quickchart.io/qr?' . http_build_query(['text' => $urlToEncode, 'size' => 400]));
+    $response = getURLContent('https://quickchart.io/qr?' . http_build_query(['text' => $urlToEncode, 'size' => 400]), 'GET', '', 1, [], ['https'], 0, -1, 5, 10);
+    $QR       = (($response['http_code'] ?? 0) == 200 && !empty($response['content'])) ? imagecreatefromstring($response['content']) : false;
 
-    if (!is_dir($targetPath)) {
-        dol_mkdir($targetPath);
+    // An unreachable or failing quickchart leaves the QR code already generated untouched
+    if ($QR === false) {
+        dol_syslog('generateQRCode quickchart error http_code=' . ($response['http_code'] ?? '?') . ' ' . ($response['curl_error_msg'] ?? ''), LOG_WARNING);
+        setEventMessages($langs->transnoentities('QRCodeGenerationFailed'), [], 'errors');
+    } else {
+        if (!is_dir($targetPath)) {
+            dol_mkdir($targetPath);
+        }
+
+        imagepng($QR, $targetPath . 'ticketQRCode.png');
+        setEventMessages($langs->transnoentities('QRCodeGenerated'), []);
     }
-
-    imagepng($QR, $targetPath . 'ticketQRCode.png');
-    setEventMessages($langs->transnoentities('QRCodeGenerated'), []);
 }
 
 if ($action == 'createTimeRange') {
@@ -1094,8 +1102,12 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 	print '<td class="center">';
 	if (array_key_exists('fullname', $QRCode)) {
 		$urladvanced = getAdvancedPreviewUrl('digiriskdolibarr', 'ticketqrcode/' . $QRCode['name']);
-		print '<a class="clicked-photo-preview" href="'. $urladvanced .'">' . '<img width="200" src="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] .'" alt="' . $langs->transnoentities("TicketPublicInterfaceQRCode") . '"></a>';
-		print '<a id="download" href="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] .'" download="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] .'"><i class="fas fa-download"></i></a>';
+		// File date in the URL: the browser shows the regenerated image, not its cached copy
+		$qrCodeVersion = '&t=' . dol_filemtime($QRCode['fullname']);
+		print '<a class="clicked-photo-preview" href="'. $urladvanced .'">' . '<img width="200" src="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" alt="' . $langs->transnoentities("TicketPublicInterfaceQRCode") . '"></a>';
+		print '<a id="download" href="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" download="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] .'"><i class="fas fa-download"></i></a>';
+		// Regenerating rewrites the PNG: a QR code generated before #5916 encodes a wrong URL or size
+		print '<br><input type="submit" class="button reposition smallpaddingimp" value="' . $langs->transnoentities('RegenerateQRCode') . '">';
 	} else {
 		print '<input type="submit" class="button reposition" value="'.$langs->transnoentities('Generate') .'">' ;
 	}
@@ -1146,8 +1158,12 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 		print '<td class="center">';
 		if (array_key_exists('fullname', $QRCode)) {
 			$urladvanced = getAdvancedPreviewUrl('digiriskdolibarr', 'ticketqrcode/' . $QRCode['name']);
-			print '<a class="clicked-photo-preview" href="'. $urladvanced .'">' . '<img width="200" src="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=1&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] .'" alt="' . $langs->transnoentities("MultiEntityTicketPublicInterfaceQRCode") . '"></a>';
-			print '<a id="download" href="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=1&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] .'" download="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr'. '&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] .'"><i class="fas fa-download"></i></a>';
+			// File date in the URL: the browser shows the regenerated image, not its cached copy
+			$qrCodeVersion = '&t=' . dol_filemtime($QRCode['fullname']);
+			print '<a class="clicked-photo-preview" href="'. $urladvanced .'">' . '<img width="200" src="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=1&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" alt="' . $langs->transnoentities("MultiEntityTicketPublicInterfaceQRCode") . '"></a>';
+			print '<a id="download" href="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=1&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" download="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr'. '&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] .'"><i class="fas fa-download"></i></a>';
+			// Regenerating rewrites the PNG: a QR code generated before #5916 encodes a wrong URL or size
+			print '<br><input type="submit" class="button reposition smallpaddingimp" value="' . $langs->transnoentities('RegenerateQRCode') . '">';
 		} else {
 			print '<input type="submit" class="button reposition" value="'.$langs->transnoentities('Generate') .'">' ;
 		}
