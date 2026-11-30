@@ -100,6 +100,8 @@ if ($entity > 0) {
     $upload_dir = $conf->categorie->multidir_output[isset($entity) ? $entity : 1];
 }
 
+digiriskdolibarr_ticket_public_set_browser_lang(['companies', 'other', 'mails', 'ticket']);
+
 // Read once the entity is loaded: closed, the interface processes no action and its view only says so
 $publicInterfaceOpen = $entity <= 0 || getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE');
 
@@ -559,7 +561,7 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 				}
 				if ($cat->id == GETPOST('parentCategory')) {
 					$mainCategoryChildrenExtrafields = $catArrayOptions ?: new stdClass();
-                    $categoryDescription             = $cat->description;
+                    $categoryDescription             = digiriskdolibarr_ticket_category_translation($cat, 'description');
 					$mainCategoryChildrenItem        = $cat;
 					print '<div class="ticket-parentCategory ticket-parentCategory'. $cat->id .' active" id="' . $cat->id . '" data-rowid="' . $cat->id . '">';
 				} else {
@@ -568,7 +570,7 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 				print '<div class="wpeo-button" style="background:#'. $cat->color.'; border-color:#'. $cat->color .'">';
 
 				show_category_image($cat, $upload_dir);
-				print '<span class="button-label">' . $cat->label . '</span>';
+				print '<span class="button-label">' . digiriskdolibarr_ticket_category_translation($cat, 'label') . '</span>';
 				print '</div>';
 
 				print '</div>';
@@ -595,14 +597,14 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 							print '<a href="' . $subCategoryExtrafieldsTmp->external_link . '" class="category-redirect"' . (!empty($subCategoryExtrafieldsTmp->external_link_new_tab) ? 'target="_blank"' : '') . '>';
 						}
 						if ($subCategory->id == GETPOSTINT('subCategory')) {
-							$categoryDescription    = $subCategory->description;
+							$categoryDescription    = digiriskdolibarr_ticket_category_translation($subCategory, 'description');
 							$subCategoryExtrafields = $subCategoryExtrafieldsTmp ?: new stdClass();
 							print '<div class="ticket-subCategory ticket-subCategory'. $subCategory->id .' center active" id="' . $subCategory->id . '" data-rowid="' . $subCategory->id . '">';
 						} else {
 							print '<div class="ticket-subCategory ticket-subCategory'. $subCategory->id .' center" id="' . $subCategory->id . '" data-rowid="' . $subCategory->id . '" style="background:#ffffff">';
 						}
 						show_category_image($subCategory, $upload_dir);
-						print '<span class="button-label">' . $subCategory->label . '</span>';
+						print '<span class="button-label">' . digiriskdolibarr_ticket_category_translation($subCategory, 'label') . '</span>';
 						print '</div>';
 						if (!empty($subCategoryExtrafieldsTmp->external_link)) {
 							print '</a>';
@@ -705,7 +707,7 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 
 					switch ($key) {
 						case 'message':
-							$out .= '<label class="form-field-container">' . ucfirst($key) . '<span style="color:red"> *</span></label>' ;
+							$out .= '<label class="form-field-container">' . $langs->trans('Message') . '<span style="color:red"> *</span></label>' ;
                             $out .= '<textarea name="message" id="message" required>' . GETPOST('message') . '</textarea>';
 							break;
 						case 'photo':
@@ -843,11 +845,21 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 	print '<form method="POST" action="' . $_SERVER["PHP_SELF"] .'">';
 	print '<input type="hidden" name="token" value="' . newToken() . '">';
 
-	print '<h1>' . $langs->transnoentities(dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 0)) ?: $langs->trans('WelcomeToPublicTicketInterface') . '</h1>';
-	print '<h2>' . $langs->transnoentities(dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 0)) ?: $langs->trans('PleaseSelectAnEntity') . '</h2>';
+	$hideEntities   = dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_PUBLIC_INTERFACE_HIDE_ENTITIES', 0);
+	$publicTitle    = (string) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 0);
+	$publicSubtitle = (string) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 0);
+	// The default title and subtitle used to be lost to the precedence of ?: below the concatenation, which printed an
+	// empty title left open; with the entities hidden (#4489), the subtitle no longer asks to pick one of them
+	print '<h1>' . ($publicTitle !== '' ? $langs->transnoentities($publicTitle) : $langs->trans('WelcomeToPublicTicketInterface')) . '</h1>';
+	if ($publicSubtitle !== '' || !$hideEntities) {
+		print '<h2>' . ($publicSubtitle !== '' ? $langs->transnoentities($publicSubtitle) : $langs->trans('PleaseSelectAnEntity')) . '</h2>';
+	}
 
 	$multi_entity_selector = dolibarr_get_const($db, 'DIGIRISKDOLIBARR_SHOW_MULTI_ENTITY_SELECTOR_ON_TICKET_PUBLIC_INTERFACE', 0);
-	if ($multi_entity_selector) {
+	if ($hideEntities) {
+		// The entities are not listed (#4489): a declarant comes through the link or the QR code of their own entity
+		print '<div class="opacitymedium">' . $langs->trans('TicketPublicInterfaceUseEntityLink') . '</div>';
+	} elseif ($multi_entity_selector) {
 		print $mc->select_entities('', 'entity');
 		print '<input class="wpeo-button button-blue" type="submit" value="'. $langs->trans('Go') .'">';
 	} else {
