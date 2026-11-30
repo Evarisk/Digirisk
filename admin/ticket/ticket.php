@@ -321,11 +321,10 @@ if ($action == 'generateQRCode' && $permissiontowrite) {
         $targetPath  = $conf->digiriskdolibarr->multidir_output[$conf->entity ?: 1] . '/ticketqrcode/';
         $urlToEncode = $publicTicketUrl . '?entity=' . $conf->entity;
     }
-    $size = '400x400';
-
     ob_clean();
 
-    $QR = imagecreatefrompng('https://quickchart.io/qr?text=' . urlencode($urlToEncode . '&size=' . $size)); // chart.googleapis.com n'existe plus
+    // quickchart replaces chart.googleapis.com, which no longer exists; text and size are two distinct parameters, so the size stays out of the encoded URL
+    $QR = imagecreatefrompng('https://quickchart.io/qr?' . http_build_query(['text' => $urlToEncode, 'size' => 400]));
 
     if (!is_dir($targetPath)) {
         dol_mkdir($targetPath);
