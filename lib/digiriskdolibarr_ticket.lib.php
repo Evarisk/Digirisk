@@ -553,6 +553,7 @@ function load_ticket_infos(array $moreParam = []): array
 
     digiriskdolibarr_ticket_set_digirisk_elements($array['tickets']);
     digiriskdolibarr_ticket_set_status($array['tickets']);
+    digiriskdolibarr_ticket_set_assigned_users($array['tickets']);
 
     $array['nbTickets'] = count($array['tickets']);
 
@@ -577,6 +578,46 @@ function digiriskdolibarr_ticket_set_status(array $tickets): void
         if (!isset($ticket->status) && isset($ticket->fk_statut)) {
             $ticket->status = (int) $ticket->fk_statut;
         }
+    }
+}
+
+/**
+ * Set on each ticket the name of the user it is assigned to, its responsible in the documents — issue #3998
+ *
+ * Every assigned user is read in a single query: a document lists all the registers of the
+ * company. A ticket assigned to nobody, or to a user deleted since, gets an empty name.
+ *
+ * @param  array $tickets Tickets to complete, each one gets an assignedUserName property
+ * @return void
+ */
+function digiriskdolibarr_ticket_set_assigned_users(array $tickets): void
+{
+    global $db;
+
+    $userIds = [];
+    foreach ($tickets as $ticket) {
+        $ticket->assignedUserName = '';
+        if ((int) ($ticket->fk_user_assign ?? 0) > 0) {
+            $userIds[(int) $ticket->fk_user_assign] = (int) $ticket->fk_user_assign;
+        }
+    }
+    if (empty($userIds)) {
+        return;
+    }
+
+    $userNames = [];
+    $resql     = $db->query('SELECT rowid, firstname, lastname FROM ' . MAIN_DB_PREFIX . 'user WHERE rowid IN (' . implode(',', $userIds) . ')');
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ' ' . $db->lasterror(), LOG_ERR);
+        return;
+    }
+    while ($obj = $db->fetch_object($resql)) {
+        $userNames[(int) $obj->rowid] = dolGetFirstLastname((string) $obj->firstname, (string) $obj->lastname);
+    }
+    $db->free($resql);
+
+    foreach ($tickets as $ticket) {
+        $ticket->assignedUserName = $userNames[(int) ($ticket->fk_user_assign ?? 0)] ?? '';
     }
 }
 
@@ -1084,6 +1125,70 @@ function digiriskdolibarr_ticket_complete_category_config(int $categoryId, array
 }
 
 /**
+ * Speak the language of the browser on the public ticket interface (#2577)
+ *
+ * With the multilingual support enabled, the declarant reads the interface, and the categories translated on their
+ * card, in the language of the browser rather than in the default language of the instance. A language forced on
+ * the URL keeps priority, as everywhere in Dolibarr. Without the multilingual support, nothing changes.
+ *
+ * To be called once the entity of the interface is loaded: its own setup decides.
+ *
+ * @param  string[] $domains Language files the page needs besides those of the modules
+ * @return void
+ */
+function digiriskdolibarr_ticket_public_set_browser_lang(array $domains = []): void
+{
+    global $conf, $langs;
+
+    if (!getDolGlobalInt('MAIN_MULTILANGS') || GETPOST('lang', 'aZ09') || empty($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
+        return;
+    }
+
+    $browserLangs = new Translate('', $conf);
+    $browserLangs->setDefaultLang('auto');
+    if ($browserLangs->getDefaultLang() === $langs->getDefaultLang()) {
+        return;
+    }
+
+    // The files already loaded stay in the former language: a new object loads them again, the core ones first as
+    // main.inc.php does, so the same definition wins as before
+    $langs = $browserLangs;
+    $langs->loadLangs(['main', 'dict']);
+    saturne_load_langs($domains);
+}
+
+/**
+ * Label or description of a ticket category, in the language of the page (#2577)
+ *
+ * Categorie::fetch() already swaps them for their translation, but on the exact language code only: a browser in
+ * en_US would miss a category translated in en_GB. The first translation in the same language is taken then, the
+ * value of the card when there is none.
+ *
+ * @param  Categorie $category Category fetched with its translations
+ * @param  string    $field    'label' or 'description'
+ * @return string              Text to show
+ */
+function digiriskdolibarr_ticket_category_translation(Categorie $category, string $field): string
+{
+    global $langs;
+
+    $value = (string) ($field === 'description' ? $category->description : $category->label);
+
+    $translations = is_array($category->multilangs) ? $category->multilangs : [];
+    if (!empty($translations[$langs->getDefaultLang()][$field])) {
+        return $value;
+    }
+
+    foreach ($translations as $lang => $translation) {
+        if (strpos((string) $lang, $langs->shortlang . '_') === 0 && !empty($translation[$field])) {
+            return (string) $translation[$field];
+        }
+    }
+
+    return $value;
+}
+
+/**
  * Whether the public ticket interface of the entity may be used by the visitor (#5549)
  *
  * Without a PIN code set for the entity, everyone may declare. With one, only the session that typed it: the
@@ -1172,16 +1277,21 @@ function digiriskdolibarr_ticket_public_interface_url(): string
 }
 
 /**
- * QR code of the public ticket interface, drawn for the document being generated
+ * QR code of the public ticket interface, for the document being generated
  *
- * Drawn again for every document from the address configured at that moment: a code stored once kept
- * pointing to an address changed since, and a document generated before anyone pressed the button of
- * the configuration printed N/A in its place. The ODT templates resize the image in place to fit their
- * cell, a reason more not to keep it.
+ * Follows the address configured at that moment: a code stored once kept pointing to an address changed
+ * since, and a document generated before anyone pressed the button of the configuration printed N/A in its
+ * place. Drawing it takes about half a second though, and the archive of the risk assessment document draws
+ * one per groupment and work unit, all for the same address. So the code is drawn once per address, and
+ * per version of the drawing, under a name made from both, then copied for each document: the ODT
+ * templates resize the image in place to fit their cell, the copy keeps the drawn one intact. The drawn
+ * code stays out of temp/, which Saturne empties after each ODT document, and out of ticketqrcode/, which
+ * the ticket setup shows whole.
  *
- * Under a name of its own: ticketqrcode.png was shared by the generations running at the same time, one took the code
- * of another or lost it. Given a generator, the file is one of its temporary files, deleted when the generation ends;
- * without, the caller deletes it once drawn.
+ * The copy goes under a name of its own: ticketqrcode.png was shared by the generations running at the same time, one
+ * took the code of another or lost it. Given a generator, the copy is one of its temporary files, deleted when the
+ * generation ends; without, the caller deletes it once drawn. For the same reason the code is drawn under a name of
+ * its own, then renamed: a generation never copies a code another one is still drawing.
  *
  * @param  string                    $url       Address to encode
  * @param  SaturneDocumentModel|null $generator ODT generator running, null for a file the caller deletes
@@ -1194,14 +1304,33 @@ function digiriskdolibarr_ticket_qrcode_file(string $url, ?SaturneDocumentModel 
 
     require_once __DIR__ . '/digiriskdolibarr_mobile.lib.php';
 
-    $tempDir = $conf->digiriskdolibarr->multidir_output[$conf->entity ?: 1] . '/temp/';
+    $outputDir = $conf->digiriskdolibarr->multidir_output[$conf->entity ?: 1];
+    $tempDir   = $outputDir . '/temp/';
     if ($generator !== null) {
         $filePath = $generator->getTempFilePath($tempDir, 'ticketqrcode', 'png');
     } else {
         $filePath = $tempDir . 'ticketqrcode_' . uniqid() . bin2hex(random_bytes(4)) . '.png';
     }
+    $drawnDir = $outputDir . '/qrcodecache';
+    $drawn    = $drawnDir . '/ticketqrcode_' . md5($url . '|' . (int) @filemtime(__DIR__ . '/digiriskdolibarr_mobile.lib.php')) . '.png';
 
-    return digiriskGetQrCodePng($url, $filePath) ? $filePath : '';
+    if (!is_file($drawn)) {
+        // Codes of an address or a drawing replaced since
+        foreach (glob($drawnDir . '/ticketqrcode_*.png') ?: [] as $staleFile) {
+            @unlink($staleFile);
+        }
+        $drawing = $drawnDir . '/drawing_' . uniqid() . bin2hex(random_bytes(4)) . '.png';
+        if (!digiriskGetQrCodePng($url, $drawing) || !@rename($drawing, $drawn)) {
+            @unlink($drawing);
+            if (!is_file($drawn)) {
+                return '';
+            }
+        }
+    }
+
+    dol_mkdir(dirname($filePath));
+
+    return @copy($drawn, $filePath) ? $filePath : '';
 }
 
 /**

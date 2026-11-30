@@ -108,6 +108,10 @@ if ($resHook < 0) {
 }
 
 if (empty($resHook)) {
+    // Site plans: the Saturne media block of the card posts its uploads, its picks from the media
+    // library and its deletions here
+    digiriskstandard_site_plan_media_actions((string) $action, $permissiontoadd, $permissiontodelete);
+
     if ($action == 'update' && $permissiontoadd) {
         $auditStartDate = GETPOST('AuditStartDate', 'none');
         $auditEndDate   = GETPOST('AuditEndDate', 'none');
@@ -142,32 +146,6 @@ if (empty($resHook)) {
         dolibarr_set_const($db, "DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_SOURCES", $sources, 'chaine', 0, '', $conf->entity);
         dolibarr_set_const($db, "DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_IMPORTANT_NOTES", $importantNote, 'chaine', 0, '', $conf->entity);
 
-        // Submit file
-        if ( ! empty($conf->global->MAIN_UPLOAD_DOC)) {
-            if ( ! empty($_FILES)) {
-                if (is_array($_FILES['userfile']['tmp_name'])) $userfiles = $_FILES['userfile']['tmp_name'];
-                else $userfiles                                           = array($_FILES['userfile']['tmp_name']);
-
-                foreach ($userfiles as $key => $userfile) {
-                    if (empty($_FILES['userfile']['tmp_name'][$key])) {
-                        $error++;
-                        if ($_FILES['userfile']['error'][$key] == 1 || $_FILES['userfile']['error'][$key] == 2) {
-                            setEventMessages($langs->trans('ErrorFileSizeTooLarge'), null, 'errors');
-                        }
-                    }
-                }
-
-                if ( ! $error) {
-                    $filedir = $upload_dir . '/riskassessmentdocument/siteplans/';
-                    // Files of the previous plan and their thumbnails: glob() also returns the thumbs/ directory, that unlink() refuses
-                    array_map('unlink', array_filter(array_merge((array) glob($filedir . '*'), (array) glob($filedir . 'thumbs/*')), 'is_file'));
-                    if ( ! empty($filedir)) {
-                        $result = digirisk_dol_add_file_process($filedir, 0, 1, 'userfile', '', null, '', 1, $object);
-                    }
-                }
-            }
-        }
-
         header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $object->id);
         exit;
     }
@@ -199,6 +177,8 @@ if (empty($resHook)) {
         $moreparams['objectType'] = 'riskassessment';
         $moreparams['uploadDir']  = $upload_dir;
         $moreparams['digiriskElement'] = $digiriskelement;
+        // Sheets the generation modal generated just before, one request each: the archive takes them as they are
+        $moreparams['digiriskElementDocuments'] = GETPOST('digiriskelementdocuments', 'array:alphanohtml');
 
         $result = $document->generateDocument($model, $outputlangs, $hidedetails, $hidedesc, $hideref, $moreparams);
         if ($result <= 0) {
@@ -210,9 +190,10 @@ if (empty($resHook)) {
         $object->ref = $previousRef;
 
         // The archive rebundles what the generation just produced: chaining it after a failure only
-        // stacks a second, misleading error on top of the real one.
+        // stacks a second, misleading error on top of the real one. The model tells the document
+        // itself from its user guide and its CSE presentation, which leave the archive alone.
         if (!$error) {
-            $result = $document->generateArchiveWithDigiriskElementDocuments($moreparams, $outputlangs, $hidedetails, $hidedesc, $hideref);
+            $result = $document->generateArchiveWithDigiriskElementDocuments($moreparams, $outputlangs, $hidedetails, $hidedesc, $hideref, (string) $model);
             if ($result < 0) {
                 setEventMessages($document->error, $document->errors, 'errors');
                 $error++;
@@ -349,6 +330,12 @@ if ($object->id > 0) {
         $urlSource =  $_SERVER['PHP_SELF'] .'?id=' . $object->id;
 
         print saturne_show_documents($object->module . ':RiskAssessmentDocument', $document->element, $fileDir, $urlSource, $permissiontoadd, $permissiontodelete, '', 1, 0, 0, 0, '', '', '', $langs->defaultlang, '', $object);
+
+        if ($permissiontoadd) {
+            $generationUrl  = dol_buildpath('/digiriskdolibarr/core/ajax/riskassessmentdocument_generation.php', 1);
+            $archiveEnabled = getDolGlobalInt('DIGIRISKDOLIBARR_GENERATE_ARCHIVE_WITH_DIGIRISKELEMENT_DOCUMENTS');
+            require_once __DIR__ . '/../../core/tpl/digiriskdocuments/digiriskdolibarr_riskassessmentdocument_generation_modal.tpl.php';
+        }
     }
 
     // Select mail models is same action as presend
