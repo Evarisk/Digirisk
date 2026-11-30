@@ -148,10 +148,23 @@ if ($action == 'update_ticket_public_interface_url') {
 }
 
 if ($action == 'setEmails') {
-	// 'chaine' et non 'integer' : la valeur est une liste d'adresses, le type etait mal renseigne
-	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_SUBMITTED_SEND_MAIL_TO', GETPOST('emails'), 'chaine', 0, '', $conf->entity);
-	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL', GETPOST('ticket_submitted_mail_model', 'restricthtml'), 'chaine', 0, '', $conf->entity);
-	setEventMessages($langs->transnoentities('EmailsToNotifySet'), array());
+	// One address per line, or several separated by ";" or "," (#3013): saved as the ";" list the declaration mail splits
+	$emails        = preg_split('/[;,\s]+/', GETPOST('emails', 'alphanohtml'), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+	$emails        = array_values(array_unique($emails));
+	$invalidEmails = array_filter($emails, function ($email) {
+		return !isValidEmail($email);
+	});
+	if (!empty($invalidEmails)) {
+		// Nothing saved: the declaration mail would go nowhere for these addresses. The entered list is shown again
+		$langs->load('errors');
+		setEventMessages($langs->transnoentities('ErrorBadEMail', implode(', ', $invalidEmails)), [], 'errors');
+		$emailsToShow = implode("\n", $emails);
+	} else {
+		// 'chaine' et non 'integer' : la valeur est une liste d'adresses, le type etait mal renseigne
+		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_SUBMITTED_SEND_MAIL_TO', implode(';', $emails), 'chaine', 0, '', $conf->entity);
+		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL', GETPOST('ticket_submitted_mail_model', 'restricthtml'), 'chaine', 0, '', $conf->entity);
+		setEventMessages($langs->transnoentities('EmailsToNotifySet'), array());
+	}
 }
 
 if ($action == 'generateExtrafields') {
@@ -298,23 +311,28 @@ if ($action == 'setPublicInterfacePin' && $permissiontowrite) {
     exit;
 }
 
-if ($action == 'generateQRCode') {
-	$urlToEncode = GETPOST('urlToEncode');
-	$targetPath = GETPOST('targetPath');
-	$size = '400x400';
+if ($action == 'generateQRCode' && $permissiontowrite) {
+    // Folder and encoded URL are computed here from the QR code type, never read from the form
+    $publicTicketUrl = dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2);
+    if (GETPOST('qrcode_type', 'aZ09') == 'multicompany' && isModEnabled('multicompany')) {
+        $targetPath  = DOL_DATA_ROOT . '/digiriskdolibarr/multicompany/ticketqrcode/';
+        $urlToEncode = $publicTicketUrl;
+    } else {
+        $targetPath  = $conf->digiriskdolibarr->multidir_output[$conf->entity ?: 1] . '/ticketqrcode/';
+        $urlToEncode = $publicTicketUrl . '?entity=' . $conf->entity;
+    }
+    $size = '400x400';
 
-	ob_clean();
+    ob_clean();
 
-	$QR = imagecreatefrompng('https://quickchart.io/qr?text=' .urlencode($urlToEncode. '&size='.$size )); // chart.googleapis.com n'existe plus
+    $QR = imagecreatefrompng('https://quickchart.io/qr?text=' . urlencode($urlToEncode . '&size=' . $size)); // chart.googleapis.com n'existe plus
 
-	if (! is_dir($targetPath)) {
-		mkdir($targetPath, 0777, true);
-	}
+    if (!is_dir($targetPath)) {
+        dol_mkdir($targetPath);
+    }
 
-	$targetPath = $targetPath . "ticketQRCode.png";
-
-	imagepng($QR,$targetPath);
-	setEventMessages($langs->transnoentities('QRCodeGenerated'), array());
+    imagepng($QR, $targetPath . 'ticketQRCode.png');
+    setEventMessages($langs->transnoentities('QRCodeGenerated'), []);
 }
 
 if ($action == 'createTimeRange') {
@@ -675,6 +693,19 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 		print $form->textwithpicto('', $langs->transnoentities("ShowSelectorOnTicketPublicInterfaceHelp"));
 		print '</td>';
 		print '</tr>';
+
+		// The page without entity lists every entity, so every client of a partner (#4489): it can list none, each
+		// declarant then coming through the link of their own entity. Shared by every entity, as the switch above
+		print '<tr class="oddeven"><td>' . $langs->transnoentities('HideEntitiesOnTicketPublicInterface') . '</td>';
+		print '<td class="center"></td>';
+		print '<td class="center">';
+		print ajax_constantonoff('DIGIRISKDOLIBARR_TICKET_PUBLIC_INTERFACE_HIDE_ENTITIES', [], 0, 0, 0, 0, 2, 0, 1, '', '', 'inline-block', 0, '', empty($user->admin) ? 1 : 0);
+		print '</td>';
+		print '<td class="center"></td>';
+		print '<td class="center">';
+		print $form->textwithpicto('', $langs->transnoentities('HideEntitiesOnTicketPublicInterfaceHelp'));
+		print '</td>';
+		print '</tr>';
 	}
 
 	//Envoi d'emails automatique
@@ -701,7 +732,9 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 	print '<tr class="oddeven"><td>' . $langs->transnoentities("SendEmailTo") . '</td>';
 	print '<td class="center"></td>';
 	print '<td class="center">';
-	print '<input name="emails" id="emails" value="' . $conf->global->DIGIRISKDOLIBARR_TICKET_SUBMITTED_SEND_MAIL_TO . '">';
+	// One address per line, easier to read and to change than a single line of addresses (#3013)
+	$emailsToShow = $emailsToShow ?? implode("\n", preg_split('/[;,\s]+/', getDolGlobalString('DIGIRISKDOLIBARR_TICKET_SUBMITTED_SEND_MAIL_TO'), -1, PREG_SPLIT_NO_EMPTY) ?: []);
+	print '<textarea name="emails" id="emails" rows="' . ROWS_3 . '" class="quatrevingtpercent">' . dol_escape_htmltag($emailsToShow, 0, 1) . '</textarea>';
 	print '</td>';
 	print '<td class="center">';
 	print '<input type="submit" class="button reposition" value="'. $langs->transnoentities('Save').'">';
@@ -1054,11 +1087,7 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 
 	print '<tr class="oddeven"><td>' . $langs->transnoentities("GenerateQRCode") . '</td>';
 
-	$targetPath  = $qrCodePath;
-	$urlToEncode = dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . '?entity=' . $conf->entity;
-
-	print '<input hidden name="targetPath" value="'. $targetPath .'">';
-	print '<input hidden name="urlToEncode" value="'. $urlToEncode .'">';
+	print '<input type="hidden" name="qrcode_type" value="current">';
 
 	print '<td class="center">';
 	print array_key_exists('fullname', $QRCode) ? $langs->transnoentities('QRCodeAlreadyGenerated') : $langs->transnoentities('NotGenerated');
@@ -1110,11 +1139,7 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 
 		print '<tr class="oddeven"><td>' . $langs->transnoentities("GenerateQRCode") . '</td>';
 
-		$targetPath = $qrCodePath;
-		$urlToEncode = dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2);
-
-		print '<input hidden name="targetPath" value="'. $targetPath .'">';
-		print '<input hidden name="urlToEncode" value="'. $urlToEncode .'">';
+		print '<input type="hidden" name="qrcode_type" value="multicompany">';
 
 		print '<td class="center">';
 		print array_key_exists('fullname', $QRCode) ? $langs->transnoentities('QRCodeAlreadyGenerated') : $langs->transnoentities('NotGenerated');
