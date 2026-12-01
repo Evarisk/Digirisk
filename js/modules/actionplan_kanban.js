@@ -569,6 +569,7 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
         $dropdown.toggleClass('visible');
         if ($dropdown.hasClass('visible')) {
             $card.addClass('kanban-card-dropdown-open');
+            window.digiriskdolibarr.tagDropdown.open($dropdown);
         } else {
             $card.removeClass('kanban-card-dropdown-open');
         }
