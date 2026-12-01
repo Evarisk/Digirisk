@@ -1245,6 +1245,53 @@ function digiriskdolibarr_ticket_public_label(string $value, string $langKey): s
 }
 
 /**
+ * Value of the native picker of the ticket card for a date extrafield (#4585)
+ *
+ * A date is picked by an input of type date, a datetime by an input of type datetime-local whose hour is the one of
+ * the timezone of the user, as the date selector of Dolibarr shows it.
+ *
+ * @param  int|string|null $value Timestamp stored in the extrafield
+ * @param  string          $type  Type of the extrafield: date or datetime
+ * @return string                 Y-m-d, or Y-m-dTH:i for a datetime, empty without date
+ */
+function digiriskdolibarr_ticket_card_date_input_value($value, string $type): string
+{
+    if (!is_numeric($value) || (int) $value == 0) {
+        return '';
+    }
+
+    return $type == 'datetime' ? dol_print_date((int) $value, '%Y-%m-%dT%H:%M', 'tzuserrel') : dol_print_date((int) $value, '%Y-%m-%d');
+}
+
+/**
+ * Timestamp of a date extrafield picked on the ticket card (#4585)
+ *
+ * Read as the date selector of Dolibarr stores it: a datetime at its hour in the timezone of the user, a date at noon.
+ *
+ * @param  string           $value Value of the native picker: Y-m-d, or Y-m-dTH:i for a datetime
+ * @param  string           $type  Type of the extrafield: date or datetime
+ * @return int|string|false        Timestamp, empty string when the date is cleared, false when the value is not a date
+ */
+function digiriskdolibarr_ticket_card_date_from_input(string $value, string $type)
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?$/', $value, $matches)) {
+        return false;
+    }
+
+    if ($type == 'datetime') {
+        $timestamp = dol_mktime((int) ($matches[4] ?? 0), (int) ($matches[5] ?? 0), 0, (int) $matches[2], (int) $matches[3], (int) $matches[1], 'tzuserrel');
+    } else {
+        $timestamp = dol_mktime(12, 0, 0, (int) $matches[2], (int) $matches[3], (int) $matches[1]);
+    }
+
+    return is_numeric($timestamp) ? (int) $timestamp : false;
+}
+
+/**
  * Whether the public ticket interface of the entity may be used by the visitor (#5549)
  *
  * Without a PIN code set for the entity, everyone may declare. With one, only the session that typed it: the
