@@ -709,6 +709,7 @@ window.digiriskdolibarr.ticket.toggleTagDropdown = function(event) {
   var $dropdown = $(this).siblings('.kanban-tag-dropdown');
   $('.digirisk-ticket-card .kanban-tag-dropdown').not($dropdown).removeClass('visible');
   $dropdown.toggleClass('visible');
+  window.digiriskdolibarr.tagDropdown.open($dropdown);
 };
 
 /**

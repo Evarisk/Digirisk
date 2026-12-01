@@ -324,12 +324,7 @@ $dtc-title:       #111827;
     // ---- Classification tags ----
     // Uses the exact kanban tag markup (kanban-card-tags / kanban-tag / kanban-add-tag-btn /
     // kanban-tag-dropdown / kanban-tag-option), so styling comes from the global kanban rules
-    // in _page-actionplan.scss — identical look to the ticket kanban.
-    // Cap the dropdown height and scroll instead of growing sky-high with many categories.
-    .kanban-tag-dropdown {
-        max-height: 240px;
-        overflow-y: auto;
-    }
+    // in _page-actionplan.scss — identical look to the ticket kanban, height cap and search field included.
 
     // ---- Inline edit (assignee / progress) — click the value, no pencil ----
     .dtc-assignee-editor { display: inline-block; }

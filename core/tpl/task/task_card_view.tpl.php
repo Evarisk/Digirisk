@@ -249,6 +249,8 @@ if (isModEnabled('category')) {
         print '<div class="kanban-tag-dropdown-wrapper">';
         print '<button class="kanban-add-tag-btn" title="' . dol_escape_htmltag($langs->trans('AddCategory')) . '"><i class="fas fa-tag"></i><i class="fas fa-plus"></i></button>';
         print '<div class="kanban-tag-dropdown" data-ticket-id="' . (int) $object->id . '">';
+        $searchLabel = dol_escape_htmltag($langs->trans('Search'));
+        print '<input type="text" class="kanban-tag-search" placeholder="' . $searchLabel . '..." autocomplete="off">';
         foreach ($allTags as $tagOption) {
             $tagId = (int) ($tagOption['rowid'] ?? 0);
             if ($tagId <= 0) {
@@ -264,6 +266,7 @@ if (isModEnabled('category')) {
             }
             print '</div>';
         }
+        print '<div class="kanban-tag-no-result hidden">' . $langs->trans('NoResults') . '</div>';
         print '</div>';
         print '</div>';
     }
