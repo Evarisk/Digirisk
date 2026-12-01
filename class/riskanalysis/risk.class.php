@@ -2303,8 +2303,14 @@ class Risk extends SaturneObject
         // fkElements: the GP/UT to count, a groupment with everything it contains; otherwise the element of the page
         if (!empty($moreParam['fkElements'])) {
             $elementFilter = ' AND t.fk_element IN (' . implode(',', array_map('intval', $moreParam['fkElements'])) . ')';
+        } elseif (GETPOSTISSET('id')) {
+            $elementFilter = ' AND t.fk_element = ' . GETPOSTINT('id');
         } else {
-            $elementFilter = (GETPOSTISSET('id') ? ' AND t.fk_element = ' . GETPOSTINT('id') : '');
+            // The whole company: the elements of the active tree only, as the pie by GP/UT and the document unique count
+            // them. The GP/UT under a groupment put in the bin keep their status, and their risks were counted here (#4082)
+            $digiriskElement = new DigiriskElement($this->db);
+            $reachableIds    = $digiriskElement->getReachableDigiriskElementIds();
+            $elementFilter   = is_array($reachableIds) ? ' AND t.fk_element IN (' . (implode(',', array_map('intval', $reachableIds)) ?: '0') . ')' : '';
         }
         $filter      = 't.status = ' . self::STATUS_VALIDATED . ($moreParam['filterEntity'] ?? ' AND t.entity = ' . $conf->entity) . $elementFilter . ' AND t.type = \'' . $this->db->escape($type) . '\' AND d.status = ' . DigiriskElement::STATUS_VALIDATED . ' AND ra.status = ' . RiskAssessment::STATUS_VALIDATED;
         $risks       = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => $filter], 'AND', false, false, false, $join, [], $select, $moreSelects);
