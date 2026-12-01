@@ -271,6 +271,7 @@
                 }
             ?>
             <div class="kanban-tag-dropdown" data-task-id="<?= $t['id'] ?>">
+                <input type="text" class="kanban-tag-search" placeholder="<?= dol_escape_htmltag($langs->trans('Search')) ?>..." autocomplete="off">
                 <?php foreach ($allAvailableCategories as $ac) :
                     $isAssigned = in_array($ac['id'], $assignedCatIds);
                     $dotColor = !empty($ac['color']) ? '#' . dol_escape_htmltag($ac['color']) : '#8c8c8c';
@@ -283,6 +284,7 @@
                         <?php endif; ?>
                     </div>
                 <?php endforeach; ?>
+                <div class="kanban-tag-no-result hidden"><?= $langs->trans('NoResults') ?></div>
             </div>
         </div>
         <?php endif; ?>

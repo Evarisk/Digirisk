@@ -1825,6 +1825,7 @@ window.digiriskdolibarr.ticketPickerKanban.event = function() {
         window.digiriskdolibarr.ticketPickerKanban.fillTagDropdown($dropdown);
         $dropdown.toggleClass('visible');
         $card.toggleClass('kanban-card-dropdown-open', $dropdown.hasClass('visible'));
+        window.digiriskdolibarr.tagDropdown.open($dropdown);
     });
 
     // Tag option click: add category
@@ -2427,7 +2428,7 @@ window.digiriskdolibarr.ticketPickerKanban.fillAssigneeSelect = function($select
 
 /**
  * Copy the tags of the page template into the tag dropdown of a card, on its first use (#5762),
- * the tags the card already carries being checked.
+ * the tags the card already carries being checked, with the search field of the template (#5924).
  *
  * @param  {jQuery} $dropdown The .kanban-tag-dropdown element of the card
  * @return {void}
@@ -2439,14 +2440,14 @@ window.digiriskdolibarr.ticketPickerKanban.fillTagDropdown = function($dropdown)
     var assigned = $dropdown.closest('.tac-picker-card').find('.kanban-card-tags .kanban-tag').map(function() {
         return String($(this).data('cat-id'));
     }).get();
-    var $options = $('#tacPickerTagTemplate .kanban-tag-option').clone();
+    var $content = $('#tacPickerTagTemplate').children().clone();
 
-    $options.each(function() {
+    $content.filter('.kanban-tag-option').each(function() {
         if (assigned.indexOf(String($(this).data('value'))) !== -1) {
             $(this).addClass('assigned').append('<i class="fas fa-check" style="margin-left:auto;font-size:9px;color:#28a745"></i>');
         }
     });
-    $dropdown.empty().append($options).data('filled', true);
+    $dropdown.empty().append($content).data('filled', true);
 };
 
 /**
