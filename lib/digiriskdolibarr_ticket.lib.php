@@ -1189,6 +1189,62 @@ function digiriskdolibarr_ticket_category_translation(Categorie $category, strin
 }
 
 /**
+ * Whether a label of the public ticket interface set in Configuration → Tickets is left to its default (#5909)
+ *
+ * These settings are saved once for every language. A label is left to its default when it is empty, or when it holds
+ * the default text as the setup page saved it: in the language of whoever saved it, whichever language that was.
+ *
+ * @param  string $value   Value of the setting
+ * @param  string $langKey Translation key of its default, in the language file of Digirisk
+ * @return bool            True when the label is to be shown through its translation key
+ */
+function digiriskdolibarr_ticket_public_label_is_default(string $value, string $langKey): bool
+{
+    global $conf;
+
+    // Text without the markup the editor of the setup page may add
+    $toText = static function (string $label): string {
+        return trim(html_entity_decode(strip_tags($label), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+    };
+
+    $text = $toText($value);
+    if ($text === '' || $text === $langKey) {
+        return true;
+    }
+
+    // The default text in each language of the module, read once per page
+    static $defaults = [];
+    if (!isset($defaults[$langKey])) {
+        $defaults[$langKey] = [];
+        foreach (glob(__DIR__ . '/../langs/*', GLOB_ONLYDIR) ?: [] as $langDir) {
+            $langsOfDir = new Translate('', $conf);
+            $langsOfDir->setDefaultLang(basename($langDir));
+            $langsOfDir->load('digiriskdolibarr@digiriskdolibarr');
+            $defaults[$langKey][] = $toText($langsOfDir->transnoentitiesnoconv($langKey));
+        }
+    }
+
+    return in_array($text, $defaults[$langKey], true);
+}
+
+/**
+ * A label of the public ticket interface set in Configuration → Tickets, in the language of the page (#5909)
+ *
+ * Left to its default, the label is translated like the rest of the page; a label of its own is shown as typed, or
+ * translated when it is itself a translation key.
+ *
+ * @param  string $value   Value of the setting
+ * @param  string $langKey Translation key of its default, in the language file of Digirisk
+ * @return string          Label to show, not escaped, like the setting it replaces
+ */
+function digiriskdolibarr_ticket_public_label(string $value, string $langKey): string
+{
+    global $langs;
+
+    return $langs->transnoentities(digiriskdolibarr_ticket_public_label_is_default($value, $langKey) ? $langKey : $value);
+}
+
+/**
  * Whether the public ticket interface of the entity may be used by the visitor (#5549)
  *
  * Without a PIN code set for the entity, everyone may declare. With one, only the session that typed it: the
@@ -1613,7 +1669,10 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
     $preview['offered'] = true;
 
     // The buttons of each level, the one of the path picked: the main category shows its children, none picked
-    $levelTitles = [getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL')];
+    $levelTitles = [
+        digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel'),
+        digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL'), 'TicketPublicChildCategoryLabel'),
+    ];
     for ($level = 1; $level <= min(2, $categoryDepth + 1); $level++) {
         $levelCategories = $categoryPath[$level - 1]->get_filles();
         if (!is_array($levelCategories) || empty($levelCategories)) {
