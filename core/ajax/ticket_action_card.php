@@ -40,6 +40,8 @@ if ( ! $res) die("Include of main fails");
 require_once DOL_DOCUMENT_ROOT . '/ticket/class/ticket.class.php';
 require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
 
+require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
+
 top_httphead('application/json');
 
 /**
@@ -719,16 +721,22 @@ switch ($action) {
             $efTmp->fetch_name_optionals_label($object->table_element);
             $efType = $efTmp->attributes[$object->table_element]['type'][$extraKey] ?? 'varchar';
 
-            if (in_array($efType, ['date', 'datetime'], true) && $rawValue !== '') {
-                $ts = strtotime((string) $rawValue);
-                $valueToStore = $ts ?: '';
+            // Read in the timezone of the user, and with its hour for a datetime, as the card shows it (#4585)
+            if (in_array($efType, ['date', 'datetime'], true)) {
+                $valueToStore = digiriskdolibarr_ticket_card_date_from_input((string) $rawValue, $efType);
+                if ($valueToStore === false) {
+                    $langs->load('errors');
+                    respond(false, $langs->transnoentities('ErrorBadDateFormat', (string) $rawValue));
+                }
             }
 
             $object->array_options['options_' . $extraKey] = $valueToStore;
             $res = $object->insertExtraFields() >= 0;
 
-            if (in_array($efType, ['date', 'datetime'], true)) {
-                $display = $valueToStore ? dol_print_date((int) $valueToStore, 'day', 'tzuser') : '';
+            if ($efType === 'datetime') {
+                $display = $valueToStore ? dol_print_date((int) $valueToStore, 'dayhour', 'tzuserrel') : '';
+            } elseif ($efType === 'date') {
+                $display = $valueToStore ? dol_print_date((int) $valueToStore, 'day') : '';
             } elseif (in_array($efType, ['text', 'html'], true)) {
                 // dol_escape_htmltag would strip <strong>/<b>; dolPrintHTML preserves rich HTML safely.
                 $display = dolPrintHTML((string) $valueToStore);

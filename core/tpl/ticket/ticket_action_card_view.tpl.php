@@ -453,9 +453,9 @@ foreach ($object->linkedObjects as $linkedType => $linkedSet) {
  * Render a tap-to-edit field.
  *
  * @param string $field    Logical field name sent to the AJAX endpoint (e.g. "subject", "fk_statut", "options_digiriskdolibarr_ticket_lastname").
- * @param string $type     UI type: "text" | "longtext" | "number" | "date" | "select" | "user" | "link" | "readonly".
+ * @param string $type     UI type: "text" | "longtext" | "number" | "date" | "datetime" | "select" | "user" | "link" | "readonly".
  * @param string $label    Translation key for the field label.
- * @param mixed  $value    Current raw value (DB form).
+ * @param mixed  $value    Current raw value (DB form). For 'date' and 'datetime': the value of the native picker (see $dateEditValue).
  * @param string $display  Current display value (already HTML-safe).
  * @param array  $opts     Extra options. For 'select'/'user': 'options' => [{id,label}, ...]. For 'date': 'format' => 'day'/'dayhour'.
  */
@@ -826,11 +826,12 @@ if (!in_array($severityKey, ['low', 'normal', 'high', 'blocking'], true)) {
                             $locationValue, dol_escape_htmltag($locationValue));
                     }
 
+                    // A datetime: its hour is shown and edited too, in the timezone of the user (#4585)
                     $dateDeclar = $extra['digiriskdolibarr_ticket_date'] ?? null;
-                    $renderField('options_digiriskdolibarr_ticket_date',      'date',     'DeclarationDate',
-                        $dateDeclar ? (int) $dateDeclar : '',
-                        $dateDeclar ? dol_print_date((int) $dateDeclar, 'day', 'tzuser') : '',
-                        ['format' => 'day']);
+                    $renderField('options_digiriskdolibarr_ticket_date',      'datetime', 'DeclarationDate',
+                        digiriskdolibarr_ticket_card_date_input_value($dateDeclar, 'datetime'),
+                        $dateDeclar ? dol_print_date((int) $dateDeclar, 'dayhour', 'tzuserrel') : '',
+                        ['format' => 'dayhour']);
                     ?>
                 </div>
             </section>
@@ -865,15 +866,17 @@ if (!in_array($severityKey, ['low', 'normal', 'high', 'blocking'], true)) {
                         } elseif ($type === 'text' || $type === 'html') {
                             $uiType = 'longtext';
                         } elseif ($type === 'date' || $type === 'datetime') {
-                            $uiType = 'date';
+                            $uiType = $type;
                         } elseif (in_array($type, ['boolean', 'checkbox'], true)) {
                             $uiType = 'select';
                         }
                         // Build display value.
                         $display = '';
                         if ($val !== null && $val !== '') {
-                            if ($uiType === 'date') {
-                                $display = dol_print_date(is_numeric($val) ? (int) $val : strtotime((string) $val), 'day', 'tzuser');
+                            if ($uiType === 'date' || $uiType === 'datetime') {
+                                $timestamp = is_numeric($val) ? (int) $val : strtotime((string) $val);
+                                $display   = $uiType === 'datetime' ? dol_print_date($timestamp, 'dayhour', 'tzuserrel') : dol_print_date($timestamp, 'day');
+                                $val       = digiriskdolibarr_ticket_card_date_input_value($timestamp, $uiType);
                             } elseif ($uiType === 'longtext') {
                                 $display = dolPrintHTML((string) $val);
                             } else {

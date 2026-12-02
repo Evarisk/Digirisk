@@ -1454,11 +1454,49 @@
     border-radius: 8px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
     margin-top: 4px;
-    overflow: hidden;
+    // Scroll instead of growing sky-high with many tags: the search field stays on top (#5924)
+    max-height: 240px;
+    overflow-x: hidden;
+    overflow-y: auto;
     padding: 4px 0;
 
     &.visible {
         display: block;
+    }
+}
+
+// Shown by tag_dropdown.js only when the tags do not fit in the dropdown
+.kanban-tag-search {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    margin: -4px 0 4px;
+    padding: 6px 10px;
+    border: none;
+    border-bottom: 1px solid #e5e7eb;
+    background: #fff;
+    font-size: 11px;
+    outline: none;
+    box-sizing: border-box;
+
+    &::placeholder {
+        color: #aaa;
+    }
+}
+
+.kanban-tag-no-result {
+    padding: 6px 12px;
+    font-size: 11px;
+    font-style: italic;
+    color: #888;
+}
+
+.kanban-tag-search,
+.kanban-tag-no-result {
+    &.hidden {
+        display: none;
     }
 }
 
@@ -1480,6 +1518,10 @@
         opacity: 0.5;
         cursor: default;
         background: #f9fafb;
+    }
+
+    &.hidden {
+        display: none;
     }
 }
 

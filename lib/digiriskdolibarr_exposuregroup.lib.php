@@ -223,3 +223,52 @@ function digiriskdolibarr_exposuregroup_format_number(float $number, int $maxDec
     // Rounded first, price() then shows the decimals left: none for a whole number
     return price(round($number, $maxDecimals), 0, $langs, 1, 0);
 }
+
+/**
+ * Exposed headcount of a GP/UT and its detail by group, for the documents (#5837)
+ *
+ * @param  int                           $elementId   GP/UT
+ * @param  array<int, stdClass>          $groups      Groups, from digiriskdolibarr_exposuregroup_fetch_all()
+ * @param  array<int, array<int, float>> $shares      Shares, from digiriskdolibarr_exposuregroup_fetch_shares()
+ * @param  Translate                     $outputLangs Lang object of the document
+ * @return array{people: string, groups: array<int, string>} Exposed headcount, formatted, and one line by group working
+ *                                                            in the GP/UT ("Agents de collecte : 25 % de 12 pers., soit 3");
+ *                                                            both empty when no group works there
+ */
+function digiriskdolibarr_exposuregroup_element_summary(int $elementId, array $groups, array $shares, Translate $outputLangs): array
+{
+    $exposedPeople = 0.0;
+    $lines         = [];
+    foreach ($groups as $group) {
+        $share = $shares[$group->rowid][$elementId] ?? 0.0;
+        if ($share <= 0) {
+            continue;
+        }
+
+        $groupPeople    = digiriskdolibarr_exposuregroup_people($group->nb_people, $share);
+        $exposedPeople += $groupPeople;
+        $lines[]        = $outputLangs->transnoentities('ExposureGroupOfElementDetail', $group->label, digiriskdolibarr_exposuregroup_format_number($share, 2) . ' %', (string) $group->nb_people, digiriskdolibarr_exposuregroup_format_number($groupPeople, 1));
+    }
+
+    return ['people' => empty($lines) ? '' : digiriskdolibarr_exposuregroup_format_number($exposedPeople, 1), 'groups' => $lines];
+}
+
+/**
+ * Exposed headcount of a GP/UT on one line, under its name in the organisation of the risk assessment document (#5837):
+ * "Effectif exposé : 3,5 (Agents de collecte : 25 % de 12 pers., soit 3 ; ...)"
+ *
+ * @param  int                           $elementId   GP/UT
+ * @param  array<int, stdClass>          $groups      Groups, from digiriskdolibarr_exposuregroup_fetch_all()
+ * @param  array<int, array<int, float>> $shares      Shares, from digiriskdolibarr_exposuregroup_fetch_shares()
+ * @param  Translate                     $outputLangs Lang object of the document
+ * @return string                                     Empty when no group works in the GP/UT: nothing is printed, not "0"
+ */
+function digiriskdolibarr_exposuregroup_element_line(int $elementId, array $groups, array $shares, Translate $outputLangs): string
+{
+    $summary = digiriskdolibarr_exposuregroup_element_summary($elementId, $groups, $shares, $outputLangs);
+    if ($summary['people'] === '') {
+        return '';
+    }
+
+    return $outputLangs->transnoentities('ExposureGroupsExposedLine', $summary['people'], implode(' ; ', $summary['groups']));
+}

@@ -101,6 +101,10 @@ class doc_groupmentdocumentinherited_odt extends ModeleODTDigiriskDolibarrDocume
 
         $object = $moreParam['object'];
 
+        // The core leaves out the empty properties of the object: an empty description stayed "{object_description}" on the
+        // sheet, it now shows "N/A" as in the risk assessment document (#5935)
+        $tmpArray['object_description'] = (string) $object->description;
+
         if (!empty($object->photo)) {
             $path              = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/' . $object->element_type . '/' . $object->ref;
             $fileSmall         = saturne_get_thumb_name($object->photo);
@@ -124,6 +128,9 @@ class doc_groupmentdocumentinherited_odt extends ModeleODTDigiriskDolibarrDocume
         $tmpArray['helpUrl']               = preg_replace('#^https?://#i', '', $ticketPublicInterfaceUrl);
         $tmpArray['signatureQRCodeTicket'] = digiriskdolibarr_ticket_qrcode_file($ticketPublicInterfaceUrl, $this);
         $tmpArray['securityResponsible']   = $userTmp->id > 0 ? dol_strtoupper($userTmp->lastname) . ' ' . ucfirst($userTmp->firstname) : '';
+
+        // Exposed headcount of the GP/UT, from its exposure groups (#5837)
+        $tmpArray += $this->exposureTags($object->id, $outputLangs);
 
         $moreParam['tmparray'] = $tmpArray;
 
