@@ -358,11 +358,13 @@ if ($sharedrisks) {
 					$headerByElement[$digiriskelementtmp->id] = '<span class="importsharedrisk-ref">' . $digiriskelementtmp->ref . '</span>'
 						. '<span>' . dol_trunc($digiriskelementtmp->label, 48) . '</span>';
 
+					// The cotation goes with the row: the rows of an element are sorted by it before being rendered (#2610)
+					$cotation = (int) ($lastEvaluation->cotation ?? 0);
 					if ($alreadyImported > 0) {
-						$rowsByElement[$digiriskelementtmp->id][] = array('type' => 'checkbox', 'morecss' => 'importsharedelement-digiriskelement-'.$digiriskelementtmp->id, 'name' => $risks->id, 'label' => $importValue . '<span class="importsharedrisk imported">' . $langs->trans('AlreadyImported') . '</span>', 'value' => 0, 'disabled' => 1);
+						$rowsByElement[$digiriskelementtmp->id][] = ['cotation' => $cotation, 'row' => array('type' => 'checkbox', 'morecss' => 'importsharedelement-digiriskelement-'.$digiriskelementtmp->id, 'name' => $risks->id, 'label' => $importValue . '<span class="importsharedrisk imported">' . $langs->trans('AlreadyImported') . '</span>', 'value' => 0, 'disabled' => 1)];
 					} else {
 						$importableByElement[$digiriskelementtmp->id] = ($importableByElement[$digiriskelementtmp->id] ?? 0) + 1;
-						$rowsByElement[$digiriskelementtmp->id][] = array('type' => 'checkbox', 'morecss' => 'importsharedelement-digiriskelement-'.$digiriskelementtmp->id, 'name' => $risks->id, 'label' => $importValue, 'value' => 0);
+						$rowsByElement[$digiriskelementtmp->id][] = ['cotation' => $cotation, 'row' => array('type' => 'checkbox', 'morecss' => 'importsharedelement-digiriskelement-'.$digiriskelementtmp->id, 'name' => $risks->id, 'label' => $importValue, 'value' => 0)];
 					}
 				}
 			}
@@ -382,8 +384,15 @@ if ($sharedrisks) {
 					'value'   => '<input type="checkbox" class="flat select-all-shared-elements-by-digiriskelement" id="select_all_shared_elements_by_digiriskelement_' . $digiriskElementId . '" name="select_all_shared_elements_by_digiriskelement_' . $digiriskElementId . '" data-digiriskelement-id="' . $digiriskElementId . '">'
 				);
 			}
+			// Highest cotation first, as in the risk lists when they are sorted by cotation (setting on by default):
+			// the risks of an element came in creation order (#2610)
+			if (getDolGlobalInt('DIGIRISKDOLIBARR_SORT_LISTINGS_BY_COTATION')) {
+				usort($digiriskElementRows, function ($a, $b) {
+					return $b['cotation'] <=> $a['cotation'];
+				});
+			}
 			foreach ($digiriskElementRows as $digiriskElementRow) {
-				$formquestionimportsharedrisks[] = $digiriskElementRow;
+				$formquestionimportsharedrisks[] = $digiriskElementRow['row'];
 			}
 		}
 		$formconfirm .= digiriskformconfirm($_SERVER["PHP_SELF"] . '?id=' . $object->id . '&risk_type=' . $riskType, digirisk_trans_risk_type('ImportShared', $riskType, 's'), '', 'confirm_import_shared_risks', $formquestionimportsharedrisks, 'yes', 'actionButtonImportSharedRisks', 800, 800);
