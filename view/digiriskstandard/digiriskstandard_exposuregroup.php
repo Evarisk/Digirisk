@@ -197,7 +197,7 @@ foreach ($groups as $group) {
  * The groups
  */
 
-$addButton = dolGetButtonTitle($langs->trans('NewExposureGroup'), '', 'fa fa-plus-circle', $pageUrl . '?action=create#exposuregroup-form', '', $permissiontoadd ? 1 : 0);
+$addButton = dolGetButtonTitle($langs->trans('NewExposureGroup'), '', 'fa fa-plus-circle', $pageUrl . '?action=create', '', $permissiontoadd ? 1 : 0);
 print load_fiche_titre($langs->trans('ExposureGroups'), $addButton, 'fontawesome_fa-users_fas');
 
 print '<div class="div-table-responsive-no-min">';
@@ -232,6 +232,11 @@ $groupForm = static function (?stdClass $group) use ($langs, $pageUrl): string {
     return $out;
 };
 
+// The new group on top, right under the title: the "+" button reaches it without scrolling the page
+if ($action === 'create' && $permissiontoadd) {
+    print $groupForm(null);
+}
+
 if (empty($groups) && $action !== 'create') {
     print '<tr><td colspan="5"><span class="opacitymedium">' . $langs->trans('NoExposureGroup') . '</span></td></tr>';
 }
@@ -257,10 +262,6 @@ foreach ($groups as $group) {
     }
     print '</td>';
     print '</tr>';
-}
-
-if ($action === 'create' && $permissiontoadd) {
-    print $groupForm(null);
 }
 
 print '</table>';

@@ -46,7 +46,7 @@ $rpsQuestionnaireBand = function (?float $average, int $band) use ($rpsScaleLabe
     </div>
 
     <?php
-    $addButton = dolGetButtonTitle($langs->trans('PsychosocialQuestionnaireNewSession'), '', 'fa fa-plus-circle', $pageUrl . '?action=create#rps-session-form', '', $permissiontoadd ? 1 : 0);
+    $addButton = dolGetButtonTitle($langs->trans('PsychosocialQuestionnaireNewSession'), '', 'fa fa-plus-circle', $pageUrl . '?action=create', '', $permissiontoadd ? 1 : 0);
     print load_fiche_titre($langs->trans('PsychosocialQuestionnaireSessions'), $addButton, 'fontawesome_fa-clipboard-list_fas');
     ?>
 
