@@ -184,10 +184,10 @@ $arrayfields        = dol_sort_array($arrayfields, 'position');
 include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
 // Permissions
-$permissiontoread   = $user->rights->digiriskdolibarr->digiriskelement->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
-$permissionToArchiveElement = $user->rights->digiriskdolibarr->digiriskelement->write;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
+$permissionToArchiveElement = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write');
 
 // Security check
 saturne_check_access($permissiontoread, $object);

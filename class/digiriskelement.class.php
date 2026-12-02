@@ -1035,7 +1035,7 @@ class DigiriskElement extends SaturneObject
         // items are not glued together once the markup is dropped.
         $descriptionIcon = '<i class="fas fa-comment-dots" title="' . dol_escape_htmltag($langs->trans("Description")) . '"></i> ';
         $descriptionText = dol_string_nohtmltag(str_replace(['</p>', '</li>'], ' ', $this->description));
-        if (!empty($user->rights->digiriskdolibarr->digiriskelement->write)) {
+        if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
             $descriptionHtml = $descriptionIcon . '<span class="contenteditable" contenteditable="true" role="textbox" aria-label="' . dol_escape_htmltag($langs->trans("Description")) . '" data-field="description" data-id="' . ((int) $this->id) . '" data-element="' . dol_escape_htmltag($this->element . '@' . $this->module) . '" data-table="' . dol_escape_htmltag($this->table_element) . '" data-type="text" data-success="' . dol_escape_htmltag($langs->trans("RecordSaved")) . '" data-error="' . dol_escape_htmltag($langs->trans("Error")) . '">' . dol_escape_htmltag($descriptionText) . '</span>';
         } else {
             $descriptionHtml = $descriptionIcon . dol_escape_htmltag($descriptionText);

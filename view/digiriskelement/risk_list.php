@@ -185,13 +185,13 @@ include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be incl
 //Permission for digiriskelement_risk
 
 if ($riskType == 'risk') {
-    $permissiontoread   = $user->rights->digiriskdolibarr->risk->read;
-    $permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-    $permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
+    $permissiontoread   = $user->hasRight('digiriskdolibarr', 'risk', 'read');
+    $permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+    $permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
 } elseif ($riskType == 'riskenvironmental') {
-    $permissiontoread   = $user->rights->digiriskdolibarr->riskenvironmental->read;
-    $permissiontoadd    = $user->rights->digiriskdolibarr->riskenvironmental->write;
-    $permissiontodelete = $user->rights->digiriskdolibarr->riskenvironmental->delete;
+    $permissiontoread   = $user->hasRight('digiriskdolibarr', 'riskenvironmental', 'read');
+    $permissiontoadd    = $user->hasRight('digiriskdolibarr', 'riskenvironmental', 'write');
+    $permissiontodelete = $user->hasRight('digiriskdolibarr', 'riskenvironmental', 'delete');
 }
 
 // Security check

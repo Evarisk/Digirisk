@@ -65,9 +65,9 @@ $object->fetch($conf->global->DIGIRISKDOLIBARR_ACTIVE_STANDARD);
 $upload_dir = $conf->digiriskdolibarr->multidir_output[$conf->entity ?? 1];
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->digiriskstandard->read && $user->rights->digiriskdolibarr->legaldisplay->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->legaldisplay->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->legaldisplay->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskstandard', 'read') && $user->hasRight('digiriskdolibarr', 'legaldisplay', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'legaldisplay', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'legaldisplay', 'delete');
 // The data comes from the company security configuration: editing it requires the right of that page too
 $permissiontoeditcompanydata = $permissiontoadd && $user->hasRight('digiriskdolibarr', 'adminpage', 'read');
 saturne_check_access($permissiontoread);

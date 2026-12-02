@@ -118,9 +118,9 @@ $hookmanager->initHooks(array('firepermitcard', 'globalcard')); // Note that con
 $upload_dir = $conf->digiriskdolibarr->multidir_output[!empty($object->entity) ? $object->entity : $conf->entity] ?? $conf->digiriskdolibarr->dir_output;
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->firepermit->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->firepermit->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->firepermit->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'firepermit', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'firepermit', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'firepermit', 'delete');
 
 saturne_check_access($permissiontoadd, $object);
 
