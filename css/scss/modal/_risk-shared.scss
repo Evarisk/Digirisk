@@ -62,12 +62,15 @@
       font-size: 11px;
       line-height: 1.2;
     }
-    // La cotation garde ses 50px sur les autres écrans, trop large pour ce listing dense
+    // La cotation garde ses 50px sur les autres écrans, trop large pour ce listing dense.
+    // Sans marge intérieure : les 10px de chaque côté du style commun (en border-box) ne
+    // laissaient qu'une dizaine de pixels au texte, « 46 » s'affichait « 4( » (#5943)
     > .risk-evaluation-cotation {
       width: 2.4em;
       min-width: 0;
       height: 2.4em;
       line-height: 2.4em;
+      padding: 0;
       font-size: 13px;
       margin-right: 0;
     }
