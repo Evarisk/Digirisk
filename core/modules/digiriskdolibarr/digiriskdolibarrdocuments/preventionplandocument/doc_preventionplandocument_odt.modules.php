@@ -286,8 +286,13 @@ class doc_preventionplandocument_odt extends SaturneDocumentModel
         $tmpArray['consigne_generale']              = $arrayData['consigne_generale'] ?? '';
         $tmpArray['premiers_secours']               = $arrayData['premiers_secours'] ?? '';
 
-        $tmpArray['prior_visit_date'] = dol_print_date($object->prior_visit_date, 'dayhour');
-        $tmpArray['prior_visit_text'] = saturne_flatten_wysiwyg_blocks($object->prior_visit_text);
+        // Joint prior inspection: the template opens on {prior_visit_intro}, which no longer states an inspection
+        // "on N/A" when the box is unticked (#2623). The card keeps the former date and note once the box is
+        // unticked: they only go with an inspection carried out ({prior_visit_date} stays for custom templates)
+        $priorVisitDone                = !empty($object->prior_visit_bool);
+        $tmpArray['prior_visit_intro'] = $object->getPriorVisitIntro($outputLangs, 'dayhour');
+        $tmpArray['prior_visit_date']  = $priorVisitDone ? dol_print_date($object->prior_visit_date, 'dayhour') : '';
+        $tmpArray['prior_visit_text']  = $priorVisitDone ? saturne_flatten_wysiwyg_blocks($object->prior_visit_text) : '';
 
         $tmpArray['date_start_intervention_PPP'] = dol_print_date($object->date_start, 'dayhour');
         $tmpArray['date_end_intervention_PPP']   = dol_print_date($object->date_end, 'dayhour');

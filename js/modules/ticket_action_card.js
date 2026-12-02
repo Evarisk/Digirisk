@@ -1183,8 +1183,8 @@ window.digiriskdolibarr.ticketActionCard.dispatchTile = function($card, $tile, a
  *
  * Reads:
  *   data-edit-field   logical field name sent to the backend
- *   data-edit-type    text | longtext | number | date | select
- *   data-edit-value   current raw value
+ *   data-edit-type    text | longtext | number | date | datetime | select
+ *   data-edit-value   current raw value (for date and datetime: the value of the native picker)
  *   data-edit-options JSON list of {id,label} for select-type fields
  *   data-edit-format  date format hint
  *
@@ -1223,14 +1223,10 @@ window.digiriskdolibarr.ticketActionCard.onFieldClick = function(event) {
         $wrap.data('tac-editor-id', taId);
     } else if (type === 'number') {
         $input = $('<input type="number" min="0" max="100" step="1" class="tac-edit-input tac-edit-input--narrow" autocomplete="new-password">').val(current);
-    } else if (type === 'date') {
-        // Render YYYY-MM-DD for the native picker. Source value may be a timestamp.
-        var dateValue = current;
-        if (/^\d{9,}$/.test(current)) {
-            var d = new Date(parseInt(current, 10) * 1000);
-            dateValue = d.toISOString().substring(0, 10);
-        }
-        $input = $('<input type="date" class="tac-edit-input" autocomplete="off">').val(dateValue);
+    } else if (type === 'date' || type === 'datetime') {
+        // The card gives the value of the native picker, in the timezone of the user: a picker closed without change
+        // saves nothing, and a datetime keeps its hour (#4585)
+        $input = $('<input class="tac-edit-input" autocomplete="off">').attr('type', type === 'datetime' ? 'datetime-local' : 'date').val(current);
     } else if (type === 'select') {
         var options = $wrap.data('edit-options') || [];
         // Long lists (or any server-searched field) get a searchable combo; short
@@ -1825,6 +1821,7 @@ window.digiriskdolibarr.ticketPickerKanban.event = function() {
         window.digiriskdolibarr.ticketPickerKanban.fillTagDropdown($dropdown);
         $dropdown.toggleClass('visible');
         $card.toggleClass('kanban-card-dropdown-open', $dropdown.hasClass('visible'));
+        window.digiriskdolibarr.tagDropdown.open($dropdown);
     });
 
     // Tag option click: add category
@@ -2427,7 +2424,7 @@ window.digiriskdolibarr.ticketPickerKanban.fillAssigneeSelect = function($select
 
 /**
  * Copy the tags of the page template into the tag dropdown of a card, on its first use (#5762),
- * the tags the card already carries being checked.
+ * the tags the card already carries being checked, with the search field of the template (#5924).
  *
  * @param  {jQuery} $dropdown The .kanban-tag-dropdown element of the card
  * @return {void}
@@ -2439,14 +2436,14 @@ window.digiriskdolibarr.ticketPickerKanban.fillTagDropdown = function($dropdown)
     var assigned = $dropdown.closest('.tac-picker-card').find('.kanban-card-tags .kanban-tag').map(function() {
         return String($(this).data('cat-id'));
     }).get();
-    var $options = $('#tacPickerTagTemplate .kanban-tag-option').clone();
+    var $content = $('#tacPickerTagTemplate').children().clone();
 
-    $options.each(function() {
+    $content.filter('.kanban-tag-option').each(function() {
         if (assigned.indexOf(String($(this).data('value'))) !== -1) {
             $(this).addClass('assigned').append('<i class="fas fa-check" style="margin-left:auto;font-size:9px;color:#28a745"></i>');
         }
     });
-    $dropdown.empty().append($options).data('filled', true);
+    $dropdown.empty().append($content).data('filled', true);
 };
 
 /**

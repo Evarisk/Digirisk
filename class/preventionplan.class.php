@@ -434,6 +434,28 @@ class PreventionPlan extends SaturneObject
 
         return $ret;
     }
+
+    /**
+     * Opening sentence of the joint prior inspection in the prevention plan document. It states the inspection
+     * only when the box is ticked: the card keeps the former date and note once the box is unticked, and an
+     * unticked box printed "carried out a prior joint inspection on N/A" (#2623)
+     *
+     * @param  Translate $outputLangs Lang object to use for output
+     * @param  string    $dateFormat  Format of the inspection date (see dol_print_date)
+     * @param  string    $tzOutput    Time zone of the inspection date (see dol_print_date): each document keeps its own
+     * @return string                 Sentence followed by the introduction of the points to present
+     */
+    public function getPriorVisitIntro(Translate $outputLangs, string $dateFormat = 'day', string $tzOutput = 'auto'): string
+    {
+        if (empty($this->prior_visit_bool)) {
+            return $outputLangs->transnoentities('PriorVisitIntroNotDone');
+        }
+        if (empty($this->prior_visit_date)) {
+            return $outputLangs->transnoentities('PriorVisitIntroNoDate');
+        }
+
+        return $outputLangs->transnoentities('PriorVisitIntro', dol_print_date($this->prior_visit_date, $dateFormat, $tzOutput, $outputLangs));
+    }
 }
 
 /**
