@@ -1020,8 +1020,8 @@ class pdf_preventionplandocument extends SaturneDocumentModel
     {
         $this->sectionTitle($pdf, $outputLangs->transnoentities('PriorVisit'), $size);
 
-        $date = $object->prior_visit_date ? dol_print_date($object->prior_visit_date, 'day', 'tzuser') : $outputLangs->transnoentities('NoData');
-        $this->paragraph($pdf, $outputLangs->transnoentities('PriorVisitIntro', $date), $size - 1, '', [40, 40, 40]);
+        // Without a ticked box, no "carried out on N/A": the sentence says no inspection is recorded (#2623)
+        $this->paragraph($pdf, $object->getPriorVisitIntro($outputLangs), $size - 1, '', [40, 40, 40]);
 
         // Les points que l'entreprise utilisatrice doit presenter, comme dans le gabarit
         $pdf->SetFont('', '', $size - 2);
@@ -1036,7 +1036,8 @@ class pdf_preventionplandocument extends SaturneDocumentModel
         $pdf->SetTextColor(0, 0, 0);
         $pdf->Ln(2);
 
-        if (dol_strlen($object->prior_visit_text)) {
+        // The card keeps the former note once the box is unticked: only an inspection carried out has comments
+        if (!empty($object->prior_visit_bool) && dol_strlen($object->prior_visit_text)) {
             $this->paragraph($pdf, $outputLangs->transnoentities('PriorVisitComments'), $size - 1, 'B', [40, 40, 40]);
             $this->htmlParagraph($pdf, $object->prior_visit_text, $size - 1, [40, 40, 40]);
         }
