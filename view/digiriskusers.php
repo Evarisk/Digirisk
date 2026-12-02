@@ -77,7 +77,7 @@ $usergroupstatic = new UserGroup($db);
 $hookmanager->initHooks(array('digiriskuserlist', 'globalcard')); // Note that conf->hooks_modules contains array
 
 // Define value to know what current user can do on users
-$permissiontoadd  = ( ! empty($user->admin) || $user->rights->user->user->creer);
+$permissiontoadd  = ( ! empty($user->admin) || $user->hasRight('user', 'user', 'creer'));
 $permissiontoread = $user->hasRight('digiriskdolibarr', 'adminpage', 'read');
 
 // Security check - Protection if external user

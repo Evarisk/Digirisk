@@ -126,9 +126,9 @@ include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be incl
 
 //Permission for digiriskelement_risksign
 
-$permissiontoread   = $user->rights->digiriskdolibarr->risksign->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->risksign->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->risksign->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'risksign', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risksign', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'risksign', 'delete');
 
 saturne_check_access($permissiontoread, $object);
 

@@ -96,7 +96,7 @@ if (!empty($object->tms)) {
 }
 
 // Tags-Categories
-if (isModEnabled('categorie') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0 && $user->rights->categorie->lire) {
+if (isModEnabled('categorie') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0 && $user->hasRight('categorie', 'lire')) {
     print '<tr><td>' . $langs->trans('Categories') . '</td><td>';
     print $form->showCategories($object->id, 'risk', 1);
     print '</td></tr>';

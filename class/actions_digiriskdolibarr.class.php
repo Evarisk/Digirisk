@@ -1164,7 +1164,7 @@ class ActionsDigiriskdolibarr
                 $document = new TicketDocument($this->db);
 
                 $moduleNameLowerCase = 'digiriskdolibarr';
-                $permissiontoadd     = $user->rights->ticket->write;
+                $permissiontoadd     = $user->hasRight('ticket', 'write');
 
                 // The ticket belongs to the Dolibarr core and carries no module : without this,
                 // documents_action.tpl.php builds its download link on an empty modulepart
@@ -1173,7 +1173,7 @@ class ActionsDigiriskdolibarr
 
             if ($action == 'remove_file' && preg_match('/\/(ticketdocument)\/|\/(digiriskdolibarr)\//', GETPOST('file'))) {
                 $upload_dir         = $conf->digiriskdolibarr->multidir_output[$conf->entity ?? 1];
-                $permissiontodelete = $user->rights->ticket->delete;
+                $permissiontodelete = $user->hasRight('ticket', 'delete');
             }
 
             // Only its own documents: the action then exits, the documents of the other modules of the card (GMAO) were never converted
@@ -1203,7 +1203,7 @@ class ActionsDigiriskdolibarr
                 $document = new ProjectDocument($this->db);
 
                 $moduleNameLowerCase      = 'digiriskdolibarr';
-                $permissiontoadd          = $user->rights->projet->creer;
+                $permissiontoadd          = $user->hasRight('projet', 'creer');
                 $moreParams['modulePart'] = 'project';
 
                 require dol_buildpath('/saturne/core/tpl/documents/documents_action.tpl.php');
@@ -1975,7 +1975,7 @@ class ActionsDigiriskdolibarr
 
 			// Filter on categories
 			$moreforfilter = '';
-			if (!empty($conf->categorie->enabled) && $user->rights->categorie->lire) {
+			if (!empty($conf->categorie->enabled) && $user->hasRight('categorie', 'lire')) {
 				$moreforfilter .= '<div class="divsearchfield">';
 				$moreforfilter .= img_picto($langs->trans('Categories'), 'category', 'class="pictofixedwidth"');
 				$categoriesTicketArr = $form->select_all_categories(Categorie::TYPE_TICKET, '', '', 64, 0, 1);

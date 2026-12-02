@@ -892,7 +892,7 @@ if (empty($reshook)) $moreforfilter .= $hookmanager->resPrint;
 else $moreforfilter                  = $hookmanager->resPrint;
 
 // Filter on categories
-if (!empty($conf->categorie->enabled) && $user->rights->categorie->lire && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0) {
+if (!empty($conf->categorie->enabled) && $user->hasRight('categorie', 'lire') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0) {
     $formcategory   = new FormCategory($db);
     $moreforfilter  = $formcategory->getFilterBox('digiriskrisk', $search_category_array);
 }

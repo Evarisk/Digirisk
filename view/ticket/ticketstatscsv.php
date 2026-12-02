@@ -57,8 +57,8 @@ $upload_dir = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/ticket
 dol_mkdir($upload_dir);
 
 // Security check
-$permissiontoread = $user->rights->ticket->read;
-$permissionToAdd  = $user->rights->ticket->write;
+$permissiontoread = $user->hasRight('ticket', 'read');
+$permissionToAdd  = $user->hasRight('ticket', 'write');
 saturne_check_access($permissiontoread);
 
 /*

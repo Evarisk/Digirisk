@@ -62,9 +62,9 @@ $object->fetch($conf->global->DIGIRISKDOLIBARR_ACTIVE_STANDARD);
 $upload_dir = $conf->digiriskdolibarr->multidir_output[isset($conf->entity) ? $conf->entity : 1];
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->digiriskstandard->read && $user->rights->digiriskdolibarr->registerdocument->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->registerdocument->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->registerdocument->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskstandard', 'read') && $user->hasRight('digiriskdolibarr', 'registerdocument', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'registerdocument', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'registerdocument', 'delete');
 saturne_check_access($permissiontoread);
 
 /*

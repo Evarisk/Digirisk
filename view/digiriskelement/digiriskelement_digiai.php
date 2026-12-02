@@ -74,9 +74,9 @@ $hookmanager->initHooks(array('digiaicard', 'digiriskelementview', 'globalcard')
 include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php';
 
 //Permission for digiriskelement_digiai
-$permissiontoread   = $user->rights->digiriskdolibarr->digiai->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->digiai->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->digiai->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiai', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'digiai', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'digiai', 'delete');
 
 // Security check
 saturne_check_access($permissiontoread, $object);

@@ -67,9 +67,9 @@ $project          = new Project($db);
 $upload_dir = $conf->digiriskdolibarr->multidir_output[isset($conf->entity) ? $conf->entity : 1];
 
 // Security check
-$permissionToRead   = $user->rights->digiriskdolibarr->digiriskstandard->read && ($user->rights->digiriskdolibarr->listingrisksdocument->read || $user->rights->digiriskdolibarr->listingrisksaction->read || $user->rights->digiriskdolibarr->listingrisksphoto->read);
-$permissiontoadd    = $user->rights->digiriskdolibarr->listingrisksdocument->write || $user->rights->digiriskdolibarr->listingrisksaction->write ||  $user->rights->digiriskdolibarr->listingrisksphoto->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->listingrisksdocument->delete || $user->rights->digiriskdolibarr->listingrisksaction->delete || $user->rights->digiriskdolibarr->listingrisksphoto->delete;
+$permissionToRead   = $user->hasRight('digiriskdolibarr', 'digiriskstandard', 'read') && ($user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'read') || $user->hasRight('digiriskdolibarr', 'listingrisksaction', 'read') || $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'read'));
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'write') || $user->hasRight('digiriskdolibarr', 'listingrisksaction', 'write') ||  $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'delete') || $user->hasRight('digiriskdolibarr', 'listingrisksaction', 'delete') || $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'delete');
 saturne_check_access($permissionToRead, $object);
 
 /*

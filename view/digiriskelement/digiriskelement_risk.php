@@ -184,9 +184,9 @@ $arrayfields = dol_sort_array($arrayfields, 'position');
 include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
 //Permission for digiriskelement_risk
-$permissiontoread   = $user->rights->digiriskdolibarr->risk->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'risk', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
 
 // Security check
 saturne_check_access($permissiontoread, $object);

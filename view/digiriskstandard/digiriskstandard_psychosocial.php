@@ -59,7 +59,7 @@ $hookmanager->initHooks(['digiriskstandardpsychosocial', 'digiriskstandardview',
 $object->fetch(getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD'));
 
 // Security check - Qualifying a work unit is saved by core/ajax/save_rps_assessment.php, which checks the risk write right
-$permissiontoread = $user->rights->digiriskdolibarr->digiriskstandard->read && $user->rights->digiriskdolibarr->risk->read;
+$permissiontoread = $user->hasRight('digiriskdolibarr', 'digiriskstandard', 'read') && $user->hasRight('digiriskdolibarr', 'risk', 'read');
 saturne_check_access($permissiontoread);
 
 /*

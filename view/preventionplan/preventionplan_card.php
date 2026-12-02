@@ -123,9 +123,9 @@ $hookmanager->initHooks(array('preventionplancard', 'globalcard')); // Note that
 $upload_dir = $conf->digiriskdolibarr->multidir_output[!empty($object->entity) ? $object->entity : $conf->entity] ?? $conf->digiriskdolibarr->dir_output;
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->preventionplan->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->preventionplan->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->preventionplan->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'preventionplan', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'preventionplan', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'preventionplan', 'delete');
 
 saturne_check_access($permissiontoadd, $object);
 

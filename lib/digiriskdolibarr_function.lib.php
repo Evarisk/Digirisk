@@ -42,7 +42,7 @@ function digirisk_organization_actions()
 
     require_once __DIR__ . '/../class/digiriskelement.class.php';
 
-    if ($action == 'saveOrganization' && $user->rights->digiriskdolibarr->digiriskelement->write) {
+    if ($action == 'saveOrganization' && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
         $arrayIds       = preg_split('/,/', GETPOST('ids'));
         $arrayParentIds = preg_split('/,/', GETPOST('parent_ids'));
 
@@ -82,7 +82,7 @@ function digirisk_organization_actions()
         $description  = trim(GETPOST('description', 'restricthtml'));
         $showInSelect = GETPOSTINT('show_in_selector');
 
-        if (!empty($label) && $fkParent > 0 && in_array($elementType, ['groupment', 'workunit']) && $user->rights->digiriskdolibarr->digiriskelement->write) {
+        if (!empty($label) && $fkParent > 0 && in_array($elementType, ['groupment', 'workunit']) && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
             $digiriskelement                   = new DigiriskElement($db);
             $digiriskelement->element_type     = $elementType;
             $digiriskelement->label            = $label;
@@ -110,7 +110,7 @@ function digirisk_organization_actions()
     if ($action == 'deleteElement') {
         $deleteId = GETPOSTINT('deleteid');
 
-        if ($deleteId > 0 && $user->rights->digiriskdolibarr->digiriskelement->delete) {
+        if ($deleteId > 0 && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete')) {
             $digiriskelement = new DigiriskElement($db);
             $result          = $digiriskelement->fetch($deleteId);
 
@@ -203,7 +203,7 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 								<span class="icon fas fa-building fa-fw"></span>
 								<div class="title"><?php echo getDolGlobalString('MAIN_INFO_SOCIETE_NOM') ?></div>
 							</a>
-                            <?php if ($user->rights->digiriskdolibarr->digiriskelement->write) : ?>
+                            <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) : ?>
                                 <div class="add-container">
                                     <a id="newGroupment" href="<?php echo dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php?action=create&element_type=groupment&fk_parent=0', 1);?>">
                                         <div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewGroupment'); ?>"><strong><?php echo $modGroupment->prefix; ?></strong><span class="button-add animated fas fa-plus-circle"></span></div>
@@ -401,7 +401,7 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
     $class = trim('title element-label ' . $moreClass);
     $label = dol_escape_htmltag($object->label);
 
-    if (empty($user->rights->digiriskdolibarr->digiriskelement->write)) {
+    if (!$user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
         return '<h3 class="' . $class . '">' . $label . '</h3>';
     }
 
@@ -438,7 +438,7 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
 
     list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, $moduleNameLowerCase);
 
-    if (!$user->rights->digiriskdolibarr->digiriskelement->read) {
+    if (!$user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
         print $langs->trans('YouDontHaveTheRightToSeeThis');
         return;
     }
@@ -457,7 +457,7 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
         // An element sitting in the bin is already deleted: it can only be dragged back out
         $isTrashed   = ((int) $obj->status === DigiriskElement::STATUS_TRASHED);
 
-        $navLink = $user->rights->digiriskdolibarr->risk->read
+        $navLink = $user->hasRight('digiriskdolibarr', 'risk', 'read')
             ? dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_risk.php?id=' . $obj->id . '&risk_type=' . $riskType, 1)
             : dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php?id=' . $obj->id, 1);
         ?>
@@ -466,7 +466,7 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
         <?php endif; ?>
         <li class="unit route ui-sortable-handle type-<?php echo $type; ?> level-<?php echo $i; ?>" id="unit<?php echo $obj->id; ?>" data-object-id="<?php echo $obj->id; ?>" data-route-id="<?php echo $obj->id; ?>" value="<?php echo $i; ?>">
             <div class="unit-container row-container <?php echo $type; ?>">
-                <?php if ($user->rights->digiriskdolibarr->digiriskelement->write && !$isTrash) : ?>
+                <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && !$isTrash) : ?>
                 <div class="drag-handle"><i class="fas fa-grip-vertical"></i></div>
                 <?php endif; ?>
 
@@ -499,11 +499,11 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
                 <?php echo digirisk_element_label($obj, 'name'); ?>
 
                 <div class="actions">
-                    <?php if ($user->rights->digiriskdolibarr->digiriskelement->write && $type == 'groupment' && !$isTrash && !$isTrashed) : ?>
+                    <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $type == 'groupment' && !$isTrash && !$isTrashed) : ?>
                     <div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewGroupment'); ?>" data-parent-id="<?php echo $obj->id; ?>" data-parent-ref="<?php echo $obj->ref; ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label); ?>" data-type="groupment"><strong><?php echo $modGroupment->prefix; ?></strong><span class="button-add animated fas fa-plus-circle"></span></div>
                     <div class="wpeo-button button-square-40 wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewWorkUnit'); ?>" data-parent-id="<?php echo $obj->id; ?>" data-parent-ref="<?php echo $obj->ref; ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label); ?>" data-type="workunit"><strong><?php echo $modWorkUnit->prefix; ?></strong><span class="button-add animated fas fa-plus-circle"></span></div>
                     <?php endif; ?>
-                    <?php if ($user->rights->digiriskdolibarr->digiriskelement->delete && !$isTrash && !$isTrashed) : ?>
+                    <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete') && !$isTrash && !$isTrashed) : ?>
                     <div class="wpeo-button button-square-40 button-red wpeo-tooltip-event delete-element-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('Delete'); ?>" data-id="<?php echo $obj->id; ?>" data-ref="<?php echo $obj->ref; ?>"><i class="fas fa-trash"></i></div>
                     <?php endif; ?>
                 </div>
@@ -528,7 +528,7 @@ function display_recurse_tree_organization($digiriskElementTree, $i = 1, $riskIn
 {
 	global $langs, $user, $conf;
 
-	if ($user->rights->digiriskdolibarr->digiriskelement->read) {
+	if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
 		if ( ! empty($digiriskElementTree)) {
 			foreach ($digiriskElementTree as $element) {
                 $obj = $element['object'];
@@ -579,11 +579,11 @@ function display_recurse_tree_organization($digiriskElementTree, $i = 1, $riskIn
                         </div>
 
                         <div class="actions">
-                            <?php if ($user->rights->digiriskdolibarr->digiriskelement->write && $type == 'groupment') { ?>
+                            <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $type == 'groupment') { ?>
                             <div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewGroupment'); ?>" data-parent-id="<?php echo $obj->id ?>" data-parent-ref="<?php echo $obj->ref ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label) ?>" data-type="groupment"><strong>GP</strong><span class="button-add animated fas fa-plus-circle"></span></div>
                             <div class="wpeo-button button-square-40 wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewWorkUnit'); ?>" data-parent-id="<?php echo $obj->id ?>" data-parent-ref="<?php echo $obj->ref ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label) ?>" data-type="workunit"><strong>UT</strong><span class="button-add animated fas fa-plus-circle"></span></div>
                             <?php } ?>
-                            <?php if ($user->rights->digiriskdolibarr->digiriskelement->delete) { ?>
+                            <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete')) { ?>
                             <div class="wpeo-button button-square-40 button-red wpeo-tooltip-event delete-element-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('Delete'); ?>" data-id="<?php echo $obj->id ?>" data-ref="<?php echo $obj->ref ?>"><i class="fas fa-trash"></i></div>
                             <?php } ?>
                         </div>
@@ -1447,7 +1447,7 @@ function getNomUrlProject($project, $withpicto = 0, $option = '', $addlabel = 0,
 	if ($option == 'blank') {
 		$linkclose .= ' target=_blank';
 	}
-	if (empty($notooltip) && $user->rights->projet->lire) {
+	if (empty($notooltip) && $user->hasRight('projet', 'lire')) {
 		if ( ! empty($conf->global->MAIN_OPTIMIZEFORTEXTBROWSER)) {
 			$label      = $langs->trans("ShowProject");
 			$linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';
@@ -1718,7 +1718,7 @@ function getNomUrlSociety($thirdparty, $withpicto = 0, $option = '', $maxlen = 0
 	$linkend    = '</a>';
 
 	global $user;
-	if ( ! $user->rights->societe->client->voir && $user->socid > 0 && $thirdparty->id != $user->socid) {
+	if ( ! $user->hasRight('societe', 'client', 'voir') && $user->socid > 0 && $thirdparty->id != $user->socid) {
 		$linkstart = '';
 		$linkend   = '';
 	}
@@ -1796,7 +1796,7 @@ function getNomUrlEntity($object, $withpicto = 0, $option = '', $addlabel = 0, $
 		$linkclose .= ' target=_blank';
 	}
 
-	if (empty($notooltip) && $user->rights->digiriskdolibarr->digiriskelement->read) {
+	if (empty($notooltip) && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
 		if ( ! empty($conf->global->MAIN_OPTIMIZEFORTEXTBROWSER)) {
 			$label      = $langs->trans("ShowEntity");
 			$linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';

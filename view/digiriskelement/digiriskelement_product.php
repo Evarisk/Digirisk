@@ -56,8 +56,8 @@ $hookmanager->initHooks(['digiriskelementproduct', 'digiriskelementview', 'globa
 require_once DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be included, not include_once
 
 // Security check
-$permissionToRead = $user->rights->digiriskdolibarr->digiriskelement->read;
-$permissionToAdd = $user->rights->digiriskdolibarr->digiriskelement->write; // adjust if there is a specific right
+$permissionToRead = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+$permissionToAdd = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write'); // adjust if there is a specific right
 saturne_check_access($permissionToRead, $object);
 
 /*
