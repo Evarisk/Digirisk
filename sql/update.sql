@@ -337,3 +337,7 @@ ALTER TABLE llx_digiriskdolibarr_digiriskelement ADD people_percentage double(24
 
 -- 23.7.x - Complete risk assessment document in native PDF: the chapters and tables of the ODT template
 INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('riskassessmentdocumentclassic', 'riskassessmentdocument', 1, 'DU PDF', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
+
+-- 23.12.x - The REST API technical account created by the setup wizard (one per entity in older versions) is not an
+-- employee: counted in the workforce, it raised the frequency rate and the share of each GP/UT (issue #2780)
+UPDATE llx_user SET employee = 0 WHERE login = 'USERAPI' AND lastname = 'API' AND firstname = 'REST' AND employee = 1;

@@ -360,6 +360,9 @@ if (!dolibarr_get_const($db, 'DIGIRISKDOLIBARR_USERAPI_SET', 0)) {
 	$usertmp->login     = 'USERAPI';
 	$usertmp->email     = '';
 	$usertmp->entity    = 0;
+	// A technical account, not an employee: Evaluator::getNbEmployees() counts the active employees, the account
+	// raised the workforce behind the frequency rate and the share of each GP/UT (issue #2780)
+	$usertmp->employee  = 0;
 	$usertmp->setPassword($user);
 	$usertmp->api_key = getRandomPassword(true);
 
