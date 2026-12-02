@@ -4233,3 +4233,13 @@ JobSheetFire                      = En cas d'incendie, alerter le responsable.
 JobSheetPompiers                  = N° tél. pompiers
 JobSheetAllEmergencies            = Urgences
 JobSheetFooter                    = Fiche de poste établie d'après le modèle INRS ED 126 - %s - %s - Digirisk
+
+# ===========================================================================
+# Groupes d'onglets des fiches (#5939)
+# ===========================================================================
+TabGroupEvaluation                = Évaluation
+TabGroupDocuments                 = Documents
+TabGroupSpread                    = Diffusion
+TabGroupRisks                     = Risques
+TabGroupFollowUp                  = Suivi
+TabGroupSheet                     = Fiche

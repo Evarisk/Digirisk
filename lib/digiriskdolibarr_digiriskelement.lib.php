@@ -129,6 +129,42 @@ function digiriskelement_prepare_head(DigiriskElement $object): array
 
     $moreParams['showNav']     = 0;
     $moreParams['handlePhoto'] = 'true';
+    // One word, as on the company card: "Events/Agenda" took the room of a tab (#5939)
+    $moreParams['agendaTabName'] = 'Events';
 
-    return saturne_object_prepare_head($object, $head, $moreParams);
+    $head = saturne_object_prepare_head($object, $head, $moreParams);
+
+    // One tab per group, its tabs under the bar (#5939). A Saturne older than the groups leaves the tabs one by one
+    if (function_exists('saturne_head_set_groups')) {
+        $head = saturne_head_set_groups($head, [
+            'risks' => [
+                'label' => $langs->trans('TabGroupRisks'),
+                'picto' => 'fas fa-exclamation-triangle',
+                'tabs'  => ['elementRisk', 'elementRiskenvironmental', 'elementRiskSign', 'elementDigiAI', 'elementArchive'],
+            ],
+            'followUp' => [
+                'label' => $langs->trans('TabGroupFollowUp'),
+                'picto' => 'fas fa-clipboard-check',
+                'tabs'  => ['elementAccidents', 'elementRegister', 'elementEvaluator'],
+            ],
+            'sheet' => [
+                'label' => $langs->trans('TabGroupSheet'),
+                'picto' => 'fas fa-info-circle',
+                'tabs'  => ['card', 'elementInformations', 'elementJobSheet', 'elementProduct', 'note'],
+            ],
+            'documents' => [
+                'label' => $langs->trans('TabGroupDocuments'),
+                'picto' => 'fas fa-file-alt',
+                'tabs'  => ['elementListingRisksDocument', 'elementEnvironment', 'document'],
+            ],
+            // The two tabs of DoliLetter
+            'spread' => [
+                'label' => $langs->trans('TabGroupSpread'),
+                'picto' => 'fas fa-bullhorn',
+                'tabs'  => ['spread', 'spreaddocuments'],
+            ],
+        ]);
+    }
+
+    return $head;
 }

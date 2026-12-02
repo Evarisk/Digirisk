@@ -135,6 +135,41 @@ function digiriskstandard_prepare_head(DigiriskStandard $object): array
 
     complete_head_from_modules($conf, $langs, $object, $head, $h, 'digiriskstandard@digiriskdolibarr', 'remove');
 
+    // One tab per group, its tabs under the bar (#5939). A Saturne older than the groups leaves the tabs one by one
+    if (function_exists('saturne_head_set_groups')) {
+        $head = saturne_head_set_groups($head, [
+            'evaluation' => [
+                'label' => $langs->trans('TabGroupEvaluation'),
+                'picto' => 'fas fa-clipboard-list',
+                'tabs'  => [
+                    'standardRiskLibrary',
+                    'standardExposureGroup',
+                    'standardPsychosocial',
+                    'standardRpsQuestionnaire',
+                ],
+            ],
+            'documents' => [
+                'label' => $langs->trans('TabGroupDocuments'),
+                'picto' => 'fas fa-file-alt',
+                'tabs'  => [
+                    'standardRiskAssessmentDocument',
+                    'standardAuditReportDocument',
+                    'elementListingRisksDocument',
+                    'elementEnvironment',
+                    'standardLegalDisplay',
+                    'standardInformationsSharing',
+                    'standardRegisterDocument',
+                ],
+            ],
+            // The two tabs of DoliLetter
+            'spread' => [
+                'label' => $langs->trans('TabGroupSpread'),
+                'picto' => 'fas fa-bullhorn',
+                'tabs'  => ['spread', 'spreaddocuments'],
+            ],
+        ]);
+    }
+
     return $head;
 }
 
