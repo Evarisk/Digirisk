@@ -1176,7 +1176,8 @@ class ActionsDigiriskdolibarr
                 $permissiontodelete = $user->rights->ticket->delete;
             }
 
-            if ($action == 'pdfGeneration') {
+            // Only its own documents: the action then exits, the documents of the other modules of the card (GMAO) were never converted
+            if ($action == 'pdfGeneration' && preg_match('/^ticketdocument\//', GETPOST('file'))) {
                 $moduleName          = 'DigiriskDolibarr';
                 $moduleNameLowerCase = strtolower($moduleName);
                 $upload_dir          = $conf->digiriskdolibarr->multidir_output[$conf->entity ?? 1];

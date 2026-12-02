@@ -36,7 +36,7 @@ class modDigiriskdolibarr extends DolibarrModules
 	/**
 	 * @var int[] Minimum version of Saturne required by module, same format as need_dolibarr_version: checked by init() and by the Saturne index page
 	 */
-	public $need_saturne_version = [23, 10, 1];
+	public $need_saturne_version = [23, 12, 0];
 
 	/**
 	 * @var DoliDB Database handler
@@ -392,7 +392,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		$this->descriptionlong = "Digirisk";
 		$this->editor_name     = 'Evarisk';
 		$this->editor_url      = 'https://evarisk.com';
-		$this->version         = '23.11.0';
+		$this->version         = '23.12.0';
 		$this->const_name      = 'MAIN_MODULE_' . strtoupper($this->name);
 		$this->picto           = 'digiriskdolibarr_color@digiriskdolibarr';
 
@@ -1121,14 +1121,9 @@ class modDigiriskdolibarr extends DolibarrModules
             ]
         ];
 
-		// Boxes/Widgets
-		$this->boxes = [
-			  0 => [
-				  'file' => 'box_riskassessmentdocument@digiriskdolibarr',
-				  'note' => '',
-				  'enabledbydefaulton' => 'Home',
-			  ]
-		];
+		// Boxes/Widgets — Home widget removed upstream (#2762); dashboard lives on DigiriskStandard card.
+		// Keep empty to avoid Failed to load box_riskassessmentdocument warnings.
+		$this->boxes = [];
 
 		// Cronjobs (List of cron jobs entries to add when module is enabled)
 		$this->cronjobs = [];
@@ -2420,6 +2415,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		delDocumentModel('firepermitdocument', 'firepermitdocument');
 		delDocumentModel('preventionplandocument_specimen_odt', 'preventionplandocumentspecimen');
 		delDocumentModel('groupmentdocument_odt', 'groupmentdocument');
+		// « Fiche de Groupement PDF » n'a jamais eu de classe : retirer la ligne des installations qui l'ont (#5936)
 		delDocumentModel('groupmentdocument', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentinherited_odt', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument');
@@ -2461,7 +2457,6 @@ class modDigiriskdolibarr extends DolibarrModules
         addDocumentModel('preventionplandocument', 'preventionplandocument', $langs->transnoentities('PreventionPlanDocumentPDF'));
 		addDocumentModel('preventionplandocument_specimen_odt', 'preventionplandocumentspecimen', 'ODT templates', 'DIGIRISKDOLIBARR_PREVENTIONPLANDOCUMENT_SPECIMEN_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocument_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENT_ADDON_ODT_PATH');
-		addDocumentModel('groupmentdocument', 'groupmentdocument', 'Fiche de Groupement PDF', '');
 		addDocumentModel('groupmentdocumentinherited_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTINHERITED_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocument_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENT_ADDON_ODT_PATH');
@@ -3231,6 +3226,14 @@ class modDigiriskdolibarr extends DolibarrModules
         if (empty($this->module_parts['css']) && getDolGlobalString($this->const_name . '_CSS')) {
             dolibarr_del_const($this->db, $this->const_name . '_CSS', $conf->entity);
         }
+
+        // BACKWARD STALE HOME BOX: box_riskassessmentdocument lost its file in #2762 but stayed registered and placed on the
+        // Home page, which logs "Failed to load box" on each display. delete_boxes() only removes the declared boxes: the
+        // rows go through the SQL of _init(), run after insert_boxes() so that a descriptor still declaring the box cannot
+        // put them back, and in every entity since none can load it. A failure must not block the activation (#5928)
+        $staleBoxFile = "'" . $this->db->escape('box_riskassessmentdocument@digiriskdolibarr') . "'";
+        $sql[] = ['sql' => 'DELETE FROM ' . MAIN_DB_PREFIX . 'boxes WHERE box_id IN (SELECT rowid FROM ' . MAIN_DB_PREFIX . 'boxes_def WHERE file = ' . $staleBoxFile . ')', 'ignoreerror' => 1];
+        $sql[] = ['sql' => 'DELETE FROM ' . MAIN_DB_PREFIX . 'boxes_def WHERE file = ' . $staleBoxFile, 'ignoreerror' => 1];
 
         $result = $this->_init($sql, $options);
 

@@ -471,26 +471,44 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         $width = $this->contentWidth($pdf);
         $rowH  = 8.5;
 
-        foreach ($stats['elements'] as $elementId => $element) {
-            $this->reserveSpace($pdf, $rowH);
+        // Hauteur de la ligne d'effectif du GP/UT precedent : le filet de rattachement la traverse
+        $previousExposureH = 0.0;
 
+        foreach ($stats['elements'] as $elementId => $element) {
             $isGroupment = ($element['object']->element_type ?? '') == 'groupment';
             $depth       = (int) ($element['depth'] ?? 0);
             $x           = $this->marge_gauche + ($depth * 8);
-            $y           = $pdf->GetY();
             $color       = $isGroupment ? $this->accent : $this->accentAlt;
+
+            $pdf->SetFont('', 'B', $size - 1.5);
+            $refWidth = max(14, $pdf->GetStringWidth($element['object']->ref) + 6);
+
+            // Effectif expose sous le nom, aligne sur lui, quand des groupes d'exposition travaillent dans le GP/UT (#5837)
+            $exposureLine = $this->exposureLine((int) $element['object']->id, $outputLangs);
+            $exposureX    = $x + $refWidth + 3;
+            $exposureW    = $width - ($exposureX - $this->marge_gauche);
+            $exposureH    = 0.0;
+            if ($exposureLine !== '') {
+                $pdf->SetFont('', '', $size - 2);
+                $exposureH = $pdf->getStringHeight($exposureW, $exposureLine) + 1;
+            }
+
+            if ($pdf->getPageHeight() - $pdf->getBreakMargin() - $pdf->GetY() < $rowH + $exposureH) {
+                $previousExposureH = 0.0;
+            }
+            $this->reserveSpace($pdf, $rowH + $exposureH);
+            $y = $pdf->GetY();
 
             // Filet de rattachement au parent
             if ($depth > 0) {
                 $pdf->SetDrawColor($this->rule[0], $this->rule[1], $this->rule[2]);
                 $pdf->SetLineWidth(0.4);
-                $pdf->Line($x - 5, $y - 1, $x - 5, $y + ($rowH / 2));
+                $pdf->Line($x - 5, $y - 1 - $previousExposureH, $x - 5, $y + ($rowH / 2));
                 $pdf->Line($x - 5, $y + ($rowH / 2), $x - 1, $y + ($rowH / 2));
                 $pdf->SetLineWidth(0.2);
             }
 
             $pdf->SetFont('', 'B', $size - 1.5);
-            $refWidth = max(14, $pdf->GetStringWidth($element['object']->ref) + 6);
             $this->pill($pdf, $x, $y + 1.2, $refWidth, 6, $element['object']->ref, $this->tint($color, 0.85), $color, $size - 1.5);
 
             $pdf->SetFont('', $isGroupment ? 'B' : '', $size);
@@ -507,6 +525,14 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             }
 
             $pdf->SetY($y + $rowH);
+
+            if ($exposureLine !== '') {
+                $pdf->SetFont('', '', $size - 2);
+                $pdf->SetTextColor($this->inkMuted[0], $this->inkMuted[1], $this->inkMuted[2]);
+                $pdf->MultiCell($exposureW, 0, $exposureLine, 0, 'L', false, 1, $exposureX, $y + $rowH - 1.5);
+                $pdf->SetY($y + $rowH + $exposureH);
+            }
+            $previousExposureH = $exposureH;
         }
 
         $pdf->SetTextColor(0, 0, 0);

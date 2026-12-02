@@ -387,12 +387,14 @@ function renderDimKanban($columns, $colTickets, $dim, $allSevCols, $langs)
         <?php endforeach; ?>
     </select>
     <div class="tac-picker-template" id="tacPickerTagTemplate" hidden>
+        <input type="text" class="kanban-tag-search" placeholder="<?= dol_escape_htmltag($langs->trans('Search')) ?>..." autocomplete="off">
         <?php foreach ($pickerAllCategories as $ac) : ?>
             <div class="kanban-tag-option" data-value="<?= (int) $ac['id'] ?>" data-color="<?= dol_escape_htmltag($ac['color']) ?>">
                 <span class="kanban-tag-dot" style="background:<?= !empty($ac['color']) ? '#' . dol_escape_htmltag($ac['color']) : '#8c8c8c' ?>"></span>
                 <?= dol_escape_htmltag($ac['label']) ?>
             </div>
         <?php endforeach; ?>
+        <div class="kanban-tag-no-result hidden"><?= $langs->trans('NoResults') ?></div>
     </div>
 
     <!-- Board panels: the board of the page, and empty panels filled by their tab -->
