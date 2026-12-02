@@ -118,6 +118,8 @@ ErrorExposureGroupShare              = %s part(s) invalide(s) : une part est un 
 ExposureGroupsOfElementHelp          = Groupes d'exposition présents dans ce GP/UT, avec leur part et le nombre de personnes qui en découle. La répartition se règle au niveau de la société, onglet Groupes d'exposition.
 ExposureGroupOfElement               = %s : %s, soit %s personne(s)
 ExposureGroupsExposedTotal           = Effectif exposé : %s
+ExposureGroupOfElementDetail         = %s : %s de %s pers., soit %s
+ExposureGroupsExposedLine            = Effectif exposé : %s (%s)
 ExposureGroupsEditShares             = Modifier la répartition
 
 # WHSRegister = Registre SST

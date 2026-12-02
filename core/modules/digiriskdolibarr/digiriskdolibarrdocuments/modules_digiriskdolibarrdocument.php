@@ -50,6 +50,30 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
     ];
 
     /**
+     * Exposed headcount tags of a GP/UT sheet (#5837), both empty when no exposure group works in the GP/UT: the
+     * default templates show their block under [!-- IF {exposedPeople_nocheck} --], so a sheet without group shows nothing
+     *   - exposedPeople_nocheck  : exposed headcount, formatted (3,5)
+     *   - exposureGroups_nocheck : one line by group (Agents de collecte : 25 % de 12 pers., soit 3)
+     *
+     * @param  int                   $elementId   GP/UT
+     * @param  Translate             $outputLangs Lang object to use for output
+     * @return array<string, string>              Tags, to merge into the tmparray of the sheet
+     */
+    protected function exposureTags(int $elementId, Translate $outputLangs): array
+    {
+        require_once __DIR__ . '/../../../../lib/digiriskdolibarr_exposuregroup.lib.php';
+
+        $groups  = digiriskdolibarr_exposuregroup_fetch_all($this->db);
+        $shares  = empty($groups) ? [] : digiriskdolibarr_exposuregroup_fetch_shares($this->db, $elementId);
+        $summary = digiriskdolibarr_exposuregroup_element_summary($elementId, $groups, $shares, $outputLangs);
+
+        return [
+            'exposedPeople_nocheck'  => $summary['people'],
+            'exposureGroups_nocheck' => implode("\n", $summary['groups'])
+        ];
+    }
+
+    /**
      * Set risk by risk assessment levels segment
      *
      * @param Odf       $odfHandler  Object builder odf library

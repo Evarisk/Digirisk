@@ -125,6 +125,9 @@ class doc_workunitdocumentinherited_odt extends ModeleODTDigiriskDolibarrDocumen
         $tmpArray['signatureQRCodeTicket'] = digiriskdolibarr_ticket_qrcode_file($ticketPublicInterfaceUrl, $this);
         $tmpArray['securityResponsible']   = $userTmp->id > 0 ? dol_strtoupper($userTmp->lastname) . ' ' . ucfirst($userTmp->firstname) : '';
 
+        // Exposed headcount of the GP/UT, from its exposure groups (#5837)
+        $tmpArray += $this->exposureTags($object->id, $outputLangs);
+
         $moreParam['tmparray'] = $tmpArray;
 
         return parent::write_file($objectDocument, $outputLangs, $srcTemplatePath, $hideDetails, $hideDesc, $hideRef, $moreParam);
