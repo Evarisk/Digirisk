@@ -761,7 +761,8 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
             ['kicker' => 'Art. R. 4121-2', 'title' => $outputLangs->transnoentities('DigiriskGuideLegalUpdate'), 'lines' => [
                 $outputLangs->transnoentities('DigiriskGuideLegalUpdate1'),
                 $outputLangs->transnoentities('DigiriskGuideLegalUpdate2'),
-                $outputLangs->transnoentities('DigiriskGuideLegalUpdate3')
+                $outputLangs->transnoentities('DigiriskGuideLegalUpdate3'),
+                $outputLangs->transnoentities('DigiriskGuideLegalUpdate4')
             ]],
             ['kicker' => 'Art. R. 4121-3', 'title' => $outputLangs->transnoentities('DigiriskGuideLegalCse'), 'text' => $outputLangs->transnoentities('DigiriskGuideLegalCseText'), 'color' => $this->accentAlt],
             ['kicker' => 'Art. R. 4121-4', 'title' => $outputLangs->transnoentities('DigiriskGuideLegalAccess'), 'text' => $outputLangs->transnoentities('DigiriskGuideLegalAccessText'), 'color' => $this->accentAlt]
