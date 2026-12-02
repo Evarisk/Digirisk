@@ -3232,6 +3232,14 @@ class modDigiriskdolibarr extends DolibarrModules
             dolibarr_del_const($this->db, $this->const_name . '_CSS', $conf->entity);
         }
 
+        // BACKWARD STALE HOME BOX: box_riskassessmentdocument lost its file in #2762 but stayed registered and placed on the
+        // Home page, which logs "Failed to load box" on each display. delete_boxes() only removes the declared boxes: the
+        // rows go through the SQL of _init(), run after insert_boxes() so that a descriptor still declaring the box cannot
+        // put them back, and in every entity since none can load it. A failure must not block the activation (#5928)
+        $staleBoxFile = "'" . $this->db->escape('box_riskassessmentdocument@digiriskdolibarr') . "'";
+        $sql[] = ['sql' => 'DELETE FROM ' . MAIN_DB_PREFIX . 'boxes WHERE box_id IN (SELECT rowid FROM ' . MAIN_DB_PREFIX . 'boxes_def WHERE file = ' . $staleBoxFile . ')', 'ignoreerror' => 1];
+        $sql[] = ['sql' => 'DELETE FROM ' . MAIN_DB_PREFIX . 'boxes_def WHERE file = ' . $staleBoxFile, 'ignoreerror' => 1];
+
         $result = $this->_init($sql, $options);
 
         // Files of the objects validated while they stayed under (PROVn) : moved back once the module is enabled,
