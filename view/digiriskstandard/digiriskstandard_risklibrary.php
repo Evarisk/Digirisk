@@ -221,7 +221,7 @@ $standardCotations = digiriskdolibarr_risklibrary_standard_cotations();
  * The models
  */
 
-$addButton = dolGetButtonTitle($langs->trans('RiskLibraryNewModel'), '', 'fa fa-plus-circle', $pageUrl . '?action=create#risklibrary-form', '', $permissiontoadd ? 1 : 0);
+$addButton = dolGetButtonTitle($langs->trans('RiskLibraryNewModel'), '', 'fa fa-plus-circle', $pageUrl . '?action=create', '', $permissiontoadd ? 1 : 0);
 print load_fiche_titre($langs->trans('RiskLibraryModels'), $addButton, 'fontawesome_fa-book_fas');
 
 print '<div class="div-table-responsive-no-min">';
@@ -271,6 +271,11 @@ $modelForm = static function (?stdClass $model) use ($langs, $pageUrl, $dangerCa
     return $out;
 };
 
+// The new model on top, right under the title: the "+" button reaches it without scrolling the page
+if ($action === 'create' && $permissiontoadd) {
+    print $modelForm(null);
+}
+
 if (empty($models) && $action !== 'create') {
     print '<tr><td colspan="6"><span class="opacitymedium">' . $langs->trans('RiskLibraryNoModel') . '</span></td></tr>';
 }
@@ -307,10 +312,6 @@ foreach ($models as $model) {
     }
     print '</td>';
     print '</tr>';
-}
-
-if ($action === 'create' && $permissiontoadd) {
-    print $modelForm(null);
 }
 
 print '</table>';
