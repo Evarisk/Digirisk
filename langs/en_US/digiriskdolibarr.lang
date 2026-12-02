@@ -116,6 +116,8 @@ ErrorExposureGroupShare              = %s invalid share(s): a share is a percent
 ExposureGroupsOfElementHelp          = Exposure groups present in this GP/UT, with their share and the number of people it stands for. The spread is set at the company level, Exposure groups tab.
 ExposureGroupOfElement               = %s: %s, i.e. %s people
 ExposureGroupsExposedTotal           = Exposed headcount: %s
+ExposureGroupOfElementDetail         = %s: %s of %s people, i.e. %s
+ExposureGroupsExposedLine            = Exposed headcount: %s (%s)
 ExposureGroupsEditShares             = Edit the spread
 
 # WHSRegister = Occupational health and safety register

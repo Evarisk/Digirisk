@@ -208,6 +208,39 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     protected int $footerFirstPage = 1;
 
     /**
+     * @var array|null Groupes d'exposition de l'entite et leurs parts dans les GP/UT, lus une fois pour
+     *                 l'organisation (#5837)
+     */
+    protected ?array $exposureData = null;
+
+    /**
+     * Effectif expose d'un GP/UT sur une ligne, sous son nom dans l'organisation (#5837) : vide quand aucun groupe
+     * d'exposition n'y travaille, rien ne s'affiche alors.
+     *
+     * @param  int       $elementId   GP/UT
+     * @param  Translate $outputLangs Lang object
+     * @return string                 « Effectif expose : 3,5 (Agents de collecte : 25 % de 12 pers., soit 3) »
+     */
+    protected function exposureLine(int $elementId, Translate $outputLangs): string
+    {
+        global $conf;
+
+        // Relu si le meme modele sert a une autre entite
+        if (($this->exposureData['entity'] ?? null) !== (int) $conf->entity) {
+            require_once __DIR__ . '/../../../../lib/digiriskdolibarr_exposuregroup.lib.php';
+
+            $groups             = digiriskdolibarr_exposuregroup_fetch_all($this->db);
+            $this->exposureData = [
+                'entity' => (int) $conf->entity,
+                'groups' => $groups,
+                'shares' => empty($groups) ? [] : digiriskdolibarr_exposuregroup_fetch_shares($this->db)
+            ];
+        }
+
+        return digiriskdolibarr_exposuregroup_element_line($elementId, $this->exposureData['groups'], $this->exposureData['shares'], $outputLangs);
+    }
+
+    /**
      * Constructor.
      *
      * @param  DoliDB $db                  Database handler

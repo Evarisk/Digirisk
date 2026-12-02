@@ -123,16 +123,26 @@ class doc_riskassessmentdocument_odt extends ModeleODTDigiriskDolibarrDocument
         if ($foundTagForLines) {
             $digiriskElements = $moreParam['digiriskElements'];
             if (empty($digiriskElements)) {
-                $tmpArray['digiriskElementLabel'] = '';
+                $tmpArray['digiriskElementLabel']            = '';
+                $tmpArray['digiriskElementExposure_nocheck'] = '';
 
                 static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
                 $odfHandler->mergeSegment($listLines);
                 return;
             }
 
+            // Exposure groups belong to the current entity: none for the shared elements (#5837)
+            $exposureGroups = $moreParam['exposureGroups'] ?? [];
+            $exposureShares = $moreParam['exposureShares'] ?? [];
+
             foreach ($digiriskElements as $digiriskElement) {
                 $depthHyphens                     = str_repeat('&nbsp;', 8 * $digiriskElement['depth']);
                 $tmpArray['digiriskElementLabel'] = $depthHyphens . 'S' . $digiriskElement['object']->entity . ' - ' . $digiriskElement['object']->ref . ' - ' . $digiriskElement['object']->label;
+
+                // Exposed headcount on its own line under the label, nothing for a GP/UT without exposure group
+                $exposureLine = digiriskdolibarr_exposuregroup_element_line((int) $digiriskElement['object']->id, $exposureGroups, $exposureShares, $outputLangs);
+
+                $tmpArray['digiriskElementExposure_nocheck'] = $exposureLine === '' ? '' : "\n" . $depthHyphens . $exposureLine;
 
                 static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
             }
@@ -807,6 +817,7 @@ class doc_riskassessmentdocument_odt extends ModeleODTDigiriskDolibarrDocument
         // Replace tags of lines
         try {
             require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_ticket.lib.php';
+            require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_exposuregroup.lib.php';
 
             $digiriskElement = new DigiriskElement($this->db);
 
@@ -817,7 +828,11 @@ class doc_riskassessmentdocument_odt extends ModeleODTDigiriskDolibarrDocument
 
             $moreParam['entity']           = 'current';
             $moreParam['digiriskElements'] = $loadDigiriskElementInfos[$moreParam['entity']]['digiriskElements'];
+            // Exposed headcount of each GP/UT in the organisation, read once for the whole document (#5837)
+            $moreParam['exposureGroups'] = digiriskdolibarr_exposuregroup_fetch_all($this->db);
+            $moreParam['exposureShares'] = empty($moreParam['exposureGroups']) ? [] : digiriskdolibarr_exposuregroup_fetch_shares($this->db);
             static::setRiskAssessmentDocumentByEntity($odfHandler, $outputLangs, $moreParam, $loadRiskAssessmentDocumentInfos);
+            unset($moreParam['exposureGroups'], $moreParam['exposureShares']);
 
             // The psychosocial scope belongs to the entity: no table for the shared elements
             $moreParam['segmentName'] = 'currentPsychosocialCotationByGPUT';
