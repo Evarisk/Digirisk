@@ -1021,7 +1021,7 @@ class pdf_preventionplandocument extends SaturneDocumentModel
         $this->sectionTitle($pdf, $outputLangs->transnoentities('PriorVisit'), $size);
 
         // Without a ticked box, no "carried out on N/A": the sentence says no inspection is recorded (#2623)
-        $this->paragraph($pdf, $object->getPriorVisitIntro($outputLangs), $size - 1, '', [40, 40, 40]);
+        $this->paragraph($pdf, $object->getPriorVisitIntro($outputLangs, 'day', 'tzuser'), $size - 1, '', [40, 40, 40]);
 
         // Les points que l'entreprise utilisatrice doit presenter, comme dans le gabarit
         $pdf->SetFont('', '', $size - 2);

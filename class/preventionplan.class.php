@@ -442,9 +442,10 @@ class PreventionPlan extends SaturneObject
      *
      * @param  Translate $outputLangs Lang object to use for output
      * @param  string    $dateFormat  Format of the inspection date (see dol_print_date)
+     * @param  string    $tzOutput    Time zone of the inspection date (see dol_print_date): each document keeps its own
      * @return string                 Sentence followed by the introduction of the points to present
      */
-    public function getPriorVisitIntro(Translate $outputLangs, string $dateFormat = 'day'): string
+    public function getPriorVisitIntro(Translate $outputLangs, string $dateFormat = 'day', string $tzOutput = 'auto'): string
     {
         if (empty($this->prior_visit_bool)) {
             return $outputLangs->transnoentities('PriorVisitIntroNotDone');
@@ -453,7 +454,7 @@ class PreventionPlan extends SaturneObject
             return $outputLangs->transnoentities('PriorVisitIntroNoDate');
         }
 
-        return $outputLangs->transnoentities('PriorVisitIntro', dol_print_date($this->prior_visit_date, $dateFormat, 'tzuser'));
+        return $outputLangs->transnoentities('PriorVisitIntro', dol_print_date($this->prior_visit_date, $dateFormat, $tzOutput, $outputLangs));
     }
 }
 
