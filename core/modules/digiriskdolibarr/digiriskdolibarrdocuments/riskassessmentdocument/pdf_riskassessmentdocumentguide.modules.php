@@ -54,6 +54,12 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
     const CHAPTER_MIN_SPACE = 150;
 
     /**
+     * Hauteur d'une pastille et espace entre deux pastilles, en mm.
+     */
+    const CHIP_HEIGHT = 7.5;
+    const CHIP_GAP    = 2.5;
+
+    /**
      * @var array Page de debut de chaque chapitre, pour le sommaire de couverture
      */
     protected array $chapterPages = [];
@@ -401,6 +407,34 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
+     * Hauteur occupee par des pastilles, renvois a la ligne compris : l'intertitre qui les
+     * precede en tient compte pour ne pas rester seul en bas de page quand les libelles s'allongent.
+     *
+     * @param  TCPDF $pdf   PDF handler
+     * @param  array $items Libelles
+     * @param  float $size  Taille de police
+     * @return float        Hauteur en mm
+     */
+    protected function chipsHeight($pdf, array $items, float $size): float
+    {
+        $right = $pdf->GetPageWidth() - $this->marge_droite;
+
+        $pdf->SetFont('', 'B', $size - 1.5);
+        $lines = 1;
+        $x     = $this->marge_gauche;
+        foreach ($items as $item) {
+            $chipWidth = $pdf->GetStringWidth($item) + 8;
+            if ($x + $chipWidth > $right) {
+                $lines++;
+                $x = $this->marge_gauche;
+            }
+            $x += $chipWidth + self::CHIP_GAP;
+        }
+
+        return ($lines * (self::CHIP_HEIGHT + self::CHIP_GAP)) + 3;
+    }
+
+    /**
      * Pastilles en ligne, renvoyees a la ligne quand la largeur est pleine.
      *
      * @param  TCPDF $pdf   PDF handler
@@ -413,22 +447,11 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
     {
         $color  = $color ?: $this->accent;
         $fill   = $this->tint($color, 0.88);
-        $height = 7.5;
-        $gap    = 2.5;
+        $height = self::CHIP_HEIGHT;
+        $gap    = self::CHIP_GAP;
         $right  = $pdf->GetPageWidth() - $this->marge_droite;
 
-        $pdf->SetFont('', 'B', $size - 1.5);
-        $lines = 1;
-        $x     = $this->marge_gauche;
-        foreach ($items as $item) {
-            $chipWidth = $pdf->GetStringWidth($item) + 8;
-            if ($x + $chipWidth > $right) {
-                $lines++;
-                $x = $this->marge_gauche;
-            }
-            $x += $chipWidth + $gap;
-        }
-        $this->reserveSpace($pdf, ($lines * ($height + $gap)) + 3);
+        $this->reserveSpace($pdf, $this->chipsHeight($pdf, $items, $size));
 
         $x = $this->marge_gauche;
         $y = $pdf->GetY();
@@ -761,22 +784,20 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
             ['kicker' => 'Art. R. 4121-2', 'title' => $outputLangs->transnoentities('DigiriskGuideLegalUpdate'), 'lines' => [
                 $outputLangs->transnoentities('DigiriskGuideLegalUpdate1'),
                 $outputLangs->transnoentities('DigiriskGuideLegalUpdate2'),
-                $outputLangs->transnoentities('DigiriskGuideLegalUpdate3')
+                $outputLangs->transnoentities('DigiriskGuideLegalUpdate3'),
+                $outputLangs->transnoentities('DigiriskGuideLegalUpdate4')
             ]],
             ['kicker' => 'Art. R. 4121-3', 'title' => $outputLangs->transnoentities('DigiriskGuideLegalCse'), 'text' => $outputLangs->transnoentities('DigiriskGuideLegalCseText'), 'color' => $this->accentAlt],
             ['kicker' => 'Art. R. 4121-4', 'title' => $outputLangs->transnoentities('DigiriskGuideLegalAccess'), 'text' => $outputLangs->transnoentities('DigiriskGuideLegalAccessText'), 'color' => $this->accentAlt]
         ], 2, $size);
 
-        $this->subTitle($pdf, $outputLangs->transnoentities('DigiriskGuideLegalWhoTitle'), $size, 30);
-        $this->chips($pdf, [
-            $outputLangs->transnoentities('DigiriskGuideLegalWho1'),
-            $outputLangs->transnoentities('DigiriskGuideLegalWho2'),
-            $outputLangs->transnoentities('DigiriskGuideLegalWho3'),
-            $outputLangs->transnoentities('DigiriskGuideLegalWho4'),
-            $outputLangs->transnoentities('DigiriskGuideLegalWho5'),
-            $outputLangs->transnoentities('DigiriskGuideLegalWho6'),
-            $outputLangs->transnoentities('DigiriskGuideLegalWho7')
-        ], $size);
+        $who = [];
+        for ($index = 1; $index <= 7; $index++) {
+            $who[] = $outputLangs->transnoentities('DigiriskGuideLegalWho' . $index);
+        }
+        // L'intertitre prend lui-meme une vingtaine de mm au-dessus des pastilles
+        $this->subTitle($pdf, $outputLangs->transnoentities('DigiriskGuideLegalWhoTitle'), $size, 20 + $this->chipsHeight($pdf, $who, $size));
+        $this->chips($pdf, $who, $size);
 
         $this->subTitle($pdf, $outputLangs->transnoentities('DigiriskGuideLegalTextsTitle'), $size, 95);
         $this->cardGrid($pdf, [
