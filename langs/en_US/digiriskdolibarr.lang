@@ -4222,3 +4222,13 @@ JobSheetFire                      = In case of fire, alert the person in charge.
 JobSheetPompiers                  = Fire brigade phone
 JobSheetAllEmergencies            = Emergencies
 JobSheetFooter                    = Job sheet drawn up after the INRS ED 126 model - %s - %s - Digirisk
+
+# ===========================================================================
+# Tab groups of the cards (#5939)
+# ===========================================================================
+TabGroupEvaluation                = Evaluation
+TabGroupDocuments                 = Documents
+TabGroupSpread                    = Spread
+TabGroupRisks                     = Risks
+TabGroupFollowUp                  = Follow-up
+TabGroupSheet                     = Sheet
