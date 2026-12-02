@@ -191,7 +191,7 @@ if (empty($resHook) && $publicInterfaceUsable) {
 
         // Check parameters
         if (empty($parentCategoryId)) {
-            setEventMessages($langs->trans('ErrorFieldNotEmpty', digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel')), array(), 'errors');
+            setEventMessages($langs->trans('ErrorFieldNotEmpty', digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'TicketPublicParentCategoryLabel')), array(), 'errors');
             $error++;
         }
 
@@ -536,8 +536,9 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 		</div>
 	<?php endif;
 
-	// Set once for every language: left to its default, translated like the rest of the page (#5909)
-	print '<p><strong>' . digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel') . '</strong><span style="color:red"> *</span></p>';
+	// The label typed for the language of the page (#5921), else the common one: left to its default, translated like
+	// the rest of the page (#5909)
+	print '<p><strong>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'TicketPublicParentCategoryLabel') . '</strong><span style="color:red"> *</span></p>';
 
 	$mainCategoryObject              = $category->rechercher($conf->global->DIGIRISKDOLIBARR_TICKET_MAIN_CATEGORY, '', 'ticket', true);
     // json_decode() returns null when the category has no config saved yet, fall back on an empty object to keep property access safe
@@ -589,7 +590,7 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 				$selectedParentCategoryChildren = $category->get_filles();
 				if ( ! empty($selectedParentCategoryChildren)) {
 					print '<div class="subCategories children'. $cat->id .'">';
-					print '<p><strong>' . digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL'), 'TicketPublicChildCategoryLabel') . '</strong></p>';
+					print '<p><strong>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', 'TicketPublicChildCategoryLabel') . '</strong></p>';
 					print '<div class="wpeo-gridlayout grid-5">';
 
 					foreach ($selectedParentCategoryChildren as $subCategory) {
@@ -849,14 +850,15 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 	print '<input type="hidden" name="token" value="' . newToken() . '">';
 
 	$hideEntities   = dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_PUBLIC_INTERFACE_HIDE_ENTITIES', 0);
-	$publicTitle    = (string) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 0);
 	$publicSubtitle = (string) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 0);
 	// The default title and subtitle used to be lost to the precedence of ?: below the concatenation, which printed an
 	// empty title left open; with the entities hidden (#4489), the subtitle no longer asks to pick one of them. Left to
-	// their default, saved or not, they are translated like the rest of the page (#5909)
-	print '<h1>' . digiriskdolibarr_ticket_public_label($publicTitle, 'WelcomeToPublicTicketInterface') . '</h1>';
-	if (!digiriskdolibarr_ticket_public_label_is_default($publicSubtitle, 'PleaseSelectAnEntity') || !$hideEntities) {
-		print '<h2>' . digiriskdolibarr_ticket_public_label($publicSubtitle, 'PleaseSelectAnEntity') . '</h2>';
+	// their default, saved or not, they are translated like the rest of the page (#5909). Typed for the language of the
+	// page, they come first (#5921): a subtitle of its own is then shown even with the entities hidden
+	print '<h1>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 'WelcomeToPublicTicketInterface', true) . '</h1>';
+	$publicSubtitleOfLanguage = digiriskdolibarr_ticket_public_label_of_language('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', true);
+	if ($publicSubtitleOfLanguage !== '' || !digiriskdolibarr_ticket_public_label_is_default($publicSubtitle, 'PleaseSelectAnEntity') || !$hideEntities) {
+		print '<h2>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 'PleaseSelectAnEntity', true) . '</h2>';
 	}
 
 	$multi_entity_selector = dolibarr_get_const($db, 'DIGIRISKDOLIBARR_SHOW_MULTI_ENTITY_SELECTOR_ON_TICKET_PUBLIC_INTERFACE', 0);

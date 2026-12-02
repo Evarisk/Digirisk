@@ -1245,6 +1245,150 @@ function digiriskdolibarr_ticket_public_label(string $value, string $langKey): s
 }
 
 /**
+ * Languages a label of the public ticket interface may be typed in: those of the module, one per directory of its
+ * langs folder (#5921)
+ *
+ * @return string[] Language codes, as en_US, in alphabetical order
+ */
+function digiriskdolibarr_ticket_public_label_languages(): array
+{
+    static $languages = null;
+
+    if ($languages === null) {
+        $languages = array_map('basename', glob(__DIR__ . '/../langs/*_*', GLOB_ONLYDIR) ?: []);
+        sort($languages);
+    }
+
+    return $languages;
+}
+
+/**
+ * Value of a label setting of the public ticket interface (#5921)
+ *
+ * @param  string $constName Name of the setting
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            Value of the setting, '' when not set
+ */
+function digiriskdolibarr_ticket_public_label_read(string $constName, bool $global = false): string
+{
+    global $db;
+
+    return $global ? (string) dolibarr_get_const($db, $constName, 0) : getDolGlobalString($constName);
+}
+
+/**
+ * A label of the public ticket interface as typed for the language of the page (#5921)
+ *
+ * Each label of Configuration → Tickets may be typed language by language, in the setting suffixed by the language
+ * code (DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL_en_US). The page takes its own language, else the language of
+ * the module of the same family: en_GB takes the en_US label, fr_BE the fr_FR one.
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            Label typed for the language of the page, '' when none was typed
+ */
+function digiriskdolibarr_ticket_public_label_of_language(string $constName, bool $global = false): string
+{
+    global $langs;
+
+    $pageLanguage = (string) $langs->defaultlang;
+    $candidates   = [$pageLanguage];
+    foreach (digiriskdolibarr_ticket_public_label_languages() as $moduleLanguage) {
+        if ($moduleLanguage !== $pageLanguage && explode('_', $moduleLanguage)[0] === explode('_', $pageLanguage)[0]) {
+            $candidates[] = $moduleLanguage;
+        }
+    }
+
+    foreach ($candidates as $candidate) {
+        $value = trim(digiriskdolibarr_ticket_public_label_read($constName . '_' . $candidate, $global));
+        if ($value !== '') {
+            return $value;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A label of the public ticket interface set in Configuration → Tickets, in the language of the page (#5921)
+ *
+ * The label typed for the language of the page comes first (see digiriskdolibarr_ticket_public_label_of_language());
+ * without one, the value common to every language, translated when left to its default (#5909).
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  string $langKey   Translation key of its default, in the language file of Digirisk
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            Label to show, not escaped, like the setting it replaces
+ */
+function digiriskdolibarr_ticket_public_label_setting(string $constName, string $langKey, bool $global = false): string
+{
+    $ofLanguage = digiriskdolibarr_ticket_public_label_of_language($constName, $global);
+
+    return $ofLanguage !== '' ? $ofLanguage : digiriskdolibarr_ticket_public_label(digiriskdolibarr_ticket_public_label_read($constName, $global), $langKey);
+}
+
+/**
+ * Saves the values of a label of the public ticket interface typed language by language on the setup page (#5921)
+ *
+ * One input per language of the module, named after the input of the common value and the language code
+ * (parentCategoryLabel_en_US). An emptied input removes the setting: that language takes the common value again.
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  string $inputName Name of the input of the common value
+ * @param  string $check     Check applied to the posted values (see GETPOST)
+ * @param  int    $entity    Entity of the settings, 0 for every entity
+ * @return void
+ */
+function digiriskdolibarr_ticket_public_label_save_languages(string $constName, string $inputName, string $check, int $entity): void
+{
+    global $db;
+
+    foreach (digiriskdolibarr_ticket_public_label_languages() as $language) {
+        $value = trim((string) GETPOST($inputName . '_' . $language, $check));
+        if ($value === '') {
+            dolibarr_del_const($db, $constName . '_' . $language, $entity);
+        } else {
+            dolibarr_set_const($db, $constName . '_' . $language, $value, 'chaine', 0, '', $entity);
+        }
+    }
+}
+
+/**
+ * Inputs of a label of the public ticket interface, one per language of the module, for the setup page (#5921)
+ *
+ * Folded under the input of the common value, unfolded once a language has its own label.
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  string $inputName Name of the input of the common value
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            HTML of the inputs
+ */
+function digiriskdolibarr_ticket_public_label_languages_inputs(string $constName, string $inputName, bool $global = false): string
+{
+    global $langs;
+
+    $langs->load('languages');
+
+    $rows   = '';
+    $filled = 0;
+    foreach (digiriskdolibarr_ticket_public_label_languages() as $language) {
+        $value   = digiriskdolibarr_ticket_public_label_read($constName . '_' . $language, $global);
+        $filled += (trim($value) !== '' ? 1 : 0);
+        $inputId = $inputName . '_' . $language;
+        $rows   .= '<tr><td class="nowraponall"><label for="' . $inputId . '">' . $langs->trans('Language_' . $language) . '</label></td>';
+        $rows   .= '<td><input type="text" class="minwidth300" id="' . $inputId . '" name="' . $inputId . '" value="' . dol_escape_htmltag($value) . '"></td></tr>';
+    }
+
+    $out  = '<details class="left"' . ($filled > 0 ? ' open' : '') . '>';
+    $out .= '<summary>' . $langs->trans('TicketPublicLabelPerLanguage', $filled) . '</summary>';
+    $out .= '<table class="nobordernopadding">' . $rows . '</table>';
+    $out .= '<div class="opacitymedium">' . $langs->trans('TicketPublicLabelPerLanguageHelp') . '</div>';
+    $out .= '</details>';
+
+    return $out;
+}
+
+/**
  * Value of the native picker of the ticket card for a date extrafield (#4585)
  *
  * A date is picked by an input of type date, a datetime by an input of type datetime-local whose hour is the one of
@@ -1717,8 +1861,8 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
 
     // The buttons of each level, the one of the path picked: the main category shows its children, none picked
     $levelTitles = [
-        digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel'),
-        digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL'), 'TicketPublicChildCategoryLabel'),
+        digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'TicketPublicParentCategoryLabel'),
+        digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', 'TicketPublicChildCategoryLabel'),
     ];
     for ($level = 1; $level <= min(2, $categoryDepth + 1); $level++) {
         $levelCategories = $categoryPath[$level - 1]->get_filles();
