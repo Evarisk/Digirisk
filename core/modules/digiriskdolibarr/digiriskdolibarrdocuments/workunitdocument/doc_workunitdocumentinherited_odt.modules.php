@@ -101,6 +101,10 @@ class doc_workunitdocumentinherited_odt extends ModeleODTDigiriskDolibarrDocumen
 
         $object = $moreParam['object'];
 
+        // The core leaves out the empty properties of the object: an empty description stayed "{object_description}" on the
+        // sheet, it now shows "N/A" as in the risk assessment document (#5935)
+        $tmpArray['object_description'] = (string) $object->description;
+
         if (!empty($object->photo)) {
             $path              = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/' . $object->element_type . '/' . $object->ref;
             $fileSmall         = saturne_get_thumb_name($object->photo);
