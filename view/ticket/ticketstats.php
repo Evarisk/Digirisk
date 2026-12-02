@@ -220,7 +220,7 @@ print $form->multiselectarray('status', $all + $none + $object->labelStatusShort
 print '</td></tr>';
 
 // DateRange
-$startYear = strftime('%Y', dol_now()) - (!getDolGlobalInt('MAIN_STATS_GRAPHS_SHOW_N_YEARS') ? 2 : max(1, min(10, getDolGlobalInt('MAIN_STATS_GRAPHS_SHOW_N_YEARS'))));
+$startYear = (int) dol_print_date(dol_now(), '%Y') - (!getDolGlobalInt('MAIN_STATS_GRAPHS_SHOW_N_YEARS') ? 2 : max(1, min(10, getDolGlobalInt('MAIN_STATS_GRAPHS_SHOW_N_YEARS'))));
 $startDay  = dol_mktime(0, 0, 0, getDolGlobalInt('SOCIETE_FISCAL_MONTH_START'), 1, $startYear);
 print '<tr><td>' . $langs->trans('DateRange') . '</td><td>';
 print $langs->trans('From') . $form->selectDate((!empty($dateStart) ? $dateStart : $startDay), 'dateStart');

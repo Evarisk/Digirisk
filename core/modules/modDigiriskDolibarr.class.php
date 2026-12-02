@@ -392,7 +392,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		$this->descriptionlong = "Digirisk";
 		$this->editor_name     = 'Evarisk';
 		$this->editor_url      = 'https://evarisk.com';
-		$this->version         = '23.11.0';
+		$this->version         = '23.11.1';
 		$this->const_name      = 'MAIN_MODULE_' . strtoupper($this->name);
 		$this->picto           = 'digiriskdolibarr_color@digiriskdolibarr';
 
@@ -1121,14 +1121,9 @@ class modDigiriskdolibarr extends DolibarrModules
             ]
         ];
 
-		// Boxes/Widgets
-		$this->boxes = [
-			  0 => [
-				  'file' => 'box_riskassessmentdocument@digiriskdolibarr',
-				  'note' => '',
-				  'enabledbydefaulton' => 'Home',
-			  ]
-		];
+		// Boxes/Widgets — Home widget removed upstream (#2762); dashboard lives on DigiriskStandard card.
+		// Keep empty to avoid Failed to load box_riskassessmentdocument warnings.
+		$this->boxes = [];
 
 		// Cronjobs (List of cron jobs entries to add when module is enabled)
 		$this->cronjobs = [];
