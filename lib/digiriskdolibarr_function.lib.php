@@ -36,11 +36,16 @@ function digirisk_organization_actions()
     global $conf, $db, $langs, $user;
 
     $action = GETPOST('action', 'aZ09');
-    if (!in_array($action, ['saveOrganization', 'quickCreateElement', 'deleteElement'])) {
+    if (!in_array($action, ['saveOrganization', 'quickCreateElement', 'deleteElement', 'loadTreeBranches'])) {
         return;
     }
 
     require_once __DIR__ . '/../class/digiriskelement.class.php';
+
+    // Branches of the navigation panel left out of the page, rendered on demand (#5063)
+    if ($action == 'loadTreeBranches') {
+        digirisk_tree_branches_response();
+    }
 
     if ($action == 'saveOrganization' && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
         $arrayIds       = preg_split('/,/', GETPOST('ids'));
@@ -49,13 +54,18 @@ function digirisk_organization_actions()
         if (!empty($arrayIds)) {
             $trashElement = new DigiriskElement($db);
             $trashID      = $trashElement->getTrashID();
+            // Ranks count among the siblings of a parent, not along the whole list sent: the navigation panel
+            // only renders its open branches, the elements of the others are not sent and keep their ranks.
+            // A branch is rendered in one piece, so the siblings sent are always all the siblings (#5063)
+            $rankByParent = [];
             foreach ($arrayIds as $position => $elementId) {
                 $digiriskelement = new DigiriskElement($db);
                 if ($digiriskelement->fetch((int) $elementId) <= 0) {
                     continue;
                 }
                 $parentID                   = (int) $arrayParentIds[$position];
-                $digiriskelement->ranks     = $position + 1;
+                $rankByParent[$parentID]    = ($rankByParent[$parentID] ?? 0) + 1;
+                $digiriskelement->ranks     = $rankByParent[$parentID];
                 $digiriskelement->fk_parent = $parentID;
                 // Dropping an element in or out of the bin is what deletes or restores it: leaving the
                 // status behind would keep a restored element out of every list, or a binned one in them
@@ -200,19 +210,8 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	saturne_header(1, '', $title, $helpUrl, '', 0, 0, $arrayofjs, $arrayofcss, $morequerystring, trim('digirisk-ut-gp-page ' . $morecssonbody));
 
 	//Body navigation digirisk
-	$object = new DigiriskElement($db);
-	// The archived elements are never listed here, they live in the archive tab of their parent element.
-	// The bin and the elements inside it are out of the active tree as well, and only come back when
-	// DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT is on -- without that branch the config does nothing
-	// and a deleted GP/WU cannot be reached from anywhere anymore
-	$statusFilter = 't.status > 0 AND t.status <> ' . DigiriskElement::STATUS_ARCHIVED;
-	if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT') > 0) {
-		$trashID = $object->getTrashID();
-		if ($trashID > 0) {
-			$statusFilter = '(' . $statusFilter . ' OR t.rowid = ' . $trashID . ' OR t.status = ' . DigiriskElement::STATUS_TRASHED . ')';
-		}
-	}
-	$objects = $object->fetchAll('',  'ranks',  0,  0, array('customsql' => $statusFilter . ' AND t.entity IN ('. $conf->entity .')'));
+	$object  = new DigiriskElement($db);
+	$objects = digirisk_navigation_elements($object);
 
 	$digiriskElementTree = array();
 	if (!is_array($objects) && $objects<0) {
@@ -220,6 +219,16 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	} elseif (is_array($objects) && count($objects)>0) {
 		$digiriskElementTree = recurse_tree(0, 0, $objects);
 	}
+
+	// "id" only maps to a digiriskelement on the element/accident pages; on other
+	// pages (e.g. the standard card) it refers to a different object, so don't use it
+	// to expand the tree branch of the element that happens to share that id.
+	$idToFetch = (strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false) ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
+
+	// Only the open branches are rendered (#5063): every GP/UT used to be rendered on every page of the module and
+	// folded in CSS, about 3 kB of HTML each. The page renders the first level and the branches down to its element;
+	// the branches the user left open (localStorage) come by AJAX, see digirisk_tree_branches_response()
+	$openIds = digirisk_navigation_open_ids(is_array($objects) ? $objects : [], $idToFetch);
 	?>
 
 	<div id="id-container" class="id-container page-ut-gp-list">
@@ -267,7 +276,7 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 									$('#id-left').attr('style', 'display:none !important')
 								}
 							</script>
-							<?php display_recurse_tree($digiriskElementTree); ?>
+							<?php display_recurse_tree($digiriskElementTree, 1, $openIds); ?>
 							<script>
 								// Get previous menu to display it
 								var MENU = localStorage.menu;
@@ -284,10 +293,6 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 								});
 
 								<?php
-								// "id" only maps to a digiriskelement on the element/accident pages; on other
-								// pages (e.g. the standard card) it refers to a different object, so don't use it
-								// to expand the tree branch of the element that happens to share that id.
-								$idToFetch = (strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false) ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
 								if ($idToFetch > 0) {
 									$object->fetch($idToFetch);
 								}
@@ -366,6 +371,109 @@ function recurse_tree(int $parentID, int $depth, array $digiriskElements, bool $
     }
 
     return $tree;
+}
+
+/**
+ * Elements of the GP/UT navigation panel, in rank order
+ *
+ * Shared by the page and by the branches loaded on demand (#5063). The archived elements are never listed here,
+ * they live in the archive tab of their parent element. The bin and the elements inside it are out of the active
+ * tree as well, and only come back when DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT is on -- without that branch
+ * the config does nothing and a deleted GP/WU cannot be reached from anywhere anymore
+ *
+ * @param  DigiriskElement $object Element object the fetch runs on (holds the error when it fails)
+ * @return array|int               Elements indexed by id, int < 0 if KO
+ * @throws Exception
+ */
+function digirisk_navigation_elements(DigiriskElement $object)
+{
+    global $conf;
+
+    $statusFilter = 't.status > 0 AND t.status <> ' . DigiriskElement::STATUS_ARCHIVED;
+    if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT') > 0) {
+        $trashID = $object->getTrashID();
+        if ($trashID > 0) {
+            $statusFilter = '(' . $statusFilter . ' OR t.rowid = ' . $trashID . ' OR t.status = ' . DigiriskElement::STATUS_TRASHED . ')';
+        }
+    }
+
+    return $object->fetchAll('', 'ranks', 0, 0, ['customsql' => $statusFilter . ' AND t.entity IN (' . $conf->entity . ')']);
+}
+
+/**
+ * Groupments rendered unfolded in the navigation panel of a page (#5063)
+ *
+ * The element of the page and its ancestors: the page shows the branch it is about. Any other branch is left out
+ * of the page, and comes by AJAX if the user left it open (localStorage) or unfolds it.
+ *
+ * @param  array $elements  Elements of the panel, indexed by id
+ * @param  int   $currentId Element of the page, 0 when the page is about none
+ * @return array<int, int>  Ids indexed by id
+ */
+function digirisk_navigation_open_ids(array $elements, int $currentId): array
+{
+    $openIds = [];
+    // The guard stops on a loop of parents in corrupted data
+    for ($id = $currentId, $guard = 0; $id > 0 && isset($elements[$id]) && !isset($openIds[$id]) && $guard < 100; $guard++) {
+        $openIds[$id] = $id;
+        $id           = (int) $elements[$id]->fk_parent;
+    }
+
+    return $openIds;
+}
+
+/**
+ * Answers the navigation panel asking for branches left out of the page, then stops the page (#5063)
+ *
+ * GET parent_ids: groupments whose children are wanted. GET open_ids: groupments to render unfolded inside them,
+ * the branches the user left open, or "all" for "Unwrap all". JSON {parent id: HTML of its children}, rendered
+ * by display_recurse_tree() at the depth of the parent, like the page would have.
+ *
+ * @return void
+ * @throws Exception
+ */
+function digirisk_tree_branches_response(): void
+{
+    global $db, $user;
+
+    header('Content-Type: application/json');
+
+    $object   = new DigiriskElement($db);
+    $elements = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read') ? digirisk_navigation_elements($object) : -1;
+    if (!is_array($elements)) {
+        echo json_encode([]);
+        exit;
+    }
+
+    $toIds = static function (string $list): array {
+        $ids = [];
+        foreach (explode(',', $list) as $id) {
+            if ((int) $id > 0) {
+                $ids[(int) $id] = (int) $id;
+            }
+        }
+        return $ids;
+    };
+    $parentIds = $toIds(GETPOST('parent_ids', 'alphanohtml'));
+    $openIds   = GETPOST('open_ids', 'alphanohtml') === 'all' ? true : $toIds(GETPOST('open_ids', 'alphanohtml'));
+
+    $branches = [];
+    foreach ($parentIds as $parentId) {
+        if (!isset($elements[$parentId])) {
+            continue;
+        }
+        // Depth of the parent in the panel: its children are rendered one level below, as on the page
+        $level = 1;
+        for ($id = (int) $elements[$parentId]->fk_parent, $guard = 0; $id > 0 && isset($elements[$id]) && $guard < 100; $id = (int) $elements[$id]->fk_parent, $guard++) {
+            $level++;
+        }
+        ob_start();
+        display_recurse_tree(recurse_tree($parentId, $level, $elements), $level + 1, $openIds);
+        $branches[$parentId] = ob_get_clean();
+    }
+
+    echo json_encode($branches);
+    exit;
 }
 
 function flatten_tree($tree)
@@ -451,12 +559,15 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
  *  used by saturneElement.js and adds the organization interactions: drag & drop reorder,
  *  inline rename, quick add, delete and risk cotation badges.
  *
- * @param	array $digiriskElementTree Global Digirisk Element list after recursive process
- * @param	array $riskInfos           Risk cotations indexed by element id (Risk::loadRiskInfos)
- * @param	int   $i                   Current depth
+ *  A groupment left folded is rendered without its children (#5063): its list stays empty with data-lazy, the
+ *  chevron still tells it has some, and navigation.js loads them when it is unfolded.
+ *
+ * @param	array      $digiriskElementTree Global Digirisk Element list after recursive process
+ * @param	int        $i                   Current depth
+ * @param	array|bool $openIds             Groupments rendered with their children, indexed by id; true for all
  * @return	void
  */
-function display_recurse_tree($digiriskElementTree, $i = 1)
+function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
 {
     include_once DOL_DOCUMENT_ROOT . '/core/lib/images.lib.php';
 
@@ -539,7 +650,8 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
                     <?php endif; ?>
                 </div>
             </div>
-            <ul class="sub-list space space-<?php echo $i; ?> ui-sortable <?php echo $type; ?>" id="space<?php echo $obj->id; ?>" value="<?php echo $i; ?>"><?php display_recurse_tree($element['children'], $i + 1); ?></ul>
+            <?php $isRendered = ($openIds === true || isset($openIds[$obj->id])); ?>
+            <ul class="sub-list space space-<?php echo $i; ?> ui-sortable <?php echo $type; ?>" id="space<?php echo $obj->id; ?>" value="<?php echo $i; ?>"<?php echo ($hasChildren && !$isRendered) ? ' data-lazy="1"' : ''; ?>><?php if ($isRendered) { display_recurse_tree($element['children'], $i + 1, $openIds); } ?></ul>
         </li>
         <?php if ($isTrash) : ?>
         <hr>

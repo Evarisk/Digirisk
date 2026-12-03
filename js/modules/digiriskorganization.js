@@ -168,6 +168,10 @@ window.digiriskdolibarr.organization.updateChevrons = function() {
 		if (!$space.length) {
 			$space = $row.closest('li.route').find('> ul.space');
 		}
+		// Branche que la page n'a pas rendue (#5063) : ses enfants ne sont pas dans la page, son chevron reste tel quel
+		if ($space.is('[data-lazy]')) {
+			return;
+		}
 		let hasChildren = $space.children('li.route').length > 0;
 		let $icon       = $chevronDiv.find('i');
 
