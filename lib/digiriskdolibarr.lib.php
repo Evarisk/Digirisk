@@ -223,5 +223,23 @@ function digiriskdolibarr_admin_prepare_head(): array
 
     complete_head_from_modules($conf, $langs, null, $head, $h, 'digiriskdolibarr@digiriskdolibarr', 'remove');
 
-    return $head;
+    // One tab per group, as on the company card (#5960); the settings, documents, PWA and about tabs go in the
+    // group that Saturne gives every module
+    return saturne_admin_head_set_groups($head, [
+        'evaluation' => [
+            'label' => $langs->trans('TabGroupEvaluation'),
+            'picto' => 'fas fa-clipboard-list',
+            'tabs'  => ['riskassessmentdocument', 'digiriskelement', 'actionplan', 'digiai', 'product'],
+        ],
+        'followUp' => [
+            'label' => $langs->trans('TabGroupFollowUp'),
+            'picto' => 'fas fa-clipboard-check',
+            'tabs'  => ['ticket', 'ticket_kanban', 'accident', 'event'],
+        ],
+        'prevention' => [
+            'label' => $langs->trans('TabGroupPrevention'),
+            'picto' => 'fas fa-hard-hat',
+            'tabs'  => ['preventionplan', 'firepermit', 'meteovigilance'],
+        ],
+    ]);
 }

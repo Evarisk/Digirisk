@@ -161,7 +161,7 @@ print load_fiche_titre($title, $linkback, 'title_setup');
 
 // Configuration header
 $head = digiriskdolibarr_admin_prepare_head();
-print dol_get_fiche_head($head, 'riskassessmentdocument', $title, -1, 'digiriskdolibarr_color@digiriskdolibarr');
+print saturne_get_tabs_head($head, 'riskassessmentdocument', $title, 'digiriskdolibarr_color@digiriskdolibarr');
 
 require_once dol_buildpath('/saturne/core/tpl/admin/admin_write_access_notice.tpl.php');
 
