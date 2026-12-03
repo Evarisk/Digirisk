@@ -329,21 +329,26 @@ window.digiriskdolibarr.organization.openDelete = function(event) {
 /**
  * Confirme la suppression et redirige vers l'action deleteElement.
  *
+ * La page garde ses paramètres (id, module_name, object_type d'un onglet servi par Saturne) : sans eux,
+ * l'onglet ne savait plus quel objet charger et s'arrêtait avant la suppression (Digirisk#5957).
+ *
  * @since   9.0.0
- * @version 9.0.0
+ * @version 23.12.0
  *
  * @return {void}
  */
 window.digiriskdolibarr.organization.confirmDelete = function() {
-	let $btn     = $(this);
-	let id       = $btn.data('id');
-	let token    = $btn.data('token');
-	let mainmenu = $btn.data('mainmenu') || '';
-	let leftmenu = $btn.data('leftmenu') || '';
+	let $btn = $(this);
+	let url  = new URL(window.location.href);
 
-	window.location.href = window.location.pathname +
-		'?action=deleteElement&deleteid=' + id + '&token=' + token +
-		'&mainmenu=' + mainmenu + '&leftmenu=' + leftmenu;
+	url.hash = '';
+	url.searchParams.set('action', 'deleteElement');
+	url.searchParams.set('deleteid', $btn.data('id'));
+	url.searchParams.set('token', $btn.data('token'));
+	url.searchParams.set('mainmenu', $btn.data('mainmenu') || '');
+	url.searchParams.set('leftmenu', $btn.data('leftmenu') || '');
+
+	window.location.href = url.toString();
 };
 
 /**

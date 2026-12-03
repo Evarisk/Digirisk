@@ -103,7 +103,7 @@ function digirisk_organization_actions()
             setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('Label')), null, 'errors');
         }
 
-        header('Location: ' . $_SERVER['PHP_SELF'] . '?mainmenu=' . GETPOST('mainmenu', 'alpha') . '&leftmenu=' . GETPOST('leftmenu', 'alpha'));
+        header('Location: ' . digirisk_organization_return_url());
         exit;
     }
 
@@ -127,9 +127,40 @@ function digirisk_organization_actions()
             setEventMessages($langs->trans('NotEnoughPermissions'), null, 'errors');
         }
 
-        header('Location: ' . $_SERVER['PHP_SELF'] . '?mainmenu=' . GETPOST('mainmenu', 'alpha') . '&leftmenu=' . GETPOST('leftmenu', 'alpha'));
+        header('Location: ' . digirisk_organization_return_url($deleteId));
         exit;
     }
+}
+
+/**
+ * URL to come back to after a form action of the GP/UT organization panel (quick create, delete).
+ *
+ * The page keeps its own parameters: on a tab served by Saturne (agenda, documents, notes...), module_name and
+ * object_type tell it which object to load, and without them it stopped on an error before the action ran
+ * (Digirisk#5957). Only the parameters of the action itself are dropped. When the deleted element is the one
+ * the page shows, the page would show it in the bin: back to the organization page instead.
+ *
+ * @param  int    $deletedId Id of the element just deleted, 0 after a creation
+ * @return string            URL of the page to redirect to
+ */
+function digirisk_organization_return_url(int $deletedId = 0): string
+{
+    $menuParameters = ['mainmenu' => GETPOST('mainmenu', 'alpha'), 'leftmenu' => GETPOST('leftmenu', 'alpha')];
+
+    // "id" names a GP/UT on the element pages of Digirisk and on the tabs Saturne serves for them only
+    $showsElement = strpos($_SERVER['PHP_SELF'], '/digiriskelement/') !== false || GETPOST('object_type', 'aZ09') == 'digiriskelement';
+    if ($deletedId > 0 && $showsElement && GETPOSTINT('id') == $deletedId) {
+        return dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_organization.php', 1) . '?' . http_build_query($menuParameters);
+    }
+
+    $parameters = [];
+    foreach (array_keys($_GET) as $name) {
+        if (!in_array($name, ['action', 'token', 'deleteid'], true) && !is_array($_GET[$name])) {
+            $parameters[$name] = GETPOST($name, 'alphanohtml');
+        }
+    }
+
+    return $_SERVER['PHP_SELF'] . '?' . http_build_query($parameters + $menuParameters);
 }
 
 /**
