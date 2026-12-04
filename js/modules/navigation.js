@@ -211,7 +211,7 @@ window.digiriskdolibarr.navigation.event = function() {
 	$( document ).on( 'click', '#slider', window.digiriskdolibarr.navigation.setUnitActive );
 	$( document ).on( 'click', '.side-nav-responsive', window.digiriskdolibarr.navigation.toggleMobileNav );
 	$( document ).on( 'click', '.organization-tree .toggle-unit', window.digiriskdolibarr.navigation.loadOnToggle );
-	$( document ).on( 'click', '.organization-tree .toggle-unit, .digirisk-wrap .navigation-container .toolbar div', window.digiriskdolibarr.navigation.saveOpenIdsAfterToggle );
+	$( document ).on( 'click', '.organization-tree .toggle-unit', window.digiriskdolibarr.navigation.saveOpenIdsAfterToggle );
 };
 
 /**
@@ -234,24 +234,43 @@ window.digiriskdolibarr.navigation.toggleAll = function( event ) {
 		window.digiriskdolibarr.navigation.loadBranches(lazyIds, 'all').always(function() {
 			$( '.digirisk-wrap .navigation-container .workunit-list .unit .toggle-icon').removeClass( 'fa-chevron-right').addClass( 'fa-chevron-down' );
 			$( '.digirisk-wrap .navigation-container .workunit-list .unit' ).addClass( 'toggled' );
-		});
 
-		// local storage add all
-		let MENU = []
-		$( '.digirisk-wrap .navigation-container .workunit-list .unit .title' ).get().map(function (v){
-			MENU.push($(v).attr('value'))
-		})
-		localStorage.setItem('menu', JSON.stringify(Array.from(MENU.values())) );
+			// Toutes les branches sont là : chaque groupement qui a des enfants est retenu déplié (#5975)
+			let openIds = $( '.digirisk-wrap .navigation-container .workunit-list .unit > .unit-container > .toggle-unit' ).map(function() {
+				return String($( this ).closest( '.unit' ).data( 'object-id' ));
+			}).get();
+			window.digiriskdolibarr.navigation.storeOpenIds(openIds);
+		});
 	}
 
 	if ( $( this ).hasClass( 'toggle-minus' ) ) {
 		$( '.digirisk-wrap .navigation-container .workunit-list .unit.toggled' ).removeClass( 'toggled' );
 		$( '.digirisk-wrap .navigation-container .workunit-list .unit .toggle-icon').addClass( 'fa-chevron-right').removeClass( 'fa-chevron-down' );
 
-		// local storage delete all
-		let emptyMenu = new Set('0');
-		localStorage.setItem('menu', JSON.stringify(Object.values(emptyMenu)) );
+		window.digiriskdolibarr.navigation.storeOpenIds([]);
 	}
+};
+
+/**
+ * Retient les groupements dépliés par « Tout déplier » ou « Tout replier » (#5975).
+ *
+ * Ils vont dans la clé des chevrons, saturneElementLeftMenu (saturneElement.js) : un repli au chevron qui suit s'y
+ * retire. L'ancienne clé « menu » est retirée : ce qu'elle garde, aucun chevron ne peut le replier. Le cookie suit.
+ *
+ * @since   24.0.0
+ * @version 24.0.0
+ *
+ * @param  {Array<string>} openIds Groupements dépliés.
+ * @return {void}
+ */
+window.digiriskdolibarr.navigation.storeOpenIds = function(openIds) {
+	try {
+		localStorage.setItem('saturneElementLeftMenu', JSON.stringify(openIds));
+		localStorage.removeItem('menu');
+	} catch (e) {
+		// Stockage refusé (navigation privée, quota) : l'état reste celui de la page
+	}
+	window.digiriskdolibarr.navigation.saveOpenIds();
 };
 
 /**
