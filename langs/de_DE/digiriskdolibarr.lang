@@ -823,8 +823,6 @@ ImportantNote                                             = Wichtiger Hinweis
 SitePlans                                                 = Lage der Pläne
 SetStartEndDateBeforeSendEmail                            = Legen Sie auf dieser Seite das Anfangs- und Enddatum des Audits fest, um eine E-Mail zu versenden
 NoSitePlans                                               = Kein Plan des Unternehmens hinterlegt
-riskassessmentdocument.odt                                = Gefährdungsbeurteilung
-riskassessmentdocument_custom.odt                         = Individuelle Gefährdungsbeurteilung
 DigiriskRiskAssessmentDocumentData                        = Konfigurierbare Daten der Gefährdungsbeurteilung
 ActionPreventionCompletedTaskDone                         = Die abgeschlossenen Maßnahmen werden nicht angezeigt
 AppliedOn                                                 = Aktiv auf:
@@ -847,7 +845,7 @@ NoDelay           = Kein Verzug
 # E-Mail
 RiskAssessmentDocumentLabel   = Zusammenfassung der Gefährdungsbeurteilung
 RiskAssessmentDocumentSubject = E-Mail zur Gefährdungsbeurteilung
-RiskAssessmentDocumentContent = Anbei finden Sie das ZIP-Archiv und das ODT-Dokument der Gefährdungsbeurteilung.
+RiskAssessmentDocumentContent = Anbei finden Sie das ZIP-Archiv und das PDF der Gefährdungsbeurteilung.
 
 
 

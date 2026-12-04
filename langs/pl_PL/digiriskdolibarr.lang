@@ -823,8 +823,6 @@ ImportantNote                                             = Ważna uwaga
 SitePlans                                                 = Lokalizacja planów
 SetStartEndDateBeforeSendEmail                            = Ustaw na tej stronie datę rozpoczęcia i zakończenia audytu, aby wysłać e-mail
 NoSitePlans                                               = Nie wprowadzono żadnego planu firmy
-riskassessmentdocument.odt                                = Ocena ryzyka zawodowego
-riskassessmentdocument_custom.odt                         = Niestandardowa ocena ryzyka zawodowego
 DigiriskRiskAssessmentDocumentData                        = Konfigurowalne dane oceny ryzyka zawodowego
 ActionPreventionCompletedTaskDone                         = Zakończone działania nie są wyświetlane
 AppliedOn                                                 = Aktywne w:
@@ -847,7 +845,7 @@ NoDelay           = Brak opóźnienia
 # E-mail
 RiskAssessmentDocumentLabel   = Podsumowanie oceny ryzyka zawodowego
 RiskAssessmentDocumentSubject = E-mail ocena ryzyka zawodowego
-RiskAssessmentDocumentContent = W załączeniu znajduje się archiwum ZIP oraz dokument ODT oceny ryzyka zawodowego.
+RiskAssessmentDocumentContent = W załączeniu znajduje się archiwum ZIP oraz plik PDF oceny ryzyka zawodowego.
 
 
 

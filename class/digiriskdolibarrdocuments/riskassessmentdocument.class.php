@@ -400,8 +400,7 @@ class RiskAssessmentDocument extends DigiriskDocuments
             $array['delaygeneratedate'] = 'N/A';
         }
 
-        $array['moreContent']  = $this->showUrlOfLastGeneratedDocument($this->module, $this->element, 'odt', 'fontawesome_fa-file-word_far_#0D8AFF', $entity);
-        $array['moreContent'] .= $this->showUrlOfLastGeneratedDocument($this->module, $this->element, 'pdf', 'fontawesome_fa-file-pdf_far_#FB4B54', $entity);
+        $array['moreContent'] = $this->showUrlOfLastGeneratedDocument($this->module, $this->element, 'pdf', 'fontawesome_fa-file-pdf_far_#FB4B54', $entity);
         return $array;
     }
 }

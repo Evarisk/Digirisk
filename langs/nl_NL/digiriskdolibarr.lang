@@ -823,8 +823,6 @@ ImportantNote                                             = Belangrijke opmerkin
 SitePlans                                                 = Locatie van de plattegronden
 SetStartEndDateBeforeSendEmail                            = Stel op deze pagina de begin- en einddatum van de audit in om een e-mail te versturen
 NoSitePlans                                               = Geen plattegrond van het bedrijf ingevuld
-riskassessmentdocument.odt                                = Risico-inventarisatie
-riskassessmentdocument_custom.odt                         = Aangepaste risico-inventarisatie
 DigiriskRiskAssessmentDocumentData                        = Configureerbare gegevens van de risico-inventarisatie
 ActionPreventionCompletedTaskDone                         = De voltooide acties worden niet weergegeven
 AppliedOn                                                 = Actief op:
@@ -847,7 +845,7 @@ NoDelay           = Geen achterstand
 # E-mail
 RiskAssessmentDocumentLabel   = Samenvatting van de risico-inventarisatie
 RiskAssessmentDocumentSubject = E-mail risico-inventarisatie
-RiskAssessmentDocumentContent = Bijgaand vindt u het ZIP-bestand en het ODT-document van de risico-inventarisatie.
+RiskAssessmentDocumentContent = Bijgaand vindt u het ZIP-bestand en de PDF van de risico-inventarisatie.
 
 
 

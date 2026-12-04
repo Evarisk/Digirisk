@@ -823,8 +823,6 @@ ImportantNote                                             = Observație importan
 SitePlans                                                 = Amplasarea planurilor
 SetStartEndDateBeforeSendEmail                            = Definiți data de început și data de sfârșit a auditului pe această pagină pentru a trimite un email
 NoSitePlans                                               = Niciun plan al companiei completat
-riskassessmentdocument.odt                                = Document de evaluare a riscurilor
-riskassessmentdocument_custom.odt                         = Document de evaluare a riscurilor personalizat
 DigiriskRiskAssessmentDocumentData                        = Date configurabile ale documentului de evaluare a riscurilor
 ActionPreventionCompletedTaskDone                         = Acțiunile finalizate nu sunt afișate
 AppliedOn                                                 = Activ pe:
@@ -847,7 +845,7 @@ NoDelay           = Fără întârziere
 # Email
 RiskAssessmentDocumentLabel   = Rezumatul documentului de evaluare a riscurilor
 RiskAssessmentDocumentSubject = Email document de evaluare a riscurilor
-RiskAssessmentDocumentContent = Atașat găsiți arhiva ZIP și documentul ODT al documentului de evaluare a riscurilor.
+RiskAssessmentDocumentContent = Atașat găsiți arhiva ZIP și PDF-ul documentului de evaluare a riscurilor.
 
 
 
