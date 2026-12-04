@@ -256,12 +256,42 @@ class ActionsDigiriskdolibarr
      * Its modern theme is scoped to the saturne-theme class saturne_header() puts on the body, which llxHeader() alone
      * does not.
      *
+     * The tabs other modules add on the risk assessment document and on the GP/UT open their main area after the GP/UT
+     * tree, as the Digirisk tabs of the same object do (#5970).
+     *
      * @param  array $parameters Hook metadata (context, etc...)
      * @return int               0 < on error, 0 on success, 1 to replace standard code
      */
     public function llxHeader(array $parameters): int
     {
-        global $conf, $user;
+        global $conf, $langs, $user;
+
+        if ($this->isDigiriskTreeTab() && empty($parameters['replacemainareaby'])) {
+            dol_include_once('/saturne/lib/asset.lib.php');
+            require_once __DIR__ . '/../lib/digiriskdolibarr_function.lib.php';
+
+            // The tree loads its branches and saves its drag and drop on the page itself: answered here, before any output
+            digirisk_organization_actions();
+
+            $langs->load('digiriskdolibarr@digiriskdolibarr');
+
+            // Layout of the tree beside the main area (css/scss/page/_page-ut-gp-list.scss) and its behaviour
+            // (js/modules/navigation.js); the stylesheet of Digirisk comes from addHtmlHeader(). These tabs are lists:
+            // a wide one (DigiQuali controls) scrolls in the main area, as the Digirisk lists do, instead of stretching the page
+            $parameters['morecssonbody'] = trim('digirisk-ut-gp-page digirisk-horizontal-scroll ' . $parameters['morecssonbody']);
+            $treeJs                      = array_map('saturne_htmlhead_asset_url', ['/digiriskdolibarr/js/digiriskdolibarr.min.js']);
+            $parameters['arrayofjs']     = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $treeJs)));
+
+            // llxHeader() prints it in place of main_area(): the nesting of digirisk_header(), which opens the main area of
+            // llxHeader(), then the tree and the main area of the page beside it, the one its layout rules expect
+            ob_start();
+            main_area($parameters['title']);
+            digirisk_navigation_panel();
+            main_area($parameters['title']);
+            $parameters['replacemainareaby'] = ob_get_clean();
+
+            return 0;
+        }
 
         $isTicketList = $this->isDigiriskTicketList($parameters['context']);
         if (!$isTicketList && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
@@ -300,6 +330,25 @@ class ActionsDigiriskdolibarr
         $parameters['arrayofcss'] = array_values(array_unique(array_merge(is_array($parameters['arrayofcss']) ? $parameters['arrayofcss'] : [], $themeCss)));
 
         return 0;
+    }
+
+    /**
+     * Tell whether the current page is a tab another module adds on the risk assessment document or on a GP/UT
+     * (DoliLetter spread, DigiQuali controls and surveys): the Digirisk tabs of these objects show the GP/UT tree.
+     * The other Digirisk objects (accident, prevention plan...) show none on their own tabs either.
+     *
+     * @return bool
+     */
+    private function isDigiriskTreeTab(): bool
+    {
+        global $conf, $user;
+
+        // Without the left menu (PWA mode of the spread, popup), the page has no room for the tree
+        if (!empty($conf->dol_hide_leftmenu) || GETPOST('dol_openinpopup', 'aZ09') || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+            return false;
+        }
+
+        return in_array(GETPOST('fromtype', 'alpha'), ['digiriskdolibarr_digiriskstandard', 'digiriskdolibarr_digiriskelement'], true) && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
     }
 
     /**
