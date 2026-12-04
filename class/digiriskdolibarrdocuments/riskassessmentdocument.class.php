@@ -400,7 +400,21 @@ class RiskAssessmentDocument extends DigiriskDocuments
             $array['delaygeneratedate'] = 'N/A';
         }
 
-        $array['moreContent'] = $this->showUrlOfLastGeneratedDocument($this->module, $this->element, 'pdf', 'fontawesome_fa-file-pdf_far_#FB4B54', $entity);
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
+
+        // The last DU PDF, not the last PDF of the folder: the user guide and the CSE presentation are generated there too
+        $array['moreContent'] = '';
+        $filter               = ['customsql' => 't.type = "' . $this->element . '" AND t.model_pdf = "riskassessmentdocumentclassic"' . ($moreParam['filter'] ?? '')];
+        $duPdfDocuments       = $this->fetchAll('desc', 't.rowid', 1, 0, $filter);
+        if (!empty($duPdfDocuments) && is_array($duPdfDocuments)) {
+            $duPdfDocument = array_shift($duPdfDocuments);
+            $filePath      = $this->element . '/' . $duPdfDocument->last_main_doc;
+            if (!empty($duPdfDocument->last_main_doc) && dol_is_file(DOL_DATA_ROOT . '/' . ($entity > 1 ? $entity . '/' : '') . $this->module . '/' . $filePath)) {
+                $fileUrl              = DOL_URL_ROOT . '/document.php?modulepart=' . $this->module . '&file=' . urlencode($filePath) . '&entity=' . $entity;
+                $array['moreContent'] = '<a class="marginleftonly" href="' . $fileUrl . '" download>' . img_picto($langs->trans('File') . ' : ' . $duPdfDocument->last_main_doc, 'fa-file-pdf') . '</a>';
+            }
+        }
+
         return $array;
     }
 }
