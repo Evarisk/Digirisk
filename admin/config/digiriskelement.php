@@ -223,6 +223,12 @@ print '<input type="hidden" class="modal-options" data-modal-to-open="people_per
 print $langs->trans($permissionToEditElements ? 'Modify' : 'Show');
 print '</button></td></tr>';
 
+// Spread of the exposure groups over the GP/UT, entered on the Exposure groups tab of the company (#5962)
+print '<tr class="oddeven"><td>' . $langs->trans('ExposureGroupCapTotalShare') . '</td>';
+print '<td>' . $langs->trans('ExposureGroupCapTotalShareDescription') . '</td>';
+print '<td>' . saturne_constant_onoff('DIGIRISKDOLIBARR_EXPOSUREGROUP_CAP_TOTAL_SHARE', $permissiontowrite) . '</td>';
+print '<td></td></tr>';
+
 print '</table>';
 print '</form>';
 

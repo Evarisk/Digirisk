@@ -71,6 +71,8 @@ saturne_check_access($permissiontoread);
 
 $pageUrl = $_SERVER['PHP_SELF'];
 $groups  = digiriskdolibarr_exposuregroup_fetch_all($db);
+// Setup of the GP/UT (#5962): the spread of a group over the GP/UT cannot go beyond 100 %
+$capTotalShare = getDolGlobalInt('DIGIRISKDOLIBARR_EXPOSUREGROUP_CAP_TOTAL_SHARE') > 0;
 // Shares typed in the grid, shown again when they are refused
 $typedShares = [];
 
@@ -140,8 +142,25 @@ if (empty($reshook)) {
             $shares[(int) $shareIds[1]][(int) $shareIds[2]] = (float) $percentage;
         }
 
-        if ($invalid > 0) {
-            setEventMessages($langs->trans('ErrorExposureGroupShare', $invalid), [], 'errors');
+        // Spread capped at 100 % by the setup (#5962): the grid holds every active GP/UT, the total of a group is the
+        // one it shows. The shares left on GP/UT of the bin are not counted, nobody could take them out from here
+        $overGroups = [];
+        if ($invalid === 0 && $capTotalShare) {
+            foreach ($shares as $sharedGroupId => $elementShares) {
+                $totalShare = array_sum($elementShares);
+                if (digiriskdolibarr_exposuregroup_share_state($totalShare) === 'over') {
+                    // trans() would encode the label escaped here a second time: "d&eacute;chetterie" on screen
+                    $overGroups[] = $langs->transnoentities('ExposureGroupShareOverDetail', dol_escape_htmltag($groups[$sharedGroupId]->label), digiriskdolibarr_exposuregroup_format_number($totalShare, 2) . ' %');
+                }
+            }
+        }
+
+        if ($invalid > 0 || !empty($overGroups)) {
+            if ($invalid > 0) {
+                setEventMessages($langs->trans('ErrorExposureGroupShare', $invalid), [], 'errors');
+            } else {
+                setEventMessages($langs->trans('ErrorExposureGroupShareOver'), $overGroups, 'errors');
+            }
             // The grid shows again what was typed, to be corrected rather than typed again
             $typedShares = $postedShares;
         } elseif (digiriskdolibarr_exposuregroup_save_shares($db, $user, $shares) >= 0) {
@@ -248,7 +267,7 @@ foreach ($groups as $group) {
     }
 
     $totalShare = $groupTotals[$group->rowid];
-    $shareState = abs($totalShare - 100) < 0.01 ? 'complete' : ($totalShare > 100 ? 'over' : 'partial');
+    $shareState = digiriskdolibarr_exposuregroup_share_state($totalShare);
 
     print '<tr class="oddeven">';
     print '<td class="tdoverflowmax200">' . dol_escape_htmltag($group->label) . '</td>';
@@ -277,7 +296,11 @@ if (!empty($groups)) {
 
     print '<div id="exposuregroup-grid"></div>';
     print load_fiche_titre($langs->trans('ExposureGroupGrid'), '', 'fontawesome_fa-th_fas');
-    print '<div class="opacitymedium exposuregroup-intro">' . $langs->trans('ExposureGroupGridHelp') . '</div>';
+    print '<div class="opacitymedium exposuregroup-intro">' . $langs->trans('ExposureGroupGridHelp');
+    if ($capTotalShare) {
+        print '<br>' . $langs->trans('ExposureGroupGridCapHelp');
+    }
+    print '</div>';
 
     if (empty($elementNodes)) {
         print '<div class="opacitymedium">' . $langs->trans('ExposureGroupNoElement') . '</div>';
@@ -287,7 +310,8 @@ if (!empty($groups)) {
         print '<input type="hidden" name="action" value="saveShares">';
 
         print '<div class="div-table-responsive">';
-        print '<table class="noborder centpercent exposuregroup-grid" data-decimal="' . dol_escape_htmltag($langs->transnoentitiesnoconv('SeparatorDecimal')) . '">';
+        // data-cap: the share that would take its group beyond 100 % is brought down while typing
+        print '<table class="noborder centpercent exposuregroup-grid" data-decimal="' . dol_escape_htmltag($langs->transnoentitiesnoconv('SeparatorDecimal')) . '"' . ($capTotalShare ? ' data-cap="1"' : '') . '>';
         print '<thead><tr class="liste_titre">';
         print '<th>' . $langs->trans('ExposureGroupElement') . '</th>';
         foreach ($groups as $group) {
@@ -332,7 +356,7 @@ if (!empty($groups)) {
         print '<td>' . $langs->trans('ExposureGroupTotalShare') . '</td>';
         foreach ($groups as $group) {
             $totalShare = $groupTotals[$group->rowid];
-            $shareState = abs($totalShare - 100) < 0.01 ? 'complete' : ($totalShare > 100 ? 'over' : 'partial');
+            $shareState = digiriskdolibarr_exposuregroup_share_state($totalShare);
             print '<td class="center"><span class="exposuregroup-total exposuregroup-total--' . $shareState . '" data-group="' . (int) $group->rowid . '">' . digiriskdolibarr_exposuregroup_format_number($totalShare, 2) . ' %</span></td>';
         }
         print '<td></td>';

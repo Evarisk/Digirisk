@@ -225,6 +225,23 @@ function digiriskdolibarr_exposuregroup_format_number(float $number, int $maxDec
 }
 
 /**
+ * State of the total share of a group, as the grid colours it (js/modules/exposureGroup.js): complete at 100 %,
+ * partial below, over above. With the cap of the setup on (#5962), a grid where a group is over is not saved
+ *
+ * @param  float  $totalShare Sum of the shares of the group, in percent
+ * @return string             'complete', 'partial' or 'over'
+ */
+function digiriskdolibarr_exposuregroup_share_state(float $totalShare): string
+{
+    // Within a hundredth of 100: shares typed with two decimals, such as 3 x 33,33, still complete the group
+    if (abs($totalShare - 100) < 0.01) {
+        return 'complete';
+    }
+
+    return $totalShare > 100 ? 'over' : 'partial';
+}
+
+/**
  * Exposed headcount of a GP/UT and its detail by group, for the documents (#5837)
  *
  * @param  int                           $elementId   GP/UT
