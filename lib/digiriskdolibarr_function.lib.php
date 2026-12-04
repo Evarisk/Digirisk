@@ -296,11 +296,6 @@ function digirisk_navigation_panel(): void
 						<?php endif; ?>
 
 						<ul class="workunit-list space space-0 first-space" id="space0" value="0">
-							<script>
-								if (localStorage.maximized == 'false') {
-									$('#id-left').attr('style', 'display:none !important')
-								}
-							</script>
 							<?php display_recurse_tree($digiriskElementTree, 1, $openIds); ?>
 							<script>
 								// Get previous menu to display it
