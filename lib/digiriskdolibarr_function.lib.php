@@ -190,10 +190,35 @@ function digirisk_organization_return_url(int $deletedId = 0): string
 */
 function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcss =  [], $morequerystring = '', $morecssonbody = '', $replacemainareaby = '')
 {
-	global $conf, $langs, $db, $user, $moduleNameLowerCase;
-
 	// Process GP/UT organization actions (drag & drop save, quick add, delete) before any HTML output
 	digirisk_organization_actions();
+
+	// The body says it hosts the GP/UT layout below: a body:has(.page-ut-gp-list) made the browser
+	// search the whole page again at each node inserted in it (seconds of select2 at load)
+	saturne_header(1, '', $title, $helpUrl, '', 0, 0, $arrayofjs, $arrayofcss, $morequerystring, trim('digirisk-ut-gp-page ' . $morecssonbody));
+
+	digirisk_navigation_panel();
+
+	// main area
+	if ($replacemainareaby) {
+		print $replacemainareaby;
+		return;
+	}
+	main_area($title);
+}
+
+/**
+ * Print the GP/UT navigation panel, opened before the main area of the page
+ *
+ * Printed by digirisk_header() on the Digirisk pages, and by the llxHeader hook on the tabs other modules add on the
+ * risk assessment document and on the GP/UT (DoliLetter spread, DigiQuali controls and surveys, #5970)
+ *
+ * @return void
+ * @throws Exception
+ */
+function digirisk_navigation_panel(): void
+{
+	global $conf, $langs, $db, $user;
 
 	require_once __DIR__ . '/../class/digiriskelement/groupment.class.php';
 	require_once __DIR__ . '/../class/digiriskelement/workunit.class.php';
@@ -203,11 +228,8 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 		'digiriskelement/workunit' => $conf->global->DIGIRISKDOLIBARR_WORKUNIT_ADDON,
 	];
 
-	list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, $moduleNameLowerCase);
-
-	// The body says it hosts the GP/UT layout below: a body:has(.page-ut-gp-list) made the browser
-	// search the whole page again at each node inserted in it (seconds of select2 at load)
-	saturne_header(1, '', $title, $helpUrl, '', 0, 0, $arrayofjs, $arrayofcss, $morequerystring, trim('digirisk-ut-gp-page ' . $morecssonbody));
+	// The numbering modules of Digirisk, whatever module draws the page: $moduleNameLowerCase is doliletter on its spread tab
+	list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, 'digiriskdolibarr');
 
 	//Body navigation digirisk
 	$object  = new DigiriskElement($db);
@@ -223,7 +245,9 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	// "id" only maps to a digiriskelement on the element/accident pages; on other
 	// pages (e.g. the standard card) it refers to a different object, so don't use it
 	// to expand the tree branch of the element that happens to share that id.
-	$idToFetch = (strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false) ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
+	// The tab of another module on a GP/UT names it by fromid.
+	$isElementPage = strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false || GETPOST('fromtype', 'alpha') === 'digiriskdolibarr_digiriskelement';
+	$idToFetch     = $isElementPage ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
 
 	// Only the open branches are rendered (#5063): every GP/UT used to be rendered on every page of the module and
 	// folded in CSS, about 3 kB of HTML each. The page renders the first level, the branches down to its element and
@@ -338,13 +362,6 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	<?php
 	// Organization tree dialogs + JS config (shared with the standalone organization page)
 	require __DIR__ . '/../core/tpl/digiriskelement/digiriskelement_organization_tree.tpl.php';
-
-	// main area
-	if ($replacemainareaby) {
-		print $replacemainareaby;
-		return;
-	}
-	main_area($title);
 }
 
 /**
@@ -603,14 +620,15 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
 {
     include_once DOL_DOCUMENT_ROOT . '/core/lib/images.lib.php';
 
-    global $conf, $langs, $user, $moduleNameLowerCase;
+    global $conf, $langs, $user;
 
     $numberingModules = [
         'digiriskelement/groupment' => $conf->global->DIGIRISKDOLIBARR_GROUPMENT_ADDON,
         'digiriskelement/workunit'  => $conf->global->DIGIRISKDOLIBARR_WORKUNIT_ADDON,
     ];
 
-    list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, $moduleNameLowerCase);
+    // Same tree on the tabs other modules add on the GP/UT (#5970), where $moduleNameLowerCase is not Digirisk
+    list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, 'digiriskdolibarr');
 
     if (!$user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
         print $langs->trans('YouDontHaveTheRightToSeeThis');
