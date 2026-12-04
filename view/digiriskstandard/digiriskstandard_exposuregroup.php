@@ -206,10 +206,13 @@ print '<div class="opacitymedium exposuregroup-intro">' . $langs->trans('Exposur
 
 $shares = digiriskdolibarr_exposuregroup_fetch_shares($db);
 
-// Total share and people spread of each group
-$groupTotals = [];
+// Total share of each group over the active GP/UT only, the ones of the grid that js/modules/exposureGroup.js recomputes
+// it from: a share left on a GP/UT of the bin is not counted, it comes back if the GP/UT is restored
+$activeDigiriskElements = $digiriskElement->getActiveDigiriskElements();
+$activeElementIds       = is_array($activeDigiriskElements) ? $activeDigiriskElements : [];
+$groupTotals            = [];
 foreach ($groups as $group) {
-    $groupTotals[$group->rowid] = array_sum($shares[$group->rowid] ?? []);
+    $groupTotals[$group->rowid] = array_sum(array_intersect_key($shares[$group->rowid] ?? [], $activeElementIds));
 }
 
 /*
