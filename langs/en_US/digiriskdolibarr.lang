@@ -928,8 +928,6 @@ ImportantNote                                             = Important note
 SitePlans                                                 = Location of the site plans
 SetStartEndDateBeforeSendEmail                            = Set the audit start and end dates on this page to send an email
 NoSitePlans                                               = No company site plan filled in
-riskassessmentdocument.odt                                = Risk assessment document
-riskassessmentdocument_custom.odt                         = Custom risk assessment document
 DigiriskRiskAssessmentDocumentData                        = Configurable data of the risk assessment document
 ActionPreventionCompletedTaskDone                         = The completed actions are not displayed
 AppliedOn                                                 = Active on:
@@ -961,7 +959,7 @@ NoDelay           = No delay
 # Email
 RiskAssessmentDocumentLabel   = Risk assessment document summary
 RiskAssessmentDocumentSubject = Risk assessment document email
-RiskAssessmentDocumentContent = Please find attached the ZIP and the ODT document of the risk assessment document.
+RiskAssessmentDocumentContent = Please find attached the ZIP and the PDF of the risk assessment document.
 
 
 

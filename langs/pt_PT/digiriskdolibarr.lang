@@ -823,8 +823,6 @@ ImportantNote                                             = Observação importa
 SitePlans                                                 = Localização das plantas
 SetStartEndDateBeforeSendEmail                            = Defina a data de início e a data de fim da auditoria nesta página para enviar um email
 NoSitePlans                                               = Nenhuma planta da empresa preenchida
-riskassessmentdocument.odt                                = Documento de avaliação de riscos
-riskassessmentdocument_custom.odt                         = Documento de avaliação de riscos personalizado
 DigiriskRiskAssessmentDocumentData                        = Dados configuráveis do documento de avaliação de riscos
 ActionPreventionCompletedTaskDone                         = As ações concluídas não são apresentadas
 AppliedOn                                                 = Ativo em:
@@ -847,7 +845,7 @@ NoDelay           = Sem atraso
 # Email
 RiskAssessmentDocumentLabel   = Resumo do documento de avaliação de riscos
 RiskAssessmentDocumentSubject = Email do documento de avaliação de riscos
-RiskAssessmentDocumentContent = Em anexo encontra o ZIP e o documento ODT do documento de avaliação de riscos.
+RiskAssessmentDocumentContent = Em anexo encontra o ZIP e o PDF do documento de avaliação de riscos.
 
 
 

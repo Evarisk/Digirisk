@@ -930,8 +930,6 @@ ImportantNote                                             = Remarque importante
 SitePlans                                                 = Localisation des plans
 SetStartEndDateBeforeSendEmail                            = Définissez la date de début et la date de fin d'audit sur cette page pour envoyer un email
 NoSitePlans                                               = Aucun plan de la société renseigné
-riskassessmentdocument.odt                                = Document Unique
-riskassessmentdocument_custom.odt                         = Document Unique personnalisé
 DigiriskRiskAssessmentDocumentData                        = Données configurables du document unique
 ActionPreventionCompletedTaskDone                         = Les actions soldées ne sont pas affichées
 AppliedOn                                                 = Actif sur :
@@ -963,7 +961,7 @@ NoDelay           = Pas de retard
 # Email - Mail
 RiskAssessmentDocumentLabel   = Récapitulatif du document unique
 RiskAssessmentDocumentSubject = Email document unique
-RiskAssessmentDocumentContent = Veuillez trouver ci-joint le ZIP et le document ODT du document unique.
+RiskAssessmentDocumentContent = Veuillez trouver ci-joint le ZIP et le PDF du document unique.
 
 
 

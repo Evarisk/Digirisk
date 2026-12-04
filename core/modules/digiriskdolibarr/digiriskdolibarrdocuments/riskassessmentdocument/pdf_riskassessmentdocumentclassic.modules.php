@@ -18,11 +18,11 @@
 /**
  * \file    core/modules/digiriskdolibarr/digiriskdolibarrdocuments/riskassessmentdocument/pdf_riskassessmentdocumentclassic.modules.php
  * \ingroup digiriskdolibarr
- * \brief   Document unique complet en PDF natif : les chapitres et les tableaux du gabarit ODT.
+ * \brief   Document unique complet en PDF natif : les chapitres et les tableaux de l'ancien gabarit ODT.
  *
- *          Memes chapitres, memes tableaux et memes donnees que template_riskassessmentdocument.odt :
- *          les donnees sont lues par les memes chargeurs que le generateur ODT, seule la mise en
- *          page change. Le PDF est ecrit directement par TCPDF, sans passer par LibreOffice.
+ *          Memes chapitres, memes tableaux et memes donnees que l'ancien gabarit ODT du document
+ *          unique, qu'il remplace : les donnees sont lues par les chargeurs des risques et des
+ *          elements. Le PDF est ecrit directement par TCPDF, sans passer par LibreOffice.
  *
  *          Il suit la charte des autres PDF du document unique (DU-A4-PORTRAIT, mode d'emploi,
  *          presentation CSE) : couverture a bandeau, grands numeros de chapitre, tableaux sans
@@ -225,7 +225,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
     }
 
     /**
-     * Donnees du document, lues par les chargeurs du generateur ODT.
+     * Donnees du document, lues par les chargeurs des risques et des elements.
      *
      * @param  array $moreParam More param (object/user/etc)
      * @return array            Risques, elements et registres, par perimetre (current/shared)

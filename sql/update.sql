@@ -341,3 +341,10 @@ INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES 
 -- 23.12.x - The REST API technical account created by the setup wizard (one per entity in older versions) is not an
 -- employee: counted in the workforce, it raised the frequency rate and the share of each GP/UT (issue #2780)
 UPDATE llx_user SET employee = 0 WHERE login = 'USERAPI' AND lastname = 'API' AND firstname = 'REST' AND employee = 1;
+
+-- 23.12.x - The ODT template of the risk assessment document is withdrawn, the DU PDF takes over. Every entity that had
+-- the ODT model gets the DU PDF before the ODT row goes, so none is left without a model to generate its document,
+-- and a default model still set to the ODT moves to the DU PDF (issue #5968)
+INSERT IGNORE INTO llx_document_model (nom, type, entity, libelle, description) SELECT 'riskassessmentdocumentclassic', 'riskassessmentdocument', dm.entity, 'DU PDF', NULL FROM llx_document_model AS dm WHERE dm.nom = 'riskassessmentdocument_odt' AND dm.type = 'riskassessmentdocument';
+DELETE FROM llx_document_model WHERE nom = 'riskassessmentdocument_odt' AND type = 'riskassessmentdocument';
+UPDATE llx_const SET value = 'riskassessmentdocumentclassic' WHERE name = 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_DEFAULT_MODEL' AND value = 'riskassessmentdocument_odt';
