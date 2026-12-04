@@ -18,7 +18,68 @@ window.digiriskdolibarr.navigation = {};
  */
 window.digiriskdolibarr.navigation.init = function() {
 	window.digiriskdolibarr.navigation.event();
+	window.digiriskdolibarr.navigation.syncChevrons();
+	window.digiriskdolibarr.navigation.saveOpenIds();
 	window.digiriskdolibarr.navigation.restoreBranches();
+};
+
+/**
+ * Remet chaque chevron d'accord avec l'état de son groupement (#5971).
+ *
+ * La page rend déjà dépliés, chevron ouvert, les groupements laissés ouverts ; saturneElement.js les re-déplie au
+ * chargement en basculant leur chevron (toggleClass), qui se refermerait. Les deux tournent au chargement du
+ * document, l'un après l'autre : le chevron est corrigé avant d'être affiché.
+ *
+ * @since   24.0.0
+ * @version 24.0.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.navigation.syncChevrons = function() {
+	$('.organization-tree .unit > .unit-container > .toggle-unit > .toggle-icon').each(function() {
+		let toggled = $(this).closest('.unit').hasClass('toggled');
+		$(this).toggleClass('fa-chevron-down', toggled).toggleClass('fa-chevron-right', !toggled);
+	});
+};
+
+/**
+ * Recopie les groupements laissés dépliés dans un cookie, pour que la page suivante les rende dépliés au lieu de
+ * les charger en AJAX une fois toute la page lue (#5971).
+ *
+ * Le cookie ne vaut que pour les pages du module (chemin donné par la page) et s'arrête vers 3 Ko : ce qui
+ * dépasse arrive encore par restoreBranches().
+ *
+ * @since   24.0.0
+ * @version 24.0.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.navigation.saveOpenIds = function() {
+	let path = $('.organization-tree').data('cookie-path');
+	if (!path) {
+		return;
+	}
+
+	let value = '';
+	window.digiriskdolibarr.navigation.getOpenIds().forEach(function(id) {
+		if (/^\d+$/.test(id) && value.length + id.length < 3000) {
+			value += (value ? '-' : '') + id;
+		}
+	});
+	document.cookie = 'DOLUSERCOOKIE_digirisk_tree_open=' + value + '; path=' + path + '; max-age=31536000; SameSite=Lax' + (window.location.protocol === 'https:' ? '; Secure' : '');
+};
+
+/**
+ * Après un dépliage ou un repliage, recopie l'état une fois que les autres gestionnaires du clic l'ont enregistré
+ * (#5971).
+ *
+ * @since   24.0.0
+ * @version 24.0.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.navigation.saveOpenIdsAfterToggle = function() {
+	setTimeout(window.digiriskdolibarr.navigation.saveOpenIds, 0);
 };
 
 /**
@@ -150,6 +211,7 @@ window.digiriskdolibarr.navigation.event = function() {
 	$( document ).on( 'click', '#slider', window.digiriskdolibarr.navigation.setUnitActive );
 	$( document ).on( 'click', '.side-nav-responsive', window.digiriskdolibarr.navigation.toggleMobileNav );
 	$( document ).on( 'click', '.organization-tree .toggle-unit', window.digiriskdolibarr.navigation.loadOnToggle );
+	$( document ).on( 'click', '.organization-tree .toggle-unit, .digirisk-wrap .navigation-container .toolbar div', window.digiriskdolibarr.navigation.saveOpenIdsAfterToggle );
 };
 
 /**

@@ -226,9 +226,10 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	$idToFetch = (strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false) ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
 
 	// Only the open branches are rendered (#5063): every GP/UT used to be rendered on every page of the module and
-	// folded in CSS, about 3 kB of HTML each. The page renders the first level and the branches down to its element;
-	// the branches the user left open (localStorage) come by AJAX, see digirisk_tree_branches_response()
-	$openIds = digirisk_navigation_open_ids(is_array($objects) ? $objects : [], $idToFetch);
+	// folded in CSS, about 3 kB of HTML each. The page renders the first level, the branches down to its element and
+	// the ones the user left open (cookie written by navigation.js, #5971); any other open branch comes by AJAX, see
+	// digirisk_tree_branches_response()
+	$openIds = digirisk_navigation_open_ids(is_array($objects) ? $objects : [], $idToFetch, digirisk_navigation_cookie_ids());
 	?>
 
 	<div id="id-container" class="id-container page-ut-gp-list">
@@ -237,7 +238,7 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 			<div class="side-nav-responsive"><i class="fas fa-bars"></i> <?php echo "Navigation UT/GP"; ?></div>
 			<div id="id-left">
 				<div class="digirisk-wrap wpeo-wrap">
-					<div class="navigation-container organization-tree">
+					<div class="navigation-container organization-tree" data-cookie-path="<?php echo dol_escape_htmltag(dol_buildpath('/digiriskdolibarr/', 1)); ?>">
 						<div class="society-header">
 							<a class="linkElement" href="<?php echo dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_card.php?id=' . $conf->global->DIGIRISKDOLIBARR_ACTIVE_STANDARD, 1);?>">
 								<span class="icon fas fa-building fa-fw"></span>
@@ -403,14 +404,16 @@ function digirisk_navigation_elements(DigiriskElement $object)
 /**
  * Groupments rendered unfolded in the navigation panel of a page (#5063)
  *
- * The element of the page and its ancestors: the page shows the branch it is about. Any other branch is left out
- * of the page, and comes by AJAX if the user left it open (localStorage) or unfolds it.
+ * The element of the page and its ancestors: the page shows the branch it is about. Then the groupments the user
+ * left open (#5971): rendered with the page, they no longer wait for the whole page to be read before coming by
+ * AJAX. Any other branch is left out of the page, and comes by AJAX when the user unfolds it.
  *
- * @param  array $elements  Elements of the panel, indexed by id
- * @param  int   $currentId Element of the page, 0 when the page is about none
- * @return array<int, int>  Ids indexed by id
+ * @param  array           $elements    Elements of the panel, indexed by id
+ * @param  int             $currentId   Element of the page, 0 when the page is about none
+ * @param  array<int, int> $userOpenIds Groupments the user left open, see digirisk_navigation_cookie_ids()
+ * @return array<int, int>              Ids indexed by id
  */
-function digirisk_navigation_open_ids(array $elements, int $currentId): array
+function digirisk_navigation_open_ids(array $elements, int $currentId, array $userOpenIds = []): array
 {
     $openIds = [];
     // The guard stops on a loop of parents in corrupted data
@@ -419,7 +422,35 @@ function digirisk_navigation_open_ids(array $elements, int $currentId): array
         $id           = (int) $elements[$id]->fk_parent;
     }
 
+    foreach ($userOpenIds as $id) {
+        if (isset($elements[$id])) {
+            $openIds[$id] = $id;
+        }
+    }
+
     return $openIds;
+}
+
+/**
+ * Groupments the user left open in the navigation panel (#5971)
+ *
+ * navigation.js copies the ids kept in localStorage into a cookie at each change, so the page can render their
+ * branches unfolded instead of loading them by AJAX once the whole page is read.
+ *
+ * @return array<int, int> Ids indexed by id
+ */
+function digirisk_navigation_cookie_ids(): array
+{
+    $cookie = $_COOKIE['DOLUSERCOOKIE_digirisk_tree_open'] ?? '';
+
+    $ids = [];
+    foreach (explode('-', is_string($cookie) ? $cookie : '') as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -560,7 +591,8 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
  *  inline rename, quick add, delete and risk cotation badges.
  *
  *  A groupment left folded is rendered without its children (#5063): its list stays empty with data-lazy, the
- *  chevron still tells it has some, and navigation.js loads them when it is unfolded.
+ *  chevron still tells it has some, and navigation.js loads them when it is unfolded. A groupment of $openIds is
+ *  rendered with its children and already unfolded (#5971).
  *
  * @param	array      $digiriskElementTree Global Digirisk Element list after recursive process
  * @param	int        $i                   Current depth
@@ -595,6 +627,9 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
         $obj         = $element['object'];
         $type        = $obj->element_type;
         $hasChildren = ($type == 'groupment' && count($element['children']) > 0);
+        $isRendered  = ($openIds === true || isset($openIds[$obj->id]));
+        // A branch rendered is a branch shown unfolded: it no longer waits for the scripts of the end of the page (#5971)
+        $isUnfolded  = ($hasChildren && $isRendered);
         $isTrash     = ((int) $obj->id === getDolGlobalInt('DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH'));
         // An element sitting in the bin is already deleted: it can only be dragged back out
         $isTrashed   = ((int) $obj->status === DigiriskElement::STATUS_TRASHED);
@@ -606,7 +641,7 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
         <?php if ($isTrash) : ?>
         <hr>
         <?php endif; ?>
-        <li class="unit route ui-sortable-handle type-<?php echo $type; ?> level-<?php echo $i; ?>" id="unit<?php echo $obj->id; ?>" data-object-id="<?php echo $obj->id; ?>" data-route-id="<?php echo $obj->id; ?>" value="<?php echo $i; ?>">
+        <li class="unit route ui-sortable-handle type-<?php echo $type; ?> level-<?php echo $i; ?><?php echo $isUnfolded ? ' toggled' : ''; ?>" id="unit<?php echo $obj->id; ?>" data-object-id="<?php echo $obj->id; ?>" data-route-id="<?php echo $obj->id; ?>" value="<?php echo $i; ?>">
             <div class="unit-container row-container <?php echo $type; ?>">
                 <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && !$isTrash) : ?>
                 <div class="drag-handle"><i class="fas fa-grip-vertical"></i></div>
@@ -614,7 +649,7 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
 
                 <?php if ($type == 'groupment' && $hasChildren) : ?>
                 <div class="toggle-unit chevron">
-                    <i class="toggle-icon fas fa-chevron-right" id="menu<?php echo $obj->id; ?>"></i>
+                    <i class="toggle-icon fas <?php echo $isUnfolded ? 'fa-chevron-down' : 'fa-chevron-right'; ?>" id="menu<?php echo $obj->id; ?>"></i>
                 </div>
                 <?php elseif ($type == 'groupment') : ?>
                 <div class="chevron"><i class="fas fa-chevron-right chevron-empty"></i></div>
@@ -650,7 +685,6 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
                     <?php endif; ?>
                 </div>
             </div>
-            <?php $isRendered = ($openIds === true || isset($openIds[$obj->id])); ?>
             <ul class="sub-list space space-<?php echo $i; ?> ui-sortable <?php echo $type; ?>" id="space<?php echo $obj->id; ?>" value="<?php echo $i; ?>"<?php echo ($hasChildren && !$isRendered) ? ' data-lazy="1"' : ''; ?>><?php if ($isRendered) { display_recurse_tree($element['children'], $i + 1, $openIds); } ?></ul>
         </li>
         <?php if ($isTrash) : ?>
