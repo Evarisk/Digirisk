@@ -105,7 +105,8 @@ if ($action == 'update_people_percentage' && $permissionToEditElements) {
 
         $peoplePercentage = price2num($postedPeoplePercentages[$elementId]);
         if (!DigiriskElement::isValidPeoplePercentage($peoplePercentage)) {
-            $errors[] = $langs->trans('ErrorPeoplePercentageOf', dol_escape_htmltag($visibleElement->ref . ' - ' . $visibleElement->label));
+            // trans() would encode the label escaped here a second time: "Si&egrave;ge" on screen
+            $errors[] = $langs->transnoentities('ErrorPeoplePercentageOf', dol_escape_htmltag($visibleElement->ref . ' - ' . $visibleElement->label));
             continue;
         }
 
