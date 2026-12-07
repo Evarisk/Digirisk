@@ -651,16 +651,12 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
             <div class="wpeo-gridlayout grid-2">
                 <?php
 				$visible = ($mainCategoryExtrafields->show_description ?? false) || ($mainCategoryChildrenExtrafields->show_description ?? false) || ($subCategoryExtrafields->show_description ?? false);
+                // What the declarant should know about the category, in a notice the width of the form: the box of a
+                // field it used to be drawn in only took the width of its text (#5987)
                 if ($visible && dol_strlen($categoryDescription) > 0) : ?>
-                    <div class="form-element gridw-2">
-                        <span class="form-label"><?php print $langs->trans('Description'); ?>
-                        <br>
-                        <div class="form-field-container">
-                            <label class="form-field-text">
-                                <?php
-                                    echo $categoryDescription;
-                                ?>
-                            </label>
+                    <div class="form-element gridw-2 wpeo-notice notice-info ticket-category-description">
+                        <div class="notice-content">
+                            <?php echo $categoryDescription; ?>
                         </div>
                     </div>
                 <?php endif;
