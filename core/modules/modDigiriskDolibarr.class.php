@@ -2027,14 +2027,15 @@ class modDigiriskdolibarr extends DolibarrModules
 			'user'     => 0,
 		];
 
-		// Entrée liste de tickets (vue standard Dolibarr).
+		// Liste des tickets au design de la liste des registres (#5980) : le leftmenu de l'URL la distingue de la liste du cœur,
+		// eldy ne l'écrase pas par un leftmenu vide quand l'URL en porte déjà un
 		$this->menu[$r++] = [
 			'fk_menu'  => 'fk_mainmenu=ticket,fk_leftmenu=ticketstats',
 			'type'     => 'left',
 			'titre'    => '<i class="fas fa-list pictofixedwidth"></i>' . $langs->transnoentities('List'),
 			'mainmenu' => 'ticket',
 			'leftmenu' => 'digiriskticketlist',
-			'url'      => '/ticket/list.php',
+			'url'      => '/ticket/list.php?mainmenu=ticket&leftmenu=digiriskticketlist',
 			'langs'    => 'digiriskdolibarr@digiriskdolibarr',
 			'position' => 101 + $r,
 			'enabled'  => 'isModEnabled(\'digiriskdolibarr\') && isModEnabled(\'ticket\')',

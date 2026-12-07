@@ -305,11 +305,11 @@ class ActionsDigiriskdolibarr
             $parameters['morecssonbody'] = trim('saturne-theme ' . $parameters['morecssonbody']);
         }
         if ($isTicketList) {
-            // The list of the registers has many columns: the left menu only takes their room, the top menu leads back.
-            // Read by llxHeader() right after this hook, for this page only (the dol_hide_leftmenu parameter would keep
-            // it hidden on every page of the session). Without the left menu, there is no table-cell to bound.
-            $conf->dol_hide_leftmenu = 1;
-            $parameters['morecssonbody'] .= ' digirisk-ticket-list';
+            // The list of the registers has many columns and keeps the left menu (#5980): #id-right is a table-cell, so
+            // the list would stretch the whole page. digirisk-horizontal-scroll (css/scss/page/_page-ut-gp-list.scss)
+            // hands #id-right what the left menu leaves, be it displayed, minimized or hidden, and the list scrolls in
+            // its own box
+            $parameters['morecssonbody'] .= ' digirisk-ticket-list digirisk-horizontal-scroll';
 
             // The state of an open ticket opens the quick close modal printed by printCommonFooter()
             if ($user->hasRight('ticket', 'write')) {
@@ -352,14 +352,19 @@ class ActionsDigiriskdolibarr
     }
 
     /**
-     * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers)
+     * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers),
+     * or from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
+     * by the menu manager while the list is sorted, filtered or paged)
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketList(string $context): bool
     {
-        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+        $mainMenu         = $_SESSION['mainmenu'] ?? '';
+        $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
+
+        return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
     }
 
     /**
