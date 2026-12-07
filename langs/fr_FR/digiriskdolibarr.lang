@@ -4347,3 +4347,4 @@ OfflineKindRiskEdit               = Modification de risque
 OfflineKindTask                   = Nouvelle action
 OfflineKindTaskEdit               = Modification d'action
 OfflineWaitingForRisk             = Attend l'envoi de son risque, refusé par Dolibarr
+OfflineSentBadge                  = Envoyé à Dolibarr

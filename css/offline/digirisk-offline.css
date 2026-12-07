@@ -567,31 +567,84 @@ body.dro-body {
   align-items: flex-start;
   gap: 12px;
   padding: 12px;
+  border: 2px solid transparent;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.dro-task.is-done {
+  background: #f8fafc;
 }
 
 .dro-task--pending {
-  border: 2px dashed #fcd34d;
+  border-style: dashed;
+  border-color: #fcd34d;
 }
 
 .dro-task__check {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   flex: none;
   border: 2px solid #cbd5e1;
   border-radius: 50%;
   background: #ffffff;
-  color: transparent;
+  color: #ffffff;
   font-size: 16px;
   cursor: pointer;
+  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.12s ease;
+}
+
+.dro-task__check i {
+  opacity: 0;
+  transform: scale(0);
+  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.15s ease;
+}
+
+/* Ring spreading from the check when an action is ticked */
+.dro-task__check::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 2px solid var(--dro-green);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dro-task__check:active {
+  transform: scale(0.88);
 }
 
 .dro-task.is-done .dro-task__check {
   border-color: var(--dro-green);
   background: var(--dro-green);
-  color: #ffffff;
+}
+
+.dro-task.is-done .dro-task__check i {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.dro-task.is-completing .dro-task__check {
+  animation: dro-check-pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.dro-task.is-completing .dro-task__check::after {
+  animation: dro-ring 0.65s ease-out;
+}
+
+@keyframes dro-check-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.8); }
+  100% { transform: scale(1); }
+}
+
+@keyframes dro-ring {
+  0% { opacity: 0.7; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.9); }
 }
 
 .dro-task__body {
@@ -608,11 +661,26 @@ body.dro-body {
 .dro-task__label {
   font-weight: 700;
   overflow-wrap: anywhere;
+  transition: color 0.3s ease;
+}
+
+/* Strike drawn from left to right, line by line (a text-decoration cannot be animated) */
+.dro-task__label-text {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-position: 0 58%;
+  background-repeat: no-repeat;
+  background-size: 0 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 0.45s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .dro-task.is-done .dro-task__label {
   color: var(--dro-muted);
-  text-decoration: line-through;
+}
+
+.dro-task.is-done .dro-task__label-text {
+  background-size: 100% 2px;
 }
 
 .dro-task__meta {
@@ -633,37 +701,32 @@ body.dro-body {
   font-size: 13px;
 }
 
-.dro-progress {
+/* Progress bar: its width is set by the script (offline-app.js, animateBars) so that it grows */
+.dro-bar {
   flex: 1;
   height: 8px;
-  border: 0;
   border-radius: 999px;
-  background: var(--dro-bg);
+  background: #e2e8f0;
   overflow: hidden;
-  appearance: none;
 }
 
-.dro-progress::-webkit-progress-bar {
-  border-radius: 999px;
-  background: var(--dro-bg);
-}
-
-.dro-progress::-webkit-progress-value {
-  border-radius: 999px;
+.dro-bar__fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
   background: var(--dro-blue);
+  transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.3s ease;
 }
 
-.dro-progress::-moz-progress-bar {
-  border-radius: 999px;
-  background: var(--dro-blue);
-}
-
-.dro-task.is-done .dro-progress::-webkit-progress-value {
+.dro-task.is-done .dro-bar__fill {
   background: var(--dro-green);
 }
 
-.dro-task.is-done .dro-progress::-moz-progress-bar {
-  background: var(--dro-green);
+.dro-bar__value {
+  min-width: 44px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .dro-kind-icon {
@@ -1005,6 +1068,142 @@ body.dro-body {
   color: #ffffff;
   font-size: 12px;
   text-align: center;
+}
+
+/*
+ * Motion. The screens are drawn again as a whole: offline-app.js (afterRender) adds these classes so
+ * that the eye follows what changed.
+ */
+
+/* A new screen comes in */
+.dro-main.is-entering {
+  animation: dro-enter 0.24s ease-out;
+}
+
+@keyframes dro-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* A card that was not there before the redraw */
+.is-appearing {
+  animation: dro-appear 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes dro-appear {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The card of what was just saved */
+.is-highlighted.dro-card,
+.is-highlighted > .dro-card {
+  animation: dro-highlight 1.8s ease-out;
+}
+
+@keyframes dro-highlight {
+  0% { background-color: #e0edff; box-shadow: 0 0 0 0 rgba(43, 125, 233, 0.5); }
+  30% { box-shadow: 0 0 0 6px rgba(43, 125, 233, 0.22); }
+  100% { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+}
+
+/* The card whose entries just reached Dolibarr */
+.is-just-sent.dro-card,
+.is-just-sent > .dro-card {
+  animation: dro-sent 1.4s ease-out;
+}
+
+@keyframes dro-sent {
+  0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
+  30% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0.2); }
+  100% { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08); }
+}
+
+.dro-badge--sent {
+  background: #dcfce7;
+  color: #15803d;
+  animation: dro-badge-life 3.2s ease forwards;
+}
+
+@keyframes dro-badge-life {
+  0% { opacity: 0; transform: scale(0.85); }
+  10% { opacity: 1; transform: scale(1.06); }
+  16% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* A badge "waiting to be sent" that just showed up, and a choice just made */
+.is-now-pending .dro-badge--pending,
+.dro-danger.is-selected,
+.dro-cotation--pick.is-selected,
+.dro-pick.is-selected {
+  animation: dro-pop 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes dro-pop {
+  from { opacity: 0.4; transform: scale(0.85); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Answer to the finger */
+.dro-btn,
+.dro-risk--link,
+.dro-tree__link,
+.dro-icon-btn,
+.dro-danger,
+.dro-pick,
+.dro-cotation--pick,
+.dro-nav__item,
+.dro-task__body,
+.dro-header__back {
+  transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.dro-btn:active:not(:disabled),
+.dro-risk--link:active,
+.dro-icon-btn:active,
+.dro-danger:active,
+.dro-pick:active,
+.dro-cotation--pick:active,
+.dro-nav__item:active,
+.dro-header__back:active {
+  transform: scale(0.96);
+}
+
+.dro-tree__link:active {
+  background-color: #f1f5f9;
+}
+
+.dro-task__body:active {
+  opacity: 0.65;
+}
+
+@media (hover: hover) {
+  .dro-risk--link:hover,
+  .dro-tree__link:hover {
+    background-color: #f8fafc;
+  }
+
+  .dro-task__check:hover {
+    border-color: var(--dro-green);
+  }
+}
+
+/* The phone asks for less motion: no animation, the states stay */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .dro-badge--sent {
+    animation: none !important;
+  }
 }
 
 /* Toast */

@@ -121,6 +121,24 @@ window.digiriskOffline.sync = (function () {
     }
 
     /**
+     * Keep the Dolibarr ID a risk or an action created on the phone got. idkinds tells a risk from an
+     * action, their IDs come from two tables: the screens follow an entry to its new ID with it.
+     *
+     * @param  {Object} idmap Identifiers of the device => Dolibarr IDs
+     * @param  {string} uid   Identifier of the entry
+     * @param  {number} id    Dolibarr ID
+     * @param  {string} kind  risk or task
+     * @return {Promise<void>}
+     */
+    async function rememberId(idmap, uid, id, kind) {
+        const kinds = (await db.getMeta('idkinds')) || {};
+        idmap[uid]  = id;
+        kinds[uid]  = kind;
+        await db.setMeta('idmap', idmap);
+        await db.setMeta('idkinds', kinds);
+    }
+
+    /**
      * Send one outbox entry.
      *
      * @param  {Object} item  Outbox entry
@@ -141,8 +159,7 @@ window.digiriskOffline.sync = (function () {
                 photos_base64: await photosPayload(item),
                 ref_ext: refExt
             }, 120000);
-            idmap[item.uid] = created.risk_id;
-            await db.setMeta('idmap', idmap);
+            await rememberId(idmap, item.uid, created.risk_id, 'risk');
         } else if (item.kind === 'evaluation') {
             await api.request('POST', 'digiriskdolibarr/riskassessments', {
                 fk_risk: riskIdOf(item, idmap),
@@ -168,8 +185,7 @@ window.digiriskOffline.sync = (function () {
                 progress: item.progress || 0,
                 ref_ext: refExt
             });
-            idmap[item.uid] = created.id;
-            await db.setMeta('idmap', idmap);
+            await rememberId(idmap, item.uid, created.id, 'task');
         } else if (item.kind === 'taskEdit') {
             await api.request('PUT', 'digiriskdolibarr/risktasks/' + item.taskId, {
                 label: item.label,

@@ -44,7 +44,7 @@ function digiriskOfflineTranslationKeys(): array
 		'OfflineTaskDeadline', 'OfflineTaskBudget', 'OfflineTaskProgress', 'OfflineNoTask', 'OfflineTasksCount',
 		'OfflineDeadlineOn', 'OfflineOverdue', 'OfflineMarkDone', 'OfflineMarkNotDone', 'OfflineMissingTaskLabel',
 		'OfflinePendingEdit', 'OfflinePendingTask', 'OfflinePendingTaskEdit', 'OfflineKindRiskEdit', 'OfflineKindTask',
-		'OfflineKindTaskEdit', 'OfflineWaitingForRisk',
+		'OfflineKindTaskEdit', 'OfflineWaitingForRisk', 'OfflineSentBadge',
 	];
 }
 

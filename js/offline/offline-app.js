@@ -55,8 +55,22 @@ window.digiriskOffline.app = (function () {
         blocked: '',
         authLost: false,
         form: null,
-        objectUrls: []
+        objectUrls: [],
+        // Dolibarr ID => identifier of the device, by kind: a card keeps its identity once sent
+        sentFrom: { risk: {}, task: {} },
+        // Hash drawn last: a redraw of the same screen keeps its scroll and animates what moved
+        lastHash: null,
+        // data-flip key of the card to show after a saving
+        highlight: ''
     };
+
+    function reducedMotion() {
+        return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function wait(delay) {
+        return new Promise(resolve => setTimeout(resolve, reducedMotion() ? 0 : delay));
+    }
 
     /*
      * Helpers
@@ -515,6 +529,32 @@ window.digiriskOffline.app = (function () {
     async function loadState() {
         state.options = await db.getMeta('options');
         state.outbox  = (await db.getAll('outbox')).sort((a, b) => a.createdAt - b.createdAt);
+
+        const idmap   = (await db.getMeta('idmap')) || {};
+        const idkinds = (await db.getMeta('idkinds')) || {};
+        state.sentFrom = { risk: {}, task: {} };
+        Object.keys(idmap).forEach(uid => {
+            if (state.sentFrom[idkinds[uid]]) {
+                state.sentFrom[idkinds[uid]][idmap[uid]] = uid;
+            }
+        });
+    }
+
+    /**
+     * Key of a card that survives its sending: a risk or an action created on the phone keeps the
+     * identifier of the device once Dolibarr gave it an ID, so the redraw after the sending finds it.
+     *
+     * @param  {string}  kind  risk or task
+     * @param  {Object}  item  Risk or action view
+     * @return {string}
+     */
+    function flipKey(kind, item) {
+        if (item.local) {
+            return kind + ':l-' + item.entry.uid;
+        }
+        const uid = state.sentFrom[kind][item.id];
+
+        return kind + ':' + (uid ? 'l-' + uid : item.id);
     }
 
     function renderStatus() {
@@ -683,7 +723,8 @@ window.digiriskOffline.app = (function () {
         for (const risk of risks) {
             const tasks = await tasksOf(risk);
             const photo = risk.photos.length ? '<img class="dro-risk__photo" src="' + objectUrl(risk.photos[0]) + '" alt="">' : '';
-            html += '<li><a class="dro-card dro-risk dro-risk--link' + (risk.local ? ' dro-risk--pending' : '') + '" href="#/risk/' + escapeHtml(risk.key) + '">' +
+            const pending = risk.entry || risk.pendingEdit || risk.pendingEval || tasks.some(task => task.entry) ? 1 : 0;
+            html += '<li data-flip="' + escapeHtml(flipKey('risk', risk)) + '" data-pending="' + pending + '"><a class="dro-card dro-risk dro-risk--link' + (risk.local ? ' dro-risk--pending' : '') + '" href="#/risk/' + escapeHtml(risk.key) + '">' +
                 cotationChip(risk.cotation) +
                 '<img class="dro-risk__picto" src="' + escapeHtml(dangerImage(risk.category)) + '" alt="">' +
                 '<span class="dro-risk__body"><span class="dro-risk__ref">' + escapeHtml((risk.ref ? risk.ref + ' · ' : '') + categoryOf(risk.category).name) + '</span>' +
@@ -711,13 +752,14 @@ window.digiriskOffline.app = (function () {
             meta.push(escapeHtml(formatAmount(task.budget)));
         }
         const checkLabel = t(done ? 'OfflineMarkNotDone' : 'OfflineMarkDone');
+        const progress   = Math.min(100, Math.max(0, parseInt(task.progress, 10) || 0));
 
-        return '<li class="dro-card dro-task' + (done ? ' is-done' : '') + (task.local ? ' dro-task--pending' : '') + '">' +
+        return '<li class="dro-card dro-task' + (done ? ' is-done' : '') + (task.local ? ' dro-task--pending' : '') + '" data-flip="' + escapeHtml(flipKey('task', task)) + '" data-pending="' + (task.entry ? 1 : 0) + '">' +
             (state.config.canWrite ? '<button type="button" class="dro-task__check" data-action="task-done" data-risk="' + escapeHtml(risk.key) + '" data-task="' + escapeHtml(task.key) + '" aria-pressed="' + (done ? 'true' : 'false') + '" aria-label="' + escapeHtml(checkLabel) + '" title="' + escapeHtml(checkLabel) + '"><i class="fas fa-check"></i></button>' : '') +
             '<a class="dro-task__body" href="' + (state.config.canWrite ? '#/risk/' + escapeHtml(risk.key) + '/task/' + escapeHtml(task.key) : '#/risk/' + escapeHtml(risk.key)) + '">' +
-            '<span class="dro-task__label">' + escapeHtml(task.label) + '</span>' +
+            '<span class="dro-task__label"><span class="dro-task__label-text">' + escapeHtml(task.label) + '</span></span>' +
             (meta.length ? '<span class="dro-task__meta">' + meta.join(' · ') + '</span>' : '') +
-            '<span class="dro-task__progress"><progress class="dro-progress" max="100" value="' + (parseInt(task.progress, 10) || 0) + '"></progress><b>' + (parseInt(task.progress, 10) || 0) + ' %</b></span>' +
+            '<span class="dro-task__progress"><span class="dro-bar"><span class="dro-bar__fill" data-progress="' + progress + '"></span></span><b class="dro-bar__value">' + progress + ' %</b></span>' +
             (task.entry ? renderOutboxBadge(task.entry) : '') +
             '</a></li>';
     }
@@ -726,7 +768,8 @@ window.digiriskOffline.app = (function () {
         const tasks  = await tasksOf(risk);
         const photos = risk.photos.map(photo => '<img src="' + objectUrl(photo) + '" alt="">').join('');
 
-        let html = '<section class="dro-card dro-risk-detail">' +
+        const pending = risk.entry || risk.pendingEdit || risk.pendingEval ? 1 : 0;
+        let html = '<section class="dro-card dro-risk-detail" data-flip="' + escapeHtml(flipKey('risk', risk)) + '" data-pending="' + pending + '">' +
             '<div class="dro-risk-detail__head">' + cotationChip(risk.cotation) +
             '<img class="dro-risk__picto" src="' + escapeHtml(dangerImage(risk.category)) + '" alt="">' +
             '<div class="dro-risk__body"><span class="dro-risk__ref">' + escapeHtml((risk.ref ? risk.ref + ' · ' : '') + categoryOf(risk.category).name) + '</span>' +
@@ -915,7 +958,7 @@ window.digiriskOffline.app = (function () {
                 : (item.kind === 'riskEdit' ? '<span class="dro-kind-icon"><i class="fas fa-pen"></i></span>' : cotationChip(item.cotation));
             const subject  = isTask ? item.label : (element ? element.ref + ' - ' + element.label : '');
             const context  = item.riskRef ? item.riskRef + (isTask && element ? ' · ' + element.ref : '') : '';
-            html += '<li class="dro-card dro-outbox__item' + (item.status === 'error' ? ' is-error' : '') + '">' +
+            html += '<li class="dro-card dro-outbox__item' + (item.status === 'error' ? ' is-error' : '') + '" data-flip="out:' + escapeHtml(item.uid) + '" data-pending="0">' +
                 '<div class="dro-outbox__main">' + lead +
                 '<img class="dro-risk__picto" src="' + escapeHtml(dangerImage(item.category)) + '" alt="">' +
                 '<div class="dro-risk__body"><span class="dro-risk__ref">' + escapeHtml(t(kinds[item.kind] || 'OfflineKindRisk')) + (context ? ' · ' + escapeHtml(context) : '') + '</span>' +
@@ -951,6 +994,8 @@ window.digiriskOffline.app = (function () {
             }
         });
         if (changed) {
+            // Same screen under its new address: keep the scroll and the cards in place
+            state.lastHash = hash;
             location.replace(hash);
         }
 
@@ -1013,9 +1058,124 @@ window.digiriskOffline.app = (function () {
             body = await renderHome();
         }
 
+        const sameScreen = location.hash === state.lastHash;
+        const before     = sameScreen ? captureLayout() : null;
+
         root().innerHTML = renderHeader(title, backUrl) + '<main class="dro-main">' + body + '</main>' + renderNav(route);
-        if (route.name !== 'home') {
-            window.scrollTo(0, 0);
+        state.lastHash   = location.hash;
+        afterRender(route, before);
+    }
+
+    /*
+     * Motion: the screen is drawn again as a whole, these keep the eye on what changed
+     */
+
+    /**
+     * Where the cards of the screen are, before it is drawn again.
+     *
+     * @return {Object} { tops, bars, pending }
+     */
+    function captureLayout() {
+        const layout = { tops: new Map(), bars: new Map(), pending: new Set() };
+        document.querySelectorAll('[data-flip]').forEach(node => {
+            layout.tops.set(node.dataset.flip, node.getBoundingClientRect().top);
+            if (node.dataset.pending === '1') {
+                layout.pending.add(node.dataset.flip);
+            }
+            const fill = node.querySelector('.dro-bar__fill');
+            if (fill) {
+                layout.bars.set(node.dataset.flip, parseFloat(fill.dataset.progress) || 0);
+            }
+        });
+
+        return layout;
+    }
+
+    /**
+     * Progress bars grow from their previous value (from 0 on a new screen).
+     *
+     * @param {Map} previous data-flip key => previous progress
+     */
+    function animateBars(previous) {
+        const fills = Array.from(document.querySelectorAll('.dro-bar__fill'));
+        fills.forEach(fill => {
+            const holder     = fill.closest('[data-flip]');
+            const start      = holder && previous.has(holder.dataset.flip) ? previous.get(holder.dataset.flip) : 0;
+            fill.style.transition = 'none';
+            fill.style.width      = start + '%';
+        });
+        // Commit the starting widths before moving to the final ones
+        void document.body.offsetWidth;
+        requestAnimationFrame(() => fills.forEach(fill => {
+            fill.style.transition = '';
+            fill.style.width      = fill.dataset.progress + '%';
+        }));
+    }
+
+    /**
+     * A card whose entries just reached Dolibarr says so for a moment.
+     *
+     * @param {Element} node Card
+     */
+    function markSent(node) {
+        const host  = node.querySelector('.dro-task__body, .dro-risk__body') || node;
+        const badge = document.createElement('span');
+        badge.className = 'dro-badge dro-badge--sent';
+        badge.innerHTML = '<i class="fas fa-check-circle"></i> ' + escapeHtml(t('OfflineSentBadge'));
+        host.appendChild(badge);
+        node.classList.add('is-just-sent');
+        setTimeout(() => {
+            badge.remove();
+            node.classList.remove('is-just-sent');
+        }, reducedMotion() ? 2500 : 3200);
+    }
+
+    /**
+     * After drawing: new screen = enter and go to the top; same screen = keep the scroll, slide the
+     * cards that moved (FLIP), show the new ones and the ones just sent.
+     *
+     * @param {Object}      route  Route
+     * @param {Object|null} before Layout before drawing, null on a new screen
+     */
+    function afterRender(route, before) {
+        const main   = document.querySelector('.dro-main');
+        const motion = !reducedMotion();
+
+        if (!before) {
+            if (route.name !== 'home') {
+                window.scrollTo(0, 0);
+            }
+            if (motion && main) {
+                main.classList.add('is-entering');
+            }
+        } else {
+            document.querySelectorAll('[data-flip]').forEach(node => {
+                const key = node.dataset.flip;
+                if (!before.tops.has(key)) {
+                    node.classList.add('is-appearing');
+                    return;
+                }
+                const shift = before.tops.get(key) - node.getBoundingClientRect().top;
+                if (motion && Math.abs(shift) > 1 && node.animate) {
+                    node.animate([{ transform: 'translateY(' + shift + 'px)' }, { transform: 'translateY(0)' }], { duration: 420, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+                }
+                if (node.dataset.pending === '0' && before.pending.has(key)) {
+                    markSent(node);
+                } else if (node.dataset.pending === '1' && !before.pending.has(key)) {
+                    node.classList.add('is-now-pending');
+                }
+            });
+        }
+
+        animateBars(before ? before.bars : new Map());
+
+        if (state.highlight) {
+            const target = Array.from(document.querySelectorAll('[data-flip]')).find(node => node.dataset.flip === state.highlight);
+            state.highlight = '';
+            if (target) {
+                target.classList.add('is-highlighted');
+                target.scrollIntoView({ block: 'center', behavior: motion ? 'smooth' : 'auto' });
+            }
         }
     }
 
@@ -1110,7 +1270,9 @@ window.digiriskOffline.app = (function () {
             return formError(t('OfflineMissingTaskLabel'));
         }
 
-        form.querySelector('[type="submit"]').disabled = true;
+        const submit = form.querySelector('[type="submit"]');
+        submit.disabled  = true;
+        submit.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> ' + escapeHtml(t('OfflineSaving'));
         // A sending in progress could take the entry being changed: let it end first
         if (sync.isRunning()) {
             await sync.run().catch(() => null);
@@ -1121,46 +1283,98 @@ window.digiriskOffline.app = (function () {
         const task        = { label: entry.label.trim(), dateEnd: entry.dateEnd, budget: entry.budget === '' ? '' : Number(entry.budget), progress: entry.progress };
         let   target      = '#/risk/' + entry.riskKey;
 
+        // The card of what was saved is shown and lit once back on the list
+        let highlight = '';
         if (kind === 'risk') {
-            await sync.queue({ kind: 'risk', elementId: entry.elementId, category: entry.category, cotation: entry.cotation, description: description, photos: entry.photos });
-            target = '#/element/' + entry.elementId;
+            const item = await sync.queue({ kind: 'risk', elementId: entry.elementId, category: entry.category, cotation: entry.cotation, description: description, photos: entry.photos });
+            target    = '#/element/' + entry.elementId;
+            highlight = 'risk:l-' + item.uid;
         } else if (kind === 'localRisk') {
             await updateLocal(entry.uid, { category: entry.category, cotation: entry.cotation, description: description, photos: entry.photos }, riskId =>
                 queueOrMerge('riskEdit', 'riskId', { riskId: riskId, elementId: entry.elementId, category: entry.category, description: description }));
-            target = '#/risk/l-' + entry.uid;
+            target    = '#/risk/l-' + entry.uid;
+            highlight = 'risk:l-' + entry.uid;
         } else if (kind === 'riskEdit') {
             await queueOrMerge('riskEdit', 'riskId', { riskId: entry.riskId, riskRef: entry.riskRef, elementId: entry.elementId, category: entry.category, description: description });
-            target = '#/risk/' + entry.riskId;
+            target    = '#/risk/' + entry.riskId;
+            highlight = flipKey('risk', { local: false, id: entry.riskId });
         } else if (kind === 'evaluation') {
             await sync.queue({ kind: 'evaluation', riskId: entry.riskId, riskRef: entry.riskRef, elementId: entry.elementId, category: entry.category, cotation: entry.cotation, comment: entry.comment.trim(), photos: entry.photos });
-            target = '#/risk/' + entry.riskId;
+            target    = '#/risk/' + entry.riskId;
+            highlight = flipKey('risk', { local: false, id: entry.riskId });
         } else if (kind === 'task') {
-            await sync.queue(Object.assign({ kind: 'task', riskId: entry.riskId || 0, riskUid: entry.riskUid || '', riskRef: entry.riskRef, elementId: entry.elementId, category: entry.category }, task));
+            const item = await sync.queue(Object.assign({ kind: 'task', riskId: entry.riskId || 0, riskUid: entry.riskUid || '', riskRef: entry.riskRef, elementId: entry.elementId, category: entry.category }, task));
+            highlight = 'task:l-' + item.uid;
         } else if (kind === 'localTask') {
             await updateLocal(entry.uid, task, taskId =>
                 queueOrMerge('taskEdit', 'taskId', Object.assign({ taskId: taskId, riskId: entry.riskId, riskRef: entry.riskRef, elementId: entry.elementId, category: entry.category }, task)));
+            highlight = 'task:l-' + entry.uid;
         } else if (kind === 'taskEdit') {
             await queueOrMerge('taskEdit', 'taskId', Object.assign({ taskId: entry.taskId, taskRef: entry.taskRef, riskId: entry.riskId, riskRef: entry.riskRef, elementId: entry.elementId, category: entry.category }, task));
+            highlight = flipKey('task', { local: false, id: entry.taskId });
         }
 
-        state.form = null;
+        state.highlight = highlight;
+        state.form      = null;
         showToast(t('OfflineSavedLocally'), 'success');
         location.hash = target;
         syncNow(false);
     }
 
     /**
-     * Tick or untick an action from the risk screen: done is 100 %, undone gives back the progress it had.
+     * Tick or untick an action from the risk screen: the card answers at once (check, strike, bar),
+     * then the change is saved and the list redrawn, the done actions sliding to the bottom.
+     *
+     * @param  {Element} button Check button of the card
+     * @return {Promise<void>}
+     */
+    async function onTaskCheck(button) {
+        const card = button.closest('.dro-task');
+        if (!card || card.classList.contains('is-busy')) {
+            return;
+        }
+        card.classList.add('is-busy');
+
+        const done     = !card.classList.contains('is-done');
+        const progress = await toggleTaskDone(button.dataset.risk, button.dataset.task);
+        if (progress === null) {
+            card.classList.remove('is-busy');
+            return;
+        }
+
+        card.classList.toggle('is-done', done);
+        card.classList.add(done ? 'is-completing' : 'is-reopening');
+        button.setAttribute('aria-pressed', done ? 'true' : 'false');
+        const fill = card.querySelector('.dro-bar__fill');
+        if (fill) {
+            fill.dataset.progress = progress;
+            fill.style.width      = progress + '%';
+        }
+        const value = card.querySelector('.dro-bar__value');
+        if (value) {
+            value.textContent = progress + ' %';
+        }
+        if (done && navigator.vibrate) {
+            navigator.vibrate(12);
+        }
+
+        await wait(650);
+        await render();
+        syncNow(false);
+    }
+
+    /**
+     * Save the tick or untick of an action: done is 100 %, undone gives back the progress it had.
      *
      * @param  {string} riskKey Risk
      * @param  {string} taskKey Action
-     * @return {Promise<void>}
+     * @return {Promise<number|null>} New progress, null when the action is not found
      */
     async function toggleTaskDone(riskKey, taskKey) {
         const risk = await findRisk(riskKey);
         const task = risk ? (await tasksOf(risk)).find(candidate => candidate.key === taskKey) : null;
         if (!task) {
-            return;
+            return null;
         }
         const done     = task.progress >= 100;
         const previous = task.entry && task.entry.progressBefore !== undefined ? task.entry.progressBefore : 0;
@@ -1177,8 +1391,8 @@ window.digiriskOffline.app = (function () {
         } else {
             await queueOrMerge('taskEdit', 'taskId', Object.assign({ taskId: task.id, taskRef: task.ref, riskId: risk.id, riskRef: risk.ref, elementId: risk.elementId, category: risk.category }, values));
         }
-        await render();
-        syncNow(false);
+
+        return values.progress;
     }
 
     /*
@@ -1214,14 +1428,17 @@ window.digiriskOffline.app = (function () {
             state.form.photos.splice(parseInt(target.dataset.index, 10), 1);
             document.querySelector('[data-role="photos"]').innerHTML = renderPhotos();
         } else if (action === 'task-done') {
-            target.disabled = true;
-            await toggleTaskDone(target.dataset.risk, target.dataset.task);
+            await onTaskCheck(target);
         } else if (action === 'retry') {
             await sync.retry(target.dataset.uid);
             await render();
             syncNow(true);
         } else if (action === 'delete') {
             if (window.confirm(t('OfflineDeleteConfirm'))) {
+                const card = target.closest('.dro-outbox__item');
+                if (card && card.animate && !reducedMotion()) {
+                    await card.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(48px)' }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished;
+                }
                 await sync.remove(target.dataset.uid);
                 await render();
             }
