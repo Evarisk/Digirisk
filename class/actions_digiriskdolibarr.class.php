@@ -352,14 +352,19 @@ class ActionsDigiriskdolibarr
     }
 
     /**
-     * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers)
+     * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers),
+     * or from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
+     * by the menu manager while the list is sorted, filtered or paged)
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketList(string $context): bool
     {
-        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+        $mainMenu         = $_SESSION['mainmenu'] ?? '';
+        $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
+
+        return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
     }
 
     /**
