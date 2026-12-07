@@ -305,11 +305,11 @@ class ActionsDigiriskdolibarr
             $parameters['morecssonbody'] = trim('saturne-theme ' . $parameters['morecssonbody']);
         }
         if ($isTicketList) {
-            // The list of the registers has many columns: the left menu only takes their room, the top menu leads back.
-            // Read by llxHeader() right after this hook, for this page only (the dol_hide_leftmenu parameter would keep
-            // it hidden on every page of the session). Without the left menu, there is no table-cell to bound.
-            $conf->dol_hide_leftmenu = 1;
-            $parameters['morecssonbody'] .= ' digirisk-ticket-list';
+            // The list of the registers has many columns and keeps the left menu (#5980): #id-right is a table-cell, so
+            // the list would stretch the whole page. digirisk-horizontal-scroll (css/scss/page/_page-ut-gp-list.scss)
+            // hands #id-right what the left menu leaves, be it displayed, minimized or hidden, and the list scrolls in
+            // its own box
+            $parameters['morecssonbody'] .= ' digirisk-ticket-list digirisk-horizontal-scroll';
 
             // The state of an open ticket opens the quick close modal printed by printCommonFooter()
             if ($user->hasRight('ticket', 'write')) {
