@@ -1115,7 +1115,7 @@ function digiriskdolibarr_ticket_split_voice_notes_config(): int
     require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
 
     $category   = new Categorie($db);
-    $categories = $category->get_all_categories(Categorie::TYPE_TICKET);
+    $categories = $category->get_all_categories($category->MAP_ID[Categorie::TYPE_TICKET]);
     if (!is_array($categories)) {
         return -1;
     }
