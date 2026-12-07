@@ -3222,6 +3222,14 @@ class modDigiriskdolibarr extends DolibarrModules
             }
         }
 
+        // BACKWARD TICKET VOICE NOTES: photos and voice notes of the public interface were one field. Each category showing
+        // the photos shows the voice notes too, right after them. Once per entity, a failure tries again next time (#5985)
+        if (!getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_VOICE_NOTES_BACKWARD_COMPATIBILITY') && getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_MAIN_CATEGORY')) {
+            require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
+
+            digiriskdolibarr_ticket_split_voice_notes_config();
+        }
+
         // BACKWARD REMOVE DEAD CSS CONST: _init() skips an empty css entry of module_parts, so the constant written by an
         // older descriptor stays and every page requests patch_preview_icon.css, a file that never existed (#5550)
         if (empty($this->module_parts['css']) && getDolGlobalString($this->const_name . '_CSS')) {

@@ -87,8 +87,10 @@ $ticket__field-height: 44px;
     }
   }
 
-  // Photos and voice notes : the two parts of the media block share a wrapping row instead of
-  // taking a line each
+  // Photos and voice notes : one field each (#5985), whose buttons stand right under their label.
+  // Saturne spaces each part from what comes above it, the photos by the gap after their empty
+  // settings element, the voice notes by a padding and a margin : side by side in the two columns
+  // of the form, their buttons would sit at two heights
   .ticket-media-block {
     display: flex;
     flex-wrap: wrap;
@@ -98,6 +100,15 @@ $ticket__field-height: 44px;
 
     .linked-medias {
       margin: 0;
+      padding: 0;
+    }
+
+    .fast-upload-options {
+      display: none;
+    }
+
+    .saturne-audio-controls {
+      margin-top: 0;
     }
   }
 

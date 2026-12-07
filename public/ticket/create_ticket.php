@@ -304,11 +304,12 @@ if (empty($resHook) && $publicInterfaceUsable) {
             }
         }
 
-        // The media block sends the photos and voice notes as soon as they are picked: they wait in the
-        // temporary folder of the session, which a refused declaration keeps for the next try (#5709)
-        if (!empty($config['photo_visible']) && !empty($config['photo_required'])) {
-            if (empty(dol_dir_list($conf->digiriskdolibarr->dir_output . '/' . $ticketUploadSubDir, 'files'))) {
-                setEventMessages($langs->trans('ErrorFieldNotEmpty', $langs->transnoentitiesnoconv('FilesLinked')), array(), 'errors');
+        // The media blocks send the photos and voice notes as soon as they are picked: they wait in the
+        // temporary folder of the session, which a refused declaration keeps for the next try (#5709). Each
+        // one is a field of its own, a voice note no longer fills the photos (#5985)
+        foreach (['photo' => 'FilesLinked', 'audio' => 'TicketPublicVoiceNotes'] as $mediaKind => $mediaLabel) {
+            if (!empty($config[$mediaKind . '_visible']) && !empty($config[$mediaKind . '_required']) && !digiriskTicketPublicHasMedia($ticketUploadSubDir, $mediaKind)) {
+                setEventMessages($langs->trans('ErrorFieldNotEmpty', $langs->transnoentitiesnoconv($mediaLabel)), [], 'errors');
                 $error++;
             }
         }
@@ -652,8 +653,10 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                     </div>
                 <?php endif;
 
+				// Named as the configuration of the categories names them, their order with it (#5985)
 				$fieldList = [
-					'digiriskdolibarr_ticket_photo' => $langs->transnoentities('Photo'),
+					'photo' => $langs->transnoentities('FilesLinked'),
+					'audio' => $langs->transnoentities('TicketPublicVoiceNotes'),
 				];
 
 				if (dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_EXTRAFIELDS', 0)) {
@@ -685,7 +688,7 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 				]));
 
 				foreach ($fieldList as $key => $label) {
-					if (strpos($key, 'digiriskdolibarr_ticket') === false && !in_array($key, ['message'])) {
+					if (strpos($key, 'digiriskdolibarr_ticket') === false && !in_array($key, ['message', 'photo', 'audio'])) {
 						continue;
 					}
 
@@ -704,16 +707,18 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 						}
 					}
 
-					if ($key == 'digiriskdolibarr_ticket_photo') {
-						$key = 'photo';
-					}
 					$visible = ($mainCategoryExtrafields->{$key . '_visible'} ?? false) || ($mainCategoryChildrenExtrafields->{$key . '_visible'} ?? false) || ($subCategoryExtrafields->{$key . '_visible'} ?? false);
 					$required = ($mainCategoryExtrafields->{$key . '_required'} ?? false) || ($mainCategoryChildrenExtrafields->{$key . '_required'} ?? false) || ($subCategoryExtrafields->{$key . '_required'} ?? false);
+					// Photos and voice notes were one field until #5985: the categories the module did not split yet, until
+					// its next activation, show the voice notes with the photos
+					if ($key == 'audio' && !isset($mainCategoryExtrafields->audio_visible) && !isset($mainCategoryChildrenExtrafields->audio_visible) && !isset($subCategoryExtrafields->audio_visible)) {
+						$visible = ($mainCategoryExtrafields->photo_visible ?? false) || ($mainCategoryChildrenExtrafields->photo_visible ?? false) || ($subCategoryExtrafields->photo_visible ?? false);
+					}
 					if (!$visible && $key != 'message') {
 						continue;
 					}
 					$out  = '<div class="form-element form-field-container ' . ($key == 'message' ? 'gridw-2' : '') . '">';
-					if ($key != 'photo' && $key != 'message') {
+					if (!in_array($key, ['photo', 'audio', 'message'])) {
 						$out .= '<label><span class="form-label"' . ($required ? '' : 'style="font-weight:300"') . '>' . $langs->transnoentities($label) . ($required ? '<span style="color:red"> *</span>' : '') . '</span>';
 					}
 
@@ -723,9 +728,10 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                             $out .= '<textarea name="message" id="message" required>' . GETPOST('message') . '</textarea>';
 							break;
 						case 'photo':
-							// Photos and voice notes, sent as soon as they are picked or recorded
-							$out .= '<span class="form-label">' . $langs->trans('FilesLinked') . ($required ? '<span style="color:red"> *</span>' : '') . '</span>';
-							$out .= '<div class="ticket-media-block">' . digiriskTicketPublicMediaBlock($ticketUploadSubDir) . '</div>';
+						case 'audio':
+							// Photos or voice notes, sent as soon as they are picked or recorded: one field each (#5985)
+							$out .= '<span class="form-label">' . dol_escape_htmltag($label) . ($required ? '<span style="color:red"> *</span>' : '') . '</span>';
+							$out .= '<div class="ticket-media-block">' . digiriskTicketPublicMediaBlock($ticketUploadSubDir, $key == 'photo', $key == 'audio') . '</div>';
 							break;
 						case 'digiriskdolibarr_ticket_email':
 							$out .= '<input type="' . $fields[$key]['type'] . '" name="' . ($fields[$key]['name'] ?? 'options_' . $key) . '" id="' . ($fields[$key]['name'] ?? 'options_' . $key) . '" value="' . GETPOST($fields[$key]['name'] ?? 'options_' . $key) . '"' . ($required ? 'required' : '') . '/>';
