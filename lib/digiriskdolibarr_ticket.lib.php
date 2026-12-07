@@ -1555,6 +1555,57 @@ function digiriskdolibarr_ticket_public_pin_check(string $pin, int $entity): int
 }
 
 /**
+ * Fingerprint of a declaration posted by the public ticket interface (#5988)
+ *
+ * The security token and the captcha code are left out: they change from one display of the form to the next,
+ * the declaration staying the same. To be taken before the page completes $_POST for the extrafields (location,
+ * date), which would give another fingerprint to the ticket it creates.
+ *
+ * @param  array  $post Data posted by the declaration form
+ * @return string       SHA-256 of the declaration
+ */
+function digiriskdolibarr_ticket_public_post_fingerprint(array $post): string
+{
+    unset($post['token'], $post['code']);
+    ksort($post);
+
+    return hash('sha256', (string) json_encode($post));
+}
+
+/**
+ * Tracking ID of the ticket the session already created from the same declaration, within the last hour (#5988)
+ *
+ * Clicks on the button while the form is sent, or the form sent again from the history of the browser, post the same
+ * declaration a second time. The requests of a session are processed one after the other (its file stays locked until
+ * the end of the page), so the second one finds the first ticket remembered.
+ *
+ * @param  string $fingerprint Fingerprint of the declaration posted, see digiriskdolibarr_ticket_public_post_fingerprint()
+ * @return string              Tracking ID of the ticket already created, empty when the declaration is a new one
+ */
+function digiriskdolibarr_ticket_public_sent_track_id(string $fingerprint): string
+{
+    $since = dol_now() - 3600;
+    $sent  = array_filter((array) ($_SESSION['digiriskdolibarr_ticket_public_sent'] ?? []), static function ($declaration) use ($since): bool {
+        return is_array($declaration) && (int) ($declaration['date'] ?? 0) > $since;
+    });
+    $_SESSION['digiriskdolibarr_ticket_public_sent'] = $sent;
+
+    return (string) ($sent[$fingerprint]['track_id'] ?? '');
+}
+
+/**
+ * Remember for the session the ticket just created from a declaration of the public interface (#5988)
+ *
+ * @param  string $fingerprint Fingerprint of the declaration posted, see digiriskdolibarr_ticket_public_post_fingerprint()
+ * @param  string $trackId     Tracking ID of the ticket created from it
+ * @return void
+ */
+function digiriskdolibarr_ticket_public_remember_sent(string $fingerprint, string $trackId): void
+{
+    $_SESSION['digiriskdolibarr_ticket_public_sent'][$fingerprint] = ['track_id' => $trackId, 'date' => dol_now()];
+}
+
+/**
  * Address of the public ticket interface the documents send people to
  *
  * The interface shared between entities comes first when Multicompany is enabled, the one of the entity

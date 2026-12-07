@@ -78,6 +78,9 @@ window.digiriskdolibarr.ticket.event = function() {
 
 
   $(document).on( 'click', '.public-ticket-validate', window.digiriskdolibarr.ticket.addSignature);
+  // Public declaration form (issue #5988) — sent once, however many clicks its button gets
+  $(document).on( 'submit', '#public-ticket-form', window.digiriskdolibarr.ticket.lockPublicForm);
+  $(window).on( 'pageshow', window.digiriskdolibarr.ticket.unlockPublicForm);
   $(document).on( 'change', '.add-dashboard-info', window.digiriskdolibarr.ticket.addDashBoardTicketInfo);
   $(document).on( 'click', '.close-dashboard-info', window.digiriskdolibarr.ticket.closeDashBoardTicketInfo);
   $(document).on( 'keyup', '#email', window.digiriskdolibarr.ticket.checkValidEmail);
@@ -215,6 +218,59 @@ window.digiriskdolibarr.ticket.addSignature = function() {
       $('input[name="signature"]').val(JSON.stringify(signature));
     }
   }
+};
+
+/**
+ * Sends the public declaration form once (issue #5988)
+ *
+ * The submit event only comes once the browser accepted the required fields: from then on the button shows the loader
+ * and is disabled, and any later click or Enter sends nothing more. The button is no-load on purpose: the loader of
+ * Saturne, bound to its click, would leave it disabled after the browser refused the form.
+ *
+ * @memberof DigiriskDolibarr_Ticket
+ * @since    23.12.0
+ * @version  23.12.0
+ *
+ * @param  {Event} event Submit of the form
+ * @returns {void}
+ */
+window.digiriskdolibarr.ticket.lockPublicForm = function(event) {
+  const form = $(this);
+  if (form.data('sending')) {
+    event.preventDefault();
+    return;
+  }
+
+  const button = form.find('button[type="submit"]');
+  form.data('sending', true);
+  button.data('was-disabled', button.hasClass('button-disable'));
+  window.saturne.loader.display(button);
+  button.addClass('button-disable');
+};
+
+/**
+ * Gives back a usable form when the browser shows the page again from its history (issue #5988)
+ *
+ * Going back from the confirmation restores the page as it was left, button disabled. The server shows the ticket
+ * already created when the same declaration comes again.
+ *
+ * @memberof DigiriskDolibarr_Ticket
+ * @since    23.12.0
+ * @version  23.12.0
+ *
+ * @param  {Event} event Page shown
+ * @returns {void}
+ */
+window.digiriskdolibarr.ticket.unlockPublicForm = function(event) {
+  const form = $('#public-ticket-form');
+  if (!event.originalEvent.persisted || !form.data('sending')) {
+    return;
+  }
+
+  const button = form.find('button[type="submit"]');
+  form.removeData('sending');
+  window.saturne.loader.remove(button);
+  button.toggleClass('button-disable', button.data('was-disabled') === true);
 };
 
 /**

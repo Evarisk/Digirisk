@@ -150,6 +150,16 @@ if (empty($resHook) && $publicInterfaceUsable) {
     }
     digiriskTicketPublicMediaActions($action, $ticketUploadSubDir);
 
+    // The same declaration sent again, by clicks on its button while it is sent or by the history of the browser, shows
+    // the confirmation of the ticket it already created instead of creating another one (#5988). Its fingerprint is
+    // taken here, before the checks below complete $_POST for the extrafields
+    $postFingerprint = $action == 'add' ? digiriskdolibarr_ticket_public_post_fingerprint($_POST) : '';
+    $sentTrackId     = $postFingerprint !== '' ? digiriskdolibarr_ticket_public_sent_track_id($postFingerprint) : '';
+    if ($sentTrackId !== '') {
+        header('Location: ' . $_SERVER['PHP_SELF'] . '/../ticket_success.php?track_id=' . urlencode($sentTrackId));
+        exit;
+    }
+
     if ($action == 'add') {
         $error = 0;
 
@@ -393,6 +403,8 @@ if (empty($resHook) && $publicInterfaceUsable) {
             $track_id = $object->track_id;
 
             if ($result > 0) {
+                digiriskdolibarr_ticket_public_remember_sent($postFingerprint, $track_id);
+
                 //Add categories linked
                 $parentCategoryCat = $category;
                 $parentCategoryCat->fetch($parentCategoryId);
