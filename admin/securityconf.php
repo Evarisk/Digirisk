@@ -91,13 +91,14 @@ if (($action == 'update' && ! GETPOST("cancel", 'alpha')) || ($action == 'update
 	$resources->setDigiriskResources($db, $user->id,  'LabourDoctorContact',  'socpeople', $labourDoctorSocpeopleAssigned, $conf->entity);
 	$resources->setDigiriskResources($db, $user->id,  'LabourInspectorContact',  'socpeople', $labourInspectorSocpeopleAssigned, $conf->entity);
 
-	$samuId[0]          = GETPOST('samu_socid', 'int') ? GETPOST('samu_socid', 'int') : $allLinks['SAMU']->id[0];
-	$pompiersId[0]      = GETPOST('pompiers_socid', 'int') ? GETPOST('pompiers_socid', 'int') : $allLinks['Pompiers']->id[0];
-	$policeId[0]        = GETPOST('police_socid', 'int') ? GETPOST('police_socid', 'int') : $allLinks['Police']->id[0] ;
-	$touteUrgenceId[0]  = GETPOST('touteurgence_socid', 'int') ? GETPOST('touteurgence_socid', 'int') : $allLinks['AllEmergencies']->id[0];
-	$defenseurId[0]     = GETPOST('defenseur_socid', 'int') ? GETPOST('defenseur_socid', 'int') : $allLinks['RightsDefender']->id[0] ;
-	$antipoisonId[0]    = GETPOST('antipoison_socid', 'int') ? GETPOST('antipoison_socid', 'int') : $allLinks['PoisonControlCenter']->id[0];
-	$responsibleId[0]   = GETPOST('responsible_socid', 'int') ? GETPOST('responsible_socid', 'int') : $allLinks['Responsible']->id[0];
+	// fetchDigiriskResources() only returns the resources already saved on the entity: 0 when there is none, as for the labour doctor and inspector
+	$samuId[0]          = GETPOST('samu_socid', 'int') ? GETPOST('samu_socid', 'int') : ($allLinks['SAMU']->id[0] ?? 0);
+	$pompiersId[0]      = GETPOST('pompiers_socid', 'int') ? GETPOST('pompiers_socid', 'int') : ($allLinks['Pompiers']->id[0] ?? 0);
+	$policeId[0]        = GETPOST('police_socid', 'int') ? GETPOST('police_socid', 'int') : ($allLinks['Police']->id[0] ?? 0);
+	$touteUrgenceId[0]  = GETPOST('touteurgence_socid', 'int') ? GETPOST('touteurgence_socid', 'int') : ($allLinks['AllEmergencies']->id[0] ?? 0);
+	$defenseurId[0]     = GETPOST('defenseur_socid', 'int') ? GETPOST('defenseur_socid', 'int') : ($allLinks['RightsDefender']->id[0] ?? 0);
+	$antipoisonId[0]    = GETPOST('antipoison_socid', 'int') ? GETPOST('antipoison_socid', 'int') : ($allLinks['PoisonControlCenter']->id[0] ?? 0);
+	$responsibleId[0]   = GETPOST('responsible_socid', 'int') ? GETPOST('responsible_socid', 'int') : ($allLinks['Responsible']->id[0] ?? 0);
 
 	$resources->setDigiriskResources($db, $user->id,  'SAMU',  'societe', $samuId, $conf->entity);
 	$resources->setDigiriskResources($db, $user->id,  'Pompiers',  'societe', $pompiersId, $conf->entity);
@@ -187,11 +188,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("LabourDoctor") . '</th><th><i class="fas fa-briefcase-medical"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$labourdDoctorSociety = $allLinks['LabourDoctorSociety'];
+	$labourdDoctorSociety = $allLinks['LabourDoctorSociety'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($labourdDoctorSociety->ref == 'LabourDoctorSociety') {
+	if (!empty($labourdDoctorSociety) && $labourdDoctorSociety->ref == 'LabourDoctorSociety') {
 		$events   = array();
 		$events[] = array('method' => 'getContacts', 'url' => dol_buildpath('/core/ajax/contacts.php?showempty=1', 1), 'htmlname' => 'labourdoctor_contactid', 'params' => array('add-customer-contact' => 'disabled'));
 		$societe->fetch($labourdDoctorSociety->id[0]);
@@ -214,10 +215,10 @@ if (isModEnabled('societe')) {
 	// * Related contacts - Contacts associés *
 	print '<tr class="oddeven"><td class="nowrap">' . $langs->trans("ActionOnContact") . '</td><td>';
 
-	$labourdDoctorContact 		= $allLinks['LabourDoctorContact'];
-	$labourDoctorPreselectedIds = $labourdDoctorContact->id;
+	$labourdDoctorContact 		= $allLinks['LabourDoctorContact'] ?? null;
+	$labourDoctorPreselectedIds = $labourdDoctorContact->id ?? array();
 
-	if ($labourdDoctorContact->id) {
+	if (!empty($labourdDoctorContact->id)) {
 		print $form->selectcontacts(empty($labourdDoctorSociety->id[0]) ? -1 : $labourdDoctorSociety->id[0], $labourdDoctorContact->id, 'labourdoctor_contactid[]', 0, '', '', 0, 'quatrevingtpercent', false, 0, array(), false, 'multiple', 'labourdoctor_contactid');
 	} else {
 		$labourDoctorPreselectedIds                                                                                             = GETPOST('labourdoctor_contactid', 'array');
@@ -233,11 +234,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("LabourInspector") . '</th><th><i class="fas fa-search"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$labourdInspectorSociete = $allLinks['LabourInspectorSociety'];
+	$labourdInspectorSociete = $allLinks['LabourInspectorSociety'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($labourdInspectorSociete->ref == 'LabourInspectorSociety') {
+	if (!empty($labourdInspectorSociete) && $labourdInspectorSociete->ref == 'LabourInspectorSociety') {
 		$events   = array();
 		$events[] = array('method' => 'getContacts', 'url' => dol_buildpath('/core/ajax/contacts.php?showempty=1', 1), 'htmlname' => 'labourinspector_contactid', 'params' => array('add-customer-contact' => 'disabled'));
 		$societe->fetch($labourdInspectorSociete->id[0]);
@@ -260,10 +261,10 @@ if (isModEnabled('societe')) {
 
 	print '<tr class="oddeven"><td class="nowrap">' . $langs->trans("ActionOnContact") . '</td><td>';
 
-	$labourInspectorContacts       = $allLinks['LabourInspectorContact'];
-	$labourInspectorPreselectedIds = $labourInspectorContacts->id;
+	$labourInspectorContacts       = $allLinks['LabourInspectorContact'] ?? null;
+	$labourInspectorPreselectedIds = $labourInspectorContacts->id ?? array();
 
-	if ($labourInspectorContacts->id) {
+	if (!empty($labourInspectorContacts->id)) {
 		print $form->selectcontacts(empty($labourdInspectorSociete->id[0]) ? -1 : $labourdInspectorSociete->id[0], $labourInspectorContacts->id, 'labourinspector_contactid[]', 0, '', '', 0, 'quatrevingtpercent', false, 0, array(), false, 'multiple', 'labourinspector_contactid');
 	} else {
 		$labourInspectorPreselectedIds                                                                                                   = GETPOST('labourinspector_contactid', 'array');
@@ -279,11 +280,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("SAMU") . '</th><th><i class="fas fa-hospital-alt"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$samuResources = $allLinks['SAMU'];
+	$samuResources = $allLinks['SAMU'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($samuResources->ref == 'SAMU') {
+	if (!empty($samuResources) && $samuResources->ref == 'SAMU') {
 		$societe->fetch($samuResources->id[0]);
 
 		print $form->select_company($samuResources->id[0], 'samu_socid', '', 'SelectThirdParty', 1, 0, 0, 0, 'minwidth300');
@@ -305,11 +306,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("FireBrigade") . '</th><th><i class="fas fa-ambulance"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$pompiersResources = $allLinks['Pompiers'];
+	$pompiersResources = $allLinks['Pompiers'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($pompiersResources->ref == 'Pompiers') {
+	if (!empty($pompiersResources) && $pompiersResources->ref == 'Pompiers') {
 		$societe->fetch($pompiersResources->id[0]);
 		print $form->select_company($pompiersResources->id[0], 'pompiers_socid', '', 'SelectThirdParty', 1, 0, 0, 0, 'minwidth300');
 	} else {
@@ -330,11 +331,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("Police") . '</th><th><i class="fas fa-car"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$policeResources = $allLinks['Police'];
+	$policeResources = $allLinks['Police'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($policeResources->ref == 'Police') {
+	if (!empty($policeResources) && $policeResources->ref == 'Police') {
 		$societe->fetch($policeResources->id[0]);
 		print $form->select_company($policeResources->id[0], 'police_socid', '', 'SelectThirdParty', 1, 0, 0, 0, 'minwidth300');
 	} else {
@@ -355,11 +356,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("AllEmergencies") . '</th><th><i class="fas fa-phone"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$touteUrgenceResources = $allLinks['AllEmergencies'];
+	$touteUrgenceResources = $allLinks['AllEmergencies'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($touteUrgenceResources->ref == 'AllEmergencies') {
+	if (!empty($touteUrgenceResources) && $touteUrgenceResources->ref == 'AllEmergencies') {
 		$societe->fetch($touteUrgenceResources->id[0]);
 		print $form->select_company($touteUrgenceResources->id[0], 'touteurgence_socid', '', 'SelectThirdParty', 1, 0, 0, 0, 'minwidth300');
 	} else {
@@ -380,11 +381,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("RightsDefender") . '</th><th><i class="fas fa-gavel"></i></th></tr>' . "\n";
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
 
-	$defenseurResources = $allLinks['RightsDefender'];
+	$defenseurResources = $allLinks['RightsDefender'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($defenseurResources->ref == 'RightsDefender') {
+	if (!empty($defenseurResources) && $defenseurResources->ref == 'RightsDefender') {
 		$societe->fetch($defenseurResources->id[0]);
 		print $form->select_company($defenseurResources->id[0], 'defenseur_socid', '', 'SelectThirdParty', 1, 0, 0, 0, 'minwidth300');
 	} else {
@@ -405,11 +406,11 @@ if (isModEnabled('societe')) {
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans("PoisonControlCenter") . '</th><th><i class="fas fa-skull-crossbones"></i></th></tr>' . "\n";
 
 	print '<tr class="oddeven"><td class="titlefieldcreate nowrap">' . $langs->trans("ActionOnCompany") . '</td><td>';
-	$poisonControlCenterResources = $allLinks['PoisonControlCenter'];
+	$poisonControlCenterResources = $allLinks['PoisonControlCenter'] ?? null;
 
 	// * Third party concerned - Tiers concerné *
 
-	if ($poisonControlCenterResources->ref == 'PoisonControlCenter') {
+	if (!empty($poisonControlCenterResources) && $poisonControlCenterResources->ref == 'PoisonControlCenter') {
 		$societe->fetch($poisonControlCenterResources->id[0]);
 		print $form->select_company($poisonControlCenterResources->id[0], 'antipoison_socid', '', 'SelectThirdParty', 1, 0, 0, 0, 'minwidth300');
 	} else {
@@ -432,11 +433,11 @@ print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->tran
 
 // * Responsible to notify - Responsable à prévenir *
 
-$responsibleResources = $allLinks['Responsible'];
+$responsibleResources = $allLinks['Responsible'] ?? null;
 
 // * Third party concerned - Tiers concerné *
 
-if ($responsibleResources->ref == 'Responsible' && $responsibleResources->id[0] > 0) {
+if (!empty($responsibleResources) && $responsibleResources->ref == 'Responsible' && $responsibleResources->id[0] > 0) {
 	$usertmp->fetch($responsibleResources->id[0]);
 
 	$userlist = $form->select_dolusers(GETPOST('responsible_socid'), '', 0, null, 0, '', '', 0, 0, 0, '(u.statut:=:1)', 0, '', 'minwidth300', 0, 1);

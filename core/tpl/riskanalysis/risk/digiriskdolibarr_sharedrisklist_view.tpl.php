@@ -461,7 +461,8 @@ while ($i < ($limit ? min($num, $limit) : $num)) {
 			} elseif ($key == 'applied_on') {
 				if (!empty($risk->linkedObjectsIds['digiriskdolibarr_digiriskelement']) && is_array($risk->linkedObjectsIds['digiriskdolibarr_digiriskelement'])) {
 					foreach($risk->linkedObjectsIds['digiriskdolibarr_digiriskelement'] as $digiriskelement_id) {
-						if (is_object($digiriskElementsOfEntity[$digiriskelement_id])) {
+						// A shared risk is also linked to the GP/UT of the other entities, which are not in this list
+						if (isset($digiriskElementsOfEntity[$digiriskelement_id]) && is_object($digiriskElementsOfEntity[$digiriskelement_id])) {
 							print $digiriskElementsOfEntity[$digiriskelement_id]->getNomUrl(1);
 							print '<br>';
 						}
