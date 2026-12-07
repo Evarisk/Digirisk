@@ -81,6 +81,12 @@ require_once DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be
 $permissionToRead = $user->hasRight('categorie', 'creer') && $user->hasRight('digiriskdolibarr', 'ticket', 'categoryconfig');
 saturne_check_access($permissionToRead, $object);
 
+// Photos and voice notes of the public interface were one field: split before reading the category when the module was
+// not activated again since, a save would otherwise hide its voice notes (#5985)
+if (digiriskdolibarr_ticket_split_voice_notes_config() > 0) {
+    $object->fetch($object->id);
+}
+
 /*
  * Actions
  */
@@ -127,9 +133,11 @@ if (empty($resHook)) {
             }
         }
 
-        // The photos of the public interface are saved like a field: visible, then required only when visible (#5709)
+        // The photos and the voice notes of the public interface are saved like a field each: visible, then required
+        // only when visible (#5709, #5985)
         $extraFields->attributes['ticket']['label']['digiriskdolibarr_ticket_email'] = $langs->trans('Email');
         $extraFields->attributes['ticket']['label']['photo']                         = $langs->trans('Photo');
+        $extraFields->attributes['ticket']['label']['audio']                         = $langs->trans('TicketPublicVoiceNotes');
         foreach ($extraFields->attributes['ticket']['label'] as $key => $field) {
             $extraFieldVisible  = $key . '_visible';
             $extraFieldRequired = $key . '_required';
@@ -469,12 +477,14 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
                 'digiriskdolibarr_ticket_phone'     => ['picto' => 'fa-phone'],
                 'digiriskdolibarr_ticket_location'  => ['picto' => 'fa-map-marker'],
                 'digiriskdolibarr_ticket_date'      => ['picto' => 'fa-calendar-alt'],
-                'photo'                             => ['picto' => 'fa-image']
+                'photo'                             => ['picto' => 'fa-image'],
+                'audio'                             => ['picto' => 'fa-microphone']
             ];
 
 
             $extraFields->attributes['ticket']['label']['digiriskdolibarr_ticket_email'] = $langs->trans('Email');
             $extraFields->attributes['ticket']['label']['photo'] = $langs->trans('Photo');
+            $extraFields->attributes['ticket']['label']['audio'] = $langs->trans('TicketPublicVoiceNotes');
 
             uksort($extraFields->attributes['ticket']['label'], function($a, $b) use ($order) {
                 $indexA = array_search($a, $order);
@@ -492,7 +502,7 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
                     in_array($id, $fieldCategories) ||
                     !empty(array_filter($parentCategoryIds, function($parentId) use ($fieldCategories) { return in_array($parentId, $fieldCategories); }))
                 );
-                if ((strpos($key, 'digiriskdolibarr_ticket') === false && $key !== 'photo') ||
+                if ((strpos($key, 'digiriskdolibarr_ticket') === false && !in_array($key, ['photo', 'audio'], true)) ||
                     (!empty($fieldCategories) && !$categoryOrParentInList)) {
                     continue; // Goes to the next element if 'digiriskdolibarr_ticket' is not found
                 }
@@ -527,7 +537,8 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
                 }
 
                 // What the preview draws for the field: its label and its input on the public interface (#5711)
-                $previewLabel = $key == 'photo' ? $langs->transnoentities('FilesLinked') : $langs->transnoentities($field);
+                $previewLabelKeys = ['photo' => 'FilesLinked', 'audio' => 'TicketPublicVoiceNotes'];
+                $previewLabel     = $langs->transnoentities($previewLabelKeys[$key] ?? $field);
                 $previewType  = digiriskdolibarr_ticket_preview_field_type($key, (string) ($extraFields->attributes['ticket']['type'][$key] ?? ''));
 
                 // Extra field visible and required

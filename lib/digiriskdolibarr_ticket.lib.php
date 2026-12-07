@@ -1086,7 +1086,67 @@ function digiriskdolibarr_ticket_default_category_config(): array
         'digiriskdolibarr_ticket_date_required'      => 'on',
         'digiriskdolibarr_ticket_email_visible'      => 'on',
         'photo_visible'                              => 'on',
+        'audio_visible'                              => 'on',
     ];
+}
+
+/**
+ * Give the voice notes of the public interface the visibility the photos have, in every ticket category (#5985)
+ *
+ * Photos and voice notes used to be one field of the configuration, photo: a category showing the photos showed the
+ * voice notes too. Each one now has its own field, the voice notes coming right after the photos in the order of the
+ * fields, so that the public interface stays as it was. The photos keep their required flag alone: a voice note no
+ * longer stands for a photo. A category already holding a setting of the voice notes is left as it is.
+ *
+ * Done once per entity, by the activation of the module or by the category configuration page if it comes first: a
+ * category saved before would lose its voice notes.
+ *
+ * @return int Number of categories updated, 0 when already done, -1 on error
+ */
+function digiriskdolibarr_ticket_split_voice_notes_config(): int
+{
+    global $conf, $db;
+
+    if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_VOICE_NOTES_BACKWARD_COMPATIBILITY')) {
+        return 0;
+    }
+
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+
+    $category   = new Categorie($db);
+    $categories = $category->get_all_categories(Categorie::TYPE_TICKET);
+    if (!is_array($categories)) {
+        return -1;
+    }
+
+    $updated = 0;
+    foreach ($categories as $category) {
+        $config = json_decode($category->array_options['options_ticket_category_config'] ?? '', true);
+        if (!is_array($config) || !array_key_exists('photo_visible', $config) || array_key_exists('audio_visible', $config)) {
+            continue;
+        }
+
+        $config['audio_visible']  = $config['photo_visible'];
+        $config['audio_required'] = '';
+
+        $photoPosition = array_search('photo', (array) ($config['order'] ?? []), true);
+        if ($photoPosition !== false && !in_array('audio', $config['order'], true)) {
+            array_splice($config['order'], $photoPosition + 1, 0, ['audio']);
+        }
+
+        $category->table_element = 'categorie';
+        $category->array_options['options_ticket_category_config'] = json_encode($config);
+        // A failure leaves the constant unset, so the next call tries again
+        if ($category->updateExtraField('ticket_category_config') <= 0) {
+            return -1;
+        }
+        $updated++;
+    }
+
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_VOICE_NOTES_BACKWARD_COMPATIBILITY', 1, 'integer', 0, '', $conf->entity);
+
+    return $updated;
 }
 
 /**
@@ -1911,14 +1971,17 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
 /**
  * Kind of input the preview of the public interface draws for a field of the ticket category configuration (#5711)
  *
- * @param  string $fieldKey       Field, as named by the configuration: an extrafield, or photo
- * @param  string $extraFieldType Type of the extrafield, empty for photo
- * @return string                 media, select, date, textarea, checkbox, stars or text
+ * @param  string $fieldKey       Field, as named by the configuration: an extrafield, photo or audio
+ * @param  string $extraFieldType Type of the extrafield, empty for photo and audio
+ * @return string                 media, audio, select, date, textarea, checkbox, stars or text
  */
 function digiriskdolibarr_ticket_preview_field_type(string $fieldKey, string $extraFieldType): string
 {
     if ($fieldKey == 'photo') {
         return 'media';
+    }
+    if ($fieldKey == 'audio') {
+        return 'audio';
     }
     if ($fieldKey == 'digiriskdolibarr_ticket_service') {
         return 'select';

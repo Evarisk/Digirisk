@@ -169,12 +169,18 @@ function digiriskTicketPublicUploadSubDir(): string
 }
 
 /**
- * Saturne media block of the public ticket being written: photos and voice notes
+ * Saturne media block of the public ticket being written: photos, voice notes, or both
  *
- * @param  string $subDir Temporary folder of the ticket, see digiriskTicketPublicUploadSubDir()
- * @return string         HTML of the block
+ * The form shows the photos and the voice notes as two fields of their own (#5985), both sharing the temporary folder
+ * of the ticket. Each part of the block keeps its id whatever the other parts rendered with it: the Saturne media
+ * block refreshes a part from the one bearing its id in the answer of an upload.
+ *
+ * @param  string $subDir    Temporary folder of the ticket, see digiriskTicketPublicUploadSubDir()
+ * @param  bool   $showPhoto True to render the photos part
+ * @param  bool   $showAudio True to render the voice notes part
+ * @return string            HTML of the block
  */
-function digiriskTicketPublicMediaBlock(string $subDir): string
+function digiriskTicketPublicMediaBlock(string $subDir, bool $showPhoto = true, bool $showAudio = true): string
 {
     global $conf;
 
@@ -184,7 +190,7 @@ function digiriskTicketPublicMediaBlock(string $subDir): string
     // Every visitor gets a folder: only those who send something keep it
     $missingDirs = digiriskMediaMissingDirs($conf->digiriskdolibarr->dir_output . '/' . $subDir);
 
-    $block = saturne_render_media_block('digiriskdolibarr', $subDir, 'ticket-media', '', ['show_photo' => true, 'show_audio' => true, 'show_file' => false]);
+    $block = saturne_render_media_block('digiriskdolibarr', $subDir, 'ticket-media', '', ['show_photo' => $showPhoto, 'show_audio' => $showAudio, 'show_file' => false]);
 
     foreach ($missingDirs as $missingDir) {
         dol_delete_dir($missingDir, 1);
@@ -298,6 +304,33 @@ function digiriskTicketPublicMediaActions(string $action, string $subDir): void
 
     print digiriskTicketPublicMediaBlock($subDir);
     exit;
+}
+
+/**
+ * Whether the public ticket being written holds a photo, or a voice note: a required media field of the form is filled
+ * once one of its kind waits in the temporary folder (#5985)
+ *
+ * The folder only receives what digiriskTicketPublicMediaActions() accepts, images and voice notes: anything but an
+ * image is a voice note.
+ *
+ * @param  string $subDir Temporary folder of the ticket, see digiriskTicketPublicUploadSubDir()
+ * @param  string $kind   photo or audio
+ * @return bool           True when at least one media of that kind was sent
+ */
+function digiriskTicketPublicHasMedia(string $subDir, string $kind): bool
+{
+    global $conf;
+
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/images.lib.php';
+
+    foreach (dol_dir_list($conf->digiriskdolibarr->dir_output . '/' . $subDir, 'files', 0, '', '(\.meta|_preview.*\.png)$') as $file) {
+        if ((image_format_supported($file['name']) >= 0) === ($kind == 'photo')) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**

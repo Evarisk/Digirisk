@@ -171,10 +171,10 @@ window.digiriskdolibarr.ticketCategoryPreview.refresh = function() {
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.8.0
+ * @version 23.13.0
  *
  * @param  {string}  label    Label of the field
- * @param  {string}  type     media, select, date, textarea, checkbox, stars or text
+ * @param  {string}  type     media, audio, select, date, textarea, checkbox, stars or text
  * @param  {boolean} required Whether the field is required
  * @return {jQuery}           Field
  */
@@ -194,7 +194,12 @@ window.digiriskdolibarr.ticketCategoryPreview.field = function(label, type, requ
     case 'media':
       $field.append($('<span class="ticket-category-preview__media"></span>').append(
         $('<span class="ticket-category-preview__media-button"></span>').append(icon('fa-camera')),
-        $('<span class="ticket-category-preview__media-button ticket-category-preview__media-button--dark"></span>').append(icon('fa-images')),
+        $('<span class="ticket-category-preview__media-button ticket-category-preview__media-button--dark"></span>').append(icon('fa-images'))
+      ));
+      break;
+    // The voice notes are a field of their own since #5985
+    case 'audio':
+      $field.append($('<span class="ticket-category-preview__media"></span>').append(
         $('<span class="ticket-category-preview__media-button"></span>').append(icon('fa-microphone'))
       ));
       break;
