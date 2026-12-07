@@ -87,8 +87,8 @@ function digiriskOfflineGetApiToken(User $user): array
 			return ['error' => $langs->transnoentities('OfflineErrorNoApiKey')];
 		}
 
-		// Same generation as the login API of Dolibarr (api_login.class.php)
-		$token = dol_hash($user->login . bin2hex(random_bytes(32)) . getDolGlobalString('MAIN_API_KEY'), 'hash');
+		// 32 random bytes in hexadecimal: dol_hash() takes other hash types from one Dolibarr version to the next
+		$token = bin2hex(random_bytes(32));
 
 		$sql  = 'UPDATE ' . $db->prefix() . 'user';
 		$sql .= " SET api_key = '" . $db->escape(dolEncrypt($token, '', '', 'dolibarr')) . "'";
