@@ -705,7 +705,11 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 					}
 
 					// Skip if the extrafield is restricted to categories that don't include the current category path
-					$fieldCategories = $extrafields->attributes[$object->table_element]['param'][$key]['options']['categories'] ?? [];
+					$fieldCategories = digiriskdolibarr_ticket_extrafield_categories($extrafields->attributes[$object->table_element]['param'][$key] ?? '');
+					// The categories a field created before #5986 kept among its values are no choice of it
+					if (isset($extrafields->attributes[$object->table_element]['param'][$key]['options']['categories'])) {
+						unset($extrafields->attributes[$object->table_element]['param'][$key]['options']['categories']);
+					}
 					if (!empty($fieldCategories)) {
 						$categoryInList = false;
 						foreach ($activeCategoryIds as $catId) {

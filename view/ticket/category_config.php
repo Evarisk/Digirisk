@@ -45,7 +45,7 @@ require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
 global $conf, $db, $hookmanager, $langs, $user;
 
 // Load translation files required by the page
-saturne_load_langs(['admin', 'users', 'ticket']);
+saturne_load_langs(['admin', 'errors', 'users', 'ticket']);
 
 // Get parameters
 $id          = GETPOST('id', 'int');
@@ -54,6 +54,9 @@ $action      = GETPOST('action', 'aZ09');
 $cancel      = GETPOST('cancel', 'aZ09');
 $contextpage = GETPOST('contextpage', 'aZ') ? GETPOST('contextpage', 'aZ') : 'digiriskelementcard'; // To manage different context of search
 $backtopage  = GETPOST('backtopage', 'alpha');
+
+// Ticket field edited or deleted from this page (#5986)
+$extraFieldName = GETPOST('attrname', 'aZ09');
 
 // Initialize technical objects
 $object      = new Categorie($db);
@@ -162,40 +165,110 @@ if (empty($resHook)) {
         exit;
     }
 
-    if ($action == 'addExtraField') {
-        $label = GETPOST('extrafieldlabel', 'alpha');
-        $type  = GETPOST('extrafieldtype', 'alpha');
-        $categories = GETPOST('extrafieldcategories', 'array');
+    // A field added from this page is edited and deleted from it (#5986), never one of the module
+    if (in_array($action, ['editExtraField', 'updateExtraField', 'deleteExtraField', 'confirm_deleteExtraField']) && !digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $extraFieldName)) {
+        setEventMessages($langs->transnoentities('ErrorRecordNotFound'), [], 'errors');
+        header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket');
+        exit;
+    }
 
-        if (empty($label) || empty($type)) {
-            setEventMessages($langs->transnoentities('ErrorFieldRequired'), [], 'errors');
-            header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket&action=createExtra&token=' . newToken());
-            exit;
+    if ($action == 'addExtraField' || $action == 'updateExtraField') {
+        $isNewExtraField = $action == 'addExtraField';
+        $label           = trim(GETPOST('extrafieldlabel', 'alphanohtml'));
+        $categories      = array_values(array_filter(array_map('intval', GETPOST('extrafieldcategories', 'array'))));
+        if ($isNewExtraField) {
+            $type           = GETPOST('extrafieldtype', 'aZ09');
+            $extraFieldName = digiriskdolibarr_ticket_extrafield_name($label);
+        } else {
+            // The type is kept: changing it would rewrite, or lose, what the tickets already hold
+            $type = $extraFields->attributes['ticket']['type'][$extraFieldName];
         }
 
-        // Auto-generate attrname from label: lowercase, no accents, only alphanumeric + underscore
-        $attrname = strtolower(trim($label));
-        $attrname = preg_replace('/[àáâãäå]/u', 'a', $attrname);
-        $attrname = preg_replace('/[éèêë]/u', 'e', $attrname);
-        $attrname = preg_replace('/[îï]/u', 'i', $attrname);
-        $attrname = preg_replace('/[ôö]/u', 'o', $attrname);
-        $attrname = preg_replace('/[ùûü]/u', 'u', $attrname);
-        $attrname = preg_replace('/[ç]/u', 'c', $attrname);
-        $attrname = preg_replace('/[^a-z0-9]+/', '_', $attrname);
-        $attrname = trim($attrname, '_');
-        $attrname = 'digiriskdolibarr_ticket_' . $attrname;
+        $errors = [];
+        if ($label === '') {
+            $errors[] = $langs->transnoentities('ErrorFieldRequired', $langs->transnoentities('LabelOrTranslationKey'));
+        } elseif ($isNewExtraField && $extraFieldName === '') {
+            $errors[] = $langs->transnoentities('ErrorFieldCanNotContainSpecialCharacters', $langs->transnoentities('LabelOrTranslationKey'));
+        } elseif ($isNewExtraField && (!empty($extraFields->attributes['ticket']['type'][$extraFieldName]) || in_array($extraFieldName, digiriskdolibarr_ticket_native_fields()))) {
+            // A label already used would have overwritten that field, one of the module included
+            $errors[] = $langs->transnoentities('TicketExtrafieldAlreadyExists', $label);
+        }
+        if (!array_key_exists($type, ExtraFields::$type2label) || $type === '') {
+            $errors[] = $langs->transnoentities('ErrorFieldRequired', $langs->transnoentities('Type'));
+        }
 
-        $commonExtraFieldsValue = [
-            'alwayseditable' => 1, 'list' => 1, 'help' => '', 'entity' => 0, 'langfile' => 'digiriskdolibarr@digiriskdolibarr', 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('project')", 'moreparams' => ['css' => 'minwidth100 maxwidth300']
-        ];
+        // The choices of a list, or the source of a list from a table or of a link, as the extrafields setup reads them
+        $values = [];
+        if (empty($errors) && digiriskdolibarr_ticket_extrafield_has_values($type)) {
+            $badLine = '';
+            $values  = digiriskdolibarr_ticket_extrafield_values_from_text($type, GETPOST('extrafieldvalues', 'alphanohtml'), $badLine);
+            if ($values === null) {
+                $errors[] = $langs->transnoentities('TicketExtrafieldBadValue', dol_escape_htmltag($badLine));
+            } elseif (empty($values)) {
+                $errors[] = $langs->transnoentities('ErrorFieldRequired', $langs->transnoentities('TicketExtrafieldValues'));
+            }
+        }
 
-        $extraFieldsArrays = [
-			$attrname => ['Label' => $label, 'type' => $type, 'elementtype' => ['ticket'], 'position' => 1000, 'list' => 5, 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('categorie') && isModEnabled('ticket')", 'params' => ['categories' => $categories], 'moreparams' => []]
-		];
+        if (empty($errors)) {
+            // The categories go beside the values, never among them (see digiriskdolibarr_ticket_extrafield_categories())
+            $param = ['options' => $values];
+            if (!empty($categories)) {
+                $param['categories'] = $categories;
+            }
 
-        saturne_manage_extrafields($extraFieldsArrays, $commonExtraFieldsValue);
+            if ($isNewExtraField) {
+                // On all the entities, shown on the list and the card of the ticket, as the public interface fills it
+                $result = $extraFields->addExtraField($extraFieldName, $label, $type, 1000, digiriskdolibarr_ticket_extrafield_size($type), 'ticket', 0, 0, '', $param, 1, '', '5', '', '', '0', 'digiriskdolibarr@digiriskdolibarr', "isModEnabled('digiriskdolibarr') && isModEnabled('categorie') && isModEnabled('ticket')");
+            } else {
+                // Everything but the label, the values and the categories stays as it is, its entity included
+                $definition = digiriskdolibarr_ticket_extrafield_definition($extraFields, $extraFieldName);
+                $result     = $extraFields->update(
+                    $extraFieldName,
+                    $label,
+                    $type,
+                    digiriskdolibarr_ticket_extrafield_size($type, $definition['size']),
+                    'ticket',
+                    $definition['unique'],
+                    $definition['required'],
+                    $definition['pos'],
+                    $param,
+                    $definition['alwayseditable'],
+                    $definition['perms'],
+                    $definition['list'],
+                    $definition['help'],
+                    $definition['default'],
+                    $definition['computed'],
+                    $definition['entityid'],
+                    $definition['langfile'],
+                    $definition['enabled'],
+                    $definition['totalizable'],
+                    $definition['printable'],
+                    ['css' => $definition['css'], 'cssview' => $definition['cssview'], 'csslist' => $definition['csslist']]
+                );
+            }
 
-        setEventMessage($langs->transnoentities('SavedConfig'));
+            if ($result > 0) {
+                setEventMessages($langs->transnoentities('SavedConfig'), []);
+                header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket');
+                exit;
+            }
+            $errors[] = $langs->transnoentities('TicketExtrafieldSaveFailed', $label, $extraFields->error);
+        }
+
+        // The form comes back with what was typed
+        setEventMessages('', $errors, 'errors');
+        $action = $isNewExtraField ? 'createExtra' : 'editExtraField';
+    }
+
+    if ($action == 'confirm_deleteExtraField' && GETPOST('confirm', 'alpha') == 'yes') {
+        $label  = $langs->transnoentities($extraFields->attributes['ticket']['label'][$extraFieldName]);
+        $result = $extraFields->delete($extraFieldName, 'ticket');
+        if ($result >= 0) {
+            digiriskdolibarr_ticket_forget_field_in_categories($extraFieldName);
+            setEventMessages($langs->transnoentities('TicketExtrafieldDeleted', $label), []);
+        } else {
+            setEventMessages($langs->transnoentities('TicketExtrafieldSaveFailed', $label, $extraFields->error), [], 'errors');
+        }
         header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket');
         exit;
     }
@@ -254,15 +327,24 @@ $morehtmlref .= '</div>';
 
 dol_banner_tab($object, 'id', $linkback, ($user->socid ? 0 : 1), 'rowid', 'ref', $morehtmlref, '&type=ticket');
 
+// The deletion of a field added from this page takes its column, and what the tickets hold in it, away (#5986)
+if ($action == 'deleteExtraField') {
+    $extraFieldLabel = $langs->transnoentities($extraFields->attributes['ticket']['label'][$extraFieldName]);
+    print $form->formconfirm($_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket&attrname=' . urlencode($extraFieldName), $langs->transnoentities('DeleteExtraField'), $langs->transnoentities('ConfirmDeleteExtraField', dol_escape_htmltag($extraFieldLabel)), 'confirm_deleteExtraField', '', 'no', 1);
+}
+
 print '<div class="fichecenter">';
 print '<div class="underbanner clearboth"></div>';
 
+// A field of the public interface is added and edited in a form of its own, in place of the settings (#5986)
+$extraFieldFormMode = in_array($action, ['createExtra', 'editExtraField']);
+
 // The settings, and beside them the preview of the public interface they make (#5711)
-$showPreview = $action != 'createExtra' && getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE') && dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_EXTRAFIELDS', 0);
+$showPreview = !$extraFieldFormMode && getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE') && dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_EXTRAFIELDS', 0);
 print '<div class="ticket-category-config' . ($showPreview ? ' ticket-category-config--preview' : '') . '">';
 print '<div class="ticket-category-config__settings">';
 
-if ($action != 'createExtra') {
+if (!$extraFieldFormMode) {
 $link = img_picto('', 'fa-cog', 'class="paddingrightonly"') . '<a href="' . dol_buildpath('digiriskdolibarr/admin/ticket/ticket.php', 1). '" target="_blank">' . $langs->transnoentities('GeneralConfig') . '</a>';
 print load_fiche_titre($langs->transnoentities('CategorieManagement'), $link, '');
 
@@ -382,19 +464,34 @@ print '</table>';
 print '<div class="center" bis_skin_checked="1">';
 print '<input type="submit" class="button button-save savebtn-1" name="save" value="' . $langs->trans('Save') . '" disabled>';
 print '</div>';
-} // end if ($action != 'createExtra')
+} // end if (!$extraFieldFormMode)
 
 if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
     if (dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_EXTRAFIELDS', 0)) {
-        if ($action != 'createExtra') {
+        if (!$extraFieldFormMode) {
             $createExtraUrl = $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket&action=createExtra&token=' . newToken();
             print '<div class="tabsAction">';
             print '<a class="butAction" href="' . dol_sanitizeUrl($createExtraUrl) . '">' . img_picto('', 'add', 'class="paddingright"') . $langs->transnoentities('AddExtraField') . '</a>';
             print '</div>';
         }
 
-        if ($action == 'createExtra') {
-            print load_fiche_titre($langs->transnoentities('AddExtraField'), '', '');
+        if ($extraFieldFormMode) {
+            $isNewExtraField = $action == 'createExtra';
+            $extraFieldParam = $isNewExtraField ? [] : $extraFields->attributes['ticket']['param'][$extraFieldName];
+            $extraFieldType  = $isNewExtraField ? GETPOST('extrafieldtype', 'aZ09') : $extraFields->attributes['ticket']['type'][$extraFieldName];
+
+            // What was typed when the form comes back refused, else what the field holds
+            if (GETPOSTISSET('extrafieldlabel')) {
+                $extraFieldLabel      = GETPOST('extrafieldlabel', 'alphanohtml');
+                $extraFieldValues     = GETPOST('extrafieldvalues', 'alphanohtml');
+                $extraFieldCategories = GETPOST('extrafieldcategories', 'array');
+            } else {
+                $extraFieldLabel      = $isNewExtraField ? '' : $extraFields->attributes['ticket']['label'][$extraFieldName];
+                $extraFieldValues     = digiriskdolibarr_ticket_extrafield_values_text($extraFieldType, $extraFieldParam);
+                $extraFieldCategories = $isNewExtraField ? [$id] : digiriskdolibarr_ticket_extrafield_categories($extraFieldParam);
+            }
+
+            print load_fiche_titre($langs->transnoentities($isNewExtraField ? 'AddExtraField' : 'EditExtraField'), '', '');
 
             // Fetch all ticket categories for the Categories field
             $allTicketCategories = new Categorie($db);
@@ -402,27 +499,54 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
 
             print '<form method="POST" action="' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket">';
             print '<input type="hidden" name="token" value="' . newToken() . '">';
-            print '<input type="hidden" name="action" value="addExtraField">';
+            print '<input type="hidden" name="action" value="' . ($isNewExtraField ? 'addExtraField' : 'updateExtraField') . '">';
+            if (!$isNewExtraField) {
+                print '<input type="hidden" name="attrname" value="' . dol_escape_htmltag($extraFieldName) . '">';
+            }
             print '<table class="noborder centpercent">';
             print '<tbody>';
 
             // Label
             print '<tr>';
             print '<td class="titlefieldcreate fieldrequired">' . $langs->transnoentities('LabelOrTranslationKey') . '</td>';
-            print '<td class="valeur"><input type="text" name="extrafieldlabel" id="label" class="width200" value="" autofocus="" spellcheck="false"></td>';
+            print '<td class="valeur"><input type="text" name="extrafieldlabel" id="label" class="width200" value="' . dol_escape_htmltag($extraFieldLabel) . '" autofocus="" spellcheck="false"></td>';
             print '</tr>';
 
             // Type
             print '<tr>';
             print '<td class="fieldrequired">' . $langs->transnoentities('Type') . '</td>';
             print '<td class="valeur">';
-            if (empty($formadmin)) {
-                include_once DOL_DOCUMENT_ROOT . '/core/class/html.formadmin.class.php';
-                $formadmin = new FormAdmin($db);
+            if ($isNewExtraField) {
+                if (empty($formadmin)) {
+                    include_once DOL_DOCUMENT_ROOT . '/core/class/html.formadmin.class.php';
+                    $formadmin = new FormAdmin($db);
+                }
+                print $formadmin->selectTypeOfFields('extrafieldtype', $extraFieldType);
+            } else {
+                print getPictoForType($extraFieldType) . $form->textwithpicto($langs->transnoentities(ExtraFields::$type2label[$extraFieldType] ?? $extraFieldType), $langs->transnoentities('TicketExtrafieldTypeKept'), 1, 'info');
             }
-            print $formadmin->selectTypeOfFields('extrafieldtype', GETPOST('type', 'alpha'));
             print '</td>';
             print '</tr>';
+
+            // Values: the choices of a list, or the source of a list from a table or of a link. Whatever the type is
+            // when the field is added, as there is no script to follow the choice of its type
+            if ($isNewExtraField || digiriskdolibarr_ticket_extrafield_has_values($extraFieldType)) {
+                $valuesHelp = $langs->transnoentities('TicketExtrafieldValuesHelp');
+                if (in_array($extraFieldType, ['sellist', 'chkbxlst'])) {
+                    $valuesHelp = $langs->transnoentities('ExtrafieldParamHelpsellist');
+                } elseif ($extraFieldType == 'link') {
+                    $valuesHelp = $langs->transnoentities('ExtrafieldParamHelplink');
+                }
+                print '<tr>';
+                print '<td class="tdtop">' . $form->textwithpicto($langs->transnoentities('TicketExtrafieldValues'), $valuesHelp, 1, 'info') . '</td>';
+                print '<td class="valeur">';
+                print '<textarea name="extrafieldvalues" id="extrafieldvalues" class="quatrevingtpercent" rows="' . ROWS_6 . '" spellcheck="false">' . dol_escape_htmltag($extraFieldValues, 0, 1) . '</textarea>';
+                if ($isNewExtraField) {
+                    print '<br><span class="opacitymedium">' . $langs->transnoentities('TicketExtrafieldValuesOnlyForLists') . '</span>';
+                }
+                print '</td>';
+                print '</tr>';
+            }
 
             // Categories
             print '<tr>';
@@ -433,7 +557,7 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
                 foreach ($ticketCategoriesList as $cat) {
                     $categoriesOptions[$cat['id']] = $cat['fulllabel'];
                 }
-                print Form::multiselectarray('extrafieldcategories', $categoriesOptions, [$id], 0, 0, 'minwidth200');
+                print Form::multiselectarray('extrafieldcategories', $categoriesOptions, $extraFieldCategories, 0, 0, 'minwidth200');
             } else {
                 print $langs->transnoentities('NoCategories');
             }
@@ -466,6 +590,7 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
             print '<td class="center">' . $langs->transnoentities('Visible') . '</td>';
             print '<td class="center">' . $langs->transnoentities('Required') . '</td>';
             print '<td></td>';
+            print '<td></td>';
             print '</tr>';
 
             $keysWithValueOn = [];
@@ -497,7 +622,7 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
             });
             foreach ($extraFields->attributes['ticket']['label'] as $key => $field) {
                 $label = str_replace('digiriskdolibarr_ticket_', '', $key);
-                $fieldCategories = $extraFields->attributes['ticket']['param'][$key]['options']['categories'] ?? [];
+                $fieldCategories = digiriskdolibarr_ticket_extrafield_categories($extraFields->attributes['ticket']['param'][$key] ?? '');
                 $categoryOrParentInList = !empty($fieldCategories) && (
                     in_array($id, $fieldCategories) ||
                     !empty(array_filter($parentCategoryIds, function($parentId) use ($fieldCategories) { return in_array($parentId, $fieldCategories); }))
@@ -555,7 +680,16 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
                     print $form->textwithtooltip($langs->transnoentities('Inherited'), $langs->transnoentities('PermissionInheritedFromConfig'));
                 }
                 print '</td>';
-                print '<td class="config-move-line">';
+
+                // A field added from this page is edited and deleted from it, never one of the module (#5986)
+                print '<td class="right nowraponall">';
+                if (digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $key)) {
+                    $extraFieldUrl = $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket&attrname=' . urlencode($key) . '&token=' . newToken();
+                    print '<a class="editfielda paddingright" href="' . dol_sanitizeUrl($extraFieldUrl . '&action=editExtraField') . '">' . img_edit($langs->transnoentities('EditExtraField')) . '</a>';
+                    print '<a class="paddingleft" href="' . dol_sanitizeUrl($extraFieldUrl . '&action=deleteExtraField') . '">' . img_delete($langs->transnoentities('DeleteExtraField')) . '</a>';
+                }
+                print '</td>';
+                print '<td class="config-move-line"></td>';
                 print '</tr>';
             }
 
@@ -564,7 +698,7 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
     }
 }
 
-if ($action != 'createExtra') {
+if (!$extraFieldFormMode) {
     print '<div class="center" bis_skin_checked="1">';
     print '<input type="submit" class="button button-save savebtn-2" name="save" value="' . $langs->trans('Save') . '" disabled>';
     print '</div>';
