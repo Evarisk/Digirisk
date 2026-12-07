@@ -119,6 +119,18 @@ $ticket__field-height: 44px;
   .tableforinputfields {
     margin-top: 1em;
 
+    // One spacing between two fields, the gap of the grid, and the label close to its control: the margins
+    // of the controls and of the labels added up to some 40px of blank between two fields, which a phone
+    // showing them one under the other made the declarant scroll through (#5987)
+    > .wpeo-gridlayout {
+      gap: 18px 16px;
+    }
+
+    .form-label,
+    label.form-field-container {
+      margin: 0 0 6px;
+    }
+
     // The theme caps a text input at 30px while a select keeps the 48px its own padding gives
     // it, so the height is stated here too and the fields of a same form line up
     input:not([type="hidden"]):not([type="file"]):not([type="checkbox"]):not([type="radio"]),
@@ -129,8 +141,18 @@ $ticket__field-height: 44px;
       width: 100%;
       max-width: none;
       height: $ticket__field-height;
-      margin-bottom: 1em;
+      margin-bottom: 0;
       box-sizing: border-box;
+    }
+
+    // A phone draws the date and time with its own picker: iOS centres the value and gives the field a
+    // minimum width of its own, wider than a narrow form (#5987)
+    input[type="datetime-local"] {
+      min-width: 0;
+
+      &::-webkit-date-and-time-value {
+        text-align: left;
+      }
     }
 
     // The message keeps the room its rows ask for, that height is only a floor
@@ -144,7 +166,13 @@ $ticket__field-height: 44px;
     .select2-container {
       display: block;
       width: 100% !important;
-      margin-bottom: 1em;
+      margin-bottom: 0;
+
+      // select2 copies the classes of the source select onto its box, the maxwidthonsmartphone of a list
+      // field with them: on a phone the box stayed 100px wide, its arrow at the other end of the line (#5987)
+      .select2-selection {
+        max-width: none;
+      }
 
       .select2-selection--single {
         height: $ticket__field-height;
