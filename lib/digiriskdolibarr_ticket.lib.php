@@ -1121,8 +1121,8 @@ function digiriskdolibarr_ticket_split_voice_notes_config(): int
     }
 
     $updated = 0;
-    foreach ($categories as $category) {
-        $config = json_decode($category->array_options['options_ticket_category_config'] ?? '', true);
+    foreach ($categories as $ticketCategory) {
+        $config = json_decode($ticketCategory->array_options['options_ticket_category_config'] ?? '', true);
         if (!is_array($config) || !array_key_exists('photo_visible', $config) || array_key_exists('audio_visible', $config)) {
             continue;
         }
@@ -1130,15 +1130,17 @@ function digiriskdolibarr_ticket_split_voice_notes_config(): int
         $config['audio_visible']  = $config['photo_visible'];
         $config['audio_required'] = '';
 
-        $photoPosition = array_search('photo', (array) ($config['order'] ?? []), true);
-        if ($photoPosition !== false && !in_array('audio', $config['order'], true)) {
-            array_splice($config['order'], $photoPosition + 1, 0, ['audio']);
+        $order         = is_array($config['order'] ?? null) ? $config['order'] : [];
+        $photoPosition = array_search('photo', $order, true);
+        if ($photoPosition !== false && !in_array('audio', $order, true)) {
+            array_splice($order, $photoPosition + 1, 0, ['audio']);
+            $config['order'] = $order;
         }
 
-        $category->table_element = 'categorie';
-        $category->array_options['options_ticket_category_config'] = json_encode($config);
+        $ticketCategory->table_element = 'categorie';
+        $ticketCategory->array_options['options_ticket_category_config'] = json_encode($config);
         // A failure leaves the constant unset, so the next call tries again
-        if ($category->updateExtraField('ticket_category_config') <= 0) {
+        if ($ticketCategory->updateExtraField('ticket_category_config') <= 0) {
             return -1;
         }
         $updated++;
