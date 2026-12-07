@@ -199,11 +199,14 @@ function digiriskTicketPublicMediaBlock(string $subDir, bool $showPhoto = true, 
     // Nobody is logged in on the public interface: document.php answers its login page to the medias,
     // the page rendering the block serves those of its own session itself, see
     // digiriskTicketPublicShowMedia(). Every URL sits in an escaped attribute, and the gallery carries
-    // them as JSON, where the slashes are escaped
-    $documentUrl = DOL_URL_ROOT . '/document.php?';
-    $mediaUrl    = dol_escape_htmltag($_SERVER['PHP_SELF']) . '?action=showMedia&amp;';
+    // them as JSON, where the slashes are escaped. viewimage.php too, which serves the thumb of the
+    // latest photo the block shows (#5991)
+    $mediaUrl = dol_escape_htmltag($_SERVER['PHP_SELF']) . '?action=showMedia&amp;';
+    foreach ([DOL_URL_ROOT . '/document.php?', DOL_URL_ROOT . '/viewimage.php?'] as $serverUrl) {
+        $block = str_replace([$serverUrl, str_replace('/', '\/', $serverUrl)], [$mediaUrl, str_replace('/', '\/', $mediaUrl)], $block);
+    }
 
-    return str_replace([$documentUrl, str_replace('/', '\/', $documentUrl)], [$mediaUrl, str_replace('/', '\/', $mediaUrl)], $block);
+    return $block;
 }
 
 /**
@@ -336,8 +339,8 @@ function digiriskTicketPublicHasMedia(string $subDir, string $kind): bool
 /**
  * Serve a media of the public ticket being written, to the block that shows it
  *
- * Only the photos and voice notes of the temporary folder of the session are read: a declarant sees
- * what they sent, nothing else.
+ * Only the photos and voice notes of the temporary folder of the session are read, and the thumbs of
+ * its photos: a declarant sees what they sent, nothing else.
  *
  * @param  string $subDir Temporary folder of the ticket, see digiriskTicketPublicUploadSubDir()
  * @return void           Ends the request
@@ -348,10 +351,12 @@ function digiriskTicketPublicShowMedia(string $subDir): void
 
     require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 
+    // The block shows the latest photo by its small thumb (#5991)
     $file     = GETPOST('file', 'alphanohtml');
-    $filePath = $conf->digiriskdolibarr->dir_output . '/' . $subDir . '/' . basename($file);
+    $fileDir  = dirname($file);
+    $filePath = $conf->digiriskdolibarr->dir_output . '/' . $fileDir . '/' . basename($file);
 
-    if (dirname($file) !== $subDir || !dol_is_file($filePath)) {
+    if (!in_array($fileDir, [$subDir, $subDir . '/thumbs'], true) || !dol_is_file($filePath)) {
         http_response_code(404);
         exit;
     }
