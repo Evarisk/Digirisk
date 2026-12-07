@@ -135,8 +135,19 @@ MulticompanyTicketPublicInterfaceURL = URL de l'interface publique des tickets m
 OriginURL                            = URL d'origine
 ShortURL                             = URL raccourcie
 ExternalURL                          = URL externe
-AddExtraField                        = Creer un extrafield
+AddExtraField                        = Créer un extrafield
 IfEmptyVisibleAllCategories          = Si vide, visible sur toutes les catégories
+EditExtraField                       = Modifier le champ
+DeleteExtraField                     = Supprimer le champ
+ConfirmDeleteExtraField              = Supprimer le champ <b>%s</b> ? Il disparaît de toutes les catégories, avec ce que les tickets y ont enregistré.
+TicketExtrafieldDeleted              = Le champ %s a été supprimé
+TicketExtrafieldValues               = Valeurs
+TicketExtrafieldValuesHelp           = Une valeur par ligne. Pour enregistrer dans le ticket une clé distincte du libellé affiché : clé,libellé
+TicketExtrafieldValuesOnlyForLists   = Seulement pour une liste (sélection, cases à cocher, boutons radio, liste issue d'une table) ou un lien vers un objet : ignoré pour les autres types.
+TicketExtrafieldBadValue             = La valeur « %s » n'est pas acceptée : sa clé ne peut être ni vide, ni 0, ni « categories ».
+TicketExtrafieldAlreadyExists        = Un champ %s existe déjà : modifiez-le avec son crayon, ou choisissez un autre libellé.
+TicketExtrafieldSaveFailed           = Le champ %s n'a pas pu être enregistré : %s
+TicketExtrafieldTypeKept             = Le type ne change plus une fois le champ créé, pour ne rien perdre de ce que les tickets y ont enregistré. Pour un autre type, créer un autre champ.
 
 # DigiQuali Sheet - Modèles
 LinkDigiriskdolibarr_digiriskstandard                 = Activer le lien avec les entités principale Digirisk Standard

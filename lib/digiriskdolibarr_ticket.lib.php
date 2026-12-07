@@ -1946,6 +1946,235 @@ function digiriskdolibarr_ticket_preview_field_type(string $fieldKey, string $ex
 }
 
 /**
+ * Fields of the public interface the module creates and renders itself, with the email and the photos that are no
+ * extrafields: the ticket category configuration never edits nor deletes them (#5986)
+ *
+ * @return string[] Field keys
+ */
+function digiriskdolibarr_ticket_native_fields(): array
+{
+    return [
+        'digiriskdolibarr_ticket_lastname',
+        'digiriskdolibarr_ticket_firstname',
+        'digiriskdolibarr_ticket_phone',
+        'digiriskdolibarr_ticket_service',
+        'digiriskdolibarr_ticket_location',
+        'digiriskdolibarr_ticket_date',
+        'digiriskdolibarr_ticket_email',
+        'photo'
+    ];
+}
+
+/**
+ * Whether a ticket field was added from the ticket category configuration, which then edits and deletes it (#5986)
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $fieldKey    Field, as named by the configuration
+ * @return bool                     True for an extrafield of the public interface that is not one of the module
+ */
+function digiriskdolibarr_ticket_is_custom_extrafield(ExtraFields $extraFields, string $fieldKey): bool
+{
+    return strpos($fieldKey, 'digiriskdolibarr_ticket_') === 0
+        && !in_array($fieldKey, digiriskdolibarr_ticket_native_fields())
+        && !empty($extraFields->attributes['ticket']['type'][$fieldKey]);
+}
+
+/**
+ * Name of the extrafield created for a label typed in the ticket category configuration: the prefix the public
+ * interface picks its fields with, then the label without accents, lowercase, only letters, digits and underscores,
+ * short enough for a column name
+ *
+ * @param  string $label Label typed
+ * @return string        Extrafield name, empty when the label has neither a letter nor a digit
+ */
+function digiriskdolibarr_ticket_extrafield_name(string $label): string
+{
+    $name = strtolower(dol_string_unaccent(trim($label)));
+    $name = trim((string) preg_replace('/[^a-z0-9]+/', '_', $name), '_');
+    $name = rtrim(substr($name, 0, 40), '_');
+
+    return $name === '' ? '' : 'digiriskdolibarr_ticket_' . $name;
+}
+
+/**
+ * Categories of the public interface an extrafield is offered on, none meaning all of them
+ *
+ * Kept beside the values of the field since #5986: among them, a select list showed them as one of its choices and
+ * PHP 8 stopped on them. A field created before keeps them among its values until it is saved again.
+ *
+ * @param  mixed $param Param of the extrafield, as ExtraFields::fetch_name_optionals_label() reads it
+ * @return int[]        Category ids
+ */
+function digiriskdolibarr_ticket_extrafield_categories($param): array
+{
+    $categories = $param['categories'] ?? $param['options']['categories'] ?? [];
+
+    return is_array($categories) ? array_values(array_filter(array_map('intval', $categories))) : [];
+}
+
+/**
+ * Whether an extrafield of this type takes values: the choices of a list, or the source of a list from a table or
+ * of a link to an object
+ *
+ * @param  string $type Type of the extrafield
+ * @return bool         True when the type takes values
+ */
+function digiriskdolibarr_ticket_extrafield_has_values(string $type): bool
+{
+    return in_array($type, ['select', 'radio', 'checkbox', 'sellist', 'chkbxlst', 'link']);
+}
+
+/**
+ * Values of an extrafield as the ticket category configuration shows them to be edited, one per line: the label alone
+ * when it is its own key, key,label otherwise, as the extrafields setup of Dolibarr writes them; the source alone for a
+ * list from a table or a link
+ *
+ * @param  string $type  Type of the extrafield
+ * @param  mixed  $param Param of the extrafield, as ExtraFields::fetch_name_optionals_label() reads it
+ * @return string        Values, one per line
+ */
+function digiriskdolibarr_ticket_extrafield_values_text(string $type, $param): string
+{
+    $options = $param['options'] ?? [];
+    if (!is_array($options) || !digiriskdolibarr_ticket_extrafield_has_values($type)) {
+        return '';
+    }
+
+    // The categories of a field created before #5986 are no value of it
+    unset($options['categories']);
+    if (in_array($type, ['sellist', 'chkbxlst', 'link'])) {
+        return (string) array_key_first($options);
+    }
+
+    $lines = [];
+    foreach ($options as $key => $value) {
+        if (is_scalar($value) || $value === null) {
+            $lines[] = (string) $key === (string) $value ? (string) $value : $key . ',' . $value;
+        }
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * Values of an extrafield from what is typed in the ticket category configuration, as ExtraFields stores them
+ *
+ * A line of a list is key,label, or the label alone, then its own key, the value kept in the ticket. A list from a
+ * table or a link keeps its first line, its source.
+ *
+ * @param  string $type    Type of the extrafield
+ * @param  string $text    Values typed, one per line
+ * @param  string $badLine Line refused, set when null is returned
+ * @return array|null      Values keyed as ExtraFields stores them, null when a key is empty, 0, or the word categories
+ */
+function digiriskdolibarr_ticket_extrafield_values_from_text(string $type, string $text, string &$badLine = ''): ?array
+{
+    $lines = array_values(array_filter(array_map('trim', (array) preg_split('/\R/', $text)), function (string $line): bool {
+        return $line !== '';
+    }));
+    if (in_array($type, ['sellist', 'chkbxlst', 'link'])) {
+        return empty($lines) ? [] : [$lines[0] => null];
+    }
+
+    $values = [];
+    foreach ($lines as $line) {
+        $parts = array_map('trim', explode(',', $line, 2));
+        $key   = $parts[0];
+        $label = $parts[1] ?? $parts[0];
+        // 0 is the empty choice of a list, and categories names the categories of a field created before #5986
+        if ($key === '' || $key === '0' || $key === 'categories') {
+            $badLine = $line;
+            return null;
+        }
+        $values[$key] = $label;
+    }
+
+    return $values;
+}
+
+/**
+ * Definition of a ticket extrafield, every attribute ExtraFields::fetch_name_optionals_label() read for it, the entity
+ * it is saved on included: what ExtraFields::update() takes back when only its label, values and categories change
+ *
+ * @param  ExtraFields          $extraFields Extrafields of the ticket, fetched
+ * @param  string               $fieldKey    Extrafield name
+ * @return array<string, mixed>              Attributes of the field, by attribute name
+ */
+function digiriskdolibarr_ticket_extrafield_definition(ExtraFields $extraFields, string $fieldKey): array
+{
+    $definition = [];
+    foreach ($extraFields->attributes['ticket'] ?? [] as $attribute => $valuesByField) {
+        if (is_array($valuesByField)) {
+            $definition[$attribute] = $valuesByField[$fieldKey] ?? '';
+        }
+    }
+
+    return $definition;
+}
+
+/**
+ * Forget a deleted field in the configuration of every ticket category, its place in their order included: a field
+ * added again under the same name then starts hidden, as any new field (#5986)
+ *
+ * @param  string $fieldKey Extrafield name
+ * @return int              Number of categories whose configuration changed, -1 on error
+ */
+function digiriskdolibarr_ticket_forget_field_in_categories(string $fieldKey): int
+{
+    global $db;
+
+    $category   = new Categorie($db);
+    $categories = $category->get_all_categories($category->MAP_ID['ticket']);
+    if (!is_array($categories)) {
+        return -1;
+    }
+
+    $changed = 0;
+    foreach ($categories as $ticketCategory) {
+        $config = json_decode($ticketCategory->array_options['options_ticket_category_config'] ?? '', true);
+        if (!is_array($config)) {
+            continue;
+        }
+
+        $cleanConfig = $config;
+        unset($cleanConfig[$fieldKey . '_visible'], $cleanConfig[$fieldKey . '_required']);
+        if (isset($cleanConfig['order']) && is_array($cleanConfig['order'])) {
+            $cleanConfig['order'] = array_values(array_diff($cleanConfig['order'], [$fieldKey]));
+        }
+        if ($cleanConfig === $config) {
+            continue;
+        }
+
+        $ticketCategory->table_element = 'categorie';
+        $ticketCategory->array_options['options_ticket_category_config'] = json_encode($cleanConfig);
+        if ($ticketCategory->updateExtraField('ticket_category_config') < 0) {
+            return -1;
+        }
+        $changed++;
+    }
+
+    return $changed;
+}
+
+/**
+ * Size of the column of an extrafield: the one it has, else the one the extrafields setup of Dolibarr proposes for
+ * its type. A text field created without any made the column update fail on a varchar of no length (#5984)
+ *
+ * @param  string $type Type of the extrafield
+ * @param  string $size Size it has, empty for a new field
+ * @return string       Size of the column, empty for a type without
+ */
+function digiriskdolibarr_ticket_extrafield_size(string $type, string $size = ''): string
+{
+    $defaultSizes = ['varchar' => '255', 'int' => '10', 'double' => '24,8', 'stars' => '5'];
+    if ($size !== '' || !isset($defaultSizes[$type])) {
+        return $size;
+    }
+
+    return $defaultSizes[$type];
+}
+
+/**
  * Enabled users a ticket of the current entity can be assigned to, found as the user selectors of Dolibarr find them
  * (Form::select_dolusers()) (#5720)
  *

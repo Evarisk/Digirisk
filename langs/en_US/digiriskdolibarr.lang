@@ -135,6 +135,17 @@ ShortURL                             = Short URL
 ExternalURL                          = External URL
 AddExtraField                        = Create an extrafield
 IfEmptyVisibleAllCategories          = If empty, visible on all categories
+EditExtraField                       = Edit the field
+DeleteExtraField                     = Delete the field
+ConfirmDeleteExtraField              = Delete the field <b>%s</b>? It disappears from all the categories, with what the tickets saved in it.
+TicketExtrafieldDeleted              = The field %s has been deleted
+TicketExtrafieldValues               = Values
+TicketExtrafieldValuesHelp           = One value per line. To save in the ticket a key other than the label shown: key,label
+TicketExtrafieldValuesOnlyForLists   = Only for a list (select, checkboxes, radio buttons, list from a table) or a link to an object: ignored for the other types.
+TicketExtrafieldBadValue             = The value "%s" is refused: its key can be neither empty, nor 0, nor "categories".
+TicketExtrafieldAlreadyExists        = A field %s already exists: edit it with its pencil, or choose another label.
+TicketExtrafieldSaveFailed           = The field %s could not be saved: %s
+TicketExtrafieldTypeKept             = The type no longer changes once the field is created, so that nothing the tickets saved in it is lost. For another type, create another field.
 
 # DigiQuali Sheet - Sheets
 LinkDigiriskdolibarr_digiriskstandard                 = Enable the link with the Digirisk standard main entities
