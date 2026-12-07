@@ -284,11 +284,23 @@ if (empty($resHook) && $publicInterfaceUsable) {
             }
         }
 
-        $date = GETPOST('options_digiriskdolibarr_ticket_date', 'alpha');
+        // The declaration date comes from one datetime-local field, AAAA-MM-JJTHH:MM (#5982)
+        $date      = GETPOST('options_digiriskdolibarr_ticket_date', 'alpha');
+        $dateParts = [];
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(:\d{2}(\.\d+)?)?$/', $date, $dateParts)) {
+            $dateParts = [];
+        }
         if (!empty($config['digiriskdolibarr_ticket_date_visible']) && !empty($config['digiriskdolibarr_ticket_date_required'])) {
-            if (empty($date)) {
+            if (empty($dateParts)) {
                 setEventMessages($langs->trans('ErrorFieldNotEmpty', $langs->transnoentitiesnoconv('Date')), array(), 'errors');
                 $error++;
+            }
+        }
+        // setOptionalsFromPost() reads a datetime extrafield from its day, month, year, hour and minute, as the Dolibarr date
+        // selector posts them: the date keeps the time zone it was stored in before
+        if (!empty($dateParts)) {
+            foreach (['year' => 1, 'month' => 2, 'day' => 3, 'hour' => 4, 'min' => 5] as $datePart => $partIndex) {
+                $_POST['options_digiriskdolibarr_ticket_date' . $datePart] = $dateParts[$partIndex];
             }
         }
 
@@ -666,8 +678,6 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                     'digiriskdolibarr_ticket_date'  => ['type' => 'datetime-local']
                 ];
 
-                $_POST['options_digiriskdolibarr_ticket_date'] = $now->getTimestamp();
-
 				$activeCategoryIds = array_values(array_filter([
 					!empty($mainCategoryObject[0]->id) ? (int) $mainCategoryObject[0]->id : null,
 					GETPOSTINT('parentCategory') ?: null,
@@ -770,12 +780,11 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                             }
                             break;
                         case 'digiriskdolibarr_ticket_date':
-                            // The date input and the hour and minute selects are one single field :
-                            // they are wrapped so the stylesheet keeps them on the same row instead
-                            // of letting each one take a full line of the phone screen (issue #4714)
-                            $out .= '<div class="ticket-date-input">';
-                            $out .= $extrafields->showInputField($key, GETPOST('options_' . $key), ($required ? 'required' : ''), '', '', '', $object, $object->table_element);
-                            $out .= '</div>';
+                            // One native date and time field, as the preview of the public interface draws it, the phone
+                            // opening its own picker; filled with now, or with what a refused declaration sent (#5982)
+                            $postedDate = GETPOST('options_' . $key, 'alpha');
+                            $dateValue  = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/', $postedDate) ? substr($postedDate, 0, 16) : $now->format('Y-m-d\TH:i');
+                            $out .= '<input type="' . $fields[$key]['type'] . '" name="options_' . $key . '" id="options_' . $key . '" value="' . dol_escape_htmltag($dateValue) . '"' . ($required ? ' required' : '') . '>';
                             break;
 						default:
 							$out .= $extrafields->showInputField($key, GETPOST($fields[$key]['name'] ?? 'options_' . $key), ($required ? 'required' : ''), '', '', 0, $object, $object->table_element);
