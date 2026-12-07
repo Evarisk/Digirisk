@@ -58,9 +58,31 @@
     font-weight: 700;
   }
 
-  &__open {
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 14px;
+  }
+
+  &__open,
+  &__expand {
     font-size: 0.9em;
     white-space: nowrap;
+  }
+
+  // A button that reads as the link beside it, in the link color of the Dolibarr theme
+  &__expand {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--colortextlink, #{$dr-primary});
+    font-family: inherit;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
   }
 
   &__help {
@@ -297,4 +319,55 @@
     color: $dr-text;
     font-size: 0.85em;
   }
+
+  // Enlarged over the page and its top menu: the width the public interface has on a computer, its categories
+  // in three columns as there, and the height of the window for the form
+  &--expanded {
+    position: fixed;
+    top: 24px;
+    right: 24px;
+    bottom: 24px;
+    left: 24px;
+    z-index: 1011;
+    max-width: 1200px;
+    max-height: none;
+    margin: 0 auto;
+    box-shadow: $dr-shadow-lg;
+
+    .ticket-category-preview__screen {
+      padding: 24px 28px;
+      font-size: 1.15em;
+      overscroll-behavior: contain;
+    }
+
+    .ticket-category-preview__categories {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .ticket-category-preview__category {
+      padding: 32px 12px;
+      border-radius: $dr-radius;
+      font-size: 0.9em;
+    }
+
+    .ticket-category-preview__categories--sub {
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+
+      .ticket-category-preview__category {
+        padding: 20px 12px;
+      }
+    }
+
+    .ticket-category-preview__input--textarea {
+      height: 96px;
+    }
+  }
+}
+
+#{$dr-scope} .ticket-category-preview-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1010;
+  background: rgba(15, 23, 42, 0.55);
 }

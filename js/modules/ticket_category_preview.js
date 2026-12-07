@@ -55,12 +55,12 @@ window.digiriskdolibarr.ticketCategoryPreview.init = function() {
 
 /**
  * Redraws the preview whenever a setting of the page changes, saved or not: a checkbox, the external link,
- * the order of the fields dragged in their table, or the text of an editor
+ * the order of the fields dragged in their table, or the text of an editor. Enlarges it on demand
  *
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.8.0
+ * @version 23.13.0
  *
  * @return {void}
  */
@@ -70,6 +70,19 @@ window.digiriskdolibarr.ticketCategoryPreview.event = function() {
   $(document).on('change', '.param-table input', preview.scheduleRefresh);
   $(document).on('input', '#external_link, textarea#validate_text, textarea#success_message', preview.scheduleRefresh);
   $(document).on('sortupdate', '.dragable-container', preview.scheduleRefresh);
+
+  // The enlarged preview closes with its button, a click beside it or Escape
+  $(document).on('click', '.ticket-category-preview__expand', function() {
+    preview.expand(!$('.ticket-category-preview').hasClass('ticket-category-preview--expanded'));
+  });
+  $(document).on('click', '.ticket-category-preview-backdrop', function() {
+    preview.expand(false);
+  });
+  $(document).on('keydown', function(event) {
+    if (event.key === 'Escape' && $('.ticket-category-preview').hasClass('ticket-category-preview--expanded')) {
+      preview.expand(false);
+    }
+  });
 
   // CKEditor is only there when the rich text editor is enabled. An editor may be ready before this
   // module starts, or after
@@ -81,6 +94,33 @@ window.digiriskdolibarr.ticketCategoryPreview.event = function() {
       preview.watchEditor(event.editor);
     });
   }
+};
+
+/**
+ * Shows the preview enlarged over the page, or back beside the settings. It stays the same element: the
+ * settings changed meanwhile still redraw it
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @param  {boolean} expanded Whether the preview is enlarged
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketCategoryPreview.expand = function(expanded) {
+  var $preview = $('.ticket-category-preview');
+  var $button  = $preview.find('.ticket-category-preview__expand');
+
+  $preview.toggleClass('ticket-category-preview--expanded', expanded);
+  $('.ticket-category-preview-backdrop').remove();
+  if (expanded) {
+    $preview.before('<div class="ticket-category-preview-backdrop"></div>');
+  }
+
+  $button.attr('aria-expanded', expanded ? 'true' : 'false');
+  $button.find('.fa-expand, .fa-compress').toggleClass('fa-expand', !expanded).toggleClass('fa-compress', expanded);
+  $button.find('.ticket-category-preview__expand-text').text($button.data(expanded ? 'reduce-text' : 'expand-text'));
 };
 
 /**
