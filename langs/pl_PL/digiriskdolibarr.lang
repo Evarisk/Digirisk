@@ -1536,6 +1536,7 @@ TicketPublicInterfacePreviewHelp         = To, co zobaczy zgłaszający, aktuali
 TicketPublicInterfacePreviewOpen         = Otwórz interfejs publiczny
 TicketPublicInterfacePreviewExpand       = Powiększ
 TicketPublicInterfacePreviewReduce       = Zmniejsz
+TicketPublicInterfacePreviewResize       = Przeciągnij, aby poszerzyć lub zwęzić podgląd, kliknij dwukrotnie, aby przywrócić pierwotną szerokość
 TicketPublicInterfacePreviewNotOffered   = Ta kategoria nie jest oferowana w interfejsie publicznym: oferowane są tylko kategorie i podkategorie kategorii głównej.
 TicketPublicInterfacePreviewExternalLink = Ten przycisk otwiera %s: formularz nie jest wyświetlany.
 TicketPublicInterfacePreviewNoDescription= Kategoria nie ma opisu.

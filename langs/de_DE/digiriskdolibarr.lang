@@ -1536,6 +1536,7 @@ TicketPublicInterfacePreviewHelp         = Was der Meldende sieht, bei jeder Ein
 TicketPublicInterfacePreviewOpen         = Öffentliche Schnittstelle öffnen
 TicketPublicInterfacePreviewExpand       = Vergrößern
 TicketPublicInterfacePreviewReduce       = Verkleinern
+TicketPublicInterfacePreviewResize       = Ziehen, um die Vorschau zu verbreitern oder zu verschmälern, Doppelklick für die ursprüngliche Breite
 TicketPublicInterfacePreviewNotOffered   = Diese Kategorie wird in der öffentlichen Schnittstelle nicht angeboten: nur die Kategorien und Unterkategorien der Hauptkategorie werden angeboten.
 TicketPublicInterfacePreviewExternalLink = Diese Schaltfläche öffnet %s: das Formular wird nicht angezeigt.
 TicketPublicInterfacePreviewNoDescription= Die Kategorie hat keine Beschreibung.

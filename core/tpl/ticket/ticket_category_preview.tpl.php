@@ -33,6 +33,13 @@ if (empty($langs) || !isset($categoryPreview)) {
 }
 ?>
 
+<?php // The bar between the settings and the preview: dragged, it sets the width of the preview ?>
+<div class="ticket-category-config__resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="300" aria-valuenow="380"
+     title="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewResize')); ?>"
+     aria-label="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewResize')); ?>">
+    <span class="ticket-category-config__resizer-grip"><?php print img_picto('', 'fa-grip-lines-vertical'); ?></span>
+</div>
+
 <aside class="ticket-category-preview"
        data-inherited-description="<?php print $categoryPreview['inherited']['show_description'] ? 1 : 0; ?>"
        data-inherited-signatory="<?php print $categoryPreview['inherited']['use_signatory'] ? 1 : 0; ?>"

@@ -1536,6 +1536,7 @@ TicketPublicInterfacePreviewHelp         = Lo que verá el declarante, actualiza
 TicketPublicInterfacePreviewOpen         = Abrir la interfaz pública
 TicketPublicInterfacePreviewExpand       = Ampliar
 TicketPublicInterfacePreviewReduce       = Reducir
+TicketPublicInterfacePreviewResize       = Arrastrar para ensanchar o estrechar la vista previa, doble clic para volver a su anchura original
 TicketPublicInterfacePreviewNotOffered   = Esta categoría no se ofrece en la interfaz pública: solo se ofrecen las categorías y subcategorías de la categoría principal.
 TicketPublicInterfacePreviewExternalLink = Este botón abre %s: el formulario no se muestra.
 TicketPublicInterfacePreviewNoDescription= La categoría no tiene descripción.

@@ -1536,6 +1536,7 @@ TicketPublicInterfacePreviewHelp         = Wat de melder ziet, bijgewerkt bij el
 TicketPublicInterfacePreviewOpen         = De openbare interface openen
 TicketPublicInterfacePreviewExpand       = Vergroten
 TicketPublicInterfacePreviewReduce       = Verkleinen
+TicketPublicInterfacePreviewResize       = Sleep om het voorbeeld breder of smaller te maken, dubbelklik voor de oorspronkelijke breedte
 TicketPublicInterfacePreviewNotOffered   = Deze categorie wordt niet aangeboden op de openbare interface: alleen de categorieën en subcategorieën van de hoofdcategorie worden aangeboden.
 TicketPublicInterfacePreviewExternalLink = Deze knop opent %s: het formulier wordt niet getoond.
 TicketPublicInterfacePreviewNoDescription= De categorie heeft geen beschrijving.

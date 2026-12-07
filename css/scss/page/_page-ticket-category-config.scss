@@ -1,23 +1,96 @@
 @import "../theme/tokens";
 
 // Ticket category configuration (#5711): the settings, and beside them the preview of the public interface they
-// make, kept in view while the page scrolls. Below that width the preview goes under the settings
+// make, kept in view while the page scrolls. Below that width the preview goes under the settings.
+// The bar between them sets the width of the preview (--ticket-category-preview-width, put by the JS), the
+// settings keeping 480px whatever the width asked
 #{$dr-scope} .ticket-category-config {
   &--preview {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    grid-template-columns: minmax(0, 1fr) 24px minmax(300px, min(var(--ticket-category-preview-width, 380px), calc(100% - 564px)));
     align-items: start;
-    gap: 24px;
+    gap: 24px 0;
   }
 
   &__settings {
     min-width: 0;
   }
 
+  &__resizer {
+    position: relative;
+    align-self: stretch;
+    cursor: col-resize;
+    touch-action: none;
+
+    // The bar, drawn in the middle of the gap
+    &::before {
+      content: '';
+      position: absolute;
+      top: 16px;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      border-radius: $dr-radius-pill;
+      background: $dr-border;
+      transform: translateX(-50%);
+      transition: background $dr-transition, width $dr-transition;
+    }
+
+    &:hover::before,
+    &:focus-visible::before,
+    &--active::before {
+      width: 4px;
+      background: $dr-primary;
+    }
+
+    &:hover .ticket-category-config__resizer-grip,
+    &:focus-visible .ticket-category-config__resizer-grip,
+    &--active .ticket-category-config__resizer-grip {
+      border-color: $dr-primary;
+      color: $dr-primary;
+    }
+
+    &:focus {
+      outline: none;
+    }
+  }
+
+  // The handle of the bar, kept in the middle of the window while the page scrolls
+  &__resizer-grip {
+    position: sticky;
+    top: calc(50vh - 22px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 44px;
+    margin: 0 auto;
+    border: 1px solid $dr-border-strong;
+    border-radius: $dr-radius-pill;
+    background: $dr-surface;
+    box-shadow: $dr-shadow-sm;
+    color: $dr-faint;
+    font-size: 10px;
+  }
+
   @media (max-width: 1280px) {
     &--preview {
       grid-template-columns: minmax(0, 1fr);
     }
+
+    &__resizer {
+      display: none;
+    }
+  }
+}
+
+// While the bar is dragged, the editors of the settings (iframes) let the pointer through and no text is selected
+#{$dr-scope}.ticket-category-config-resizing {
+  cursor: col-resize;
+  user-select: none;
+
+  iframe {
+    pointer-events: none;
   }
 }
 

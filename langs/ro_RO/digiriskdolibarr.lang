@@ -1536,6 +1536,7 @@ TicketPublicInterfacePreviewHelp         = Ce va vedea declarantul, actualizat l
 TicketPublicInterfacePreviewOpen         = Deschideți interfața publică
 TicketPublicInterfacePreviewExpand       = Mărește
 TicketPublicInterfacePreviewReduce       = Micșorează
+TicketPublicInterfacePreviewResize       = Trageți pentru a lărgi sau a îngusta previzualizarea, dublu clic pentru a reveni la lățimea inițială
 TicketPublicInterfacePreviewNotOffered   = Această categorie nu este propusă în interfața publică: sunt propuse doar categoriile și subcategoriile categoriei principale.
 TicketPublicInterfacePreviewExternalLink = Acest buton deschide %s: formularul nu este afișat.
 TicketPublicInterfacePreviewNoDescription= Categoria nu are descriere.

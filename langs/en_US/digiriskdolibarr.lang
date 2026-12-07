@@ -1960,6 +1960,7 @@ TicketPublicInterfacePreviewHelp         = What the declarant will see, updated 
 TicketPublicInterfacePreviewOpen         = Open the public interface
 TicketPublicInterfacePreviewExpand       = Enlarge
 TicketPublicInterfacePreviewReduce       = Reduce
+TicketPublicInterfacePreviewResize       = Drag to widen or narrow the preview, double-click to restore its original width
 TicketPublicInterfacePreviewNotOffered   = This category is not offered on the public interface: only the categories and subcategories of the main category are.
 TicketPublicInterfacePreviewExternalLink = This button opens %s: the form is not shown.
 TicketPublicInterfacePreviewNoDescription= The category has no description.

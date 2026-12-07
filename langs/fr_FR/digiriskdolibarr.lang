@@ -1965,6 +1965,7 @@ TicketPublicInterfacePreviewHelp         = Ce que verra le déclarant, mis à jo
 TicketPublicInterfacePreviewOpen         = Ouvrir l'interface publique
 TicketPublicInterfacePreviewExpand       = Agrandir
 TicketPublicInterfacePreviewReduce       = Réduire
+TicketPublicInterfacePreviewResize       = Glisser pour élargir ou réduire l'aperçu, double-clic pour revenir à sa largeur d'origine
 TicketPublicInterfacePreviewNotOffered   = Cette catégorie n'est pas proposée sur l'interface publique : seules les catégories et sous-catégories de la catégorie principale le sont.
 TicketPublicInterfacePreviewExternalLink = Ce bouton ouvre %s : le formulaire n'est pas affiché.
 TicketPublicInterfacePreviewNoDescription= La catégorie n'a pas de description.
