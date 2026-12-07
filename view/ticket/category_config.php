@@ -217,11 +217,15 @@ if (empty($resHook)) {
             }
 
             if ($isNewExtraField) {
-                // On all the entities, shown on the list and the card of the ticket, as the public interface fills it
-                $result = $extraFields->addExtraField($extraFieldName, $label, $type, 1000, digiriskdolibarr_ticket_extrafield_size($type), 'ticket', 0, 0, '', $param, 1, '', '5', '', '', '0', 'digiriskdolibarr@digiriskdolibarr', "isModEnabled('digiriskdolibarr') && isModEnabled('categorie') && isModEnabled('ticket')");
+                // On all the entities, and visible everywhere (1): the public interface fills it through
+                // setOptionalsFromPost(), which leaves out a field kept for the list and the card (5) (#6003)
+                $result = $extraFields->addExtraField($extraFieldName, $label, $type, 1000, digiriskdolibarr_ticket_extrafield_size($type), 'ticket', 0, 0, '', $param, 1, '', '1', '', '', '0', 'digiriskdolibarr@digiriskdolibarr', "isModEnabled('digiriskdolibarr') && isModEnabled('categorie') && isModEnabled('ticket')");
             } else {
-                // Everything but the label, the values and the categories stays as it is, its entity included
+                // Everything but the label, the values and the categories stays as it is, its entity included. A field
+                // created before #6003 kept for the list and the card (5) becomes visible everywhere, so the public
+                // interface saves it
                 $definition = digiriskdolibarr_ticket_extrafield_definition($extraFields, $extraFieldName);
+                $visibility = abs((int) $definition['list']) == 5 ? '1' : $definition['list'];
                 $result     = $extraFields->update(
                     $extraFieldName,
                     $label,
@@ -234,7 +238,7 @@ if (empty($resHook)) {
                     $param,
                     $definition['alwayseditable'],
                     $definition['perms'],
-                    $definition['list'],
+                    $visibility,
                     $definition['help'],
                     $definition['default'],
                     $definition['computed'],

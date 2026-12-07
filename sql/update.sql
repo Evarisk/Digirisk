@@ -348,3 +348,8 @@ UPDATE llx_user SET employee = 0 WHERE login = 'USERAPI' AND lastname = 'API' AN
 INSERT IGNORE INTO llx_document_model (nom, type, entity, libelle, description) SELECT 'riskassessmentdocumentclassic', 'riskassessmentdocument', dm.entity, 'DU PDF', NULL FROM llx_document_model AS dm WHERE dm.nom = 'riskassessmentdocument_odt' AND dm.type = 'riskassessmentdocument';
 DELETE FROM llx_document_model WHERE nom = 'riskassessmentdocument_odt' AND type = 'riskassessmentdocument';
 UPDATE llx_const SET value = 'riskassessmentdocumentclassic' WHERE name = 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_DEFAULT_MODEL' AND value = 'riskassessmentdocument_odt';
+
+-- 23.12.x - The ticket fields added from the configuration of the categories were created visible on the list and the
+-- card only (5), which the core leaves out when it reads a form: what a declarant typed or picked in them on the public
+-- interface was never saved. Visible everywhere (1), as the fields of the module are (issue #6003)
+UPDATE llx_extrafields SET list = '1' WHERE elementtype = 'ticket' AND list IN ('5', '-5') AND LEFT(name, 24) = 'digiriskdolibarr_ticket_';
