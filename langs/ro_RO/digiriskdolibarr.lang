@@ -1786,7 +1786,6 @@ ColumnInControl                     = De verificat
 ColumnDone                          = Finalizat
 NoTasks                             = Nicio acțiune corectivă
 ActionPlanGlobalProgress            = Progresul global al PAPRIPACT
-ActionPlanGlobalProgressInfo        = Media progresului a %s acțiune(i) corectivă(e)
 KanbanLoadMore                      = Vedeți mai mult (%s)
 KanbanDisplay                       = Afișarea Kanban
 KanbanPageSize                      = Numărul de carduri pe coloană
