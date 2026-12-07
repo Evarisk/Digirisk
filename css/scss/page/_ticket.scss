@@ -155,40 +155,5 @@ $ticket__field-height: 44px;
         display: inline-block;
       }
     }
-
-    // Declaration date : the date input and the hour and minute selects are one single field,
-    // they share a wrapping row instead of taking a full line each
-    .ticket-date-input {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4em;
-      margin-bottom: 1em;
-
-      .inline-block,
-      .nowraponall {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3em;
-      }
-
-      input,
-      select {
-        display: inline-block;
-        width: auto;
-        max-width: none;
-        margin-bottom: 0;
-      }
-
-      // Room for a whole dd/mm/yyyy : the field used to cut the last digit of the year off
-      input[type="text"] {
-        width: 7.5em;
-        text-align: center;
-      }
-
-      select {
-        min-width: 4.5em;
-      }
-    }
   }
 }
