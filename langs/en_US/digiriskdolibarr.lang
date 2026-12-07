@@ -2231,7 +2231,6 @@ ColumnInControl                     = To be checked
 ColumnDone                          = Done
 NoTasks                             = No corrective action
 ActionPlanGlobalProgress            = Overall PAPRIPACT progress
-ActionPlanGlobalProgressInfo        = Average progress of %s corrective action(s)
 KanbanLoadMore                      = Show more (%s)
 KanbanDisplay                       = Kanban display
 KanbanPageSize                      = Number of cards per column

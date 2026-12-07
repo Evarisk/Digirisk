@@ -1786,7 +1786,6 @@ ColumnInControl                     = A controlar
 ColumnDone                          = Terminado
 NoTasks                             = Nenhuma ação corretiva
 ActionPlanGlobalProgress            = Progresso global do PAPRIPACT
-ActionPlanGlobalProgressInfo        = Média do progresso de %s ação(ões) corretiva(s)
 KanbanLoadMore                      = Ver mais (%s)
 KanbanDisplay                       = Apresentação do Kanban
 KanbanPageSize                      = Número de cartões por coluna

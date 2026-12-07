@@ -8,7 +8,6 @@
  * - $tasksJson          array  Task data (enriched)
  * - $kanbanColumns      array  Columns from digiriskActionPlanGetKanbanColumns()
  * - $globalProgress     int    Global PAPRIPACT progress (average of all task percentages)
- * - $globalTaskCount    int    Total number of corrective actions
  * - $langs              Translate
  * - $projectId          int    Displayed project ID
  * - $permissiontoedit   bool   Whether the user may edit the corrective actions, the board is read-only otherwise
@@ -34,31 +33,29 @@ $globalColumn = digiriskActionPlanGetColumnForProgress($kanbanColumns, $globalPr
 $globalColor  = !empty($globalColumn) ? $globalColumn['color'] : '#999999';
 ?>
 
+<!-- One line above the board: the bar, its figures and the board settings button -->
 <div class="actionplan-global-progress">
-    <div class="apgp-header">
-        <span class="apgp-title"><i class="fas fa-chart-line"></i> <?= $langs->trans('ActionPlanGlobalProgress') ?></span>
-        <span class="apgp-percent"><?= $globalProgress ?>%</span>
-    </div>
+    <span class="apgp-title"><i class="fas fa-chart-line"></i> <?= $langs->trans('ActionPlanGlobalProgress') ?></span>
     <div class="apgp-bar">
         <div class="apgp-fill" style="width: <?= $globalProgress ?>%; background: <?= dol_escape_htmltag($globalColor) ?>"></div>
     </div>
-    <div class="apgp-subtitle"><?= $langs->trans('ActionPlanGlobalProgressInfo', $globalTaskCount) ?></div>
-</div>
+    <span class="apgp-percent"><?= $globalProgress ?>%</span>
 
-<div class="kanban-settings-wrapper">
-    <button type="button" class="kanban-settings-btn" id="kanbanSettingsBtn" title="<?= dol_escape_htmltag($langs->trans('Settings')) ?>">
-        <i class="fas fa-cog"></i>
-    </button>
-    <div class="kanban-settings-popover" id="kanbanSettingsPopover">
-        <div class="ksp-row">
-            <label><i class="fas fa-arrows-alt-h"></i> <?= $langs->trans('ColumnWidth') ?></label>
-            <input type="range" id="kanbanColWidth" min="260" max="500" value="350" step="10">
-            <span class="ksp-val" id="kanbanColWidthVal">350px</span>
-        </div>
-        <div class="ksp-row">
-            <label><i class="fas fa-columns"></i> <?= $langs->trans('ColumnGap') ?></label>
-            <input type="range" id="kanbanColGap" min="8" max="50" value="26" step="2">
-            <span class="ksp-val" id="kanbanColGapVal">26px</span>
+    <div class="kanban-settings-wrapper">
+        <button type="button" class="kanban-settings-btn" id="kanbanSettingsBtn" title="<?= dol_escape_htmltag($langs->trans('Settings')) ?>">
+            <i class="fas fa-cog"></i>
+        </button>
+        <div class="kanban-settings-popover" id="kanbanSettingsPopover">
+            <div class="ksp-row">
+                <label><i class="fas fa-arrows-alt-h"></i> <?= $langs->trans('ColumnWidth') ?></label>
+                <input type="range" id="kanbanColWidth" min="260" max="500" value="350" step="10">
+                <span class="ksp-val" id="kanbanColWidthVal">350px</span>
+            </div>
+            <div class="ksp-row">
+                <label><i class="fas fa-columns"></i> <?= $langs->trans('ColumnGap') ?></label>
+                <input type="range" id="kanbanColGap" min="8" max="50" value="26" step="2">
+                <span class="ksp-val" id="kanbanColGapVal">26px</span>
+            </div>
         </div>
     </div>
 </div>

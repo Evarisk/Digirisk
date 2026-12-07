@@ -1786,7 +1786,6 @@ ColumnInControl                     = Te controleren
 ColumnDone                          = Voltooid
 NoTasks                             = Geen corrigerende actie
 ActionPlanGlobalProgress            = Totale voortgang van het PAPRIPACT
-ActionPlanGlobalProgressInfo        = Gemiddelde voortgang van %s corrigerende actie(s)
 KanbanLoadMore                      = Meer weergeven (%s)
 KanbanDisplay                       = Weergave van het Kanban
 KanbanPageSize                      = Aantal kaarten per kolom
