@@ -293,8 +293,9 @@ class ActionsDigiriskdolibarr
             return 0;
         }
 
-        $isTicketList = $this->isDigiriskTicketList($parameters['context']);
-        if (!$isTicketList && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
+        $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
+        $isCategoryPage = $this->isDigiriskCategoryPage();
+        if (!$isTicketList && !$isCategoryPage && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
             return 0;
         }
 
@@ -316,6 +317,8 @@ class ActionsDigiriskdolibarr
                 $quickCloseJs            = array_map('saturne_htmlhead_asset_url', ['/saturne/js/saturne.min.js', '/digiriskdolibarr/js/digiriskdolibarr.min.js']);
                 $parameters['arrayofjs'] = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $quickCloseJs)));
             }
+        } elseif ($isCategoryPage) {
+            // The tag pages only need the theme: their lists are narrow and the core already bounds them (bodyforlist)
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
@@ -365,6 +368,18 @@ class ActionsDigiriskdolibarr
         $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
 
         return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+    }
+
+    /**
+     * Tell whether the current page is a page of the tags (list, card, creation, edition, photos, translation, types)
+     * browsed from the Digirisk menu: the entries "Categories" of the risks, prevention plans, fire permits, accidents and
+     * registers open the native list of the tags, and the left menu of Digirisk stays beside them
+     *
+     * @return bool
+     */
+    private function isDigiriskCategoryPage(): bool
+    {
+        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF']);
     }
 
     /**
