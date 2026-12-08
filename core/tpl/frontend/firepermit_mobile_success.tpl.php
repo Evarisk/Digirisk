@@ -95,7 +95,17 @@ $successEuBlockHtml .= '<div class="digirisk-mobile-extsign__line">';
 $successEuBlockHtml .= '<div><span>' . $langs->trans('Email') . ' :</span> ' . dol_escape_htmltag(is_object($fpEuSignatory) ? $fpEuSignatory->email : '') . '</div>';
 $successEuBlockHtml .= '<div><span>' . $langs->trans('PostOrFunction') . ' :</span> ' . dol_escape_htmltag(is_object($fpEuSignatory) ? (string) $fpEuSignatory->job : '') . '</div>';
 $successEuBlockHtml .= '</div>';
-$successEuBlockHtml .= '</div></div>';
+$successEuBlockHtml .= '</div>';
+
+// Le responsable choisi dans la configuration n'est pas forcement la personne connectee : il n'a pas
+// signe a la creation, et s'il est sur place il signe sur ce telephone
+$fpEuSignatureUrl = (!$fpEuSigned && is_object($fpEuSignatory) && $object->status < FirePermit::STATUS_LOCKED) ? digiriskGetFirePermitSignatureUrl($fpEuSignatory) : '';
+if (dol_strlen($fpEuSignatureUrl)) {
+    $successEuBlockHtml .= '<div class="digirisk-mobile-extsign__actions">';
+    $successEuBlockHtml .= '<a class="digirisk-mobile-success__button digirisk-mobile-success__button--primary" href="' . dol_escape_htmltag($fpEuSignatureUrl) . '" target="_blank"><i class="fas fa-signature"></i> ' . $langs->trans('MobilePPExtSignNow') . '</a>';
+    $successEuBlockHtml .= '</div>';
+}
+$successEuBlockHtml .= '</div>';
 
 // Entreprise exterieure : etat reel de la demande de signature. L'envoi peut avoir echoue et
 // personne ne devait s'en apercevoir : l'ecran l'affiche et propose d'y remedier.
