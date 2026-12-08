@@ -146,8 +146,10 @@ $ticket__field-height: 44px;
     }
 
     // A phone draws the date and time with its own picker: iOS centres the value and gives the field a
-    // minimum width of its own, wider than a narrow form (#5987)
-    input[type="datetime-local"] {
+    // minimum width of its own, wider than a narrow form (#5987). The date fields added from the
+    // configuration of the categories are native too (#5984)
+    input[type="datetime-local"],
+    input[type="date"] {
       min-width: 0;
 
       &::-webkit-date-and-time-value {
@@ -155,10 +157,21 @@ $ticket__field-height: 44px;
       }
     }
 
-    // The message keeps the room its rows ask for, that height is only a floor
+    // The message keeps the room its rows ask for, that height is only a floor. A text field added
+    // from the configuration of the categories comes with the width: 90% the editor of Dolibarr
+    // writes in its style attribute, hence the !important (#5984)
     textarea {
+      width: 100% !important;
       height: auto;
       min-height: $ticket__field-height * 2;
+    }
+
+    // A checkbox field takes the width of its box, on the left under its label: the theme gave it the
+    // width of the column, the box drawn in its middle (#5984)
+    input[type="checkbox"],
+    input[type="radio"] {
+      width: auto;
+      margin-left: 0;
     }
 
     // select2 moves the native select off screen and renders a span whose width it computes
