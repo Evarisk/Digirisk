@@ -424,15 +424,22 @@ print '</td></tr>';
 // Get all categories and their configuration
 $categories = $object->get_all_ways();
 $categoriesConfig = [];
-$order = $ticketCategoryConfig->order ?? [];
+// The order saved on this category, else the one of its nearest parent that has one (the way runs from the root down).
+// The parents came after it and their order replaced its own: a field moved here was back at its place once the page
+// reloaded (#5984)
+$order          = $ticketCategoryConfig->order ?? [];
+$inheritedOrder = [];
 foreach ($categories[0] as $category) {
     if ($category->id == $id) {
         continue;
     }
     $categoriesConfig[$category->label] = json_decode($category->array_options['options_ticket_category_config'] ?? '', true);
     if (isset($categoriesConfig[$category->label]['order'])) {
-        $order = array_merge($categoriesConfig[$category->label]['order']);
+        $inheritedOrder = $categoriesConfig[$category->label]['order'];
     }
+}
+if (empty($order)) {
+    $order = $inheritedOrder;
 }
 
 $parentCategoryIds = [];

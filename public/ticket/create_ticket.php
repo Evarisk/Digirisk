@@ -313,6 +313,21 @@ if (empty($resHook) && $publicInterfaceUsable) {
                 $_POST['options_digiriskdolibarr_ticket_date' . $datePart] = $dateParts[$partIndex];
             }
         }
+        // The date fields added from the configuration of the categories come from a native field too, AAAA-MM-JJ or
+        // AAAA-MM-JJTHH:MM, cut the same way (#5984)
+        foreach ($extrafields->attributes[$object->table_element]['type'] ?? [] as $fieldKey => $fieldType) {
+            if (!in_array($fieldType, ['date', 'datetime'], true) || !digiriskdolibarr_ticket_is_custom_extrafield($extrafields, $fieldKey)) {
+                continue;
+            }
+            $fieldDateParts = [];
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/', GETPOST('options_' . $fieldKey, 'alpha'), $fieldDateParts)) {
+                continue;
+            }
+            $partIndexes = ['year' => 1, 'month' => 2, 'day' => 3] + ($fieldType == 'datetime' ? ['hour' => 4, 'min' => 5] : []);
+            foreach ($partIndexes as $datePart => $partIndex) {
+                $_POST['options_' . $fieldKey . $datePart] = $fieldDateParts[$partIndex] ?? '00';
+            }
+        }
 
         // The media blocks send the photos and voice notes as soon as they are picked: they wait in the
         // temporary folder of the session, which a refused declaration keeps for the next try (#5709). Each
@@ -672,7 +687,9 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 					$fieldList = array_merge($fieldList, $extrafields->attributes[$object->table_element]['label']);
 				}
 
-				$order = $subCategoryExtrafields->order ?? $mainCategoryExtrafields->order ?? $mainCategoryChildrenExtrafields->order ?? [];
+				// The order of the most precise category: the subcategory, then the category picked, then the main one. The
+				// main one came before the category picked, whose order was never used (#5984)
+				$order = $subCategoryExtrafields->order ?? $mainCategoryChildrenExtrafields->order ?? $mainCategoryExtrafields->order ?? [];
 				uksort($fieldList, function($a, $b) use ($order) {
 					$indexA = array_search($a, $order);
 					$indexB = array_search($b, $order);
@@ -805,7 +822,17 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                             $out .= '<input type="' . $fields[$key]['type'] . '" name="options_' . $key . '" id="options_' . $key . '" value="' . dol_escape_htmltag($dateValue) . '"' . ($required ? ' required' : '') . '>';
                             break;
 						default:
-							$out .= $extrafields->showInputField($key, GETPOST($fields[$key]['name'] ?? 'options_' . $key), ($required ? 'required' : ''), '', '', 0, $object, $object->table_element);
+							$fieldType = $extrafields->attributes[$object->table_element]['type'][$key] ?? '';
+							if (in_array($fieldType, ['date', 'datetime'], true)) {
+								// A native date field, as the declaration date: the date selector of Dolibarr, drawn for the
+								// back office, spread its day, hours, minutes and « Now » link on four lines of the form (#5984)
+								$isDateTime = $fieldType == 'datetime';
+								$postedDate = GETPOST('options_' . $key, 'alpha');
+								$dateValue  = preg_match($isDateTime ? '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/' : '/^\d{4}-\d{2}-\d{2}/', $postedDate) ? substr($postedDate, 0, $isDateTime ? 16 : 10) : '';
+								$out       .= '<input type="' . ($isDateTime ? 'datetime-local' : 'date') . '" name="options_' . $key . '" id="options_' . $key . '" value="' . dol_escape_htmltag($dateValue) . '"' . ($required ? ' required' : '') . '>';
+							} else {
+								$out .= $extrafields->showInputField($key, GETPOST($fields[$key]['name'] ?? 'options_' . $key), ($required ? 'required' : ''), '', '', 0, $object, $object->table_element);
+							}
 							break;
 					}
 
