@@ -254,7 +254,8 @@ class ActionsDigiriskdolibarr
      * The other tabs of the Digirisk ticket and task cards are the native pages of the object (contacts, notes, files,
      * agenda, time spent) or pages of other modules: browsed from the Digirisk menu, they keep the look of the card.
      * Its modern theme is scoped to the saturne-theme class saturne_header() puts on the body, which llxHeader() alone
-     * does not.
+     * does not. So are the native pages the Digirisk menu opens, its left menu beside them: the tags, the project of the
+     * environmental action plan and the company setup, with their tabs.
      *
      * The tabs other modules add on the risk assessment document and on the GP/UT open their main area after the GP/UT
      * tree, as the Digirisk tabs of the same object do (#5970).
@@ -293,8 +294,10 @@ class ActionsDigiriskdolibarr
             return 0;
         }
 
-        $isTicketList = $this->isDigiriskTicketList($parameters['context']);
-        if (!$isTicketList && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
+        $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
+        $isCategoryPage = $this->isDigiriskCategoryPage();
+        $isCompanySetup = $this->isDigiriskCompanySetupTab();
+        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
             return 0;
         }
 
@@ -316,15 +319,17 @@ class ActionsDigiriskdolibarr
                 $quickCloseJs            = array_map('saturne_htmlhead_asset_url', ['/saturne/js/saturne.min.js', '/digiriskdolibarr/js/digiriskdolibarr.min.js']);
                 $parameters['arrayofjs'] = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $quickCloseJs)));
             }
+        } elseif ($isCategoryPage || $isCompanySetup) {
+            // The tag pages and the company setup only need the theme: their lists are narrow and the core already
+            // bounds them (bodyforlist)
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
-            // classforhorizontalscrolloftabs bounds it, digirisk-object-tab fits the height of the list that scrolls
-            // (css/scss/page/_page-object-tabs.scss). The pages of the other modules (fromtype) handle their own lists.
-            $parameters['morecssonbody'] .= ' digirisk-object-tab';
-            if (!preg_match('/(^|\s)classforhorizontalscrolloftabs(\s|$)/', $parameters['morecssonbody'])) {
-                $parameters['morecssonbody'] .= ' classforhorizontalscrolloftabs';
-            }
+            // digirisk-horizontal-scroll bounds it as on the list of the registers, digirisk-object-tab fits the height
+            // of the list that scrolls (css/scss/page/_page-object-tabs.scss). Not classforhorizontalscrolloftabs: it
+            // floats the left menu, whose background then stops at its last entry on a long page. The pages of the
+            // other modules (fromtype) handle their own lists.
+            $parameters['morecssonbody'] .= ' digirisk-object-tab digirisk-horizontal-scroll';
         }
         $themeCss                 = array_map('saturne_htmlhead_asset_url', ['/saturne/css/saturne.min.css', '/digiriskdolibarr/css/digiriskdolibarr.min.css']);
         $parameters['arrayofcss'] = array_values(array_unique(array_merge(is_array($parameters['arrayofcss']) ? $parameters['arrayofcss'] : [], $themeCss)));
@@ -365,6 +370,47 @@ class ActionsDigiriskdolibarr
         $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
 
         return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+    }
+
+    /**
+     * Tell whether the current page is a page of the tags (list, card, creation, edition, photos, translation, types)
+     * browsed from the Digirisk menu: the entries "Categories" of the risks, prevention plans, fire permits, accidents and
+     * registers open the native list of the tags, and the left menu of Digirisk stays beside them
+     *
+     * @return bool
+     */
+    private function isDigiriskCategoryPage(): bool
+    {
+        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF']);
+    }
+
+    /**
+     * Tell whether the current page is a tab of the company setup browsed from the Digirisk menu (entry "Company
+     * configuration"): the organization, social networks, opening hours and subcontractors. The security and social tabs
+     * are Digirisk pages
+     *
+     * @return bool
+     */
+    private function isDigiriskCompanySetupTab(): bool
+    {
+        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/admin\/(company|company_socialnetworks|openinghours|subcontractors)\.php$/', $_SERVER['PHP_SELF']);
+    }
+
+    /**
+     * Tell whether the current page is a tab of a project browsed from the Digirisk menu (entry "Action plan" of the
+     * environment, which opens the tasks of its project): the card, contacts, tasks, overview, tickets, notes, files and
+     * events, or a tab of another module. The time spent is a tab of the tasks (isDigiriskTaskTab())
+     *
+     * @param  string $context Hook contexts of the page
+     * @return bool
+     */
+    private function isDigiriskProjectTab(string $context): bool
+    {
+        if (($_SESSION['mainmenu'] ?? '') !== 'digiriskdolibarr' || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+            return false;
+        }
+
+        return preg_match('/\b(projectcard|projectcontactcard|projecttaskscard|projectOverview|projetnote|projectcarddocument|projectcardinfo|projectticket)\b/', $context) || GETPOST('fromtype', 'alpha') === 'project';
     }
 
     /**
@@ -615,7 +661,8 @@ class ActionsDigiriskdolibarr
 				$form      = new Form($db);
                 $pictopath = dol_buildpath('/digiriskdolibarr/img/digiriskdolibarr_color.png', 1);
                 $pictoDigirisk = img_picto('', $pictopath, '', 1, 0, 0, '', 'pictoModule');
-				$idcc_form = digirisk_select_dictionary('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'c_conventions_collectives', 'code', 'libelle', getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'), 1, '', '', 'minwidth100');
+				// Bounded: select2 takes the width of the longest agreement (over 300 characters), which stretched the page to 2700px
+				$idcc_form = digirisk_select_dictionary('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'c_conventions_collectives', 'code', 'libelle', getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'), 1, '', '', 'minwidth100 maxwidth500 widthcentpercentminusx');
 				$pee_input = '<input type="checkbox" name="DIGIRISKDOLIBARR_PEE_ENABLED" '. (getDolGlobalInt('DIGIRISKDOLIBARR_PEE_ENABLED') ? 'checked' : '') .'>';
 				$perco_input = '<input type="checkbox" name="DIGIRISKDOLIBARR_PERCO_ENABLED" '. (getDolGlobalInt('DIGIRISKDOLIBARR_PERCO_ENABLED') ? 'checked' : '') .'>';
 				$nbemployees_input = '<input type="number" name="DIGIRISKDOLIBARR_NB_EMPLOYEES" class="minwidth200" value="' . getDolGlobalString('DIGIRISKDOLIBARR_NB_EMPLOYEES') . '"' . (getDolGlobalInt('DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES') ? '' : 'disabled') . '>';
