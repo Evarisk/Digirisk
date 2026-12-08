@@ -322,12 +322,11 @@ class ActionsDigiriskdolibarr
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
-            // classforhorizontalscrolloftabs bounds it, digirisk-object-tab fits the height of the list that scrolls
-            // (css/scss/page/_page-object-tabs.scss). The pages of the other modules (fromtype) handle their own lists.
-            $parameters['morecssonbody'] .= ' digirisk-object-tab';
-            if (!preg_match('/(^|\s)classforhorizontalscrolloftabs(\s|$)/', $parameters['morecssonbody'])) {
-                $parameters['morecssonbody'] .= ' classforhorizontalscrolloftabs';
-            }
+            // digirisk-horizontal-scroll bounds it as on the list of the registers, digirisk-object-tab fits the height
+            // of the list that scrolls (css/scss/page/_page-object-tabs.scss). Not classforhorizontalscrolloftabs: it
+            // floats the left menu, whose background then stops at its last entry on a long page. The pages of the
+            // other modules (fromtype) handle their own lists.
+            $parameters['morecssonbody'] .= ' digirisk-object-tab digirisk-horizontal-scroll';
         }
         $themeCss                 = array_map('saturne_htmlhead_asset_url', ['/saturne/css/saturne.min.css', '/digiriskdolibarr/css/digiriskdolibarr.min.css']);
         $parameters['arrayofcss'] = array_values(array_unique(array_merge(is_array($parameters['arrayofcss']) ? $parameters['arrayofcss'] : [], $themeCss)));
