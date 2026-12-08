@@ -19,7 +19,8 @@
  * \file    core/tpl/frontend/preventionplan_mobile_form.tpl.php
  * \ingroup digiriskdolibarr
  * \brief   Creation form screen of the mobile prevention plan interface.
- *          Expects: $conf, $form, $langs, $mysoc, $user, $savedSignature, $uploadToken.
+ *          Expects: $conf, $form, $langs, $mysoc, $user, $savedSignature, $uploadToken,
+ *                   $masterWorkerUser, $signsAsMasterWorker, $currentMasterWorker.
  */
 
 global $conf, $langs, $mysoc, $user;
@@ -69,7 +70,7 @@ foreach ($signalisationCategories as $signalisationItem) {
     </div>
     <?php } ?>
     <form method="POST" action="<?php print $_SERVER['PHP_SELF']; ?>" class="digirisk-mobile-form digirisk-mobile-form--preventionplan"
-          data-has-signature="<?php print ($hasSignature || !empty($isEdit)) ? '1' : '0'; ?>"
+          data-has-signature="<?php print ($hasSignature || !empty($isEdit) || !$signsAsMasterWorker) ? '1' : '0'; ?>"
           data-siren-lookup-url="<?php print dol_escape_htmltag($sirenLookupUrl); ?>"
           data-save-signature-url="<?php print dol_escape_htmltag($saveSignatureUrl); ?>"
           data-empty-signature-label="<?php print dol_escape_htmltag($langs->trans('MobilePPErrorEmptySignature')); ?>"
@@ -244,11 +245,19 @@ foreach ($signalisationCategories as $signalisationItem) {
         </div>
 
         
-        <!-- Card 1: interior company, auto-signed by the connected responsible -->
+        <!-- Card 1: interior company, auto-signed by its responsible when it is the connected user -->
         <div class="digirisk-mobile-card digirisk-mobile-extsign" style="margin-bottom: 10px;">
             <div class="digirisk-mobile-extsign__title" style="display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 10px; border-bottom: 1px solid #eaeaea;">
                 <div style="text-transform: uppercase; font-weight: bold; font-size: 0.9em; color: #4a55d1; margin-top: 5px;"><i class="fas fa-user-tie"></i> <?php print $langs->trans('PreventionPlanUserCompany'); ?></div>
-                
+
+                <?php if (!$signsAsMasterWorker) { ?>
+                <!-- Another responsible signs afterwards, from the success screen or from Dolibarr -->
+                <?php if (is_object($currentMasterWorker) && !empty($currentMasterWorker->signature)) { ?>
+                <div class="digirisk-mobile-extsign__signed"><i class="fas fa-check"></i> <?php print $langs->trans('MobilePPExtAlreadySigned', dol_print_date($currentMasterWorker->signature_date, 'dayhour', 'tzuser')); ?></div>
+                <?php } else { ?>
+                <div class="digirisk-mobile-extsign__signed digirisk-mobile-extsign__signed--not"><i class="fas fa-hourglass-half"></i> <?php print $langs->trans('MobileNotSignedYet'); ?></div>
+                <?php } ?>
+                <?php } else { ?>
                 <div class="digirisk-mobile-signature-saved <?php print $hasSignature ? '' : 'hidden'; ?>" style="text-align: right; margin-left: 10px;">
                     <div style="display: flex; align-items: center; background: #e6f2e9; color: #2d6a3c; padding: 4px 8px; border-radius: 15px; font-weight: bold; line-height: 1.2;">
                         <span style="font-size: 0.8em; text-transform: uppercase;"><i class="fas fa-check-circle" style="margin-right: 5px;"></i> <?php print $langs->trans('MobilePPSignatureSaved') != 'MobilePPSignatureSaved' ? $langs->trans('MobilePPSignatureSaved') : 'Signature enregistrée'; ?></span>
@@ -257,6 +266,7 @@ foreach ($signalisationCategories as $signalisationItem) {
                         </div>
                     </div>
                 </div>
+                <?php } ?>
             </div>
 
             <div class="digirisk-mobile-extsign__who" style="display: flex; flex-direction: column; gap: 4px; font-size: 0.9em; margin-bottom: 0px; margin-top: 10px;">
@@ -265,15 +275,16 @@ foreach ($signalisationCategories as $signalisationItem) {
                     <div><span style="color: #666;">Siren :</span> <span style="color: #000;"><?php print dol_escape_htmltag($mysoc->idprof1); ?></span></div>
                 </div>
                 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
-                    <div><span style="color: #666;">Resp.</span> <span style="color: #000; font-weight: 500;"><?php print dol_escape_htmltag($user->getFullName($langs)); ?></span></div>
-                    <div><span style="color: #666;">Tél :</span> <span style="color: #000;"><?php print dol_escape_htmltag($user->office_phone); ?></span></div>
+                    <div><span style="color: #666;">Resp.</span> <span style="color: #000; font-weight: 500;"><?php print dol_escape_htmltag($masterWorkerUser->getFullName($langs)); ?></span></div>
+                    <div><span style="color: #666;">Tél :</span> <span style="color: #000;"><?php print dol_escape_htmltag($masterWorkerUser->office_phone); ?></span></div>
                 </div>
                 <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
-                    <div><span style="color: #666;">Mail :</span> <span style="color: #000;"><?php print dol_escape_htmltag($user->email); ?></span></div>
-                    <div><span style="color: #666;">Poste :</span> <span style="color: #000;"><?php print dol_escape_htmltag($user->job ?? ''); ?></span></div>
+                    <div><span style="color: #666;">Mail :</span> <span style="color: #000;"><?php print dol_escape_htmltag($masterWorkerUser->email); ?></span></div>
+                    <div><span style="color: #666;">Poste :</span> <span style="color: #000;"><?php print dol_escape_htmltag($masterWorkerUser->job ?? ''); ?></span></div>
                 </div>
             </div>
 
+            <?php if ($signsAsMasterWorker) { ?>
             <div class="digirisk-mobile-signature">
                 <div class="digirisk-mobile-signature-draw <?php print $hasSignature ? 'hidden' : ''; ?>" style="margin-top: 15px; border-top: 1px solid #eaeaea; padding-top: 15px;">
                     <div class="digirisk-mobile-signature-hint" style="font-size: 0.9em; margin-bottom: 10px; color: #666; font-weight: 500;"><i class="fas fa-pen-nib"></i> <?php print $langs->trans('MobilePPDrawSignatureHint'); ?></div>
@@ -302,6 +313,7 @@ foreach ($signalisationCategories as $signalisationItem) {
                     </div>
                 </div>
             </div>
+            <?php } ?>
         </div>
 
         <!-- Card 2: exterior company, asked to sign by email. Three ways to fill it in: pick it in
