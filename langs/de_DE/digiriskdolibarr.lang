@@ -1231,6 +1231,7 @@ HowToSetMultipleRiskAssessmentMethod        = Um die mehrfache Verwendung der Be
 NoFileLinked                                = Kein verknüpftes Foto
 AddRiskAssessment                           = Eine Bewertung des Risikos hinzufügen
 AddRiskAssessmentTask                       = Eine Aufgabe zum Risiko hinzufügen
+AddRiskAssessmentTaskButton                 = Aufgabe hinzufügen
 ListRiskAssessmentTask                      = Liste der Aufgaben des Risikos
 ShowRiskAssessmentDate                      = Datum der Bewertungen
 ShowRiskAssessmentDateDescription           = Ersetzt das Erstellungsdatum durch das Anfangsdatum der Bewertungen im Datenblatt und in den Dokumenten

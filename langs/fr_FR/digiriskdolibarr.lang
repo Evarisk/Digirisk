@@ -1632,6 +1632,7 @@ HowToSetMultipleRiskAssessmentMethod        = Pour configurer l'utilisation mult
 NoFileLinked                                = Pas de photo liée
 AddRiskAssessment                           = Ajouter une évaluation du risque
 AddRiskAssessmentTask                       = Ajouter une tâche au risque
+AddRiskAssessmentTaskButton                 = Ajouter la tâche
 ListRiskAssessmentTask                      = Liste des tâches du risque
 ShowRiskAssessmentDate                      = Date des évaluations
 ShowRiskAssessmentDateDescription           = Remplace la date de création par la date de début des évaluations dans la fiche et les documents
