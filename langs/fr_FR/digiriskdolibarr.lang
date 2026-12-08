@@ -3094,6 +3094,10 @@ ListingRisksNoRegister             = Aucun registre sur ce périmètre
 ListingRisksShowAccidents          = Inclure les accidents
 ListingRisksShowPhoto              = Inclure la photo des évaluations
 ListingRisksShowElementPhoto       = Ajouter la photo de l'élément en pleine page
+ListingRisksShowTaskRef            = Afficher la référence des tâches
+ListingRisksShowTaskResponsible    = Afficher le responsable des tâches
+ListingRisksShowTaskDate           = Afficher les dates des tâches
+ListingRisksShowTaskBudget         = Afficher le budget des tâches
 ListingRisksElementPhotoTitle      = Photo de l'élément
 ListingRisksPerimeterTreeTitle     = Arborescence du périmètre
 ListingRisksPerimeterTreeLegend    = GP = groupement de travail, UT = unité de travail. Le document couvre le groupement ci-dessus et tout ce qui en dépend.
