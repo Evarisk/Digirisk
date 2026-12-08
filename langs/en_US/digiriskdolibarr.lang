@@ -1627,6 +1627,7 @@ HowToSetMultipleRiskAssessmentMethod        = To configure the multiple use of t
 NoFileLinked                                = No linked photo
 AddRiskAssessment                           = Add a risk assessment
 AddRiskAssessmentTask                       = Add a task to the risk
+AddRiskAssessmentTaskButton                 = Add the task
 ListRiskAssessmentTask                      = List of the risk tasks
 ShowRiskAssessmentDate                      = Assessment date
 ShowRiskAssessmentDateDescription           = Replaces the creation date with the assessment start date in the sheet and the documents

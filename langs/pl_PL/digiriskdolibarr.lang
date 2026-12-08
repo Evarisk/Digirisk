@@ -1231,6 +1231,7 @@ HowToSetMultipleRiskAssessmentMethod        = Aby skonfigurować wielokrotne wyk
 NoFileLinked                                = Brak powiązanego zdjęcia
 AddRiskAssessment                           = Dodaj ocenę ryzyka
 AddRiskAssessmentTask                       = Dodaj zadanie do ryzyka
+AddRiskAssessmentTaskButton                 = Dodaj zadanie
 ListRiskAssessmentTask                      = Lista zadań ryzyka
 ShowRiskAssessmentDate                      = Data ocen
 ShowRiskAssessmentDateDescription           = Zastępuje datę utworzenia datą rozpoczęcia ocen w karcie i w dokumentach
