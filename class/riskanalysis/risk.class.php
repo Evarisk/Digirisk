@@ -601,8 +601,8 @@ class Risk extends SaturneObject
             $risk->ismultientitymanaged           = 0;
             $riskAssessment->ismultientitymanaged = 0;
         }
-		$riskList           = $risk->fetchAll('', '', 0, 0, ['customsql' => 'status = ' . self::STATUS_VALIDATED . $moreParams['filterRisk']]);
-        $riskAssessmentList = $riskAssessment->fetchAll('', '', 0, 0, ['customsql' => 'status = ' . RiskAssessment::STATUS_VALIDATED . $moreParams['filterRiskAssessment']]);
+		$riskList           = $risk->fetchAll('', '', 0, 0, ['customsql' => 'status = ' . self::STATUS_VALIDATED . ($moreParams['filterRisk'] ?? '')]);
+        $riskAssessmentList = $riskAssessment->fetchAll('', '', 0, 0, ['customsql' => 'status = ' . RiskAssessment::STATUS_VALIDATED . ($moreParams['filterRiskAssessment'] ?? '')]);
 
 		if (is_array($riskAssessmentList) && !empty($riskAssessmentList)) {
 			foreach ($riskAssessmentList as $riskAssessmentSingle) {
@@ -652,14 +652,16 @@ class Risk extends SaturneObject
 
 
             if ( is_array($elementsChildren) && ! empty($elementsChildren) ) {
-                // Super function iterations flat.
-                $it = new RecursiveIteratorIterator(new RecursiveArrayIterator($elementsChildren));
-                $element = array();
-                foreach ($it as $key => $v) {
-                    $element[$key][$v] = $v;
-                }
-
-                $children_ids = $element['id'];
+                // Ids of every element below, each one before its children. A RecursiveArrayIterator walked the
+                // objects of the tree as well: deprecated since PHP 8.5, their null properties used as array offsets
+                $children_ids = [];
+                $collectIds   = function (array $branch) use (&$collectIds, &$children_ids) {
+                    foreach ($branch as $node) {
+                        $children_ids[$node['id']] = $node['id'];
+                        $collectIds($node['children']);
+                    }
+                };
+                $collectIds($elementsChildren);
 
 				// RISKS parent children.
 				if ( !empty($children_ids)) {
@@ -762,7 +764,8 @@ class Risk extends SaturneObject
 
 		if ( ! empty($risks) && is_array($risks)) {
 			usort($risks, function ($first, $second) {
-				return $first->lastEvaluation->cotation < $second->lastEvaluation->cotation;
+				// Highest cotation first: a comparison function returning a boolean is deprecated since PHP 8.0
+				return $second->lastEvaluation->cotation <=> $first->lastEvaluation->cotation;
 			});
 			return $risks;
 		} else {

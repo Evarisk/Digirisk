@@ -63,6 +63,11 @@
         public string $document_type = 'ticketdocument';
 
         /**
+         * @var string Page orientation, P (portrait) or L (landscape)
+         */
+        protected string $orientation = 'L';
+
+        /**
          *  Constructor
          *
          * @param DoliDB $db Database handler
