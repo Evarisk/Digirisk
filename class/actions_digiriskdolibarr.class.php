@@ -254,7 +254,8 @@ class ActionsDigiriskdolibarr
      * The other tabs of the Digirisk ticket and task cards are the native pages of the object (contacts, notes, files,
      * agenda, time spent) or pages of other modules: browsed from the Digirisk menu, they keep the look of the card.
      * Its modern theme is scoped to the saturne-theme class saturne_header() puts on the body, which llxHeader() alone
-     * does not.
+     * does not. So are the native pages the Digirisk menu opens, its left menu beside them: the tags, the project of the
+     * environmental action plan and the company setup, with their tabs.
      *
      * The tabs other modules add on the risk assessment document and on the GP/UT open their main area after the GP/UT
      * tree, as the Digirisk tabs of the same object do (#5970).
@@ -296,7 +297,7 @@ class ActionsDigiriskdolibarr
         $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
         $isCategoryPage = $this->isDigiriskCategoryPage();
         $isCompanySetup = $this->isDigiriskCompanySetupTab();
-        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
+        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
             return 0;
         }
 
@@ -393,6 +394,23 @@ class ActionsDigiriskdolibarr
     private function isDigiriskCompanySetupTab(): bool
     {
         return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/admin\/(company|company_socialnetworks|openinghours|subcontractors)\.php$/', $_SERVER['PHP_SELF']);
+    }
+
+    /**
+     * Tell whether the current page is a tab of a project browsed from the Digirisk menu (entry "Action plan" of the
+     * environment, which opens the tasks of its project): the card, contacts, tasks, overview, tickets, notes, files and
+     * events, or a tab of another module. The time spent is a tab of the tasks (isDigiriskTaskTab())
+     *
+     * @param  string $context Hook contexts of the page
+     * @return bool
+     */
+    private function isDigiriskProjectTab(string $context): bool
+    {
+        if (($_SESSION['mainmenu'] ?? '') !== 'digiriskdolibarr' || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+            return false;
+        }
+
+        return preg_match('/\b(projectcard|projectcontactcard|projecttaskscard|projectOverview|projetnote|projectcarddocument|projectcardinfo|projectticket)\b/', $context) || GETPOST('fromtype', 'alpha') === 'project';
     }
 
     /**
