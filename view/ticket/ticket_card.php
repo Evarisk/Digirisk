@@ -123,6 +123,24 @@ if ($action === 'setextrafield_ajax' && $permissionToWrite) {
     $value = GETPOST('value', 'none');
     $object->fetch($id);
     $object->fetch_optionals();
+
+    // A date of a field added from the category configuration (#6008) comes from the native picker, at its hour in the
+    // timezone of the user: stored as the date selector of Dolibarr stores it, then sent back as the card prints it
+    require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
+    $ticketExtraFields = new ExtraFields($db);
+    $ticketExtraFields->fetch_name_optionals_label($object->table_element);
+    $fieldType   = (string) ($ticketExtraFields->attributes['ticket']['type'][$field] ?? '');
+    $isDateField = digiriskdolibarr_ticket_is_custom_extrafield($ticketExtraFields, $field) && in_array($fieldType, ['date', 'datetime'], true);
+    if ($isDateField) {
+        $value = digiriskdolibarr_ticket_card_date_from_input((string) $value, $fieldType);
+        if ($value === false) {
+            http_response_code(400);
+            header('Content-Type: application/json');
+            print json_encode(['success' => false, 'field' => $field]);
+            exit;
+        }
+    }
+
     $oldValue = $object->array_options['options_' . $field] ?? '';
     $object->array_options['options_' . $field] = $value;
     $res = $object->insertExtraFields();
@@ -131,8 +149,12 @@ if ($action === 'setextrafield_ajax' && $permissionToWrite) {
         [, $logNew]          = digiriskdolibarr_ticket_extrafield_log_parts($field, $value);
         digiriskdolibarr_ticket_log_field_change($object, $logLabel, $logOld, $logNew, $ticketLogConst);
     }
+    $response = ['success' => ($res >= 0), 'field' => $field, 'value' => $value];
+    if ($isDateField && $res >= 0) {
+        $response['display'] = $value === '' ? '' : dol_string_nohtmltag(digiriskdolibarr_ticket_card_custom_field_output($ticketExtraFields, $field, $value));
+    }
     header('Content-Type: application/json');
-    print json_encode(['success' => ($res >= 0), 'field' => $field, 'value' => $value]);
+    print json_encode($response);
     exit;
 }
 
@@ -996,6 +1018,23 @@ print '<td class="dtc-reg-label">' . $fieldPicto('map-marker-alt') . $langs->tra
 print '</tr>';
 
 print '<tr><td class="dtc-reg-label">' . $fieldPicto('comment-dots') . $langs->trans('Condition') . '</td><td colspan="3">' . $renderInlineEditable('digiriskdolibarr_condition_message', 'textarea', ($regCondition !== '' ? dolPrintHTML($regCondition) : ''), $langs->trans('ConditionMessage'), $regCondition) . '</td></tr>';
+
+// Fields added from the category configuration (#6008), after the ones of the module: the answers the declarant gave
+// to the questions of the category, edited in place like the others when the editor has an input for their type
+require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
+$ticketExtraFields = new ExtraFields($db);
+$ticketExtraFields->fetch_name_optionals_label($object->table_element);
+foreach (digiriskdolibarr_ticket_card_custom_fields($ticketExtraFields, $object) as $customKey) {
+    $customLabel  = $langs->transnoentities($ticketExtraFields->attributes['ticket']['label'][$customKey]);
+    $customValue  = $object->array_options['options_' . $customKey];
+    $customOutput = digiriskdolibarr_ticket_card_custom_field_output($ticketExtraFields, $customKey, $customValue);
+    $customEditor = digiriskdolibarr_ticket_card_custom_field_editor($ticketExtraFields, $customKey, $customValue);
+    if ($customEditor !== null) {
+        $customOutput = $renderInlineEditable($customKey, $customEditor['type'], $customOutput, $customLabel, $customEditor['raw'], $customEditor['options']);
+    }
+    // A long label is cut by the width of its column: it shows whole on hover
+    print '<tr><td class="dtc-reg-label" title="' . dol_escape_htmltag($customLabel) . '">' . $fieldPicto('clipboard-list') . dol_escape_htmltag($customLabel) . '</td><td colspan="3">' . $customOutput . '</td></tr>';
+}
 
 // "Registre signé": disabled indicator. TODO (#4443 step 2): reflect real SaturneSignature state
 // and add the "Conditions à accepter pour la signature" (ValidateText) + category-scoped

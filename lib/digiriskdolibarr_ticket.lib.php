@@ -227,7 +227,16 @@ function digiriskdolibarr_ticket_extrafield_log_parts(string $key, $value): arra
         return [$label, $timestamp > 0 ? dol_print_date($timestamp, $type === 'date' ? 'day' : 'dayhour', 'tzuser') : ''];
     }
 
-    if (in_array($type, ['sellist', 'chkbxlst', 'link', 'select', 'checkbox', 'radio', 'boolean'], true)) {
+    // Dolibarr prints a boolean as a checkbox and stars as icons: no text once the tags are stripped, the change would
+    // have read « None → None » and been left out (#6008)
+    if ($type === 'boolean') {
+        return [$label, (string) $value === '' ? '' : yn(empty($value) ? 0 : 1)];
+    }
+    if ($type === 'stars') {
+        return [$label, digiriskdolibarr_ticket_stars_text((int) $value, max(1, (int) ($attributes['size'][$key] ?? 5)))];
+    }
+
+    if (in_array($type, ['sellist', 'chkbxlst', 'link', 'select', 'checkbox', 'radio'], true)) {
         return [$label, $extrafields->showOutputField($key, $value, '', 'ticket')];
     }
 
@@ -1545,6 +1554,172 @@ function digiriskdolibarr_ticket_card_date_from_input(string $value, string $typ
     }
 
     return is_numeric($timestamp) ? (int) $timestamp : false;
+}
+
+/**
+ * Fields added from the ticket category configuration that the Digirisk card of a ticket shows (#6008)
+ *
+ * The ones offered on all the categories or on one of the ticket, and holding a value, in the order of their position.
+ * The ticket keeps the category and the subcategory picked on the public interface: a field offered on a parent of
+ * them was offered by the form too
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  Ticket      $ticket      Ticket, with its extrafields
+ * @return string[]                 Field keys
+ * @throws Exception
+ */
+function digiriskdolibarr_ticket_card_custom_fields(ExtraFields $extraFields, Ticket $ticket): array
+{
+    global $db;
+
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+
+    $ticketCategoryIds = [];
+    $categoryIds       = (new Categorie($db))->containing($ticket->id, Categorie::TYPE_TICKET, 'id');
+    foreach (is_array($categoryIds) ? $categoryIds : [] as $categoryId) {
+        $ticketCategoryIds[(int) $categoryId] = true;
+
+        $category     = new Categorie($db);
+        $category->id = (int) $categoryId;
+        foreach ($category->get_all_ways() as $way) {
+            foreach ($way as $wayCategory) {
+                $ticketCategoryIds[(int) $wayCategory->id] = true;
+            }
+        }
+    }
+
+    $fields = [];
+    foreach (array_keys($extraFields->attributes['ticket']['label'] ?? []) as $key) {
+        if (!digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $key)) {
+            continue;
+        }
+        $value = $ticket->array_options['options_' . $key] ?? null;
+        if ($value === null || (string) $value === '') {
+            continue;
+        }
+        $fieldCategories = digiriskdolibarr_ticket_extrafield_categories($extraFields->attributes['ticket']['param'][$key] ?? '');
+        if (!empty($fieldCategories) && empty(array_intersect_key(array_flip($fieldCategories), $ticketCategoryIds))) {
+            continue;
+        }
+        $fields[$key] = (int) ($extraFields->attributes['ticket']['pos'][$key] ?? 0);
+    }
+    asort($fields);
+
+    return array_keys($fields);
+}
+
+/**
+ * Value of a field added from the ticket category configuration, as the Digirisk card of a ticket prints it (#6008)
+ *
+ * A list prints the label of the choice, a date its date and hour, a boolean Yes or No. Stars are printed as characters:
+ * the output of Dolibarr would save a click on them by its own request, out of the history of the ticket
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $key         Field key
+ * @param  mixed       $value       Value stored
+ * @return string                   HTML
+ */
+function digiriskdolibarr_ticket_card_custom_field_output(ExtraFields $extraFields, string $key, $value): string
+{
+    $type = $extraFields->attributes['ticket']['type'][$key] ?? '';
+    if ($type == 'stars') {
+        $size = max(1, (int) ($extraFields->attributes['ticket']['size'][$key] ?? 5));
+
+        return dol_escape_htmltag(digiriskdolibarr_ticket_stars_text((int) $value, $size));
+    }
+    // Yes or No, as its editor offers it, rather than the disabled checkbox of Dolibarr
+    if ($type == 'boolean') {
+        return dol_escape_htmltag(yn(empty($value) ? 0 : 1));
+    }
+
+    return $extraFields->showOutputField($key, $value, '', 'ticket');
+}
+
+/**
+ * Stars as characters: the filled ones, then the empty ones
+ *
+ * @param  int    $count Filled stars
+ * @param  int    $size  Stars in all
+ * @return string        Characters
+ */
+function digiriskdolibarr_ticket_stars_text(int $count, int $size): string
+{
+    $count = min(max(0, $count), $size);
+
+    return str_repeat('★', $count) . str_repeat('☆', $size - $count);
+}
+
+/**
+ * How the Digirisk card of a ticket edits in place a field added from the ticket category configuration (#6008)
+ *
+ * With the editor of the other fields of its registers block (js/modules/ticket.js): a text, a number, a date, a
+ * list. A field from a table, a link or several choices is only shown, as that editor has no input for it
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $key         Field key
+ * @param  mixed       $value       Value stored
+ * @return array{type: string, raw: string, options: array<string, string>}|null Editor input, value it starts from and
+ *                                                                               choices of a list ; null when only shown
+ */
+function digiriskdolibarr_ticket_card_custom_field_editor(ExtraFields $extraFields, string $key, $value): ?array
+{
+    global $langs;
+
+    $type    = (string) ($extraFields->attributes['ticket']['type'][$key] ?? '');
+    $raw     = is_array($value) ? '' : (string) $value;
+    $options = [];
+
+    switch ($type) {
+        case 'varchar':
+        case 'phone':
+        case 'mail':
+        case 'url':
+        case 'ip':
+        case 'double':
+        case 'price':
+            $inputType = 'text';
+            break;
+        case 'int':
+            $inputType = 'number';
+            break;
+        case 'text':
+        case 'html':
+            $inputType = 'textarea';
+            break;
+        case 'date':
+        case 'datetime':
+            $inputType = $type == 'datetime' ? 'datetime-local' : 'date';
+            $raw       = digiriskdolibarr_ticket_card_date_input_value($value, $type);
+            break;
+        case 'select':
+        case 'radio':
+            $inputType = 'select';
+            $options   = ['' => ''];
+            $choices   = $extraFields->attributes['ticket']['param'][$key]['options'] ?? [];
+            // The categories a field created before #5986 kept among its values are no choice of it
+            unset($choices['categories']);
+            foreach (is_array($choices) ? $choices : [] as $choiceKey => $choiceLabel) {
+                $options[(string) $choiceKey] = $langs->transnoentities((string) $choiceLabel);
+            }
+            break;
+        case 'boolean':
+            $inputType = 'select';
+            $options   = ['0' => $langs->transnoentities('No'), '1' => $langs->transnoentities('Yes')];
+            $raw       = empty($value) ? '0' : '1';
+            break;
+        case 'stars':
+            $inputType = 'select';
+            $size      = max(1, (int) ($extraFields->attributes['ticket']['size'][$key] ?? 5));
+            for ($i = 0; $i <= $size; $i++) {
+                $options[(string) $i] = digiriskdolibarr_ticket_stars_text($i, $size);
+            }
+            $raw = (string) (int) $value;
+            break;
+        default:
+            return null;
+    }
+
+    return ['type' => $inputType, 'raw' => $raw, 'options' => $options];
 }
 
 /**
