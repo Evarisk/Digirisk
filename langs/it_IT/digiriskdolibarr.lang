@@ -1231,6 +1231,7 @@ HowToSetMultipleRiskAssessmentMethod        = Per configurare l'uso multiplo dei
 NoFileLinked                                = Nessuna foto collegata
 AddRiskAssessment                           = Aggiungi una valutazione del rischio
 AddRiskAssessmentTask                       = Aggiungi un'attività al rischio
+AddRiskAssessmentTaskButton                 = Aggiungi l'attività
 ListRiskAssessmentTask                      = Elenco delle attività del rischio
 ShowRiskAssessmentDate                      = Data delle valutazioni
 ShowRiskAssessmentDateDescription           = Sostituisce la data di creazione con la data di inizio delle valutazioni nella scheda e nei documenti

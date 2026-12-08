@@ -1231,6 +1231,7 @@ HowToSetMultipleRiskAssessmentMethod        = Pentru a configura utilizarea mult
 NoFileLinked                                = Nicio fotografie asociată
 AddRiskAssessment                           = Adăugați o evaluare a riscului
 AddRiskAssessmentTask                       = Adăugați o sarcină la risc
+AddRiskAssessmentTaskButton                 = Adăugați sarcina
 ListRiskAssessmentTask                      = Lista sarcinilor riscului
 ShowRiskAssessmentDate                      = Data evaluărilor
 ShowRiskAssessmentDateDescription           = Înlocuiește data creării cu data de început a evaluărilor în fișă și în documente

@@ -1231,6 +1231,7 @@ HowToSetMultipleRiskAssessmentMethod        = Ga naar Module-instellingen - Risi
 NoFileLinked                                = Geen gekoppelde foto
 AddRiskAssessment                           = Een beoordeling van het risico toevoegen
 AddRiskAssessmentTask                       = Een taak aan het risico toevoegen
+AddRiskAssessmentTaskButton                 = De taak toevoegen
 ListRiskAssessmentTask                      = Lijst van de taken van het risico
 ShowRiskAssessmentDate                      = Datum van de beoordelingen
 ShowRiskAssessmentDateDescription           = Vervangt de aanmaakdatum door de begindatum van de beoordelingen in de fiche en de documenten

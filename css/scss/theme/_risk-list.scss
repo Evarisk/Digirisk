@@ -140,10 +140,11 @@ $rl-badges: (
       }
     }
 
-    /* ---- Risk edit and assessment list modals: as tall as their content rather than the fixed height of the
-       Saturne modals, the header and the footer set apart ---- */
+    /* ---- Risk edit, assessment list and task add modals: as tall as their content rather than the fixed height
+       of the Saturne modals, the header and the footer set apart ---- */
     .wpeo-modal[id^="risk_edit"],
-    .wpeo-modal[id^="risk_evaluation_list"] {
+    .wpeo-modal[id^="risk_evaluation_list"],
+    .wpeo-modal[id^="risk_assessment_task_add"] {
       .modal-container {
         height: auto;
         padding: 0;
@@ -250,6 +251,154 @@ $rl-badges: (
         margin: 0 0 20px;
         border: 0;
         border-top: 1px solid $rl-border-soft;
+      }
+    }
+
+    /* Task add modal: each field named above its box as in the risk edit modal. The label on its own line, the
+       dates side by side, then who and how much. Neither the grey box of the task cards nor the rule above the task
+       section of the risk add modal: here the task is the whole modal */
+    .wpeo-modal[id^="risk_assessment_task_add"] {
+      .modal-header {
+        align-items: flex-start;
+      }
+
+      .riskassessment-task-add-heading {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      /* The ref the task will take and the project it goes in */
+      .riskassessment-task-add-meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 16px;
+        margin-top: 6px;
+        font-size: 12px;
+        line-height: 18px;
+        color: $rl-muted;
+
+        > span {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+
+        .fas {
+          color: $rl-faint;
+        }
+
+        a {
+          font-weight: 600;
+          color: $rl-link;
+        }
+
+        .fa-info-circle {
+          cursor: help;
+        }
+      }
+
+      .modal-content {
+        padding: 20px 24px 24px;
+      }
+
+      /* No minimum width either: the 430px of the task cards pushed the fields out of a phone screen */
+      .modal-content > .riskassessment-task-container {
+        min-width: 0;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: none;
+      }
+
+      .riskassessment-task-add-form {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+      }
+
+      .riskassessment-task-add-field {
+        grid-column: span 1;
+        min-width: 0;
+      }
+
+      .riskassessment-task-add-field-half {
+        grid-column: span 2;
+      }
+
+      .riskassessment-task-add-field-label {
+        grid-column: 1 / -1;
+      }
+
+      .title {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        margin-bottom: 6px;
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 18px;
+        color: $rl-head-text;
+
+        required {
+          font-size: 14px;
+          line-height: 1;
+          color: $rl-late;
+        }
+      }
+
+      /* Every box as wide as its column and as tall as the select2 of the responsible */
+      .riskassessment-task-add-field :is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        width: 100%;
+        height: 36px;
+        box-sizing: border-box;
+        padding: 6px 10px;
+      }
+
+      .riskassessment-task-add-field .select2-container {
+        width: 100% !important;
+      }
+
+      .riskassessment-task-add-field .select2-container .select2-selection--single {
+        height: 36px;
+        box-sizing: border-box;
+
+        .select2-selection__rendered {
+          line-height: 34px;
+        }
+
+        .select2-selection__arrow {
+          height: 34px;
+        }
+      }
+
+      /* The unit of the planned workload and of the budget, inside the box at its end */
+      .riskassessment-task-add-unit {
+        position: relative;
+
+        :is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+          padding-right: 30px;
+        }
+      }
+
+      .riskassessment-task-add-unit-label {
+        position: absolute;
+        top: 50%;
+        right: 12px;
+        transform: translateY(-50%);
+        font-weight: 600;
+        color: $rl-muted;
+        pointer-events: none;
+      }
+
+      /* Phone: the dates and the responsible take the whole width, the workload and the budget share a line */
+      @media (max-width: 640px) {
+        .riskassessment-task-add-form {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
       }
     }
 
