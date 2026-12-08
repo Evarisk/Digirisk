@@ -51,6 +51,45 @@ class ActionPlanDashboard
     public const SOON_DAYS = 30;
 
     /**
+     * @var string User parameter keeping the place and the size of the widgets each user chose
+     */
+    public const LAYOUT_PARAM = 'DIGIRISKDOLIBARR_ACTIONPLAN_DASHBOARD_LAYOUT';
+
+    /**
+     * @var string Constant of the entity keeping the layout an administrator saved for every user without their own
+     */
+    public const DEFAULT_LAYOUT_CONST = 'DIGIRISKDOLIBARR_ACTIONPLAN_DASHBOARD_DEFAULT_LAYOUT';
+
+    /**
+     * @var int Columns of the dashboard grid
+     */
+    public const GRID_COLUMNS = 12;
+
+    /**
+     * @var int Highest row or height a stored widget may have, only there to refuse an absurd stored value
+     */
+    private const GRID_MAX_ROWS = 1000;
+
+    /**
+     * @var array<string, array{title: string, help: string, icon: string, w: int, minW: int, minH: int}> Widgets of
+     *      the dashboard in their default order: title and help of the list of the widgets to add, default width in
+     *      columns, smallest width in columns and smallest height in rows of 40 px
+     */
+    public const WIDGETS = [
+        'kpi_progress' => ['title' => 'ActionPlanKpiProgress', 'help' => 'ActionPlanWidgetHelpKpiProgress', 'icon' => 'fas fa-tasks', 'w' => 3, 'minW' => 2, 'minH' => 2],
+        'kpi_late'     => ['title' => 'ActionPlanKpiLate', 'help' => 'ActionPlanWidgetHelpKpiLate', 'icon' => 'fas fa-hourglass-end', 'w' => 3, 'minW' => 2, 'minH' => 2],
+        'kpi_budget'   => ['title' => 'ActionPlanKpiBudget', 'help' => 'ActionPlanWidgetHelpKpiBudget', 'icon' => 'fas fa-coins', 'w' => 3, 'minW' => 2, 'minH' => 2],
+        'kpi_workload' => ['title' => 'ActionPlanKpiWorkload', 'help' => 'ActionPlanWidgetHelpKpiWorkload', 'icon' => 'far fa-clock', 'w' => 3, 'minW' => 2, 'minH' => 2],
+        'months'       => ['title' => 'ActionPlanDueMonths', 'help' => 'ActionPlanWidgetHelpMonths', 'icon' => 'fas fa-chart-bar', 'w' => 8, 'minW' => 4, 'minH' => 5],
+        'statuses'     => ['title' => 'ActionPlanByStatus', 'help' => 'ActionPlanWidgetHelpStatuses', 'icon' => 'fas fa-columns', 'w' => 4, 'minW' => 2, 'minH' => 3],
+        'levels'       => ['title' => 'ActionPlanByRiskLevel', 'help' => 'ActionPlanWidgetHelpLevels', 'icon' => 'fas fa-exclamation-triangle', 'w' => 4, 'minW' => 3, 'minH' => 3],
+        'followup'     => ['title' => 'ActionPlanFollowUp', 'help' => 'ActionPlanWidgetHelpFollowUp', 'icon' => 'fas fa-clipboard-check', 'w' => 4, 'minW' => 3, 'minH' => 3],
+        'upcoming'     => ['title' => 'ActionPlanUpcoming', 'help' => 'ActionPlanWidgetHelpUpcoming', 'icon' => 'far fa-calendar-alt', 'w' => 4, 'minW' => 3, 'minH' => 3],
+        'late'         => ['title' => 'ActionPlanLateTasks', 'help' => 'ActionPlanWidgetHelpLate', 'icon' => 'fas fa-hourglass-end', 'w' => 6, 'minW' => 3, 'minH' => 3],
+        'elements'     => ['title' => 'ActionPlanByElement', 'help' => 'ActionPlanWidgetHelpElements', 'icon' => 'fas fa-sitemap', 'w' => 6, 'minW' => 3, 'minH' => 3]
+    ];
+
+    /**
      * @var string Bar color of the corrective actions linked to no risk
      */
     private const NO_RISK_COLOR = '#a0aec0';
@@ -133,6 +172,65 @@ class ActionPlanDashboard
     }
 
     /**
+     * Return a layout of the dashboard kept only with what the page can place
+     *
+     * Each widget comes as "id.x.y.w.h.px.pw.ph": its place and size on the grid, then the column and the size the
+     * user chose, which the widget takes back when the room it was filling is taken again. An unknown widget or a
+     * place outside the grid is dropped, so a stored layout cannot inject anything in the page; the page then adds the
+     * dropped widget at the bottom, as it adds a widget a later version brings.
+     *
+     * @param  array $items   Widgets on the dashboard, as "id.x.y.w.h.px.pw.ph"
+     * @param  array $removed Widgets the user took off the dashboard
+     * @return array{items: string[], removed: string[]}|null Layout kept, null when nothing of it is left
+     */
+    public static function sanitizeLayout(array $items, array $removed): ?array
+    {
+        $layout = ['items' => [], 'removed' => []];
+        $placed = [];
+        foreach ($items as $item) {
+            $values = is_string($item) ? explode('.', $item) : [];
+            $id     = array_shift($values);
+            if (!isset(self::WIDGETS[$id]) || isset($placed[$id]) || count($values) != 7 || !ctype_digit(implode('', $values))) {
+                continue;
+            }
+
+            [$x, $y, $w, $h, $px, $pw, $ph] = array_map('intval', $values);
+            $widget = self::WIDGETS[$id];
+            $inGrid = $w >= $widget['minW'] && $x + $w <= self::GRID_COLUMNS && $pw >= $widget['minW'] && $px + $pw <= self::GRID_COLUMNS
+                && $h >= $widget['minH'] && $ph >= $widget['minH'] && max($y, $h, $ph) <= self::GRID_MAX_ROWS;
+            if ($inGrid) {
+                $placed[$id]       = true;
+                $layout['items'][] = implode('.', [$id, $x, $y, $w, $h, $px, $pw, $ph]);
+            }
+        }
+
+        foreach ($removed as $id) {
+            if (is_string($id) && isset(self::WIDGETS[$id]) && !isset($placed[$id])) {
+                $placed[$id]         = true;
+                $layout['removed'][] = $id;
+            }
+        }
+
+        return empty($placed) ? null : $layout;
+    }
+
+    /**
+     * Return the stored layout of the dashboard, from the JSON of a user parameter or of a constant
+     *
+     * @param  string $json Stored layout, empty when there is none
+     * @return array{items: string[], removed: string[]}|null Layout kept, null without a usable one
+     */
+    public static function readLayout(string $json): ?array
+    {
+        $layout = json_decode($json, true);
+        if (!is_array($layout)) {
+            return null;
+        }
+
+        return self::sanitizeLayout((array) ($layout['items'] ?? []), (array) ($layout['removed'] ?? []));
+    }
+
+    /**
      * Compute the indicators of each corrective action
      *
      * The due date is compared as a YYYY-MM-DD string, the format the page gives it: a corrective action is late
@@ -208,7 +306,7 @@ class ActionPlanDashboard
     /**
      * Get the key figures: progress, late actions, budget and workload
      *
-     * @return array Tiles: title, icon, tone, value, detail, alert, url
+     * @return array Tiles: id, title, icon, tone, value, detail, alert, url
      */
     private function getKpis(): array
     {
@@ -226,6 +324,7 @@ class ActionPlanDashboard
 
         return [
             [
+                'id'     => 'kpi_progress',
                 'title'  => $langs->trans('ActionPlanKpiProgress'),
                 'icon'   => 'fas fa-tasks',
                 'tone'   => 'progress',
@@ -235,6 +334,7 @@ class ActionPlanDashboard
                 'url'    => $this->getKanbanUrl([])
             ],
             [
+                'id'     => 'kpi_late',
                 'title'  => $langs->trans('ActionPlanKpiLate'),
                 'icon'   => 'fas fa-hourglass-end',
                 'tone'   => 'late',
@@ -244,6 +344,7 @@ class ActionPlanDashboard
                 'url'    => '#actionplan-dashboard-late'
             ],
             [
+                'id'     => 'kpi_budget',
                 'title'  => $langs->trans('ActionPlanKpiBudget'),
                 'icon'   => 'fas fa-coins',
                 'tone'   => 'budget',
@@ -253,6 +354,7 @@ class ActionPlanDashboard
                 'url'    => $this->getKanbanUrl([])
             ],
             [
+                'id'     => 'kpi_workload',
                 'title'  => $langs->trans('ActionPlanKpiWorkload'),
                 'icon'   => 'far fa-clock',
                 'tone'   => 'workload',

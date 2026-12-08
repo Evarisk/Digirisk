@@ -23,6 +23,8 @@
  *
  * Variables expected from calling PHP:
  * - $actionPlanDashboard array     Blocks from ActionPlanDashboard::load_dashboard()
+ * - $dashboardLayouts    array     Layouts from ActionPlanDashboard::readLayout(): 'user' of the user, 'default' of the entity,
+ *                                  null without one, and 'forAll' whether the user may save the layout of the entity
  * - $conf                Conf
  * - $langs               Translate
  */
@@ -31,27 +33,70 @@
 $chartHeight = 300;
 $months      = $actionPlanDashboard['months'];
 $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo', 'late' => 'ActionPlanStateLate'];
+
+// Each widget is captured, then printed in its box of the grid: the page script places the boxes from the layout
+$kpis    = array_column($actionPlanDashboard['kpis'], null, 'id');
+$widgets = [];
 ?>
 
-<div class="actionplan-dashboard">
-    <div class="apd-kpis">
-        <?php foreach ($actionPlanDashboard['kpis'] as $kpi) : ?>
-            <a class="apd-kpi apd-kpi--<?php echo $kpi['tone']; ?>" href="<?php echo dol_escape_htmltag($kpi['url']); ?>">
-                <span class="apd-kpi__head">
-                    <span class="apd-kpi__icon"><i class="<?php echo $kpi['icon']; ?>"></i></span>
-                    <span class="apd-kpi__title"><?php echo $kpi['title']; ?></span>
-                </span>
-                <span class="apd-kpi__value"><?php echo $kpi['value']; ?></span>
-                <span class="apd-kpi__detail"><?php echo $kpi['detail']; ?></span>
-                <?php if (!empty($kpi['alert'])) : ?>
-                    <span class="apd-kpi__alert"><i class="fas fa-exclamation-triangle"></i><?php echo $kpi['alert']; ?></span>
-                <?php endif; ?>
-            </a>
-        <?php endforeach; ?>
+<div class="actionplan-dashboard" data-layout-url="<?php echo dol_escape_htmltag($_SERVER['PHP_SELF']); ?>"
+     data-user-layout="<?php echo dol_escape_htmltag(json_encode($dashboardLayouts['user'])); ?>"
+     data-default-layout="<?php echo dol_escape_htmltag(json_encode($dashboardLayouts['default'])); ?>"
+     data-label-saved="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSaved')); ?>"
+     data-label-saved-for-all="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSavedForAll')); ?>"
+     data-label-error="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSaveError')); ?>"
+     data-label-size-full="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSizeFull')); ?>"
+     data-label-size-fraction="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSizeFraction')); ?>"
+     data-label-size-columns="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSizeColumns')); ?>">
+    <div class="apd-editbar">
+        <div class="apd-editbar__hint">
+            <strong><?php echo $langs->trans('ActionPlanDashboardEditing'); ?></strong>
+            <span><?php echo $langs->trans('ActionPlanDashboardEditingHelp'); ?></span>
+        </div>
+        <div class="apd-editbar__actions">
+            <button type="button" class="ap-export-btn apd-edit-add">
+                <i class="fas fa-plus"></i><?php echo $langs->trans('ActionPlanDashboardAddWidget'); ?><span class="apd-edit-add__count"></span>
+            </button>
+            <button type="button" class="ap-export-btn apd-edit-reset" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardResetHelp')); ?>">
+                <i class="fas fa-undo"></i><?php echo $langs->trans('ActionPlanDashboardReset'); ?>
+            </button>
+            <?php if ($dashboardLayouts['forAll']) : ?>
+                <button type="button" class="ap-export-btn apd-edit-origin" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardOriginHelp')); ?>">
+                    <i class="fas fa-history"></i><?php echo $langs->trans('ActionPlanDashboardOrigin'); ?>
+                </button>
+            <?php endif; ?>
+            <button type="button" class="ap-export-btn apd-edit-cancel"><?php echo $langs->trans('Cancel'); ?></button>
+            <?php if ($dashboardLayouts['forAll']) : ?>
+                <button type="button" class="ap-export-btn apd-edit-save" data-scope="all" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSaveForAllHelp')); ?>">
+                    <i class="fas fa-users"></i><?php echo $langs->trans('ActionPlanDashboardSaveForAll'); ?>
+                </button>
+            <?php endif; ?>
+            <button type="button" class="ap-export-btn apd-edit-save apd-edit-save--main" data-scope="user" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardSaveHelp')); ?>">
+                <i class="fas fa-check"></i><?php echo $langs->trans('Save'); ?>
+            </button>
+        </div>
     </div>
 
-    <div class="apd-grid">
-        <section class="apd-card apd-card--wide">
+    <div class="apd-all-removed"><i class="fas fa-th-large"></i><?php echo $langs->trans('ActionPlanDashboardAllRemoved'); ?></div>
+
+    <?php foreach ($kpis as $kpiId => $kpi) :
+        ob_start(); ?>
+        <a class="apd-kpi apd-kpi--<?php echo $kpi['tone']; ?>" href="<?php echo dol_escape_htmltag($kpi['url']); ?>">
+            <span class="apd-kpi__head">
+                <span class="apd-kpi__icon"><i class="<?php echo $kpi['icon']; ?>"></i></span>
+                <span class="apd-kpi__title"><?php echo $kpi['title']; ?></span>
+            </span>
+            <span class="apd-kpi__value"><?php echo $kpi['value']; ?></span>
+            <span class="apd-kpi__detail"><?php echo $kpi['detail']; ?></span>
+            <?php if (!empty($kpi['alert'])) : ?>
+                <span class="apd-kpi__alert"><i class="fas fa-exclamation-triangle"></i><?php echo $kpi['alert']; ?></span>
+            <?php endif; ?>
+        </a>
+        <?php $widgets[$kpiId] = ob_get_clean();
+    endforeach;
+
+    ob_start(); ?>
+        <section class="apd-card">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="fas fa-chart-bar"></i><?php echo $langs->trans('ActionPlanDueMonths', $actionPlanDashboard['year']); ?></h3>
                 <span class="apd-card__figure">
@@ -139,8 +184,10 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 </footer>
             <?php endif; ?>
         </section>
+    <?php $widgets['months'] = ob_get_clean();
 
-        <section class="apd-card apd-card--narrow">
+    ob_start(); ?>
+        <section class="apd-card">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="fas fa-columns"></i><?php echo $langs->trans('ActionPlanByStatus'); ?></h3>
                 <a class="apd-card__more" href="<?php echo dol_escape_htmltag($actionPlanDashboard['kanban']); ?>"><?php echo $langs->trans('ActionPlanSeeKanban'); ?><i class="fas fa-arrow-right"></i></a>
@@ -157,8 +204,10 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 <?php endforeach; ?>
             </ul>
         </section>
+    <?php $widgets['statuses'] = ob_get_clean();
 
-        <section class="apd-card apd-card--third">
+    ob_start(); ?>
+        <section class="apd-card">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="fas fa-exclamation-triangle"></i><?php echo $langs->trans('ActionPlanByRiskLevel'); ?></h3>
             </header>
@@ -193,8 +242,10 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 <div class="apd-empty"><i class="fas fa-exclamation-triangle"></i><?php echo $langs->trans('ActionPlanEmpty'); ?></div>
             <?php endif; ?>
         </section>
+    <?php $widgets['levels'] = ob_get_clean();
 
-        <section class="apd-card apd-card--third">
+    ob_start(); ?>
+        <section class="apd-card">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="fas fa-clipboard-check"></i><?php echo $langs->trans('ActionPlanFollowUp'); ?></h3>
             </header>
@@ -211,8 +262,10 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 <?php endforeach; ?>
             </ul>
         </section>
+    <?php $widgets['followup'] = ob_get_clean();
 
-        <section class="apd-card apd-card--third apd-upcoming">
+    ob_start(); ?>
+        <section class="apd-card apd-upcoming">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="far fa-calendar-alt"></i><?php echo $langs->trans('ActionPlanUpcoming'); ?></h3>
                 <?php if ($actionPlanDashboard['upcoming']['nb'] > 0) : ?>
@@ -244,8 +297,10 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 <div class="apd-empty"><i class="far fa-calendar-check"></i><?php echo $langs->trans('ActionPlanUpcomingEmpty'); ?></div>
             <?php endif; ?>
         </section>
+    <?php $widgets['upcoming'] = ob_get_clean();
 
-        <section class="apd-card apd-card--half" id="actionplan-dashboard-late">
+    ob_start(); ?>
+        <section class="apd-card" id="actionplan-dashboard-late">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="fas fa-hourglass-end"></i><?php echo $langs->trans('ActionPlanLateTasks'); ?></h3>
                 <?php if ($actionPlanDashboard['late']['nb'] > 0) : ?>
@@ -283,8 +338,10 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 <div class="apd-empty"><i class="fas fa-check"></i><?php echo $langs->trans('ActionPlanLateTasksEmpty'); ?></div>
             <?php endif; ?>
         </section>
+    <?php $widgets['late'] = ob_get_clean();
 
-        <section class="apd-card apd-card--half">
+    ob_start(); ?>
+        <section class="apd-card">
             <header class="apd-card__header">
                 <h3 class="apd-card__title"><i class="fas fa-sitemap"></i><?php echo $langs->trans('ActionPlanByElement'); ?></h3>
             </header>
@@ -328,5 +385,38 @@ $states      = ['done' => 'ActionPlanStateDone', 'todo' => 'ActionPlanStateTodo'
                 <div class="apd-empty"><i class="fas fa-sitemap"></i><?php echo $langs->trans('ActionPlanEmpty'); ?></div>
             <?php endif; ?>
         </section>
+    <?php $widgets['elements'] = ob_get_clean(); ?>
+
+    <div class="apd-board">
+        <?php foreach (ActionPlanDashboard::WIDGETS as $widgetId => $widget) : ?>
+            <div class="apd-widget" data-widget="<?php echo $widgetId; ?>" data-w="<?php echo $widget['w']; ?>" data-min-w="<?php echo $widget['minW']; ?>" data-min-h="<?php echo $widget['minH']; ?>">
+                <div class="apd-widget__body"><?php echo $widgets[$widgetId]; ?></div>
+                <button type="button" class="apd-widget__remove" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardRemoveWidget')); ?>"><i class="fas fa-times"></i></button>
+                <span class="apd-widget__resize apd-widget__resize--e" data-resize="e"></span>
+                <span class="apd-widget__resize apd-widget__resize--s" data-resize="s"></span>
+                <span class="apd-widget__resize apd-widget__resize--se" data-resize="se"></span>
+            </div>
+        <?php endforeach; ?>
     </div>
+
+    <div class="apd-drawer-veil"></div>
+    <aside class="apd-drawer" aria-label="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardAddWidget')); ?>">
+        <header class="apd-drawer__head">
+            <h2><?php echo $langs->trans('ActionPlanDashboardAddWidget'); ?></h2>
+            <button type="button" class="apd-drawer__close" title="<?php echo dol_escape_htmltag($langs->trans('Close')); ?>"><i class="fas fa-times"></i></button>
+        </header>
+        <div class="apd-drawer__list">
+            <?php foreach (ActionPlanDashboard::WIDGETS as $widgetId => $widget) : ?>
+                <div class="apd-drawer__item" data-widget="<?php echo $widgetId; ?>">
+                    <span class="apd-drawer__icon"><i class="<?php echo $widget['icon']; ?>"></i></span>
+                    <span class="apd-drawer__text">
+                        <span class="apd-drawer__title"><?php echo $langs->trans($widget['title'], $actionPlanDashboard['year']); ?></span>
+                        <span class="apd-drawer__help"><?php echo $langs->trans($widget['help']); ?></span>
+                    </span>
+                    <button type="button" class="ap-export-btn apd-drawer__add" data-widget="<?php echo $widgetId; ?>"><i class="fas fa-plus"></i><?php echo $langs->trans('Add'); ?></button>
+                </div>
+            <?php endforeach; ?>
+            <div class="apd-drawer__empty"><i class="fas fa-check"></i><?php echo $langs->trans('ActionPlanDashboardAllWidgetsAdded'); ?></div>
+        </div>
+    </aside>
 </div>

@@ -45,6 +45,12 @@ $exportAction = $_SERVER['PHP_SELF'] . '?view=' . urlencode($view);
             <span class="ap-export-label"><?php echo $langs->trans('ActionPlanDashboard'); ?></span>
         </a>
     </div>
+    <?php if ($view == 'dashboard') : ?>
+        <button type="button" class="ap-export-btn apd-edit-start" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanDashboardEditHelp')); ?>">
+            <i class="fas fa-pen"></i>
+            <span class="ap-export-label"><?php echo $langs->trans('ActionPlanDashboardEdit'); ?></span>
+        </button>
+    <?php endif; ?>
     <?php if ($permissiontoread) : ?>
         <form method="POST" action="<?php echo $exportAction; ?>" class="ap-export-form">
             <input type="hidden" name="token" value="<?php echo newToken(); ?>">
