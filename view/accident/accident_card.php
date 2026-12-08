@@ -88,7 +88,9 @@ $ticket           = new Ticket($db);
 $tickets      = saturne_fetch_all_object_type('Ticket');
 $ticketsArray = [];
 foreach($tickets as $ticketId => $ticketValue) {
-    $ticketsArray[$ticketId] = $ticketValue->ref;
+    // The subject next to the ref, to find the register without opening it - issue #6001. Cut on its own, so the
+    // ref always shows in full; selectarray() escapes the label
+    $ticketsArray[$ticketId] = $ticketValue->ref . (dol_strlen($ticketValue->subject) ? ' - ' . dol_trunc($ticketValue->subject, 60) : '');
 }
 
 // Load object
@@ -1089,7 +1091,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
     print '<td>';
     if ($object->fk_ticket > 0) {
         $ticket->fetch($object->fk_ticket);
-        print $ticket->getNomUrl(1);
+        print $ticket->getNomUrl(1) . (dol_strlen($ticket->subject) ? ' - ' . dol_escape_htmltag($ticket->subject) : '');
     }
     print '</td></tr>';
 
