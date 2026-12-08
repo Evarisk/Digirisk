@@ -102,6 +102,47 @@ function createTicketKanbanEvent($db, $user, $ticket, $constName, $label, $note)
     digiriskdolibarr_ticket_log_event($ticket, $label, $note);
 }
 
+/**
+ * Log a ticket kanban modification as the change of a field, with its value before and after - issue #5999
+ *
+ * Same constants as createTicketKanbanEvent(). Nothing is written when both values match.
+ *
+ * @param  Ticket $ticket     The modified ticket
+ * @param  string $constName  Config constant controlling whether this event is logged
+ * @param  string $fieldLabel Translated field name
+ * @param  mixed  $oldValue   Value before the change
+ * @param  mixed  $newValue   Value after the change
+ * @return void
+ */
+function createTicketKanbanFieldChange(Ticket $ticket, string $constName, string $fieldLabel, $oldValue, $newValue): void
+{
+    if (empty(getDolGlobalInt($constName)) && empty(getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_LOG_MODIFICATIONS', 1))) {
+        return;
+    }
+
+    digiriskdolibarr_ticket_log_field_change($ticket, $fieldLabel, $oldValue, $newValue);
+}
+
+/**
+ * Labels of the tags of a ticket, in alphabetical order
+ *
+ * @param  Categorie $category Category helper
+ * @param  int       $ticketId ID of the ticket
+ * @return string[]            Labels, empty when the ticket has none or on error
+ */
+function getTicketTagLabels(Categorie $category, int $ticketId): array
+{
+    $labels = $category->containing($ticketId, 'ticket', 'label');
+    if (!is_array($labels)) {
+        return [];
+    }
+
+    // containing() only sorts the categories of the products: the order of the others would vary from a list to the next
+    sort($labels, SORT_NATURAL | SORT_FLAG_CASE);
+
+    return $labels;
+}
+
 /*
  * Actions
  */
@@ -191,10 +232,11 @@ if ($action == 'addTicketCategory' && !empty(GETPOSTINT('ticket_id'))) {
         $cat    = new Categorie($db);
         $resCat = $cat->fetch($catId);
         if ($resCat > 0) {
-            $res = $cat->add_type($ticketToUpdate, 'ticket');
+            $oldTags = getTicketTagLabels($cat, $ticketId);
+            $res     = $cat->add_type($ticketToUpdate, 'ticket');
             if ($res > 0 || $res == -3) {
-                createTicketKanbanEvent($db, $user, $ticketToUpdate, 'DIGIRISKDOLIBARR_TICKET_KANBAN_LOG_CATEGORY_ADD',
-                    'Tag ajouté (kanban)', 'Tag ajouté : ' . $cat->label);
+                // The whole list before and after, as the history of the other fields of the ticket
+                createTicketKanbanFieldChange($ticketToUpdate, 'DIGIRISKDOLIBARR_TICKET_KANBAN_LOG_CATEGORY_ADD', $langs->transnoentities('Categories'), $oldTags, getTicketTagLabels($cat, $ticketId));
                 print json_encode(['success' => 1, 'label' => $cat->label, 'color' => $cat->color, 'id' => $cat->id]);
             } else {
                 dol_syslog('ticket_action_card.php addTicketCategory: add_type failed ticketId=' . $ticketId . ' catId=' . $catId . ' - ' . $cat->error, LOG_ERR);
@@ -227,10 +269,10 @@ if ($action == 'removeTicketCategory' && !empty(GETPOSTINT('ticket_id'))) {
         $cat    = new Categorie($db);
         $resCat = $cat->fetch($catId);
         if ($resCat > 0) {
-            $res = $cat->del_type($ticketToUpdate, 'ticket');
+            $oldTags = getTicketTagLabels($cat, $ticketId);
+            $res     = $cat->del_type($ticketToUpdate, 'ticket');
             if ($res >= 0) {
-                createTicketKanbanEvent($db, $user, $ticketToUpdate, 'DIGIRISKDOLIBARR_TICKET_KANBAN_LOG_CATEGORY_REMOVE',
-                    'Tag retiré (kanban)', 'Tag retiré : ' . $cat->label);
+                createTicketKanbanFieldChange($ticketToUpdate, 'DIGIRISKDOLIBARR_TICKET_KANBAN_LOG_CATEGORY_REMOVE', $langs->transnoentities('Categories'), $oldTags, getTicketTagLabels($cat, $ticketId));
                 print json_encode(['success' => 1]);
             } else {
                 dol_syslog('ticket_action_card.php removeTicketCategory: del_type failed ticketId=' . $ticketId . ' catId=' . $catId . ' - ' . $cat->error, LOG_ERR);

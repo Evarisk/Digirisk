@@ -494,10 +494,18 @@ if ($action === 'edit_message_ajax' && $permissionToWrite) {
     $ac->fetch($msgId);
     header('Content-Type: application/json');
     if ($ac->id > 0 && (int) $ac->userownerid === (int) $user->id && strpos((string) $ac->code, 'TICKET_MSG') === 0 && $newBody !== '') {
+        $oldBody          = (string) $ac->note_private;
         $ac->note_private = $newBody;
         $ac->note         = $newBody;
         if ($ac->update($user) > 0) {
-            digiriskdolibarr_ticket_log_event($object, $langs->transnoentities('TicketMessageEdited'), dol_trunc(dol_string_nohtmltag($newBody), 500), $ticketLogConst);
+            // The message before and after, as for the initial message of the ticket - issue #5999
+            digiriskdolibarr_ticket_log_field_change(
+                $object,
+                $langs->transnoentities('TicketMessageEdited'),
+                dol_trunc(dol_string_nohtmltag($oldBody), 250),
+                dol_trunc(dol_string_nohtmltag($newBody), 250),
+                $ticketLogConst
+            );
             print json_encode(['success' => 1, 'body_html' => dolPrintHTML($newBody)]);
             exit;
         }
