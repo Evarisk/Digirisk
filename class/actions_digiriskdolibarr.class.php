@@ -295,7 +295,8 @@ class ActionsDigiriskdolibarr
 
         $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
         $isCategoryPage = $this->isDigiriskCategoryPage();
-        if (!$isTicketList && !$isCategoryPage && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
+        $isCompanySetup = $this->isDigiriskCompanySetupTab();
+        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
             return 0;
         }
 
@@ -317,8 +318,9 @@ class ActionsDigiriskdolibarr
                 $quickCloseJs            = array_map('saturne_htmlhead_asset_url', ['/saturne/js/saturne.min.js', '/digiriskdolibarr/js/digiriskdolibarr.min.js']);
                 $parameters['arrayofjs'] = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $quickCloseJs)));
             }
-        } elseif ($isCategoryPage) {
-            // The tag pages only need the theme: their lists are narrow and the core already bounds them (bodyforlist)
+        } elseif ($isCategoryPage || $isCompanySetup) {
+            // The tag pages and the company setup only need the theme: their lists are narrow and the core already
+            // bounds them (bodyforlist)
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
@@ -379,6 +381,18 @@ class ActionsDigiriskdolibarr
     private function isDigiriskCategoryPage(): bool
     {
         return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF']);
+    }
+
+    /**
+     * Tell whether the current page is a tab of the company setup browsed from the Digirisk menu (entry "Company
+     * configuration"): the organization, social networks, opening hours and subcontractors. The security and social tabs
+     * are Digirisk pages
+     *
+     * @return bool
+     */
+    private function isDigiriskCompanySetupTab(): bool
+    {
+        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/admin\/(company|company_socialnetworks|openinghours|subcontractors)\.php$/', $_SERVER['PHP_SELF']);
     }
 
     /**
@@ -629,7 +643,8 @@ class ActionsDigiriskdolibarr
 				$form      = new Form($db);
                 $pictopath = dol_buildpath('/digiriskdolibarr/img/digiriskdolibarr_color.png', 1);
                 $pictoDigirisk = img_picto('', $pictopath, '', 1, 0, 0, '', 'pictoModule');
-				$idcc_form = digirisk_select_dictionary('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'c_conventions_collectives', 'code', 'libelle', getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'), 1, '', '', 'minwidth100');
+				// Bounded: select2 takes the width of the longest agreement (over 300 characters), which stretched the page to 2700px
+				$idcc_form = digirisk_select_dictionary('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'c_conventions_collectives', 'code', 'libelle', getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'), 1, '', '', 'minwidth100 maxwidth500 widthcentpercentminusx');
 				$pee_input = '<input type="checkbox" name="DIGIRISKDOLIBARR_PEE_ENABLED" '. (getDolGlobalInt('DIGIRISKDOLIBARR_PEE_ENABLED') ? 'checked' : '') .'>';
 				$perco_input = '<input type="checkbox" name="DIGIRISKDOLIBARR_PERCO_ENABLED" '. (getDolGlobalInt('DIGIRISKDOLIBARR_PERCO_ENABLED') ? 'checked' : '') .'>';
 				$nbemployees_input = '<input type="number" name="DIGIRISKDOLIBARR_NB_EMPLOYEES" class="minwidth200" value="' . getDolGlobalString('DIGIRISKDOLIBARR_NB_EMPLOYEES') . '"' . (getDolGlobalInt('DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES') ? '' : 'disabled') . '>';
