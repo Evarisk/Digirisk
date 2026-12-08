@@ -263,6 +263,55 @@ function digiriskdolibarr_ticket_log_field_change(Ticket $ticket, string $fieldL
 }
 
 /**
+ * Log the creation of a corrective or preventive action of a ticket - issue #5998
+ *
+ * The title gives the type, the ref and the start of the label, enough to tell the actions apart in the agenda and in
+ * the timeline of the ticket. The description holds the whole action as entered: label, assignee, budget, dates, tags
+ *
+ * @param  Ticket $ticket    Ticket the action belongs to
+ * @param  Task   $task      Action just created, with its assignee and its tags
+ * @param  int    $type      digirisk_action_type of the action, a key of digiriskdolibarr_ticket_action_sections()
+ * @param  string $constName Constant gating the log; an empty name always logs
+ * @return int               ID of the created event, 0 when not logged, negative if KO
+ * @throws Exception
+ */
+function digiriskdolibarr_ticket_log_action_created(Ticket $ticket, Task $task, int $type, string $constName = ''): int
+{
+    global $conf, $db, $langs;
+
+    require_once __DIR__ . '/digiriskdolibarr_action.lib.php';
+
+    $section = digiriskdolibarr_ticket_action_sections()[$type];
+    $title   = $langs->transnoentities($section['shortKey']) . ' - ' . $task->ref . ' - ' . dol_trunc($task->label, 80);
+
+    $assignees = [];
+    $contacts  = $task->liste_contact(-1, 'internal', 0, 'TASKEXECUTIVE');
+    foreach (is_array($contacts) ? $contacts : [] as $contact) {
+        $assignees[] = dolGetFirstLastname($contact['firstname'], $contact['lastname']);
+    }
+    $tags = digiriskdolibarr_get_actions_tags($db, [(int) $task->id]);
+
+    // Left empty in the form, the budget and the deadline are told as such rather than as zero or as a date of 1970
+    $details = [
+        $langs->transnoentities($section['titleKey']) => $task->label,
+        $langs->transnoentities('DigiriskActionAssignedTo') => $assignees,
+        $langs->transnoentities('Budget') => ($task->budget_amount !== null && $task->budget_amount !== '') ? price($task->budget_amount, 0, $langs, 1, -1, -1, $conf->currency) : '',
+        $langs->transnoentities('DateStart') => isDolTms($task->date_start) ? dol_print_date($task->date_start, 'day') : '',
+        $langs->transnoentities('ActionDeadline') => isDolTms($task->date_end) ? dol_print_date($task->date_end, 'day') : '',
+    ];
+    if (!empty($tags[$task->id])) {
+        $details[$langs->transnoentities('Categories')] = array_column($tags[$task->id], 'label');
+    }
+
+    $lines = [];
+    foreach ($details as $fieldLabel => $value) {
+        $lines[] = $fieldLabel . ' : ' . digiriskdolibarr_ticket_log_value($value);
+    }
+
+    return digiriskdolibarr_ticket_log_event($ticket, $title, implode("\n", $lines), $constName);
+}
+
+/**
  * Return the parent task "TKP-<ref>" the tasks and the actions of a ticket hang under (#4881)
  *
  * @param  DoliDB $db     Database handler
@@ -318,13 +367,14 @@ function digiriskdolibarr_ticket_create_parent_task(Ticket $ticket, User $user, 
 /**
  * Sections of the actions tab of a ticket, by digirisk_action_type
  *
- * @return array<int, array{titleKey: string, addKey: string, tabKey: string}> Title, add-button and tab keys of each type
+ * @return array<int, array{titleKey: string, addKey: string, tabKey: string, shortKey: string}> Title, add-button, tab
+ *                                                                                                and abbreviation keys
  */
 function digiriskdolibarr_ticket_action_sections(): array
 {
     return [
-        2 => ['titleKey' => 'CorrectiveActions', 'addKey' => 'AddCorrectiveAction', 'tabKey' => 'TicketActionsTabCorrective'],
-        3 => ['titleKey' => 'PreventiveActions', 'addKey' => 'AddPreventiveAction', 'tabKey' => 'TicketActionsTabPreventive'],
+        2 => ['titleKey' => 'CorrectiveActions', 'addKey' => 'AddCorrectiveAction', 'tabKey' => 'TicketActionsTabCorrective', 'shortKey' => 'CorrectiveActionShort'],
+        3 => ['titleKey' => 'PreventiveActions', 'addKey' => 'AddPreventiveAction', 'tabKey' => 'TicketActionsTabPreventive', 'shortKey' => 'PreventiveActionShort'],
     ];
 }
 

@@ -142,7 +142,7 @@ if ($action === 'addAction' && $permissiontoadd && isset($sectionConfig[$actionT
 
     $result = digiriskdolibarr_create_action($newTask, $actionType, $user);
     if ($result > 0) {
-        digiriskdolibarr_ticket_log_event($object, $langs->transnoentities('TicketActionCreated', $newTask->ref), $langs->transnoentities($sectionConfig[$actionType]['titleKey']) . ' : ' . $newTask->label, $ticketLogConst);
+        digiriskdolibarr_ticket_log_action_created($object, $newTask, $actionType, $ticketLogConst);
         setEventMessages($langs->trans('ActionAdded'), []);
     } else {
         setEventMessages($newTask->error, $newTask->errors, 'errors');
