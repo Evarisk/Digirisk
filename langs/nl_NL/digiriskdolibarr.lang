@@ -1644,9 +1644,23 @@ ticketdocument_sign.odt        = Fiche van het ticket met handtekening
 ticketdocument_event_sign.odt  = Fiche van het ticket met gebeurtenis en handtekening
 TicketSuccessMessage           = Succesbericht van het ticket
 TicketSuccessMessageSet        = Het bericht is gewijzigd
-TicketDocumentPDF              = FT-A4-LIGGEND
-TicketDocumentPDFDescription   = De fiche van het ticket weergeven
+TicketDocumentPDF              = FT-A4-STAAND
+TicketDocumentPDFDescription   = Fiche van het ticket: melding, 5W2H-analyse, acties, gebeurtenissen en handtekening
 GeneratedTicketDocumentDate    = Exportdatum van dit ticket
+TicketSheetDeclarationSection  = Melding
+TicketSheetDeclarant           = Melder
+TicketSheetRegisters           = Registers
+TicketSheetContacts            = Contactpersonen
+TicketSheetPhotos              = Foto's
+TicketSheetQuestionsFilled     = %s / %s vragen ingevuld
+TicketSheetAnalysisEmpty       = 5W2H-analyse niet ingevuld
+TicketSheetEventsSection       = Geschiedenis van het ticket
+TicketSheetEventsCount         = %s gebeurtenis(sen)
+TicketSheetNoEvent             = Geen gebeurtenis
+TicketSheetSignatureSection    = Handtekening
+TicketSheetSignedOn            = Ondertekend op %s
+TicketSheetSigned              = Ondertekend
+TicketSheetNotSigned           = Niet ondertekend
 
 
 # Projectdocument

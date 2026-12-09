@@ -2220,9 +2220,23 @@ ticketdocument_sign.odt        = Fiche du ticket avec signature
 ticketdocument_event_sign.odt  = Fiche du ticket avec événement et signature
 TicketSuccessMessage           = Message de succès du ticket
 TicketSuccessMessageSet        = Le message a bien été modifié
-TicketDocumentPDF              = FT-A4-PAYSAGE
-TicketDocumentPDFDescription   = Afficher la fiche ticket
+TicketDocumentPDF              = FT-A4-PORTRAIT
+TicketDocumentPDFDescription   = Fiche du ticket : déclaration, analyse QQOQCCP, actions, événements et signature
 GeneratedTicketDocumentDate    = Date de l’exportation de ce ticket
+TicketSheetDeclarationSection  = Déclaration
+TicketSheetDeclarant           = Déclarant
+TicketSheetRegisters           = Registres
+TicketSheetContacts            = Contacts
+TicketSheetPhotos              = Photos
+TicketSheetQuestionsFilled     = %s / %s questions renseignées
+TicketSheetAnalysisEmpty       = Analyse QQOQCCP non renseignée
+TicketSheetEventsSection       = Historique du ticket
+TicketSheetEventsCount         = %s événement(s)
+TicketSheetNoEvent             = Aucun événement
+TicketSheetSignatureSection    = Signature
+TicketSheetSignedOn            = Signé le %s
+TicketSheetSigned              = Signé
+TicketSheetNotSigned           = Non signé
 
 
 # Project document

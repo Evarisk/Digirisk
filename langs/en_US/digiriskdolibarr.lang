@@ -2215,9 +2215,23 @@ ticketdocument_sign.odt        = Ticket sheet with signature
 ticketdocument_event_sign.odt  = Ticket sheet with event and signature
 TicketSuccessMessage           = Ticket success message
 TicketSuccessMessageSet        = The message has been changed
-TicketDocumentPDF              = FT-A4-LANDSCAPE
-TicketDocumentPDFDescription   = Show the ticket sheet
+TicketDocumentPDF              = FT-A4-PORTRAIT
+TicketDocumentPDFDescription   = Ticket sheet: declaration, 5W2H analysis, actions, events and signature
 GeneratedTicketDocumentDate    = Export date of this ticket
+TicketSheetDeclarationSection  = Declaration
+TicketSheetDeclarant           = Declarant
+TicketSheetRegisters           = Registers
+TicketSheetContacts            = Contacts
+TicketSheetPhotos              = Photos
+TicketSheetQuestionsFilled     = %s / %s questions answered
+TicketSheetAnalysisEmpty       = 5W2H analysis not filled in
+TicketSheetEventsSection       = Ticket history
+TicketSheetEventsCount         = %s event(s)
+TicketSheetNoEvent             = No event
+TicketSheetSignatureSection    = Signature
+TicketSheetSignedOn            = Signed on %s
+TicketSheetSigned              = Signed
+TicketSheetNotSigned           = Not signed
 
 
 # Project document

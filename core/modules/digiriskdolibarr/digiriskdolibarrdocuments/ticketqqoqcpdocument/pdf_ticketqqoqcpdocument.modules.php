@@ -249,6 +249,17 @@ class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
+     * Title of the document, printed in its band
+     *
+     * @param  Translate $outputLangs Lang object for output
+     * @return string                 Title
+     */
+    protected function documentTitle(Translate $outputLangs): string
+    {
+        return $outputLangs->transnoentities('QQOQCPTitle');
+    }
+
+    /**
      * Title band of the first page: the ticket, the title of the analysis, the subject and the project of the ticket
      *
      * @param  TCPDF     $pdf         PDF handler
@@ -301,7 +312,7 @@ class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
         $pdf->SetFont('', 'B', $size + 14);
         $pdf->SetTextColor($white[0], $white[1], $white[2]);
         $pdf->SetXY($this->marge_gauche, 17);
-        $pdf->Cell($textWidth, 11, $outputLangs->transnoentities('QQOQCPTitle'), 0, 1, 'L');
+        $pdf->Cell($textWidth, 11, $this->documentTitle($outputLangs), 0, 1, 'L');
 
         $pdf->SetFillColor($white[0], $white[1], $white[2]);
         $pdf->RoundedRect($this->marge_gauche, 30.5, 22, 1.4, 0.7, '1111', 'F');
