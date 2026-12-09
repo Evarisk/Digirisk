@@ -15,7 +15,8 @@
  *             Une seule fenetre, dans laquelle se choisit la methode parmi celles activees
  *             en configuration :
  *             - "Faire le point" : 8 facteurs, 3 niveaux de cotation,
- *             - grille RPS-DU de l'INRS (ED 6403) : 26 criteres, 4 niveaux.
+ *             - grille RPS-DU de l'INRS (ED 6403) : 26 criteres, 4 niveaux, suivis des questions
+ *               complementaires de l'entite (#5877), qui comptent dans la cotation de leur facteur.
  *
  *             Les deux aboutissent au meme enregistrement : une evaluation unique sur le
  *             risque psychosocial de l'unite, le detail partant dans rpsanswer. La liste des
@@ -28,11 +29,13 @@
  *                       $rpsAssessmentByElement, $langs
  */
 
-global $langs;
+global $db, $langs;
+
+require_once __DIR__ . '/../../../../lib/digiriskdolibarr_rpscriterion.lib.php';
 
 $rpsPointEnabled = getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 1);
 $rpsGridEnabled  = getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 1);
-$rpsGridCriteria = $rpsGridEnabled ? Risk::getPsychosocialRiskGrid() : [];
+$rpsGridCriteria = $rpsGridEnabled ? digiriskRpsGridWithCustomCriteria($db) : [];
 
 if (!$rpsPointEnabled && empty($rpsGridCriteria)) {
     return;
@@ -59,6 +62,7 @@ if ($rpsActiveMethod == 'point' && !$rpsPointEnabled) {
 // Les 4 reponses de la grille imprimee, dans son ordre de lecture
 $rpsGridAnswers = ['PsychosocialGridAnswerNever', 'PsychosocialGridAnswerSometimes', 'PsychosocialGridAnswerOften', 'PsychosocialGridAnswerAlways'];
 $rpsGridFamily  = '';
+$rpsGridNumber  = 0;
 
 // "Faire le point" cote sur trois niveaux : le quatrieme palier n'est pas propose
 $rpsPointScale = [1 => $rpsScale[1], 2 => $rpsScale[2], 3 => $rpsScale[3]];
@@ -147,6 +151,15 @@ $rpsPointScale = [1 => $rpsScale[1], 2 => $rpsScale[2], 3 => $rpsScale[3]];
                 <?php if (!empty($rpsGridCriteria)) : ?>
                     <div class="rps-pane" data-method="grid">
                         <div class="rps-pane-source"><i class="fas fa-info-circle"></i> <?php echo dol_escape_htmltag($langs->trans('PsychosocialGridSource')); ?></div>
+                        <?php // The INRS spreadsheet filled outside Digirisk fills the grid below: core/ajax/import_rps_grid.php ?>
+                        <div class="rps-grid-import" data-endpoint="<?php echo dol_escape_htmltag(dol_buildpath('/digiriskdolibarr/core/ajax/import_rps_grid.php', 1)); ?>">
+                            <label class="wpeo-button button-grey button-size-small rps-grid-import-button">
+                                <i class="fas fa-file-excel"></i> <?php echo $langs->trans('PsychosocialGridImport'); ?>
+                                <input type="file" class="rps-grid-import-file" accept=".xlsx,.xlsm,.xls,.ods" hidden>
+                            </label>
+                            <span class="rps-grid-import-hint"><?php echo $langs->trans('PsychosocialGridImportHint'); ?></span>
+                            <div class="rps-grid-import-result" role="status" hidden></div>
+                        </div>
                         <?php foreach ($rpsGridCriteria as $rpsCriterionData) : ?>
                             <?php if ($rpsCriterionData['family'] != $rpsGridFamily) :
                                 $rpsGridFamily = $rpsCriterionData['family']; ?>
@@ -164,8 +177,10 @@ $rpsPointScale = [1 => $rpsScale[1], 2 => $rpsScale[2], 3 => $rpsScale[3]];
                                  data-sub-category="<?php echo (int) $rpsCriterionData['subCategory']; ?>"
                                  data-label="<?php echo dol_escape_htmltag($rpsCriterionData['name']); ?>">
                                 <div class="rps-grid-criterion">
-                                    <span class="rps-grid-name"><?php echo $rpsPosition . '. ' . dol_escape_htmltag($rpsCriterionData['name']); ?></span>
+                                    <span class="rps-grid-name"><?php echo (++$rpsGridNumber) . '. ' . dol_escape_htmltag($rpsCriterionData['name']); ?></span>
                                     <span class="rps-grid-question"><?php echo dol_escape_htmltag($rpsCriterionData['question']); ?></span>
+                                    <?php // Notes of the group read in an imported grid, kept as the comment of the criterion ?>
+                                    <span class="rps-grid-note" hidden><i class="fas fa-sticky-note"></i> <span class="rps-grid-note-text"></span></span>
                                 </div>
                                 <div class="rps-grid-answers">
                                     <?php foreach ($rpsGridAnswers as $rpsIndex => $rpsAnswerLabel) :

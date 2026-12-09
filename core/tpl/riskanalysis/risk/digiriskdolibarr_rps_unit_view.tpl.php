@@ -40,9 +40,10 @@ if (empty($rpsUnitLine)) {
 $rpsQuestionnaireNotices = [];
 foreach (digiriskRpsSessionsOfElement($db, (int) $object->id) as $rpsSession) {
     $rpsSessionCount = $rpsSession['elements'][(int) $object->id]['count'];
+    $rpsSessionMax   = $rpsSession['elements'][(int) $object->id]['max_answers'];
     // The label is typed by a user: the whole sentence is escaped, not only translated
-    if ($rpsSession['max_answers'] > 0) {
-        $rpsQuestionnaireNotices[] = dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireUnitNoticeMax', $rpsSession['label'], $rpsSessionCount, $rpsSession['max_answers']));
+    if ($rpsSessionMax > 0) {
+        $rpsQuestionnaireNotices[] = dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireUnitNoticeMax', $rpsSession['label'], $rpsSessionCount, $rpsSessionMax));
     } else {
         $rpsQuestionnaireNotices[] = dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireUnitNotice', $rpsSession['label'], $rpsSessionCount));
     }

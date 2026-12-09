@@ -353,3 +353,8 @@ UPDATE llx_const SET value = 'riskassessmentdocumentclassic' WHERE name = 'DIGIR
 -- card only (5), which the core leaves out when it reads a form: what a declarant typed or picked in them on the public
 -- interface was never saved. Visible everywhere (1), as the fields of the module are (issue #6003)
 UPDATE llx_extrafields SET list = '1' WHERE elementtype = 'ticket' AND list IN ('5', '-5') AND LEFT(name, 24) = 'digiriskdolibarr_ticket_';
+
+-- 23.12.x - RPS questionnaires (issue #6034): number of answers accepted per work unit, proposed from its exposed headcount,
+-- method of the questions of a session (grid: the RPS-DU grid, point: one question per factor)
+ALTER TABLE llx_digiriskdolibarr_rpssession_element ADD max_answers integer NULL AFTER fk_riskassessment;
+ALTER TABLE llx_digiriskdolibarr_rpssession ADD method varchar(16) DEFAULT 'grid' NOT NULL AFTER fk_exposuregroup;

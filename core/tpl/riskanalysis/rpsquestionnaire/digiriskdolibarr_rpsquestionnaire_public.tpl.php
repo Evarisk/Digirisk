@@ -19,11 +19,12 @@
  * \file    core/tpl/riskanalysis/rpsquestionnaire/digiriskdolibarr_rpsquestionnaire_public.tpl.php
  * \ingroup digiriskdolibarr
  * \brief   View of the public questionnaire on the psychosocial risks (#5324): the work unit, the job category
- *          when the session does not fix it, the 26 criteria of the RPS-DU grid grouped by family, a comment.
+ *          when the session does not fix it, the questions of the method of the session (the 26 criteria of the
+ *          RPS-DU grid grouped by family, or one question per factor for "Faire le point"), a comment.
  *          The form works without JavaScript; js/modules/rpsQuestionnaire.js counts the answers and points to
  *          the first one missing.
  *
- * Variables : $questionnaireState, $questionnaireUnits, $questionnaireGroupFixed, $questionnaireCompany,
+ * Variables : $questionnaireState, $questionnaireMethod, $questionnaireCustom (additional questions asked), $questionnaireUnits, $questionnaireUnitFixed, $questionnaireGroupFixed, $questionnaireCompany,
  *             $questionnaireFrequencies, $questionnairePicked, $session, $grid, $groups, $key, $postedUnit,
  *             $postedGroup, $postedComment, $answerErrors, $conf, $langs (public/rps/rps_questionnaire.php)
  */
@@ -60,7 +61,10 @@ $questionnaireFamily = '';
         </div>
     <?php else : ?>
         <div class="rps-questionnaire__intro">
-            <p><?php echo $langs->trans('PsychosocialQuestionnaireIntro', count($grid)); ?></p>
+            <p>
+                <?php echo $langs->trans($questionnaireMethod === DIGIRISK_RPS_METHOD_POINT ? 'PsychosocialQuestionnaireIntroPoint' : 'PsychosocialQuestionnaireIntro', count($grid) - $questionnaireCustom); ?>
+                <?php echo $questionnaireCustom > 0 ? $langs->trans('PsychosocialQuestionnaireIntroCustom', $questionnaireCustom) : ''; ?>
+            </p>
             <p class="rps-questionnaire__anonymous"><i class="fas fa-user-secret"></i> <?php echo $langs->trans('PsychosocialQuestionnaireAnonymous'); ?></p>
         </div>
 
@@ -83,8 +87,8 @@ $questionnaireFamily = '';
 
             <fieldset class="rps-questionnaire__step rps-questionnaire__step--unit">
                 <legend><span class="rps-questionnaire__step-number">1</span> <?php echo $langs->trans('PsychosocialQuestionnaireYourUnit'); ?></legend>
-                <?php if (count($questionnaireUnits) == 1) :
-                    $questionnaireUnit = reset($questionnaireUnits); ?>
+                <?php if ($questionnaireUnitFixed) :
+                    $questionnaireUnit = $questionnaireUnits[$postedUnit]; ?>
                     <input type="hidden" name="unit" value="<?php echo (int) $postedUnit; ?>">
                     <div class="rps-questionnaire__unit-fixed"><i class="fas fa-map-marker-alt"></i> <?php echo dol_escape_htmltag($questionnaireUnit['ref'] . ' - ' . $questionnaireUnit['label']); ?></div>
                 <?php else : ?>
@@ -127,17 +131,24 @@ $questionnaireFamily = '';
                 <legend><span class="rps-questionnaire__step-number">3</span> <?php echo $langs->trans('PsychosocialQuestionnaireYourAnswers'); ?></legend>
                 <div class="rps-questionnaire__hint"><?php echo $langs->trans('PsychosocialQuestionnaireAnswersHint'); ?></div>
 
-                <?php foreach ($grid as $position => $criterion) : ?>
+                <?php $questionnaireNumber = 0;
+                foreach ($grid as $position => $criterion) :
+                    $questionnaireNumber++; ?>
                     <?php if ($criterion['family'] != $questionnaireFamily) :
                         $questionnaireFamily = $criterion['family']; ?>
                         <h3 class="rps-questionnaire__family"><?php echo dol_escape_htmltag($questionnaireFamily); ?></h3>
                     <?php endif; ?>
                     <div class="rps-questionnaire__question<?php echo !empty($answerErrors) && empty($questionnairePicked[$position]) ? ' is-missing' : ''; ?>" id="rps-question-<?php echo (int) $position; ?>">
                         <div class="rps-questionnaire__question-text" id="rps-question-text-<?php echo (int) $position; ?>">
-                            <span class="rps-questionnaire__question-number"><?php echo (int) $position; ?></span>
-                            <span><?php echo dol_escape_htmltag($criterion['questionSelf']); ?></span>
+                            <span class="rps-questionnaire__question-number"><?php echo $questionnaireNumber; ?></span>
+                            <span>
+                                <?php if ($questionnaireMethod === DIGIRISK_RPS_METHOD_POINT) : ?>
+                                    <b class="rps-questionnaire__factor"><?php echo dol_escape_htmltag($criterion['name']); ?></b>
+                                <?php endif; ?>
+                                <?php echo dol_escape_htmltag($criterion['questionSelf']); ?>
+                            </span>
                         </div>
-                        <div class="rps-questionnaire__answers" role="radiogroup" aria-labelledby="rps-question-text-<?php echo (int) $position; ?>">
+                        <div class="rps-questionnaire__answers rps-questionnaire__answers--<?php echo count($questionnaireFrequencies); ?>" role="radiogroup" aria-labelledby="rps-question-text-<?php echo (int) $position; ?>">
                             <?php foreach ($questionnaireFrequencies as $frequency => $frequencyLabel) : ?>
                                 <label class="rps-questionnaire__answer">
                                     <input type="radio" name="q[<?php echo (int) $position; ?>]" value="<?php echo (int) $frequency; ?>"<?php echo $questionnairePicked[$position] == $frequency ? ' checked' : ''; ?>>

@@ -17,6 +17,7 @@
 -- de poste (groupe d'exposition, 0 = le repondant choisit la sienne) repondent a la grille RPS-DU de
 -- l'ED 6403 par un lien public, pour l'une des unites de travail de la session.
 -- max_answers : nombre de reponses accepte par unite de travail, 0 = sans limite.
+-- method : questions posees, grid = les 26 criteres de la grille RPS-DU, point = une question par facteur (Faire le point).
 -- public_key : cle secrete du lien public. status : 1 ouverte, 2 close.
 CREATE TABLE llx_digiriskdolibarr_rpssession(
   rowid             integer AUTO_INCREMENT PRIMARY KEY NOT NULL,
@@ -25,6 +26,7 @@ CREATE TABLE llx_digiriskdolibarr_rpssession(
   tms               timestamp DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   label             varchar(255) NOT NULL,
   fk_exposuregroup  integer DEFAULT 0 NOT NULL,
+  method            varchar(16) DEFAULT 'grid' NOT NULL,
   max_answers       integer DEFAULT 0 NOT NULL,
   public_key        varchar(64) NOT NULL,
   status            smallint DEFAULT 1 NOT NULL,
