@@ -213,10 +213,8 @@ if (empty($reshook)) {
 
 	// Purge search criteria
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) { // All tests are required to be compatible with all browsers
+		// $search only holds the fields of the risk: the list reads each of its keys as one of them
 		foreach ($risk->fields as $key => $val) {
-			$search[$key] = '';
-		}
-		foreach ($evaluation->fields as $key => $val) {
 			$search[$key] = '';
 		}
 		$toselect              = '';
