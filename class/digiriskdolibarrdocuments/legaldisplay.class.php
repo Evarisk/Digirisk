@@ -110,6 +110,13 @@ class LegalDisplay extends DigiriskDocuments
 				$json['LegalDisplay']['occupational_health_service']['id']      = $labour_doctor_contact->id;
 				$json['LegalDisplay']['occupational_health_service']['name']    = $labour_doctor_contact->firstname . " " . $labour_doctor_contact->lastname;
 				$json['LegalDisplay']['occupational_health_service']['phone']   = $labour_doctor_contact->phone_pro;
+
+				// A service without any address keeps the doctor's rather than none: address, zip and town together, never mixed
+				if (empty($json['LegalDisplay']['occupational_health_service']['address']) && empty($json['LegalDisplay']['occupational_health_service']['zip']) && empty($json['LegalDisplay']['occupational_health_service']['town'])) {
+					$json['LegalDisplay']['occupational_health_service']['address'] = preg_replace('/\s\s+/', ' ', $labour_doctor_contact->address);
+					$json['LegalDisplay']['occupational_health_service']['zip']     = $labour_doctor_contact->zip;
+					$json['LegalDisplay']['occupational_health_service']['town']    = $labour_doctor_contact->town;
+				}
 			}
 
 			$labour_inspector_societe = new Societe($this->db);
@@ -159,6 +166,13 @@ class LegalDisplay extends DigiriskDocuments
 				$json['LegalDisplay']['detective_work']['id']      = $labourInspectorContact->id;
 				$json['LegalDisplay']['detective_work']['name']    = $labourInspectorContact->firstname . " " . $labourInspectorContact->lastname;
 				$json['LegalDisplay']['detective_work']['phone']   = $labourInspectorContact->phone_pro;
+
+				// An inspectorate without any address keeps the inspector's rather than none: address, zip and town together, never mixed
+				if (empty($json['LegalDisplay']['detective_work']['address']) && empty($json['LegalDisplay']['detective_work']['zip']) && empty($json['LegalDisplay']['detective_work']['town'])) {
+					$json['LegalDisplay']['detective_work']['address'] = preg_replace('/\s\s+/', ' ', $labourInspectorContact->address);
+					$json['LegalDisplay']['detective_work']['zip']     = $labourInspectorContact->zip;
+					$json['LegalDisplay']['detective_work']['town']    = $labourInspectorContact->town;
+				}
 			}
 
 			$samu   = new Societe($this->db);
