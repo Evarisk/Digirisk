@@ -361,6 +361,51 @@ if ( ! $error && $action == 'saveEvaluation' && $permissiontoadd) {
 	$evaluation->update($user);
 }
 
+// The last assessment of a risk still holds (#6063): an identical one, dated now, takes its place. One risk from the
+// button of its row, posted by riskAssessment.js, which shows the notice of the page it gets back; several from the
+// mass action of the list, posted by form.js, which puts back the list with its filters and the notice shown. Both
+// notices are in the list (digiriskdolibarr_risklist_view.tpl.php): a message of setEventMessages() would never show
+// in an answer read by the scripts, and would wait in the session for the next page
+if (!$error && ($action == 'confirmStillRelevant' || $massaction == 'stillrelevant') && $permissiontoadd) {
+    $stillRelevantRiskIds = $action == 'confirmStillRelevant' ? [GETPOSTINT('riskId')] : array_map('intval', (array) $toselect);
+    $stillRelevantRefs    = [];
+    $stillRelevantErrors  = [];
+
+    foreach ($stillRelevantRiskIds as $stillRelevantRiskId) {
+        $stillRelevantRisk = new Risk($db);
+        // A risk of another entity, shared with this one, is assessed by its own entity only
+        if ($stillRelevantRiskId <= 0 || $stillRelevantRisk->fetch($stillRelevantRiskId) <= 0 || $stillRelevantRisk->entity != $conf->entity || $stillRelevantRisk->status != Risk::STATUS_VALIDATED) {
+            continue;
+        }
+
+        $lastRiskAssessments = $evaluation->fetchFromParent($stillRelevantRiskId, 1, 'DESC');
+        if (!is_array($lastRiskAssessments) || empty($lastRiskAssessments)) {
+            continue;
+        }
+        $lastRiskAssessment = array_shift($lastRiskAssessments);
+
+        if ($lastRiskAssessment->confirmStillRelevant($user, $refEvaluationMod->getNextValue($lastRiskAssessment)) > 0) {
+            $stillRelevantRefs[] = $stillRelevantRisk->ref;
+        } else {
+            $stillRelevantErrors[] = $stillRelevantRisk->ref . ' : ' . $langs->trans($lastRiskAssessment->error ?: 'Error');
+        }
+    }
+
+    // Read by digiriskdolibarr_risklist_view.tpl.php, which shows the notices of the mass action at once
+    if (count($stillRelevantRefs) > 1) {
+        $stillRelevantNotice = $langs->trans('RiskAssessmentsStillRelevantDone', count($stillRelevantRefs));
+    } else {
+        $stillRelevantNotice = !empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantDone', $stillRelevantRefs[0]) : '';
+    }
+    $stillRelevantError = !empty($stillRelevantErrors) ? implode(', ', $stillRelevantErrors) : (empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantNone') : '');
+
+    if ($massaction == 'stillrelevant') {
+        $stillRelevantShown = 1;
+        $massaction         = '';
+        $toselect           = [];
+    }
+}
+
 if ( ! $error && $action == "deleteEvaluation" && $permissiontodelete) {
     $evaluationId = GETPOST('deletedEvaluationId');
 

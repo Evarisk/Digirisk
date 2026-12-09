@@ -18,20 +18,32 @@
 /**
  * \file    core/tpl/riskanalysis/risk/digiriskdolibarr_riskreassessproposal_view.tpl.php
  * \ingroup digiriskdolibarr
- * \brief   Offer to assess a risk again, under the header of the assessment cell of its row
+ * \brief   Offer to review the last assessment of a risk, under the header of the assessment cell of its row
  *
  * Shown by task.js once a task of the risk is checked done (#5644), and by the list itself for a risk with an action
- * done since its last assessment (#6017). Its buttons are handled by task.js.
+ * done since its last assessment (#6017): an offer to assess it again. For a risk whose last assessment is older than
+ * the review delay, the offer is to confirm it still holds, in one click, or to assess it again (#6063). Its buttons
+ * are handled by task.js and riskAssessment.js.
  *
  * Variables expected from calling PHP:
  * - $reassessRiskId int       Risk the offer is about, 0 for the <template> task.js clones
+ * - $reassessReview string    Optional, Risk::REVIEW_OUTDATED for an outdated assessment, else an action done
  * - $langs          Translate Translation object
  */
 
+$reassessOutdated = ($reassessReview ?? '') === Risk::REVIEW_OUTDATED;
+
 ?>
-<div class="risk-reassess-proposal"<?php echo ($reassessRiskId > 0 ? ' data-risk-id="' . ((int) $reassessRiskId) . '"' : ''); ?>>
-    <i class="fas fa-check-circle risk-reassess-proposal__icon"></i>
-    <span class="risk-reassess-proposal__text"><?php echo $langs->trans('RiskReassessProposal'); ?></span>
-    <button type="button" class="wpeo-button button-blue button-radius-2 risk-reassess-proposal__open"><?php echo $langs->trans('RiskReassessProposalButton'); ?></button>
+<div class="risk-reassess-proposal<?php echo $reassessOutdated ? ' risk-reassess-proposal--outdated' : ''; ?>"<?php echo ($reassessRiskId > 0 ? ' data-risk-id="' . ((int) $reassessRiskId) . '"' : ''); ?>>
+    <?php if ($reassessOutdated) : ?>
+        <i class="fas fa-history risk-reassess-proposal__icon"></i>
+        <span class="risk-reassess-proposal__text"><?php echo $langs->trans('RiskStillRelevantProposal', Risk::getReviewDelay()); ?></span>
+        <button type="button" class="wpeo-button button-blue button-radius-2 risk-reassess-proposal__confirm"><?php echo $langs->trans('RiskStillRelevantButton'); ?></button>
+        <button type="button" class="wpeo-button button-grey button-radius-2 risk-reassess-proposal__open"><?php echo $langs->trans('RiskReassessProposalButton'); ?></button>
+    <?php else : ?>
+        <i class="fas fa-check-circle risk-reassess-proposal__icon"></i>
+        <span class="risk-reassess-proposal__text"><?php echo $langs->trans('RiskReassessProposal'); ?></span>
+        <button type="button" class="wpeo-button button-blue button-radius-2 risk-reassess-proposal__open"><?php echo $langs->trans('RiskReassessProposalButton'); ?></button>
+    <?php endif; ?>
     <button type="button" class="risk-reassess-proposal__dismiss" aria-label="<?php echo dol_escape_htmltag($langs->trans('Close')); ?>"><i class="fas fa-times"></i></button>
 </div>

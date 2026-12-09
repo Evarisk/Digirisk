@@ -222,9 +222,30 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
     <template id="riskReassessProposal">
         <?php
         $reassessRiskId = 0;
+        $reassessReview = Risk::REVIEW_ACTION_DONE;
         require __DIR__ . '/digiriskdolibarr_riskreassessproposal_view.tpl.php';
         ?>
     </template>
+    <!-- The last assessment of a risk confirmed from its row (#6063), see riskAssessment.js, or of several from the
+         mass action, shown at once in the list form.js puts back -->
+    <div class="messageSuccessStillRelevant notice<?php echo (!empty($stillRelevantShown) && !empty($stillRelevantNotice)) ? '' : ' hidden'; ?>">
+        <div class="wpeo-notice notice-success riskassessment-stillrelevant-success-notice">
+            <div class="notice-content">
+                <div class="notice-title"><?php echo $langs->trans('RiskStillRelevantButton'); ?></div>
+                <div class="notice-subtitle"><?php echo dol_escape_htmltag($stillRelevantNotice ?? ''); ?></div>
+            </div>
+            <div class="notice-close"><i class="fas fa-times"></i></div>
+        </div>
+    </div>
+    <div class="messageErrorStillRelevant notice<?php echo (!empty($stillRelevantShown) && !empty($stillRelevantError)) ? '' : ' hidden'; ?>">
+        <div class="wpeo-notice notice-warning riskassessment-stillrelevant-error-notice">
+            <div class="notice-content">
+                <div class="notice-title"><?php echo $langs->trans('RiskStillRelevantButton'); ?></div>
+                <div class="notice-subtitle"><?php echo dol_escape_htmltag($stillRelevantError ?? ''); ?></div>
+            </div>
+            <div class="notice-close"><i class="fas fa-times"></i></div>
+        </div>
+    </div>
     <div class="messageSuccessTaskDelete notice hidden">
         <input type="hidden" class="valueForDeleteTask1" value="<?php echo $langs->trans('TheTask') . ' ' ?>">
         <input type="hidden" class="valueForDeleteTask2" value="<?php echo ' ' . $langs->trans('HasBeenDeletedF') ?>">
@@ -336,8 +357,9 @@ $protections = $riskSign->getProtectionsByElement($allRisks ? [] : [(int) $id]);
 // on demand instead of instantiating every user and every risk assessment of the database
 $usersList                    = digirisk_get_user_list();
 $riskAssessmentsOrderedByRisk = digirisk_get_risk_assessments_by_risk();
-// Their row asks to assess them again, see digiriskdolibarr_riskassessment_view.tpl.php
-$risksWithActionDone          = array_flip($risk->getRiskIdsWithActionDone());
+// Their row asks to assess them again, or to confirm an outdated assessment, see digiriskdolibarr_riskassessment_view.tpl.php
+$risksWithActionDone          = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE));
+$risksOutdated                = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_OUTDATED));
 
 $deletedElements = $digiriskelement->getMultiEntityTrashList();
 if (empty($deletedElements)) {
@@ -553,6 +575,8 @@ if ($archivedRiskList) {
 } else {
     if ($permissiontoadd) {
         $arrayofmassactions['archive'] = '<span class="fa fa-archive paddingrightonly"></span>' . $langs->trans('Archive');
+        // Confirm the last assessment of each risk still holds (#6063)
+        $arrayofmassactions['stillrelevant'] = '<span class="fa fa-history paddingrightonly"></span>' . $langs->trans('RiskStillRelevantMassAction');
     }
     if ($permissiontodelete) {
         $arrayofmassactions['predelete'] = '<span class="fa fa-trash paddingrightonly"></span>' . $langs->trans("Delete");
