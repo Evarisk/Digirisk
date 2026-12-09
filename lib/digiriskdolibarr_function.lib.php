@@ -1699,14 +1699,42 @@ function digirisk_select_dictionary($htmlname, $dictionarytable, $keyfield = 'co
 		$num = $db->num_rows($result);
 		$i   = 0;
 		if ($num) {
+			$rows = [];
+			while ($i < $num) {
+				$rows[] = $db->fetch_object($result);
+				$i++;
+			}
+
+			// A single selected option, matched on the exact key: a loose match on the rowid also selected
+			// another line ('0413' == 413), which the browser kept and the next save recorded instead
+			$selectedKey = null;
+			foreach ($rows as $obj) {
+				if ((string) $selected === (string) $langs->transnoentities($obj->$keyfield)) {
+					$selectedKey = (string) $langs->transnoentities($obj->$keyfield);
+					break;
+				}
+			}
+			// The rowid only stands for the value when no key matches it
+			if ($selectedKey === null) {
+				foreach ($rows as $obj) {
+					if ((string) $selected === (string) $obj->rowid) {
+						$selectedKey = (string) $langs->transnoentities($obj->$keyfield);
+						break;
+					}
+				}
+			}
+
 			$out .= '<select id="select' . $htmlname . '" class="flat selectdictionary' . ($morecss ? ' ' . $morecss : '') . '" name="' . $htmlname . '"' . ($moreattrib ? ' ' . $moreattrib : '') . '>';
 			if ($useempty == 1 || ($useempty == 2 && $num > 1)) {
 				$out .= '<option value="-1">'. (dol_strlen($placeholder) > 0 ? $langs->transnoentities($placeholder) : '') .'&nbsp;</option>';
 			}
 
+			$i = 0;
 			while ($i < $num) {
-				$obj = $db->fetch_object($result);
-				if ($selected == $obj->rowid || $selected == $langs->transnoentities($obj->$keyfield)) {
+				$obj = $rows[$i];
+				if ($selectedKey !== null && (string) $langs->transnoentities($obj->$keyfield) === $selectedKey) {
+					// Marked once: a duplicated key in the dictionary does not select two lines
+					$selectedKey = null;
 					$out .= '<option value="' . $langs->transnoentities($obj->$keyfield) . '" selected>';
 				} else {
 					$out .= '<option value="' . $langs->transnoentities($obj->$keyfield) . '">';
