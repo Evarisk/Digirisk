@@ -119,6 +119,11 @@ class LegalDisplay extends DigiriskDocuments
 				}
 			}
 
+			// A doctor without a direct line is reached through the service's number
+			if (empty($json['LegalDisplay']['occupational_health_service']['phone']) && !empty($labour_doctor_societe->phone)) {
+				$json['LegalDisplay']['occupational_health_service']['phone'] = $labour_doctor_societe->phone;
+			}
+
 			$labour_inspector_societe = new Societe($this->db);
 			$result = $labour_inspector_societe->fetch($digirisk_resources['LabourInspectorSociety']->id[0]);
 
@@ -173,6 +178,11 @@ class LegalDisplay extends DigiriskDocuments
 					$json['LegalDisplay']['detective_work']['zip']     = $labourInspectorContact->zip;
 					$json['LegalDisplay']['detective_work']['town']    = $labourInspectorContact->town;
 				}
+			}
+
+			// An inspector without a direct line is reached through the inspectorate's number
+			if (empty($json['LegalDisplay']['detective_work']['phone']) && !empty($labour_inspector_societe->phone)) {
+				$json['LegalDisplay']['detective_work']['phone'] = $labour_inspector_societe->phone;
 			}
 
 			$samu   = new Societe($this->db);
