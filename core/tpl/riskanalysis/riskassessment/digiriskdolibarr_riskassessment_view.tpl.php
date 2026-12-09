@@ -43,11 +43,15 @@ if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 		</div>
 	</div>
 	<?php
-	// An action done since the last assessment: the row of an active risk asks to assess it again (#6017), where the
+	// An action done since the last assessment: the row of an active risk asks to assess it again (#6017). Else an
+	// assessment older than the review delay asks to confirm it still holds, or to assess it again (#6063). Where the
 	// add button is shown only
-	if (isset($risksWithActionDone[$risk->id]) && empty($archivedRiskList) && $permissiontoadd && $contextpage != 'sharedrisk' && $contextpage != 'inheritedrisk') {
-		$reassessRiskId = (int) $risk->id;
-		require __DIR__ . '/../risk/digiriskdolibarr_riskreassessproposal_view.tpl.php';
+	if (empty($archivedRiskList) && $permissiontoadd && $contextpage != 'sharedrisk' && $contextpage != 'inheritedrisk') {
+		$reassessReview = isset($risksWithActionDone[$risk->id]) ? Risk::REVIEW_ACTION_DONE : (isset($risksOutdated[$risk->id]) ? Risk::REVIEW_OUTDATED : '');
+		if ($reassessReview !== '') {
+			$reassessRiskId = (int) $risk->id;
+			require __DIR__ . '/../risk/digiriskdolibarr_riskreassessproposal_view.tpl.php';
+		}
 	}
 	print '<div class="risk-evaluation-list-content risk-evaluation-list-content-'. $risk->id .'">';
 	$riskAssessmentShown = 0;

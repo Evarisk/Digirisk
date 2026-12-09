@@ -33,7 +33,55 @@ window.digiriskdolibarr.evaluation.event = function() {
 	$( document ).on( 'click', '.risk-evaluation-create', window.digiriskdolibarr.evaluation.createEvaluation);
 	$( document ).on( 'click', '.risk-evaluation-save', window.digiriskdolibarr.evaluation.saveEvaluation);
 	$( document ).on( 'click', '.risk-evaluation-delete', window.digiriskdolibarr.evaluation.deleteEvaluation);
+	$( document ).on( 'click', '.risk-reassess-proposal__confirm', window.digiriskdolibarr.evaluation.confirmStillRelevant);
 }
+
+/**
+ * Confirm the last assessment of a risk still holds, from the offer of its row (#6063): the page posted back holds the
+ * row with its new assessment, or no row when the list is filtered on the outdated assessments, where the row is only
+ * taken out (the whole table, put back, would run its scripts again), and the new counts of the tiles above the list.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.evaluation.confirmStillRelevant = function () {
+	let proposal = $(this).closest('.risk-reassess-proposal');
+	let riskId   = proposal.attr('data-risk-id');
+	let token    = window.saturne.toolbox.getToken();
+
+	proposal.find('button').prop('disabled', true);
+	window.saturne.loader.display($('.risk-evaluation-list-container-' + riskId));
+
+	$.ajax({
+		url: document.URL,
+		type: 'POST',
+		data: { action: 'confirmStillRelevant', riskId: riskId, token: token },
+		success: function ( resp ) {
+			let page  = $(resp);
+			let error = page.find('.riskassessment-stillrelevant-error-notice .notice-subtitle').text().trim();
+			let notice = error ? $('.messageErrorStillRelevant') : $('.messageSuccessStillRelevant');
+
+			if (page.find('.risk-evaluation-list-container-' + riskId).length > 0) {
+				$('.risk-evaluation-list-container-' + riskId).replaceWith(page.find('.risk-evaluation-list-container-' + riskId).first());
+			} else if (!error) {
+				$('#risk_row_' + riskId).fadeOut(400, function () {
+					$(this).remove();
+				});
+			}
+			if (page.find('.risk-dashboard').length > 0) {
+				$('.risk-dashboard').first().replaceWith(page.find('.risk-dashboard').first());
+			}
+
+			notice.find('.notice-subtitle').text(error || page.find('.riskassessment-stillrelevant-success-notice .notice-subtitle').text().trim());
+			notice.removeClass('hidden');
+			$('.wpeo-loader').removeClass('wpeo-loader');
+		},
+		error: function () {
+			proposal.find('button').prop('disabled', false);
+			$('.wpeo-loader').removeClass('wpeo-loader');
+			$('.messageErrorStillRelevant').removeClass('hidden');
+		}
+	});
+};
 
 /**
  * Select Evaluation Method.

@@ -100,6 +100,11 @@ window.digiriskdolibarr.form.searchForm = function(event) {
 		success: function (resp) {
       window.saturne.loader.remove($('#' + formId));
 			$('#' + formId).replaceWith($(resp).find('#' + formId))
+			// The tiles above the risk list count the risks whatever the filters: a mass action (archive, still relevant
+			// #6063) changes them
+			if ($('.risk-dashboard').length > 0 && $(resp).find('.risk-dashboard').length > 0) {
+				$('.risk-dashboard').first().replaceWith($(resp).find('.risk-dashboard').first());
+			}
 		},
 	});
 }

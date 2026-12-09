@@ -686,6 +686,11 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
 				$actioncomm->label      = $langs->trans('ObjectCreateTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				// A confirmation names the assessment it confirms, still relevant (#6063)
+				if (!empty($object->context['stillrelevant'])) {
+					$langs->load('digiriskdolibarr@digiriskdolibarr');
+					$actioncomm->label =$langs->transnoentities('RiskAssessmentStillRelevantTrigger', $object->ref, $object->context['stillrelevant'], $risk->ref);
+				}
 				$actioncomm->fk_element = $risk->fk_element;
 
 				$result = $actioncomm->create($user);

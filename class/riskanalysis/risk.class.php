@@ -2332,17 +2332,24 @@ class Risk extends SaturneObject
     }
 
     /**
-     * Get the ids of the risks with an action done since their last assessment
+     * Get the ids of the risks whose last assessment is due for a review
      *
-     * The risk list offers to assess each of them again, as it does in the row of a task just done (#5644).
+     * The risk list offers in their row to assess again a risk with an action done since its last assessment, as it
+     * does in the row of a task just done (#5644), and to confirm an outdated assessment still holds (#6063).
      *
-     * @return int[] Risk ids
+     * @param  string $review REVIEW_ACTION_DONE or REVIEW_OUTDATED
+     * @return int[]          Risk ids
      */
-    public function getRiskIdsWithActionDone(): array
+    public function getRiskIdsForReview(string $review): array
     {
         $riskIds = [];
 
-        $resql = $this->db->query($this->getReviewSqlSubquery(self::REVIEW_ACTION_DONE));
+        $sql = $this->getReviewSqlSubquery($review);
+        if ($sql === '') {
+            return $riskIds;
+        }
+
+        $resql = $this->db->query($sql);
         if (!$resql) {
             dol_syslog(__METHOD__ . ' ' . $this->db->lasterror(), LOG_ERR);
             return $riskIds;
