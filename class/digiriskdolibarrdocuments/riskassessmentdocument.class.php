@@ -198,11 +198,10 @@ class RiskAssessmentDocument extends DigiriskDocuments
     {
         global $conf, $langs;
 
-        // The elements of the archive: those of the current entity. When it fails, the archive tells why
+        // The elements of the archive: those of the current entity. When there is none, the archive tells why
         $digiriskElements = [];
         if (getDolGlobalInt('DIGIRISKDOLIBARR_GENERATE_ARCHIVE_WITH_DIGIRISKELEMENT_DOCUMENTS') && !in_array(explode(':', $documentModel)[0], self::MODELS_WITHOUT_ARCHIVE, true)) {
             $digiriskElements = $digiriskElement->fetchDigiriskElementFlat(0, [], 'current');
-            $digiriskElements = is_array($digiriskElements) ? $digiriskElements : [];
         }
 
         $steps = [];
