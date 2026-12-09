@@ -67,6 +67,11 @@ class LegalDisplay extends DigiriskDocuments
 			$labour_doctor_societe = new Societe($this->db);
 			$result = $labour_doctor_societe->fetch($digirisk_resources['LabourDoctorSociety']->id[0]);
 			if ($result > 0) {
+				// The address is the occupational health service's, not the doctor's: the contact may have none, or a personal one
+				$json['LegalDisplay']['occupational_health_service']['address'] = preg_replace('/\s\s+/', ' ', $labour_doctor_societe->address);
+				$json['LegalDisplay']['occupational_health_service']['zip']     = $labour_doctor_societe->zip;
+				$json['LegalDisplay']['occupational_health_service']['town']    = $labour_doctor_societe->town;
+
 				$morewhere = ' AND element_id = ' . $labour_doctor_societe->id;
 				$morewhere .= ' AND element_type = ' . "'" . $labour_doctor_societe->element . "'";
 				$morewhere .= ' AND status = 1';
@@ -104,9 +109,6 @@ class LegalDisplay extends DigiriskDocuments
 			if ($result > 0) {
 				$json['LegalDisplay']['occupational_health_service']['id']      = $labour_doctor_contact->id;
 				$json['LegalDisplay']['occupational_health_service']['name']    = $labour_doctor_contact->firstname . " " . $labour_doctor_contact->lastname;
-				$json['LegalDisplay']['occupational_health_service']['address'] = preg_replace('/\s\s+/', ' ', $labour_doctor_contact->address);
-				$json['LegalDisplay']['occupational_health_service']['zip']     = $labour_doctor_contact->zip;
-				$json['LegalDisplay']['occupational_health_service']['town']    = $labour_doctor_contact->town;
 				$json['LegalDisplay']['occupational_health_service']['phone']   = $labour_doctor_contact->phone_pro;
 			}
 
@@ -114,6 +116,11 @@ class LegalDisplay extends DigiriskDocuments
 			$result = $labour_inspector_societe->fetch($digirisk_resources['LabourInspectorSociety']->id[0]);
 
 			if ($result > 0) {
+				// The address is the labour inspectorate's, not the inspector's: the contact may have none, or a personal one
+				$json['LegalDisplay']['detective_work']['address'] = preg_replace('/\s\s+/', ' ', $labour_inspector_societe->address);
+				$json['LegalDisplay']['detective_work']['zip']     = $labour_inspector_societe->zip;
+				$json['LegalDisplay']['detective_work']['town']    = $labour_inspector_societe->town;
+
 				$morewhere = ' AND element_id = ' . $labour_inspector_societe->id;
 				$morewhere .= ' AND element_type = ' . "'" . $labour_inspector_societe->element . "'";
 				$morewhere .= ' AND status = 1';
@@ -151,9 +158,6 @@ class LegalDisplay extends DigiriskDocuments
 			if ($result > 0) {
 				$json['LegalDisplay']['detective_work']['id']      = $labourInspectorContact->id;
 				$json['LegalDisplay']['detective_work']['name']    = $labourInspectorContact->firstname . " " . $labourInspectorContact->lastname;
-				$json['LegalDisplay']['detective_work']['address'] = preg_replace('/\s\s+/', ' ', $labourInspectorContact->address);
-				$json['LegalDisplay']['detective_work']['zip']     = $labourInspectorContact->zip;
-				$json['LegalDisplay']['detective_work']['town']    = $labourInspectorContact->town;
 				$json['LegalDisplay']['detective_work']['phone']   = $labourInspectorContact->phone_pro;
 			}
 
