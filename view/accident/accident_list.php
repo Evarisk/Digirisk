@@ -273,7 +273,9 @@ if (empty($resHook)) {
             $export->filters[$langs->transnoentities('XlsxSelection')] = $langs->transnoentities('XlsxSelectedLines', count($accidentIds));
         }
         $export->addFieldFilters($object, $search);
-        $export->addExtraFieldFilters($extrafields, $object->table_element, $search_array_options);
+        // getOptionalsFromPost() gives 0, not an array, when no extrafield criterion is posted
+        $extraFieldCriteria = is_array($search_array_options) ? $search_array_options : [];
+        $export->addExtraFieldFilters($extrafields, $object->table_element, $extraFieldCriteria);
 
         // Criteria the list reads on other tables than the accident one
         $workStopFilterLabels = [Accident::ANY_WORK_STOP_FILTER => 'AccidentWithDIAT', Accident::NO_WORK_STOP_FILTER => 'AccidentWithoutDIAT'];
