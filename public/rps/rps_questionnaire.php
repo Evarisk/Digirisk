@@ -24,7 +24,8 @@
  * The page is reached through the link of a session, which carries its secret key
  * (view/digiriskstandard/digiriskstandard_rpsquestionnaire.php). The answer is anonymous: neither name, nor
  * address, nor account is kept, only the work unit, the job category and the levels. A work unit that has got
- * the number of answers the session accepts is no longer offered, a closed session no longer takes any.
+ * the number of answers it accepts is no longer offered, a closed session no longer takes any. The link of a work
+ * unit (the "unit" parameter) opens the questionnaire with that work unit already chosen.
  */
 
 if (!defined('NOTOKENRENEWAL')) define('NOTOKENRENEWAL', '1');
@@ -74,8 +75,13 @@ $user = new User($db);
 $hookmanager->initHooks(['rpsquestionnairepublic', 'saturnepublicinterface']);
 
 $session = digiriskRpsSessionFetchByKey($db, $key);
-$grid    = digiriskRpsQuestionnaireGrid();
 $groups  = digiriskdolibarr_exposuregroup_fetch_all($db);
+
+// The questions the method of the session asks now: the 26 criteria of the grid and the additional criteria of the
+// entity, or one question per factor
+$questionnaireMethod = $session !== null ? $session['method'] : DIGIRISK_RPS_METHOD_GRID;
+$grid                = digiriskRpsQuestionnaireAskedCriteria($questionnaireMethod);
+$questionnaireCustom = count(array_filter(array_column($grid, 'custom')));
 
 $pageUrl = $_SERVER['PHP_SELF'] . '?' . http_build_query(['entity' => $conf->entity, 'key' => $key]);
 
@@ -118,9 +124,13 @@ $postedAnswers = GETPOST('q', 'array');
 $postedComment = GETPOST('comment', 'nohtml');
 $answerErrors  = [];
 
-// The only work unit of a session needs no choice
+// The only work unit of a session needs no choice, nor the work unit of the link posted in it while it takes answers
+$questionnaireUnitFixed = false;
 if (count($questionnaireUnits) == 1) {
-    $postedUnit = (int) array_key_first($questionnaireUnits);
+    $postedUnit             = (int) array_key_first($questionnaireUnits);
+    $questionnaireUnitFixed = true;
+} elseif (!empty($questionnaireUnits[$postedUnit]['open'])) {
+    $questionnaireUnitFixed = true;
 }
 
 /*
@@ -137,11 +147,13 @@ if ($questionnaireState == 'form' && $action == 'answer') {
     $groupId = $questionnaireGroupFixed ? $session['fk_exposuregroup'] : (isset($groups[$postedGroup]) ? $postedGroup : 0);
 
     // Every criterion is answered: the averages of a work unit compare answers on the same questions.
-    // The answer is a frequency, from never to always; a criterion that describes a resource reads it backwards
-    $answers = [];
+    // In the grid, the answer is a frequency, from never to always, and a criterion that describes a resource reads
+    // it backwards; in "Faire le point", it is the level of exposure to the factor, from 1 to 3
+    $answers   = [];
+    $maxAnswer = digiriskRpsQuestionnaireLevels($questionnaireMethod);
     foreach ($grid as $position => $criterion) {
         $frequency = (int) ($postedAnswers[$position] ?? 0);
-        if ($frequency < 1 || $frequency > 4) {
+        if ($frequency < 1 || $frequency > $maxAnswer) {
             continue;
         }
         $answers[$position] = !empty($criterion['reversed']) ? 5 - $frequency : $frequency;
@@ -168,13 +180,8 @@ if ($questionnaireState == 'form' && $action == 'answer') {
 // Logo and name of the company in the header
 $questionnaireCompany = digiriskRiskOverviewCompany($db);
 
-// The four answers of the printed grid, in its order
-$questionnaireFrequencies = [
-    1 => $langs->trans('PsychosocialGridAnswerNever'),
-    2 => $langs->trans('PsychosocialGridAnswerSometimes'),
-    3 => $langs->trans('PsychosocialGridAnswerOften'),
-    4 => $langs->trans('PsychosocialGridAnswerAlways'),
-];
+// The answers of the method: the four frequencies of the printed grid, or the three levels of "Faire le point"
+$questionnaireFrequencies = digiriskRpsQuestionnaireAnswerLabels($questionnaireMethod, $langs);
 
 // Frequency picked for each criterion, from the answer refused
 $questionnairePicked = [];

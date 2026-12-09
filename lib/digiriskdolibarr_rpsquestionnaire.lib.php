@@ -22,21 +22,30 @@
  *          ED 6403 themselves, anonymously, through a public link.
  *
  * A session targets a job category (an exposure group of #5644, or every category, the respondent then gives
- * his) and some work units, with a number of answers accepted per work unit. Each answer is given for one of
- * those work units. The answers of a work unit are averaged criterion by criterion, then read as the grid of
- * the assessment modal reads them: a criterion takes the level of its average, a factor the worst of its
- * criteria, the work unit the average of its factors. Closing the session records that average as the
- * psychosocial assessment of each work unit that got answers, with the "rps" method of the other grids: the
- * risk list, the public overview and the risk assessment document read it like any other one, and the
+ * his) and some work units, each with the number of answers it accepts, proposed from its exposed headcount.
+ * Each answer is given for one of those work units, through the link of the session or the link of the work
+ * unit. The answers of a work unit are averaged criterion by criterion, then read as the grid of the assessment
+ * modal reads them: a criterion takes the level of its average, a factor the worst of its criteria, the work
+ * unit the average of its factors. A work unit with few answers takes the median of each criterion instead of
+ * its average: one answer far from the others does not move it.
+ *
+ * The sessions created in the same year make one campaign: a work unit covered by several sessions (one per job
+ * category) gets one average of all their answers, with those of the DigiQuali surveys of the year linked to it
+ * (lib/digiriskdolibarr_rpsdigiquali.lib.php). Closing a session records that common average as the
+ * psychosocial assessment of each of its work units that got answers, with the "rps" method of the other grids:
+ * the risk list, the public overview and the risk assessment document read it like any other one, and the
  * document names the questionnaire as the method that gave it.
  *
  * Tables: llx_digiriskdolibarr_rpssession (the sessions), llx_digiriskdolibarr_rpssession_element (their
- * work units, with the assessment recorded at the closure) and llx_digiriskdolibarr_rpsresponse (the answers).
+ * work units, with their limit and the assessment recorded at the closure) and llx_digiriskdolibarr_rpsresponse
+ * (the answers).
  */
 
 require_once __DIR__ . '/../class/riskanalysis/risk.class.php';
 require_once __DIR__ . '/../class/riskanalysis/riskassessment.class.php';
 require_once __DIR__ . '/digiriskdolibarr_exposuregroup.lib.php';
+require_once __DIR__ . '/digiriskdolibarr_rpsdigiquali.lib.php';
+require_once __DIR__ . '/digiriskdolibarr_rpscriterion.lib.php';
 
 /**
  * Status of a session that takes answers
@@ -49,22 +58,182 @@ const DIGIRISK_RPS_SESSION_OPEN = 1;
 const DIGIRISK_RPS_SESSION_CLOSED = 2;
 
 /**
+ * Below this number of answers, the criteria of a work unit take the median of their answers instead of their
+ * average (DIGIRISKDOLIBARR_RPS_QUESTIONNAIRE_MEDIAN_BELOW changes it, 0 never takes the median)
+ */
+const DIGIRISK_RPS_MEDIAN_BELOW = 10;
+
+/**
+ * Method of a session asking the 26 criteria of the RPS-DU grid (ED 6403), on 4 levels
+ */
+const DIGIRISK_RPS_METHOD_GRID = 'grid';
+
+/**
+ * Method of a session asking one question per psychosocial factor, on 3 levels: the "Faire le point" method of the
+ * assessment modal
+ */
+const DIGIRISK_RPS_METHOD_POINT = 'point';
+
+/**
+ * The criteria of "Faire le point" are numbered from 900 in llx_digiriskdolibarr_rpsanswer, as the assessment modal
+ * numbers them, apart from the 26 criteria of the grid
+ */
+const DIGIRISK_RPS_POINT_OFFSET = 900;
+
+/**
  * Return the criteria of the questionnaire: the RPS-DU grid, by position
  *
  * The grid asks a working group about "the employees"; the questionnaire asks the employee himself, with the
- * same criterion, in the second person ("questionSelf" of the grid, the question of the grid otherwise).
+ * same criterion, in the second person ("questionSelf" of the grid, the question of the grid otherwise). The
+ * questions are those the entity reworded, if it did (#5877).
  *
  * @return array<int, array> Criteria (position, family, subCategory, name, question, questionSelf, reversed), by position
  */
 function digiriskRpsQuestionnaireGrid(): array
 {
-    $grid = [];
-    foreach (Risk::getPsychosocialRiskGrid() as $criterion) {
-        $criterion['questionSelf']                = !empty($criterion['questionSelf']) ? $criterion['questionSelf'] : $criterion['question'];
-        $grid[(int) $criterion['position']] = $criterion;
+    global $db;
+
+    return digiriskRpsInrsGrid($db);
+}
+
+/**
+ * Methods a new session can use, those the configuration of the psychosocial risks enables, the grid first
+ *
+ * A session keeps the method it was created with: its answers are only read with its own questions.
+ *
+ * @return array<string, int> Number of questions by method
+ */
+function digiriskRpsQuestionnaireMethods(): array
+{
+    $methods = [];
+    if (getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 1)) {
+        $methods[DIGIRISK_RPS_METHOD_GRID] = count(digiriskRpsQuestionnaireAskedCriteria(DIGIRISK_RPS_METHOD_GRID));
+    }
+    if (getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 1)) {
+        $methods[DIGIRISK_RPS_METHOD_POINT] = count(digiriskRpsQuestionnaireAskedCriteria(DIGIRISK_RPS_METHOD_POINT));
     }
 
-    return $grid;
+    // A questionnaire asks something: the grid when the configuration enables neither
+    return !empty($methods) ? $methods : [DIGIRISK_RPS_METHOD_GRID => count(digiriskRpsQuestionnaireGrid())];
+}
+
+/**
+ * Method of a session read from the database or a form: the grid unless "point"
+ *
+ * @param  string $method Method
+ * @return string         DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ */
+function digiriskRpsQuestionnaireMethod(string $method): string
+{
+    return $method === DIGIRISK_RPS_METHOD_POINT ? DIGIRISK_RPS_METHOD_POINT : DIGIRISK_RPS_METHOD_GRID;
+}
+
+/**
+ * Questions of a method, by position, in the shape of the criteria of the grid, to read the answers
+ *
+ * The grid asks its 26 criteria, then the additional criteria of the entity (#5877), those no longer asked
+ * included: answers given to them still count. "Faire le point" asks one question per exposure factor (F1 to F6),
+ * at the position the assessment modal gives it (900 + factor): each factor is its own criterion. The context
+ * factors of the modal (prevention, impact) do not rate the work unit and are not asked to the employees.
+ *
+ * @param  string $method DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @return array<int, array> Criteria (position, family, subCategory, name, question, questionSelf, reversed, and for an
+ *                           additional criterion custom, id, active), by position
+ */
+function digiriskRpsQuestionnaireCriteria(string $method): array
+{
+    global $db, $langs;
+
+    if ($method !== DIGIRISK_RPS_METHOD_POINT) {
+        return digiriskRpsQuestionnaireGrid() + digiriskRpsCustomCriteria($db, false);
+    }
+
+    $criteria = [];
+    foreach ((Risk::getDangerSubCategories()[Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? []) as $subCategory) {
+        $factor = (int) $subCategory['position'];
+        if ($factor > 5) {
+            continue;
+        }
+        $position = DIGIRISK_RPS_POINT_OFFSET + $factor;
+
+        $criteria[$position] = [
+            'position'     => $position,
+            'family'       => '',
+            'subCategory'  => $factor,
+            'name'         => $langs->transnoentities($subCategory['label']),
+            'question'     => $langs->transnoentities($subCategory['label']),
+            'questionSelf' => $langs->transnoentities('PsychosocialQuestionnairePointQuestion' . $factor),
+            'reversed'     => false,
+        ];
+    }
+    ksort($criteria);
+
+    return $criteria;
+}
+
+/**
+ * Questions a session of a method asks now: those of digiriskRpsQuestionnaireCriteria() without the additional
+ * criteria no longer asked
+ *
+ * @param  string $method DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @return array<int, array> Criteria by position
+ */
+function digiriskRpsQuestionnaireAskedCriteria(string $method): array
+{
+    return array_filter(digiriskRpsQuestionnaireCriteria($method), function (array $criterion): bool {
+        return !isset($criterion['active']) || $criterion['active'];
+    });
+}
+
+/**
+ * Number of levels of the answers of a method: 4 for the grid (never to always), 3 for "Faire le point"
+ *
+ * @param  string $method DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @return int            Number of levels
+ */
+function digiriskRpsQuestionnaireLevels(string $method): int
+{
+    return $method === DIGIRISK_RPS_METHOD_POINT ? 3 : 4;
+}
+
+/**
+ * Answers an employee picks from, by value: the frequencies of the printed grid, or the three levels of exposure of
+ * "Faire le point"
+ *
+ * @param  string    $method DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @param  Translate $langs  Language of the labels
+ * @return array<int, string> Labels by value, from 1
+ */
+function digiriskRpsQuestionnaireAnswerLabels(string $method, Translate $langs): array
+{
+    if ($method === DIGIRISK_RPS_METHOD_POINT) {
+        return [
+            1 => $langs->trans('PsychosocialQuestionnairePointAnswer1'),
+            2 => $langs->trans('PsychosocialQuestionnairePointAnswer2'),
+            3 => $langs->trans('PsychosocialQuestionnairePointAnswer3'),
+        ];
+    }
+
+    return [
+        1 => $langs->trans('PsychosocialGridAnswerNever'),
+        2 => $langs->trans('PsychosocialGridAnswerSometimes'),
+        3 => $langs->trans('PsychosocialGridAnswerOften'),
+        4 => $langs->trans('PsychosocialGridAnswerAlways'),
+    ];
+}
+
+/**
+ * Name of a method with its number of questions: "RPS-DU grid · 26 questions"
+ *
+ * @param  string    $method DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @param  Translate $langs  Language of the label
+ * @return string            Label
+ */
+function digiriskRpsQuestionnaireMethodLabel(string $method, Translate $langs): string
+{
+    $key = $method === DIGIRISK_RPS_METHOD_POINT ? 'PsychosocialQuestionnaireMethodPoint' : 'PsychosocialQuestionnaireMethodGrid';
+
+    return $langs->transnoentities($key, (string) count(digiriskRpsQuestionnaireAskedCriteria($method)));
 }
 
 /**
@@ -88,12 +257,112 @@ function digiriskRpsQuestionnaireBand(float $average): int
 }
 
 /**
+ * Level of a criterion from the frequency an employee gave, from 1 (never) to 4 (always)
+ *
+ * A criterion that describes a resource reads it backwards: "never" is the worst answer there.
+ *
+ * @param  array $criterion Criterion of the grid
+ * @param  int   $frequency Frequency from 1 to 4
+ * @return int              Level from 1 to 4
+ */
+function digiriskRpsQuestionnaireLevel(array $criterion, int $frequency): int
+{
+    return !empty($criterion['reversed']) ? 5 - $frequency : $frequency;
+}
+
+/**
+ * Number of answers below which a work unit takes the median of each criterion
+ *
+ * @return int Number of answers, 0 when the median is never taken
+ */
+function digiriskRpsMedianBelow(): int
+{
+    return max(0, getDolGlobalInt('DIGIRISKDOLIBARR_RPS_QUESTIONNAIRE_MEDIAN_BELOW', DIGIRISK_RPS_MEDIAN_BELOW));
+}
+
+/**
+ * Median of levels from 1 to 4, read from the number of answers at each level
+ *
+ * @param  array<int, int> $spread Number of answers by level from 1 to 4
+ * @return float|null              Middle level of the sorted answers, the average of the two middle ones for an even
+ *                                 number of answers; null without answer
+ */
+function digiriskRpsMedian(array $spread): ?float
+{
+    $count = array_sum($spread);
+    if ($count <= 0) {
+        return null;
+    }
+
+    // Ranks, from 1, of the middle answer(s) once the answers are sorted: the same one for an odd number
+    $lowerRank  = intdiv($count + 1, 2);
+    $upperRank  = intdiv($count, 2) + 1;
+    $lowerLevel = null;
+    $upperLevel = null;
+    $seen       = 0;
+
+    ksort($spread);
+    foreach ($spread as $level => $number) {
+        $seen += (int) $number;
+        if ($lowerLevel === null && $seen >= $lowerRank) {
+            $lowerLevel = (int) $level;
+        }
+        if ($seen >= $upperRank) {
+            $upperLevel = (int) $level;
+            break;
+        }
+    }
+
+    return ($lowerLevel + $upperLevel) / 2;
+}
+
+/**
+ * Levels of one answer, read as the grid reads them: a factor takes the worst of its criteria, the answer the
+ * average of its factors
+ *
+ * @param  array $answers Level from 1 to 4 by position of the criterion
+ * @param  array $grid    Criteria of digiriskRpsQuestionnaireGrid()
+ * @return array          factors (level by factor), average (of the factors, null without a criterion), band (its level, 0 without)
+ */
+function digiriskRpsAnswerLevels(array $answers, array $grid): array
+{
+    $factors = [];
+    foreach ($answers as $position => $level) {
+        $position = (int) $position;
+        $level    = (int) $level;
+        if (!isset($grid[$position]) || $level < 1 || $level > 4) {
+            continue;
+        }
+        $factor           = (int) $grid[$position]['subCategory'];
+        $factors[$factor] = max($factors[$factor] ?? 0, $level);
+    }
+    ksort($factors);
+
+    $average = !empty($factors) ? array_sum($factors) / count($factors) : null;
+
+    return ['factors' => $factors, 'average' => $average, 'band' => $average !== null ? digiriskRpsQuestionnaireBand($average) : 0];
+}
+
+/**
+ * Bounds of a campaign year, as database dates
+ *
+ * @param  DoliDB $db   Database handler
+ * @param  int    $year Year
+ * @return string[]     First instant of the year, first instant of the next one
+ */
+function digiriskRpsYearBounds(DoliDB $db, int $year): array
+{
+    return [$db->idate(dol_mktime(0, 0, 0, 1, 1, $year)), $db->idate(dol_mktime(0, 0, 0, 1, 1, $year + 1))];
+}
+
+/**
  * Return the sessions of the current entity, newest first, with their work units and number of answers
  *
  * @param  DoliDB $db        Database handler
  * @param  int    $sessionId Only this session, all of them when 0
- * @return array<int, array> Sessions by ID: rowid, label, fk_exposuregroup, max_answers, public_key, status, date_creation,
- *                           date_closure, total (answers), elements (by work unit ID: fk_riskassessment, count)
+ * @return array<int, array> Sessions by ID: rowid, label, fk_exposuregroup, method (of the questions), max_answers (legacy limit of the session),
+ *                           public_key, status, date_creation, date_closure, year (of the campaign), total (answers),
+ *                           elements (by work unit ID: fk_riskassessment, count, max_answers, 0 for no limit)
  */
 function digiriskRpsSessionFetchAll(DoliDB $db, int $sessionId = 0): array
 {
@@ -101,7 +370,7 @@ function digiriskRpsSessionFetchAll(DoliDB $db, int $sessionId = 0): array
 
     $sessions = [];
 
-    $sql  = 'SELECT rowid, label, fk_exposuregroup, max_answers, public_key, status, date_creation, date_closure';
+    $sql  = 'SELECT rowid, label, fk_exposuregroup, method, max_answers, public_key, status, date_creation, date_closure';
     $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession';
     $sql .= ' WHERE entity = ' . (int) $conf->entity;
     if ($sessionId > 0) {
@@ -115,15 +384,19 @@ function digiriskRpsSessionFetchAll(DoliDB $db, int $sessionId = 0): array
         return $sessions;
     }
     while ($obj = $db->fetch_object($resql)) {
+        $dateCreation = $db->jdate($obj->date_creation);
+
         $sessions[(int) $obj->rowid] = [
             'rowid'            => (int) $obj->rowid,
             'label'            => (string) $obj->label,
             'fk_exposuregroup' => (int) $obj->fk_exposuregroup,
+            'method'           => digiriskRpsQuestionnaireMethod((string) $obj->method),
             'max_answers'      => (int) $obj->max_answers,
             'public_key'       => (string) $obj->public_key,
             'status'           => (int) $obj->status,
-            'date_creation'    => $db->jdate($obj->date_creation),
+            'date_creation'    => $dateCreation,
             'date_closure'     => $obj->date_closure ? $db->jdate($obj->date_closure) : null,
+            'year'             => (int) dol_print_date($dateCreation, '%Y'),
             'total'            => 0,
             'elements'         => [],
         ];
@@ -135,20 +408,24 @@ function digiriskRpsSessionFetchAll(DoliDB $db, int $sessionId = 0): array
     }
 
     // Work units of the sessions with their number of answers, in one query
-    $sql  = 'SELECT se.fk_session, se.fk_element, se.fk_riskassessment, COUNT(r.rowid) AS nb';
+    $sql  = 'SELECT se.fk_session, se.fk_element, se.fk_riskassessment, se.max_answers, COUNT(r.rowid) AS nb';
     $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element se';
     $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse r ON r.fk_session = se.fk_session AND r.fk_element = se.fk_element';
     $sql .= ' WHERE se.fk_session IN (' . implode(',', array_keys($sessions)) . ')';
-    $sql .= ' GROUP BY se.fk_session, se.fk_element, se.fk_riskassessment';
+    $sql .= ' GROUP BY se.fk_session, se.fk_element, se.fk_riskassessment, se.max_answers';
 
     $resql = $db->query($sql);
     if ($resql) {
         while ($obj = $db->fetch_object($resql)) {
-            $sessions[(int) $obj->fk_session]['elements'][(int) $obj->fk_element] = [
+            $session = (int) $obj->fk_session;
+
+            $sessions[$session]['elements'][(int) $obj->fk_element] = [
                 'fk_riskassessment' => (int) $obj->fk_riskassessment,
                 'count'             => (int) $obj->nb,
+                // A work unit saved before the limit per work unit keeps the limit of its session
+                'max_answers'       => $obj->max_answers !== null ? (int) $obj->max_answers : $sessions[$session]['max_answers'],
             ];
-            $sessions[(int) $obj->fk_session]['total'] += (int) $obj->nb;
+            $sessions[$session]['total'] += (int) $obj->nb;
         }
         $db->free($resql);
     }
@@ -187,30 +464,43 @@ function digiriskRpsSessionFetchByKey(DoliDB $db, string $key): ?array
 }
 
 /**
- * Create or update a session, with its work units
+ * Create or update a session, with its work units and the number of answers each one accepts
  *
- * A work unit that already got answers stays in the session: taking it out would leave its answers aside.
+ * A work unit that already got answers stays in the session: taking it out would leave its answers aside. A session
+ * that got answers keeps its method: they were given to its questions.
  *
- * @param  DoliDB $db         Database handler
- * @param  User   $user       User saving the session
- * @param  int    $sessionId  Session to update, 0 to create one
- * @param  string $label      Label, required
- * @param  int    $groupId    Job category (exposure group), 0 for every category
- * @param  int    $maxAnswers Answers accepted per work unit, 0 for no limit
- * @param  int[]  $elementIds Work units of the session
- * @return int                ID of the session, <= 0 on error
+ * @param  DoliDB          $db         Database handler
+ * @param  User            $user       User saving the session
+ * @param  int             $sessionId  Session to update, 0 to create one
+ * @param  string          $label      Label, required
+ * @param  int             $groupId    Job category (exposure group), 0 for every category
+ * @param  string          $method     Method of the questions, DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @param  array<int, int> $unitLimits Answers accepted by work unit ID, 0 for no limit
+ * @return int                         ID of the session, <= 0 on error
  */
-function digiriskRpsSessionSave(DoliDB $db, User $user, int $sessionId, string $label, int $groupId, int $maxAnswers, array $elementIds): int
+function digiriskRpsSessionSave(DoliDB $db, User $user, int $sessionId, string $label, int $groupId, string $method, array $unitLimits): int
 {
     global $conf;
 
+    $method = digiriskRpsQuestionnaireMethod($method);
+
+    $limits = [];
+    foreach ($unitLimits as $elementId => $maxAnswers) {
+        if ((int) $elementId > 0) {
+            $limits[(int) $elementId] = max(0, (int) $maxAnswers);
+        }
+    }
+
     $db->begin();
 
+    // The limit lives on each work unit now: the one of the session is no longer read for its work units
     if ($sessionId > 0) {
         $sql  = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession SET';
         $sql .= " label = '" . $db->escape($label) . "',";
         $sql .= ' fk_exposuregroup = ' . $groupId . ',';
-        $sql .= ' max_answers = ' . $maxAnswers . ',';
+        // Answers were given to the questions of the method of the session
+        $sql .= " method = CASE WHEN EXISTS (SELECT 1 FROM " . MAIN_DB_PREFIX . "digiriskdolibarr_rpsresponse r WHERE r.fk_session = " . $sessionId . ") THEN method ELSE '" . $db->escape($method) . "' END,";
+        $sql .= ' max_answers = 0,';
         $sql .= ' fk_user_modif = ' . (int) $user->id;
         $sql .= ' WHERE rowid = ' . $sessionId . ' AND entity = ' . (int) $conf->entity;
         if (!$db->query($sql)) {
@@ -219,8 +509,8 @@ function digiriskRpsSessionSave(DoliDB $db, User $user, int $sessionId, string $
         }
     } else {
         $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession';
-        $sql .= ' (entity, date_creation, label, fk_exposuregroup, max_answers, public_key, status, fk_user_creat) VALUES (';
-        $sql .= (int) $conf->entity . ", '" . $db->idate(dol_now()) . "', '" . $db->escape($label) . "', " . $groupId . ', ' . $maxAnswers . ', ';
+        $sql .= ' (entity, date_creation, label, fk_exposuregroup, method, max_answers, public_key, status, fk_user_creat) VALUES (';
+        $sql .= (int) $conf->entity . ", '" . $db->idate(dol_now()) . "', '" . $db->escape($label) . "', " . $groupId . ", '" . $db->escape($method) . "', 0, ";
         $sql .= "'" . bin2hex(random_bytes(16)) . "', " . DIGIRISK_RPS_SESSION_OPEN . ', ' . (int) $user->id . ')';
         if (!$db->query($sql)) {
             $db->rollback();
@@ -229,9 +519,7 @@ function digiriskRpsSessionSave(DoliDB $db, User $user, int $sessionId, string $
         $sessionId = (int) $db->last_insert_id(MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession');
     }
 
-    $elementIds = array_values(array_unique(array_filter(array_map('intval', $elementIds), function ($id) {
-        return $id > 0;
-    })));
+    $elementIds = array_keys($limits);
 
     // Work units taken out, unless they got answers
     $sql  = 'DELETE FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element';
@@ -255,9 +543,14 @@ function digiriskRpsSessionSave(DoliDB $db, User $user, int $sessionId, string $
         $existingIds[] = (int) $obj->fk_element;
     }
 
-    foreach (array_diff($elementIds, $existingIds) as $elementId) {
-        $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element (entity, fk_session, fk_element)';
-        $sql .= ' VALUES (' . (int) $conf->entity . ', ' . $sessionId . ', ' . (int) $elementId . ')';
+    foreach ($limits as $elementId => $maxAnswers) {
+        if (in_array($elementId, $existingIds, true)) {
+            $sql  = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element SET max_answers = ' . $maxAnswers;
+            $sql .= ' WHERE fk_session = ' . $sessionId . ' AND fk_element = ' . $elementId;
+        } else {
+            $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element (entity, fk_session, fk_element, max_answers)';
+            $sql .= ' VALUES (' . (int) $conf->entity . ', ' . $sessionId . ', ' . $elementId . ', ' . $maxAnswers . ')';
+        }
         if (!$db->query($sql)) {
             $db->rollback();
             return -1;
@@ -322,14 +615,23 @@ function digiriskRpsSessionDelete(DoliDB $db, int $sessionId): int
 /**
  * Public link of a session, the one the employees open
  *
- * @param  array  $session Session
- * @return string          Absolute URL
+ * With a work unit, the link opens the questionnaire with that work unit already chosen: the link or QR code
+ * posted in the work unit itself.
+ *
+ * @param  array  $session   Session
+ * @param  int    $elementId Work unit the link is for, 0 for the link of the whole session
+ * @return string            Absolute URL
  */
-function digiriskRpsSessionPublicUrl(array $session): string
+function digiriskRpsSessionPublicUrl(array $session, int $elementId = 0): string
 {
     global $conf;
 
-    return dol_buildpath('/digiriskdolibarr/public/rps/rps_questionnaire.php', 2) . '?' . http_build_query(['entity' => $conf->entity, 'key' => $session['public_key']]);
+    $parameters = ['entity' => $conf->entity, 'key' => $session['public_key']];
+    if ($elementId > 0) {
+        $parameters['unit'] = $elementId;
+    }
+
+    return dol_buildpath('/digiriskdolibarr/public/rps/rps_questionnaire.php', 2) . '?' . http_build_query($parameters);
 }
 
 /**
@@ -345,7 +647,9 @@ function digiriskRpsSessionElementOpen(array $session, int $elementId): bool
         return false;
     }
 
-    return $session['max_answers'] <= 0 || $session['elements'][$elementId]['count'] < $session['max_answers'];
+    $sessionElement = $session['elements'][$elementId];
+
+    return $sessionElement['max_answers'] <= 0 || $sessionElement['count'] < $sessionElement['max_answers'];
 }
 
 /**
@@ -373,19 +677,21 @@ function digiriskRpsResponseAdd(DoliDB $db, array $session, int $elementId, int 
 
     $db->begin();
 
-    $sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element';
+    $sql  = 'SELECT rowid, max_answers FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element';
     $sql .= ' WHERE fk_session = ' . (int) $session['rowid'] . ' AND fk_element = ' . $elementId . ' FOR UPDATE';
     $resql = $db->query($sql);
     if (!$resql) {
         $db->rollback();
         return -1;
     }
-    if ($db->num_rows($resql) == 0) {
+    $sessionElement = $db->fetch_object($resql);
+    if (!$sessionElement) {
         $db->rollback();
         return -3;
     }
 
-    if ($session['max_answers'] > 0) {
+    $maxAnswers = $sessionElement->max_answers !== null ? (int) $sessionElement->max_answers : (int) $session['max_answers'];
+    if ($maxAnswers > 0) {
         $sql  = 'SELECT COUNT(*) AS nb FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse';
         $sql .= ' WHERE fk_session = ' . (int) $session['rowid'] . ' AND fk_element = ' . $elementId;
         $resql = $db->query($sql);
@@ -394,7 +700,7 @@ function digiriskRpsResponseAdd(DoliDB $db, array $session, int $elementId, int 
             $db->rollback();
             return -1;
         }
-        if ((int) $obj->nb >= $session['max_answers']) {
+        if ((int) $obj->nb >= $maxAnswers) {
             $db->rollback();
             return -2;
         }
@@ -415,51 +721,166 @@ function digiriskRpsResponseAdd(DoliDB $db, array $session, int $elementId, int 
 }
 
 /**
- * Averages of the answers of a session, work unit by work unit
+ * Delete one answer of a session: a test, a double or an answer given for the wrong work unit
  *
- * A criterion takes the level of the average of its answers, a factor the worst level of its criteria and the
- * work unit the average of its factors, as the assessment modal reads its grid: once recorded, the work unit
- * shows the same levels everywhere.
+ * The answer no longer counts in the averages nor in the number of answers of its work unit, which takes one
+ * more answer when it had all of them. An assessment already recorded from it stays as it was.
  *
- * @param  DoliDB $db      Database handler
- * @param  array  $session Session
- * @param  array  $grid    Criteria of digiriskRpsQuestionnaireGrid()
- * @return array<int, array> By work unit ID: count, first, last (dates of the answers), groups (answers by job category),
- *                           criteria (by position: mean, level, count, spread of the levels), factors (level by factor),
- *                           average (of the factors, null without answer), band (level of the average), comments
+ * @param  DoliDB $db         Database handler
+ * @param  int    $sessionId  Session of the answer
+ * @param  int    $responseId Answer
+ * @return int                1 if deleted, 0 when the session has no such answer, -1 on database error
  */
-function digiriskRpsSessionResults(DoliDB $db, array $session, array $grid): array
+function digiriskRpsResponseDelete(DoliDB $db, int $sessionId, int $responseId): int
 {
-    $results = [];
+    global $conf;
 
-    $sql  = 'SELECT fk_element, fk_exposuregroup, date_creation, answers, comment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse';
-    $sql .= ' WHERE fk_session = ' . (int) $session['rowid'];
-    $sql .= ' ORDER BY rowid ASC';
+    $sql  = 'DELETE FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse';
+    $sql .= ' WHERE rowid = ' . $responseId . ' AND fk_session = ' . $sessionId . ' AND entity = ' . (int) $conf->entity;
+
+    $resql = $db->query($sql);
+    if (!$resql) {
+        return -1;
+    }
+
+    return $db->affected_rows($resql) > 0 ? 1 : 0;
+}
+
+/**
+ * Answers of the sessions, as answer sets of digiriskRpsAggregate()
+ *
+ * @param  DoliDB $db        Database handler
+ * @param  int    $sessionId Answers of this session only, 0 for every session of the campaign year
+ * @param  int    $year      Campaign year (year the sessions were created), read when $sessionId is 0
+ * @param  string $method    Method of the sessions of the year, read when $sessionId is 0
+ * @return array             Answer sets: id (of the answer), element, group, date, answers (level by position), comment,
+ *                           source, sourceId
+ */
+function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0, string $method = DIGIRISK_RPS_METHOD_GRID): array
+{
+    global $conf;
+
+    $answerSets = [];
+
+    $sql  = 'SELECT r.rowid, r.fk_session, r.fk_element, r.fk_exposuregroup, r.date_creation, r.answers, r.comment';
+    $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse r';
+    if ($sessionId > 0) {
+        $sql .= ' WHERE r.fk_session = ' . $sessionId;
+    } else {
+        list($yearStart, $yearEnd) = digiriskRpsYearBounds($db, $year);
+
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession s ON s.rowid = r.fk_session';
+        $sql .= ' WHERE s.entity = ' . (int) $conf->entity;
+        $sql .= " AND s.date_creation >= '" . $yearStart . "' AND s.date_creation < '" . $yearEnd . "'";
+        $sql .= " AND s.method = '" . $db->escape(digiriskRpsQuestionnaireMethod($method)) . "'";
+    }
+    $sql .= ' ORDER BY r.rowid ASC';
 
     $resql = $db->query($sql);
     if (!$resql) {
         dol_syslog(__FUNCTION__ . ': ' . $db->lasterror(), LOG_ERR);
-        return $results;
+        return $answerSets;
     }
 
     while ($obj = $db->fetch_object($resql)) {
-        $elementId = (int) $obj->fk_element;
+        $answers = json_decode((string) $obj->answers, true);
+
+        $answerSets[] = [
+            'id'       => (int) $obj->rowid,
+            'element'  => (int) $obj->fk_element,
+            'group'    => (int) $obj->fk_exposuregroup,
+            'date'     => $db->jdate($obj->date_creation),
+            'answers'  => is_array($answers) ? $answers : [],
+            'comment'  => (string) $obj->comment,
+            'source'   => 'session',
+            'sourceId' => (int) $obj->fk_session,
+        ];
+    }
+    $db->free($resql);
+
+    return $answerSets;
+}
+
+/**
+ * Averages of answer sets, work unit by work unit
+ *
+ * A criterion takes the level of the average of its answers, a factor the worst level of its criteria and the
+ * work unit the average of its factors, as the assessment modal reads its grid: once recorded, the work unit
+ * shows the same levels everywhere. Below digiriskRpsMedianBelow() answers, a criterion takes the level of the
+ * median of its answers instead: with few answers, one answer far from the others would move the average.
+ *
+ * Each answer is also read on its own, as the grid reads it: its level makes the histogram of the work unit,
+ * the number of its answers at each level.
+ *
+ * @param  array $answerSets Answer sets: id, element, group, date, answers (level by position), comment, source, sourceId
+ * @param  array $grid       Criteria of digiriskRpsQuestionnaireGrid()
+ * @return array<int, array> By work unit ID: count, first, last (dates of the answers), groups (answers by job category),
+ *                           statistic (median or mean, what the criteria take), criteria (by position: mean, median,
+ *                           value (the statistic), level, count, spread of the levels), factors (level by factor),
+ *                           average (of the factors, null without answer), band (level of the average), histogram
+ *                           (answers by their own level, 1 to 4), answers (each answer: id, date, group, source,
+ *                           sourceId, factors, average, band, comment), comments, sessions (answers by session ID),
+ *                           digiquali (answers from DigiQuali surveys)
+ */
+function digiriskRpsAggregate(array $answerSets, array $grid): array
+{
+    $results = [];
+
+    foreach ($answerSets as $answerSet) {
+        $elementId = (int) $answerSet['element'];
         if (!isset($results[$elementId])) {
-            $results[$elementId] = ['count' => 0, 'first' => null, 'last' => null, 'groups' => [], 'sums' => [], 'criteria' => [], 'factors' => [], 'average' => null, 'band' => 0, 'comments' => []];
+            $results[$elementId] = [
+                'count'     => 0,
+                'first'     => null,
+                'last'      => null,
+                'groups'    => [],
+                'statistic' => 'mean',
+                'sums'      => [],
+                'criteria'  => [],
+                'factors'   => [],
+                'average'   => null,
+                'band'      => 0,
+                'histogram' => [1 => 0, 2 => 0, 3 => 0, 4 => 0],
+                'answers'   => [],
+                'comments'  => [],
+                'sessions'  => [],
+                'digiquali' => 0,
+            ];
         }
 
-        $date = $db->jdate($obj->date_creation);
+        $date = $answerSet['date'];
+
+        // The answer on its own, for the histogram and the list of the answers
+        $answerLevels = digiriskRpsAnswerLevels($answerSet['answers'], $grid);
+        if ($answerLevels['band'] > 0) {
+            $results[$elementId]['histogram'][$answerLevels['band']]++;
+        }
+        $results[$elementId]['answers'][] = [
+            'id'       => (int) ($answerSet['id'] ?? 0),
+            'date'     => $date,
+            'group'    => (int) $answerSet['group'],
+            'source'   => $answerSet['source'],
+            'sourceId' => (int) $answerSet['sourceId'],
+            'factors'  => $answerLevels['factors'],
+            'average'  => $answerLevels['average'],
+            'band'     => $answerLevels['band'],
+            'comment'  => (string) $answerSet['comment'],
+        ];
 
         $results[$elementId]['count']++;
-        $results[$elementId]['first'] = $results[$elementId]['first'] ?? $date;
-        $results[$elementId]['last']  = $date;
-        $results[$elementId]['groups'][(int) $obj->fk_exposuregroup] = ($results[$elementId]['groups'][(int) $obj->fk_exposuregroup] ?? 0) + 1;
-        if (trim((string) $obj->comment) !== '') {
-            $results[$elementId]['comments'][] = ['date' => $date, 'text' => (string) $obj->comment];
+        $results[$elementId]['first'] = $results[$elementId]['first'] === null ? $date : min($results[$elementId]['first'], $date);
+        $results[$elementId]['last']  = $results[$elementId]['last'] === null ? $date : max($results[$elementId]['last'], $date);
+        $results[$elementId]['groups'][(int) $answerSet['group']] = ($results[$elementId]['groups'][(int) $answerSet['group']] ?? 0) + 1;
+        if ($answerSet['source'] === 'digiquali') {
+            $results[$elementId]['digiquali']++;
+        } else {
+            $results[$elementId]['sessions'][(int) $answerSet['sourceId']] = ($results[$elementId]['sessions'][(int) $answerSet['sourceId']] ?? 0) + 1;
+        }
+        if (trim((string) $answerSet['comment']) !== '') {
+            $results[$elementId]['comments'][] = ['date' => $date, 'text' => (string) $answerSet['comment']];
         }
 
-        $answers = json_decode((string) $obj->answers, true);
-        foreach ((is_array($answers) ? $answers : []) as $position => $level) {
+        foreach ($answerSet['answers'] as $position => $level) {
             $position = (int) $position;
             $level    = (int) $level;
             if (!isset($grid[$position]) || $level < 1 || $level > 4) {
@@ -473,18 +894,26 @@ function digiriskRpsSessionResults(DoliDB $db, array $session, array $grid): arr
             $results[$elementId]['sums'][$position]['spread'][$level]++;
         }
     }
-    $db->free($resql);
+
+    $medianBelow = digiriskRpsMedianBelow();
 
     foreach ($results as $elementId => $result) {
+        $statistic                        = $result['count'] < $medianBelow ? 'median' : 'mean';
+        $results[$elementId]['statistic'] = $statistic;
+
         foreach ($grid as $position => $criterion) {
             if (empty($result['sums'][$position]['count'])) {
                 continue;
             }
-            $mean  = $result['sums'][$position]['sum'] / $result['sums'][$position]['count'];
-            $level = digiriskRpsQuestionnaireBand($mean);
+            $mean   = $result['sums'][$position]['sum'] / $result['sums'][$position]['count'];
+            $median = digiriskRpsMedian($result['sums'][$position]['spread']);
+            $value  = $statistic === 'median' ? $median : $mean;
+            $level  = digiriskRpsQuestionnaireBand($value);
 
             $results[$elementId]['criteria'][$position] = [
                 'mean'   => $mean,
+                'median' => $median,
+                'value'  => $value,
                 'level'  => $level,
                 'count'  => $result['sums'][$position]['count'],
                 'spread' => $result['sums'][$position]['spread'],
@@ -506,25 +935,99 @@ function digiriskRpsSessionResults(DoliDB $db, array $session, array $grid): arr
 }
 
 /**
- * Record the averages of a session as the psychosocial assessment of each of its work units that got answers
+ * Averages of the answers of a session, work unit by work unit, read with the questions of its method
+ *
+ * @param  DoliDB $db      Database handler
+ * @param  array  $session Session
+ * @return array<int, array> Averages by work unit ID, as digiriskRpsAggregate() returns them
+ */
+function digiriskRpsSessionResults(DoliDB $db, array $session): array
+{
+    return digiriskRpsAggregate(digiriskRpsSessionAnswerSets($db, (int) $session['rowid']), digiriskRpsQuestionnaireCriteria($session['method']));
+}
+
+/**
+ * Common averages of a campaign year for one method, work unit by work unit: every answer of the sessions of that
+ * method created that year, whatever their job category, and for the grid those of the DigiQuali surveys of the
+ * year linked to a work unit. The two methods do not ask the same questions: each one has its own averages.
+ *
+ * @param  DoliDB $db     Database handler
+ * @param  int    $year   Campaign year
+ * @param  string $method DIGIRISK_RPS_METHOD_GRID or DIGIRISK_RPS_METHOD_POINT
+ * @return array<int, array> Averages by work unit ID, as digiriskRpsAggregate() returns them
+ */
+function digiriskRpsYearResults(DoliDB $db, int $year, string $method = DIGIRISK_RPS_METHOD_GRID): array
+{
+    $criteria   = digiriskRpsQuestionnaireCriteria($method);
+    $answerSets = digiriskRpsSessionAnswerSets($db, 0, $year, $method);
+    if ($method === DIGIRISK_RPS_METHOD_GRID) {
+        $answerSets = array_merge($answerSets, digiriskRpsDigiQualiAnswerSets($db, $year, $criteria));
+    }
+
+    return digiriskRpsAggregate($answerSets, $criteria);
+}
+
+/**
+ * Common averages of a campaign year for each method that got answers, the grid first
+ *
+ * @param  DoliDB $db   Database handler
+ * @param  int    $year Campaign year
+ * @return array<string, array<int, array>> Averages by method, then work unit ID, as digiriskRpsAggregate() returns them
+ */
+function digiriskRpsYearResultsByMethod(DoliDB $db, int $year): array
+{
+    $resultsByMethod = [];
+    foreach ([DIGIRISK_RPS_METHOD_GRID, DIGIRISK_RPS_METHOD_POINT] as $method) {
+        $results = digiriskRpsYearResults($db, $year, $method);
+        if (!empty($results)) {
+            $resultsByMethod[$method] = $results;
+        }
+    }
+
+    return $resultsByMethod;
+}
+
+/**
+ * Years that have questionnaires, newest first, the current year always among them
+ *
+ * @param  DoliDB $db Database handler
+ * @return int[]      Years
+ */
+function digiriskRpsQuestionnaireYears(DoliDB $db): array
+{
+    $years = [(int) dol_print_date(dol_now(), '%Y')];
+    foreach (digiriskRpsSessionFetchAll($db) as $session) {
+        $years[] = $session['year'];
+    }
+    $years = array_merge($years, digiriskRpsDigiQualiYears($db));
+
+    $years = array_values(array_unique($years));
+    rsort($years);
+
+    return $years;
+}
+
+/**
+ * Record common averages as the psychosocial assessment of their work units
  *
  * Same record as an assessment typed in the modal (core/ajax/save_rps_assessment.php): the consolidated
  * psychosocial risk of the work unit, created when missing, gets an assessment with the "rps" method, the level
  * of each criterion goes to llx_digiriskdolibarr_rpsanswer and the work unit is declared concerned.
  *
  * @param  DoliDB    $db      Database handler
- * @param  User      $user    User closing the session
- * @param  array     $session Session
- * @param  array     $results Averages of digiriskRpsSessionResults()
- * @param  array     $grid    Criteria of digiriskRpsQuestionnaireGrid()
+ * @param  User      $user    User recording the averages
+ * @param  array     $results Averages by work unit ID, as digiriskRpsAggregate() returns them
+ * @param  string    $method  Method of the answers: the criteria recorded are its questions, as the modal records them
+ * @param  int       $year    Campaign year of the answers, named in the comment of the assessment
  * @param  Translate $langs   Language of the labels recorded
- * @return int                Number of work units assessed, < 0 on error
+ * @return array<int, int>|int Assessment ID by work unit ID, < 0 on error
  */
-function digiriskRpsSessionRecordAssessments(DoliDB $db, User $user, array $session, array $results, array $grid, Translate $langs): int
+function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, string $method, int $year, Translate $langs)
 {
     global $conf;
 
     $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+    $grid            = digiriskRpsQuestionnaireCriteria($method);
 
     $risk           = new Risk($db);
     $riskAssessment = new RiskAssessment($db);
@@ -535,19 +1038,13 @@ function digiriskRpsSessionRecordAssessments(DoliDB $db, User $user, array $sess
     ];
     list($refRiskMod, $refEvaluationMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
 
-    $groupLabel = '';
-    if ($session['fk_exposuregroup'] > 0) {
-        $groups     = digiriskdolibarr_exposuregroup_fetch_all($db);
-        $groupLabel = isset($groups[$session['fk_exposuregroup']]) ? $groups[$session['fk_exposuregroup']]->label : '';
-    }
-
-    $assessed = 0;
+    $recorded = [];
     $now      = $db->idate(dol_now());
 
     $db->begin();
 
     foreach ($results as $elementId => $result) {
-        if ($result['count'] <= 0 || $result['average'] === null || !isset($session['elements'][$elementId])) {
+        if ($result['count'] <= 0 || $result['average'] === null) {
             continue;
         }
 
@@ -581,10 +1078,15 @@ function digiriskRpsSessionRecordAssessments(DoliDB $db, User $user, array $sess
             $riskId = (int) $risk->id;
         }
 
-        $comment = $langs->transnoentities('PsychosocialQuestionnaireAssessmentComment', $session['label'], (string) $result['count']);
-        if ($groupLabel !== '') {
-            $comment .= ' - ' . $groupLabel;
+        // Where the answers come from: the method, the number of sessions, and of DigiQuali surveys
+        $sources = [digiriskRpsQuestionnaireMethodLabel($method, $langs)];
+        if (!empty($result['sessions'])) {
+            $sources[] = $langs->transnoentities('PsychosocialQuestionnaireSourceSessions', (string) count($result['sessions']));
         }
+        if (!empty($result['digiquali'])) {
+            $sources[] = $langs->transnoentities('PsychosocialQuestionnaireSourceDigiQuali', (string) $result['digiquali']);
+        }
+        $comment = $langs->transnoentities('PsychosocialQuestionnaireYearAssessmentComment', (string) $year, (string) $result['count'], implode(', ', $sources));
 
         $evaluation                      = new RiskAssessment($db);
         $evaluation->fk_risk             = $riskId;
@@ -601,7 +1103,7 @@ function digiriskRpsSessionRecordAssessments(DoliDB $db, User $user, array $sess
         }
 
         foreach ($result['criteria'] as $position => $criterionResult) {
-            $answerComment = $langs->transnoentities('PsychosocialQuestionnaireCriterionComment', price(round($criterionResult['mean'], 1), 0, $langs, 0, 1, 1), (string) $criterionResult['count']);
+            $answerComment = $langs->transnoentities($result['statistic'] === 'median' ? 'PsychosocialQuestionnaireCriterionCommentMedian' : 'PsychosocialQuestionnaireCriterionComment', price(round($criterionResult['value'], 1), 0, $langs, 0, 1, 1), (string) $criterionResult['count']);
 
             $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
             $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, comment, fk_user_creat)';
@@ -629,19 +1131,58 @@ function digiriskRpsSessionRecordAssessments(DoliDB $db, User $user, array $sess
             return -1;
         }
 
-        $sql  = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element SET fk_riskassessment = ' . (int) $evaluation->id;
+        $recorded[(int) $elementId] = (int) $evaluation->id;
+    }
+
+    $db->commit();
+
+    return $recorded;
+}
+
+/**
+ * Close a session: its work units that got answers are assessed with the common average of the campaign year for
+ * its method, which also counts the answers of the other sessions of the year with that method (and, for the grid,
+ * of the DigiQuali surveys)
+ *
+ * @param  DoliDB    $db      Database handler
+ * @param  User      $user    User closing the session
+ * @param  array     $session Session
+ * @param  Translate $langs   Language of the labels recorded
+ * @return int                Number of work units assessed, < 0 on error
+ */
+function digiriskRpsSessionClose(DoliDB $db, User $user, array $session, Translate $langs): int
+{
+    $sessionResults = digiriskRpsSessionResults($db, $session);
+    $yearResults    = digiriskRpsYearResults($db, $session['year'], $session['method']);
+
+    // Only the work units of the session that got answers in it
+    $results = array_intersect_key($yearResults, array_intersect_key($session['elements'], $sessionResults));
+
+    $db->begin();
+
+    $recorded = digiriskRpsRecordAssessments($db, $user, $results, $session['method'], $session['year'], $langs);
+    if (!is_array($recorded)) {
+        $db->rollback();
+        return -1;
+    }
+
+    foreach ($recorded as $elementId => $assessmentId) {
+        $sql  = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpssession_element SET fk_riskassessment = ' . $assessmentId;
         $sql .= ' WHERE fk_session = ' . (int) $session['rowid'] . ' AND fk_element = ' . (int) $elementId;
         if (!$db->query($sql)) {
             $db->rollback();
             return -1;
         }
+    }
 
-        $assessed++;
+    if (digiriskRpsSessionSetStatus($db, $user, (int) $session['rowid'], DIGIRISK_RPS_SESSION_CLOSED) < 0) {
+        $db->rollback();
+        return -1;
     }
 
     $db->commit();
 
-    return $assessed;
+    return count($recorded);
 }
 
 /**
@@ -664,25 +1205,117 @@ function digiriskRpsSessionsOfElement(DoliDB $db, int $elementId): array
 }
 
 /**
- * Rows of the risk assessment document: one per work unit of a session that got answers
+ * Number of answers proposed for each work unit: the exposed headcount of the job category there, rounded up
+ *
+ * The exposed headcount of a group in a work unit is its headcount times its share there; for every category,
+ * the sum over the groups. A work unit where no group has a share gets no proposal.
+ *
+ * @param  array<int, stdClass>          $groups  Exposure groups of digiriskdolibarr_exposuregroup_fetch_all()
+ * @param  array<int, array<int, float>> $shares  Shares of digiriskdolibarr_exposuregroup_fetch_shares()
+ * @param  int[]                         $unitIds Work units
+ * @return array<int, array<int, int>>            Answers proposed by group ID (0 for every category), then work unit ID
+ */
+function digiriskRpsProposedLimits(array $groups, array $shares, array $unitIds): array
+{
+    $proposed = [0 => []];
+
+    foreach ($groups as $group) {
+        $proposed[(int) $group->rowid] = [];
+        foreach ($unitIds as $unitId) {
+            $percentage = (float) ($shares[(int) $group->rowid][(int) $unitId] ?? 0);
+            if ($percentage <= 0) {
+                continue;
+            }
+            $people = digiriskdolibarr_exposuregroup_people((int) $group->nb_people, $percentage);
+
+            $proposed[(int) $group->rowid][(int) $unitId] = (int) ceil($people);
+            $proposed[0][(int) $unitId]                   = ($proposed[0][(int) $unitId] ?? 0) + $people;
+        }
+    }
+
+    foreach ($proposed[0] as $unitId => $people) {
+        $proposed[0][$unitId] = (int) ceil($people);
+    }
+
+    return $proposed;
+}
+
+/**
+ * The psychosocial assessment in force on each work unit: the last assessment of its consolidated risk
+ *
+ * @param  DoliDB $db         Database handler
+ * @param  int[]  $elementIds Work units
+ * @return array<int, array>  By work unit ID: cotation, band (1 to 4), date
+ */
+function digiriskRpsUnitAssessments(DoliDB $db, array $elementIds): array
+{
+    $assessments = [];
+
+    $elementIds = array_filter(array_map('intval', $elementIds));
+    if (empty($elementIds)) {
+        return $assessments;
+    }
+
+    $sql  = 'SELECT r.fk_element, ra.cotation, ra.date_riskassessment, ra.date_creation';
+    $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
+    $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment as ra ON ra.fk_risk = r.rowid AND ra.status = 1';
+    $sql .= ' WHERE r.fk_element IN (' . implode(',', $elementIds) . ')';
+    $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
+    $sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = -1)';
+    $sql .= ' AND ' . Risk::getConsolidatedPsychosocialSqlCondition('r');
+    $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
+    $sql .= ' ORDER BY ra.rowid ASC';
+
+    $resql = $db->query($sql);
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ': ' . $db->lasterror(), LOG_ERR);
+        return $assessments;
+    }
+    while ($obj = $db->fetch_object($resql)) {
+        $cotation = (int) $obj->cotation;
+
+        $assessments[(int) $obj->fk_element] = [
+            'cotation' => $cotation,
+            'band'     => $cotation < 48 ? 1 : ($cotation < 51 ? 2 : ($cotation < 80 ? 3 : 4)),
+            'date'     => $obj->date_riskassessment ? $db->jdate($obj->date_riskassessment) : $db->jdate($obj->date_creation),
+        ];
+    }
+    $db->free($resql);
+
+    return $assessments;
+}
+
+/**
+ * Rows of the risk assessment document: one per work unit of a session that got answers, one per work unit
+ * answered through DigiQuali surveys, and the common average of the year of a work unit that got answers from
+ * more than one source, for each method. A row of the "Faire le point" method names it beside its session.
  *
  * @param  DoliDB    $db          Database handler
  * @param  Translate $outputLangs Language of the document
  * @return array                  Rows: element (ref - label), group, session, count, answers (n, or n / max), period, average
- *                                (null when no level), band, status (label), recorded (whether the average was recorded)
+ *                                (null when no level), band, status (label), recorded (whether the average was recorded), common
+ *                                (whether the row repeats the answers of the others as the common average of the year)
  */
 function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs): array
 {
     $rows = [];
 
     $sessions = digiriskRpsSessionFetchAll($db);
-    if (empty($sessions)) {
+    $years    = [];
+    foreach ($sessions as $session) {
+        $years[$session['year']] = $session['year'];
+    }
+    foreach (digiriskRpsDigiQualiYears($db) as $year) {
+        $years[$year] = $year;
+    }
+    if (empty($years)) {
         return $rows;
     }
 
     require_once __DIR__ . '/../class/digiriskelement.class.php';
 
     $grid            = digiriskRpsQuestionnaireGrid();
+    $pointName       = $outputLangs->transnoentities('PsychosocialQuestionnaireMethodPointShort');
     $groups          = digiriskdolibarr_exposuregroup_fetch_all($db);
     $digiriskElement = new DigiriskElement($db);
     $elements        = $digiriskElement->getActiveDigiriskElements();
@@ -690,37 +1323,92 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
         $elements = [];
     }
 
-    // Oldest session first, as a story of the assessments
-    foreach (array_reverse($sessions, true) as $session) {
-        $results = digiriskRpsSessionResults($db, $session, $grid);
-        foreach ($session['elements'] as $elementId => $sessionElement) {
-            if (empty($results[$elementId]['count']) || !isset($elements[$elementId])) {
+    $period = function (array $result) use ($outputLangs): string {
+        $period = dol_print_date($result['first'], 'day', 'tzuser', $outputLangs);
+        if (dol_print_date($result['last'], 'day', 'tzuser', $outputLangs) !== $period) {
+            $period .= ' - ' . dol_print_date($result['last'], 'day', 'tzuser', $outputLangs);
+        }
+        return $period;
+    };
+
+    // Oldest year first, and in a year the oldest session first, as a story of the assessments
+    ksort($years);
+    foreach ($years as $year) {
+        foreach (array_reverse($sessions, true) as $session) {
+            if ($session['year'] !== $year) {
                 continue;
             }
-            $result = $results[$elementId];
+            $results = digiriskRpsSessionResults($db, $session);
+            foreach ($session['elements'] as $elementId => $sessionElement) {
+                if (empty($results[$elementId]['count']) || !isset($elements[$elementId])) {
+                    continue;
+                }
+                $result = $results[$elementId];
 
-            $group = $outputLangs->transnoentities('PsychosocialQuestionnaireAllGroups');
-            if ($session['fk_exposuregroup'] > 0) {
-                $group = isset($groups[$session['fk_exposuregroup']]) ? $groups[$session['fk_exposuregroup']]->label : '-';
+                $group = $outputLangs->transnoentities('PsychosocialQuestionnaireAllGroups');
+                if ($session['fk_exposuregroup'] > 0) {
+                    $group = isset($groups[$session['fk_exposuregroup']]) ? $groups[$session['fk_exposuregroup']]->label : '-';
+                }
+
+                $rows[] = [
+                    'element'  => $elements[$elementId]->ref . ' - ' . $elements[$elementId]->label,
+                    'group'    => $group,
+                    'session'  => $session['label'] . ($session['method'] === DIGIRISK_RPS_METHOD_POINT ? ' (' . $pointName . ')' : ''),
+                    'count'    => $result['count'],
+                    'answers'  => $sessionElement['max_answers'] > 0 ? $result['count'] . ' / ' . $sessionElement['max_answers'] : (string) $result['count'],
+                    'period'   => $period($result),
+                    'average'  => $result['average'],
+                    'band'     => $result['band'],
+                    'status'   => $outputLangs->transnoentities($session['status'] === DIGIRISK_RPS_SESSION_OPEN ? 'PsychosocialQuestionnaireOpen' : 'PsychosocialQuestionnaireClosed'),
+                    'recorded' => $sessionElement['fk_riskassessment'] > 0,
+                    'common'   => false,
+                ];
+            }
+        }
+
+        // The DigiQuali surveys of the year, then the common average of a work unit answered more than one way, for
+        // each method
+        $digiQualiResults    = digiriskRpsAggregate(digiriskRpsDigiQualiAnswerSets($db, $year, $grid), $grid);
+        $yearResultsByMethod = digiriskRpsYearResultsByMethod($db, $year);
+        foreach ($elements as $elementId => $element) {
+            $label = $element->ref . ' - ' . $element->label;
+
+            if (!empty($digiQualiResults[$elementId]['count'])) {
+                $result = $digiQualiResults[$elementId];
+                $rows[] = [
+                    'element'  => $label,
+                    'group'    => $outputLangs->transnoentities('PsychosocialQuestionnaireAllGroups'),
+                    'session'  => $outputLangs->transnoentities('PsychosocialQuestionnaireDigiQualiSurveys'),
+                    'count'    => $result['count'],
+                    'answers'  => (string) $result['count'],
+                    'period'   => $period($result),
+                    'average'  => $result['average'],
+                    'band'     => $result['band'],
+                    'status'   => '-',
+                    'recorded' => false,
+                    'common'   => false,
+                ];
             }
 
-            $period = dol_print_date($result['first'], 'day', 'tzuser', $outputLangs);
-            if (dol_print_date($result['last'], 'day', 'tzuser', $outputLangs) !== $period) {
-                $period .= ' - ' . dol_print_date($result['last'], 'day', 'tzuser', $outputLangs);
+            foreach ($yearResultsByMethod as $method => $yearResults) {
+                $result = $yearResults[$elementId] ?? null;
+                if ($result === null || count($result['sessions']) + ($result['digiquali'] > 0 ? 1 : 0) <= 1) {
+                    continue;
+                }
+                $rows[] = [
+                    'element'  => $label,
+                    'group'    => $outputLangs->transnoentities('PsychosocialQuestionnaireAllGroups'),
+                    'session'  => $outputLangs->transnoentities('PsychosocialQuestionnaireCommonAverage', (string) $year) . ($method === DIGIRISK_RPS_METHOD_POINT ? ' (' . $pointName . ')' : ''),
+                    'count'    => $result['count'],
+                    'answers'  => (string) $result['count'],
+                    'period'   => $period($result),
+                    'average'  => $result['average'],
+                    'band'     => $result['band'],
+                    'status'   => '-',
+                    'recorded' => false,
+                    'common'   => true,
+                ];
             }
-
-            $rows[] = [
-                'element'  => $elements[$elementId]->ref . ' - ' . $elements[$elementId]->label,
-                'group'    => $group,
-                'session'  => $session['label'],
-                'count'    => $result['count'],
-                'answers'  => $session['max_answers'] > 0 ? $result['count'] . ' / ' . $session['max_answers'] : (string) $result['count'],
-                'period'   => $period,
-                'average'  => $result['average'],
-                'band'     => $result['band'],
-                'status'   => $outputLangs->transnoentities($session['status'] === DIGIRISK_RPS_SESSION_OPEN ? 'PsychosocialQuestionnaireOpen' : 'PsychosocialQuestionnaireClosed'),
-                'recorded' => $sessionElement['fk_riskassessment'] > 0,
-            ];
         }
     }
 

@@ -20,8 +20,10 @@
  * \ingroup digiriskdolibarr
  * \brief   Psychosocial risk questionnaires of the company (#5324): the sessions in which the employees of a job
  *          category answer the RPS-DU grid themselves, through a public link, for their work unit. Each session
- *          shows its link and QR code, the number of answers of each work unit and their averages; closing it
- *          records those averages as the psychosocial assessment of the work units.
+ *          shows its link and QR code, those of each of its work units, the number of answers of each work unit
+ *          and their averages. The common average of the year gathers, work unit by work unit, the answers of
+ *          every session of the year and of the DigiQuali surveys; closing a session records it as the
+ *          psychosocial assessment of its work units.
  */
 
 // Load DigiriskDolibarr environment
@@ -52,9 +54,10 @@ global $conf, $db, $hookmanager, $langs, $moduleNameLowerCase, $user;
 saturne_load_langs();
 
 // Get parameters
-$action    = GETPOST('action', 'aZ09');
-$confirm   = GETPOST('confirm', 'alpha');
-$sessionId = GETPOSTINT('sessionid');
+$action     = GETPOST('action', 'aZ09');
+$confirm    = GETPOST('confirm', 'alpha');
+$sessionId  = GETPOSTINT('sessionid');
+$responseId = GETPOSTINT('responseid');
 
 // Initialize technical objects
 $object          = new DigiriskStandard($db);
@@ -75,8 +78,13 @@ saturne_check_access($permissiontoread);
 $pageUrl  = $_SERVER['PHP_SELF'];
 $sessions = digiriskRpsSessionFetchAll($db);
 $grid     = digiriskRpsQuestionnaireGrid();
+$methods  = digiriskRpsQuestionnaireMethods();
 $groups   = digiriskdolibarr_exposuregroup_fetch_all($db);
 $shares   = digiriskdolibarr_exposuregroup_fetch_shares($db);
+
+// Year of the common average shown: the current one unless another year with questionnaires is asked
+$years = digiriskRpsQuestionnaireYears($db);
+$year  = in_array(GETPOSTINT('year'), $years, true) ? GETPOSTINT('year') : (int) dol_print_date(dol_now(), '%Y');
 
 // The work units of the company, in the order of the tree: the questionnaire is answered for a work unit
 $activeDigiriskElements = $digiriskElement->getActiveDigiriskElements();
@@ -85,6 +93,20 @@ $workUnits              = [];
 foreach ($elementNodes as $elementId => $elementNode) {
     if ($elementNode['object']->element_type == 'workunit') {
         $workUnits[(int) $elementId] = $elementNode['object'];
+    }
+}
+
+// Answers proposed for each work unit: the exposed headcount of the job category there (0 for every category)
+$proposedLimits = digiriskRpsProposedLimits($groups, $shares, array_keys($workUnits));
+
+// The answer to delete, found in its session
+$deletedResponse = null;
+if (in_array($action, ['deleteResponse', 'confirm_deleteResponse'], true) && $responseId > 0 && isset($sessions[$sessionId])) {
+    foreach (digiriskRpsSessionAnswerSets($db, $sessionId) as $answerSet) {
+        if ($answerSet['id'] === $responseId) {
+            $deletedResponse = $answerSet;
+            break;
+        }
     }
 }
 
@@ -99,12 +121,33 @@ if ($reshook < 0) {
 }
 
 if (empty($reshook)) {
-    // Create or update a session: a label, at least one work unit, a whole number of answers per work unit
+    // Create or update a session: a label, at least one work unit, a whole number of answers for each work unit
     if (in_array($action, ['addSession', 'updateSession'], true) && $permissiontoadd && !GETPOST('cancel', 'alpha')) {
-        $label      = trim(GETPOST('label', 'alphanohtml'));
-        $groupId    = GETPOSTINT('fk_exposuregroup');
-        $maxAnswers = trim(GETPOST('max_answers', 'alpha'));
-        $unitIds    = array_values(array_intersect(array_map('intval', GETPOST('units', 'array')), array_keys($workUnits)));
+        $label    = trim(GETPOST('label', 'alphanohtml'));
+        $groupId  = GETPOSTINT('fk_exposuregroup');
+        $groupId  = isset($groups[$groupId]) ? $groupId : 0;
+        $unitIds  = array_values(array_intersect(array_map('intval', GETPOST('units', 'array')), array_keys($workUnits)));
+        $unitMax  = GETPOST('unit_max', 'array');
+        // A method the configuration enables, or the one a session already has
+        $method   = GETPOST('method', 'aZ09');
+        if (!isset($methods[$method]) && !(isset($sessions[$sessionId]) && $sessions[$sessionId]['method'] === $method)) {
+            $method = (string) array_key_first($methods);
+        }
+
+        // A work unit added without its field (page without JavaScript) takes the number proposed for it
+        $unitLimits    = [];
+        $invalidLimits = false;
+        foreach ($unitIds as $unitId) {
+            if (!array_key_exists($unitId, $unitMax)) {
+                $unitLimits[$unitId] = $proposedLimits[$groupId][$unitId] ?? 0;
+                continue;
+            }
+            $unitLimit = trim((string) $unitMax[$unitId]);
+            if ($unitLimit !== '' && !ctype_digit($unitLimit)) {
+                $invalidLimits = true;
+            }
+            $unitLimits[$unitId] = (int) $unitLimit;
+        }
 
         $formAction = $action === 'addSession' ? 'create' : 'edit';
         if ($label === '') {
@@ -113,12 +156,12 @@ if (empty($reshook)) {
         } elseif (empty($unitIds)) {
             setEventMessages($langs->trans('PsychosocialQuestionnaireErrorNoUnit'), [], 'errors');
             $action = $formAction;
-        } elseif ($maxAnswers !== '' && !ctype_digit($maxAnswers)) {
+        } elseif ($invalidLimits) {
             setEventMessages($langs->trans('PsychosocialQuestionnaireErrorMaxAnswers'), [], 'errors');
             $action = $formAction;
         } else {
             $savedSessionId = $action === 'updateSession' && isset($sessions[$sessionId]) ? $sessionId : 0;
-            $result         = digiriskRpsSessionSave($db, $user, $savedSessionId, $label, isset($groups[$groupId]) ? $groupId : 0, (int) $maxAnswers, $unitIds);
+            $result         = digiriskRpsSessionSave($db, $user, $savedSessionId, $label, $groupId, $method, $unitLimits);
             if ($result > 0) {
                 setEventMessages(dol_escape_htmltag($langs->transnoentities($savedSessionId > 0 ? 'PsychosocialQuestionnaireSessionUpdated' : 'PsychosocialQuestionnaireSessionCreated', $label)), []);
                 header('Location: ' . $pageUrl . '#rps-session-' . $result);
@@ -128,10 +171,11 @@ if (empty($reshook)) {
         }
     }
 
-    // Close a session: no more answers, and its averages become the psychosocial assessment of its work units
+    // Close a session: no more answers, and the common average of the year becomes the psychosocial assessment
+    // of its work units
     if ($action === 'confirm_closeSession' && $confirm === 'yes' && $permissiontoadd && isset($sessions[$sessionId])) {
-        $assessed = digiriskRpsSessionRecordAssessments($db, $user, $sessions[$sessionId], digiriskRpsSessionResults($db, $sessions[$sessionId], $grid), $grid, $langs);
-        if ($assessed >= 0 && digiriskRpsSessionSetStatus($db, $user, $sessionId, DIGIRISK_RPS_SESSION_CLOSED) > 0) {
+        $assessed = digiriskRpsSessionClose($db, $user, $sessions[$sessionId], $langs);
+        if ($assessed >= 0) {
             setEventMessages(dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireSessionClosed', $sessions[$sessionId]['label'], $assessed)), []);
         } else {
             setEventMessages($langs->trans('PsychosocialQuestionnaireErrorClose') . ' ' . $db->lasterror(), [], 'errors');
@@ -159,14 +203,109 @@ if (empty($reshook)) {
         header('Location: ' . $pageUrl);
         exit;
     }
+
+    // Delete one answer of a session, then back to the detail of its work unit
+    if ($action === 'confirm_deleteResponse' && $confirm === 'yes' && $permissiontoadd && $deletedResponse !== null) {
+        if (digiriskRpsResponseDelete($db, $sessionId, $responseId) > 0) {
+            setEventMessages($langs->trans('PsychosocialQuestionnaireAnswerDeleted'), []);
+        } else {
+            setEventMessages($db->lasterror(), [], 'errors');
+        }
+        header('Location: ' . $pageUrl . '#rps-session-' . $sessionId . '-unit-' . $deletedResponse['element'] . '-answers');
+        exit;
+    }
+
+    // Record the common average of the year as the psychosocial assessment of a work unit, or of every work unit
+    // that got answers: the one of the DigiQuali surveys, or of sessions still open, without closing them
+    // Each method has its own common average: a work unit is recorded with the one of its row, or, for every work
+    // unit, with the method of its latest answer
+    if ($action === 'addYearAssessment' && $permissiontoadd) {
+        $elementId       = GETPOSTINT('fk_element');
+        $recordMethod    = digiriskRpsQuestionnaireMethod(GETPOST('method', 'aZ09'));
+        $resultsByMethod = digiriskRpsYearResultsByMethod($db, $year);
+
+        $toRecord = [];
+        if ($elementId > 0) {
+            if (isset($resultsByMethod[$recordMethod][$elementId], $workUnits[$elementId])) {
+                $toRecord[$recordMethod][$elementId] = $resultsByMethod[$recordMethod][$elementId];
+            }
+        } else {
+            $latestMethods = [];
+            foreach ($resultsByMethod as $resultsMethod => $methodResults) {
+                foreach (array_intersect_key($methodResults, $workUnits) as $unitId => $unitResult) {
+                    if (!isset($latestMethods[$unitId]) || $unitResult['last'] > $latestMethods[$unitId]['last']) {
+                        $latestMethods[$unitId] = ['method' => $resultsMethod, 'last' => $unitResult['last']];
+                    }
+                }
+            }
+            foreach ($latestMethods as $unitId => $latestMethod) {
+                $toRecord[$latestMethod['method']][$unitId] = $resultsByMethod[$latestMethod['method']][$unitId];
+            }
+        }
+
+        $recordedCount = 0;
+        $recordError   = false;
+        foreach ($toRecord as $resultsMethod => $methodResults) {
+            $recorded = digiriskRpsRecordAssessments($db, $user, $methodResults, $resultsMethod, $year, $langs);
+            if (!is_array($recorded)) {
+                $recordError = true;
+                break;
+            }
+            $recordedCount += count($recorded);
+        }
+        if (!$recordError) {
+            setEventMessages($langs->trans('PsychosocialQuestionnaireYearRecorded', $recordedCount, $year), []);
+        } else {
+            setEventMessages($langs->trans('PsychosocialQuestionnaireErrorRecord') . ' ' . $db->lasterror(), [], 'errors');
+        }
+        header('Location: ' . $pageUrl . '?year=' . $year . '#rps-year');
+        exit;
+    }
+
+    // Create the RPS-DU sheet in DigiQuali, once
+    if ($action === 'addDigiQualiSheet' && $permissiontoadd && digiriskRpsDigiQualiAvailable() && digiriskRpsDigiQualiSheet($db) === null) {
+        if (digiriskRpsDigiQualiCreateSheet($db, $user, $langs, $grid) > 0) {
+            setEventMessages($langs->trans('PsychosocialDigiQualiSheetCreated'), []);
+        } else {
+            setEventMessages($langs->trans('PsychosocialDigiQualiSheetError') . ' ' . $db->lasterror(), [], 'errors');
+        }
+        header('Location: ' . $pageUrl . '#rps-digiquali');
+        exit;
+    }
 }
 
-// Averages of the work units of every session, their public link and QR code
+// Averages of the work units of every session, the public link and QR code of the session and of each work unit
 $sessionResults = [];
 $sessionLinks   = [];
+$unitLinks      = [];
 foreach ($sessions as $session) {
-    $sessionResults[$session['rowid']] = digiriskRpsSessionResults($db, $session, $grid);
+    $sessionResults[$session['rowid']] = digiriskRpsSessionResults($db, $session);
     $sessionLinks[$session['rowid']]   = digiriskRpsSessionPublicUrl($session);
+    foreach (array_keys($session['elements']) as $unitId) {
+        $unitLinks[$session['rowid']][$unitId] = digiriskRpsSessionPublicUrl($session, $unitId);
+    }
+}
+
+// Common averages of the year, one per method that got answers, work unit by work unit, beside the assessment in force
+$yearResultsByMethod = [];
+$yearUnitIds         = [];
+foreach (digiriskRpsYearResultsByMethod($db, $year) as $yearMethod => $methodResults) {
+    $methodResults = array_intersect_key($methodResults, $workUnits);
+    if (!empty($methodResults)) {
+        $yearResultsByMethod[$yearMethod] = $methodResults;
+        $yearUnitIds                     += array_fill_keys(array_keys($methodResults), true);
+    }
+}
+$unitAssessments = digiriskRpsUnitAssessments($db, array_keys($yearUnitIds));
+
+// The DigiQuali surveys: the sheet Digirisk creates there, and the answered surveys of the year
+$digiQuali = [
+    'available' => digiriskRpsDigiQualiAvailable(),
+    'sheet'     => digiriskRpsDigiQualiSheet($db),
+    'surveys'   => 0,
+];
+if ($digiQuali['sheet'] !== null) {
+    $digiQuali['surveys'] = count(digiriskRpsDigiQualiSurveys($db, $year));
 }
 
 // The psychosocial factors, F1 to F6, as the other psychosocial screens show them
@@ -193,15 +332,37 @@ foreach ($groups as $group) {
 $sessionForm = null;
 if ($permissiontoadd && ($action === 'create' || ($action === 'edit' && isset($sessions[$sessionId])))) {
     $editedSession = $action === 'edit' ? $sessions[$sessionId] : null;
-    $sessionForm   = [
-        'action'      => $editedSession ? 'updateSession' : 'addSession',
-        'sessionid'   => $editedSession ? $editedSession['rowid'] : 0,
-        'label'       => GETPOSTISSET('label') ? GETPOST('label', 'alphanohtml') : ($editedSession['label'] ?? $langs->transnoentities('PsychosocialQuestionnaireDefaultLabel', dol_print_date(dol_now(), '%Y'))),
-        'group'       => GETPOSTISSET('fk_exposuregroup') ? GETPOSTINT('fk_exposuregroup') : ($editedSession['fk_exposuregroup'] ?? 0),
-        'max_answers' => GETPOSTISSET('max_answers') ? GETPOST('max_answers', 'alpha') : (!empty($editedSession['max_answers']) ? (string) $editedSession['max_answers'] : ''),
-        'units'       => GETPOSTISSET('units') ? array_map('intval', GETPOST('units', 'array')) : array_keys($editedSession['elements'] ?? []),
+    $formGroup     = GETPOSTISSET('fk_exposuregroup') ? GETPOSTINT('fk_exposuregroup') : ($editedSession['fk_exposuregroup'] ?? 0);
+    $formUnits     = GETPOSTISSET('units') ? array_map('intval', GETPOST('units', 'array')) : array_keys($editedSession['elements'] ?? []);
+
+    // Number of answers of each work unit of the form: typed, saved, or proposed from its exposed headcount
+    $formLimits = [];
+    $postedMax  = GETPOST('unit_max', 'array');
+    foreach ($formUnits as $unitId) {
+        if (!isset($workUnits[$unitId])) {
+            continue;
+        }
+        if (array_key_exists($unitId, $postedMax)) {
+            $formLimits[$unitId] = trim((string) $postedMax[$unitId]);
+        } elseif (isset($editedSession['elements'][$unitId])) {
+            $formLimits[$unitId] = $editedSession['elements'][$unitId]['max_answers'] > 0 ? (string) $editedSession['elements'][$unitId]['max_answers'] : '';
+        } else {
+            $formLimits[$unitId] = isset($proposedLimits[$formGroup][$unitId]) ? (string) $proposedLimits[$formGroup][$unitId] : '';
+        }
+    }
+
+    $sessionForm = [
+        'action'       => $editedSession ? 'updateSession' : 'addSession',
+        'sessionid'    => $editedSession ? $editedSession['rowid'] : 0,
+        'label'        => GETPOSTISSET('label') ? GETPOST('label', 'alphanohtml') : ($editedSession['label'] ?? $langs->transnoentities('PsychosocialQuestionnaireDefaultLabel', dol_print_date(dol_now(), '%Y'))),
+        'group'        => $formGroup,
+        'units'        => $formUnits,
+        'limits'       => $formLimits,
+        // The method of a new session is picked, the one of a session that got answers is kept
+        'method'       => GETPOSTISSET('method') ? digiriskRpsQuestionnaireMethod(GETPOST('method', 'aZ09')) : ($editedSession['method'] ?? (string) array_key_first($methods)),
+        'methodLocked' => !empty($editedSession['total']),
         // A work unit that got answers stays in the session
-        'locked'      => array_keys(array_filter($editedSession['elements'] ?? [], function ($sessionElement) {
+        'locked'       => array_keys(array_filter($editedSession['elements'] ?? [], function ($sessionElement) {
             return $sessionElement['count'] > 0;
         })),
     ];
@@ -220,10 +381,15 @@ $form = new Form($db);
 
 // Confirmation to close or delete a session
 if ($action === 'closeSession' && isset($sessions[$sessionId])) {
-    print $form->formconfirm($pageUrl . '?sessionid=' . $sessionId, $langs->trans('PsychosocialQuestionnaireCloseSession'), dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireConfirmClose', $sessions[$sessionId]['label'])), 'confirm_closeSession', '', 'yes', 1);
+    print $form->formconfirm($pageUrl . '?sessionid=' . $sessionId, $langs->trans('PsychosocialQuestionnaireCloseSession'), dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireConfirmClose', $sessions[$sessionId]['label'], $sessions[$sessionId]['year'])), 'confirm_closeSession', '', 'yes', 1);
 }
 if ($action === 'deleteSession' && isset($sessions[$sessionId])) {
     print $form->formconfirm($pageUrl . '?sessionid=' . $sessionId, $langs->trans('PsychosocialQuestionnaireDeleteSession'), dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireConfirmDelete', $sessions[$sessionId]['label'], $sessions[$sessionId]['total'])), 'confirm_deleteSession', '', 'yes', 1);
+}
+if ($action === 'deleteResponse' && $deletedResponse !== null) {
+    $deletedUnit = isset($workUnits[$deletedResponse['element']]) ? $workUnits[$deletedResponse['element']]->ref . ' - ' . $workUnits[$deletedResponse['element']]->label : '-';
+    $confirmText = $langs->transnoentities('PsychosocialQuestionnaireConfirmDeleteAnswer', dol_print_date($deletedResponse['date'], 'dayhour'), $deletedUnit);
+    print $form->formconfirm($pageUrl . '?sessionid=' . $sessionId . '&responseid=' . $responseId, $langs->trans('PsychosocialQuestionnaireDeleteAnswer'), dol_escape_htmltag($confirmText), 'confirm_deleteResponse', '', 'yes', 1);
 }
 
 saturne_get_fiche_head($object, 'standardRpsQuestionnaire', $title);

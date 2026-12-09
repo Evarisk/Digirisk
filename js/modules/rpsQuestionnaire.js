@@ -12,8 +12,8 @@
  * \brief   Questionnaires RPS (#5324).
  *          Page publique : compte les réponses données et, à l'envoi, pointe la première question sans réponse
  *          (le serveur refuse aussi une réponse incomplète, la page marche sans JavaScript).
- *          Onglet de gestion : copie du lien public, unités et nombre de réponses proposés d'après la catégorie
- *          de poste choisie, détail d'une unité.
+ *          Onglet de gestion : copie du lien public, unités et nombre de réponses de chaque unité proposés d'après la
+ *          catégorie de poste choisie, détail, lien et QR code d'une unité, détail rouvert d'après l'ancre de l'adresse.
  *          Balisage : core/tpl/riskanalysis/rpsquestionnaire/*.tpl.php
  */
 
@@ -37,6 +37,38 @@ window.digiriskdolibarr.rpsQuestionnaire.init = function() {
   window.digiriskdolibarr.rpsQuestionnaire.event();
   // Une réponse refusée revient avec ses choix : la progression part de là
   $('.rps-questionnaire__form').each(window.digiriskdolibarr.rpsQuestionnaire.refreshProgress);
+  window.digiriskdolibarr.rpsQuestionnaire.openFromHash();
+};
+
+/**
+ * Onglet de gestion : l'ancre de l'adresse ouvre ce qu'elle désigne dans une ligne repliée, le détail d'une unité
+ * ou la liste de ses réponses (retour après la suppression d'une réponse).
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.rpsQuestionnaire.openFromHash = function() {
+  const hash = window.location.hash.slice(1);
+  if (!/^rps-session-\d+-unit-\d+(-answers)?$/.test(hash)) {
+    return;
+  }
+
+  // Une unité qui n'a plus de réponse n'a plus de détail : sa session à la place
+  const target = document.getElementById(hash) || document.getElementById(hash.replace(/-unit-.*$/, ''));
+  if (!target) {
+    return;
+  }
+
+  const row = $(target).closest('.rps-session__detail');
+  if (row.length && row.prop('hidden')) {
+    $('.rps-session-unit-toggle[aria-controls="' + row.attr('id') + '"]').trigger('click');
+  }
+  if (target.tagName === 'DETAILS') {
+    target.open = true;
+  }
+  target.scrollIntoView({ block: 'start' });
 };
 
 /**
@@ -52,6 +84,7 @@ window.digiriskdolibarr.rpsQuestionnaire.event = function() {
   $(document).on('submit', '.rps-questionnaire__form', window.digiriskdolibarr.rpsQuestionnaire.checkBeforeSend);
   $(document).on('click', '.rps-session-copy', window.digiriskdolibarr.rpsQuestionnaire.copyLink);
   $(document).on('change', '.rps-session-form select[name="fk_exposuregroup"]', window.digiriskdolibarr.rpsQuestionnaire.proposeUnits);
+  $(document).on('change', '.rps-session-form select.rps-session-units', window.digiriskdolibarr.rpsQuestionnaire.refreshLimits);
   $(document).on('click', '.rps-session-unit-toggle', window.digiriskdolibarr.rpsQuestionnaire.toggleUnitDetail);
 };
 
@@ -167,36 +200,75 @@ window.digiriskdolibarr.rpsQuestionnaire.copyLink = function() {
 
 /**
  * Catégorie de poste choisie dans le formulaire d'une session : ses unités de travail (celles où le groupe
- * d'exposition a une part) sont proposées, et son effectif comme nombre de réponses par unité tant que le champ
- * est vide.
+ * d'exposition a une part) sont proposées, et le nombre de réponses de chaque unité suit son effectif exposé.
  *
  * @since   23.10.0
- * @version 23.10.0
+ * @version 23.12.0
  *
  * @return {void}
  */
 window.digiriskdolibarr.rpsQuestionnaire.proposeUnits = function() {
   const select = $(this);
   const form   = select.closest('.rps-session-form');
-  const option = select.find('option:selected');
-  const units  = option.data('units') || [];
-  const people = parseInt(option.data('people'), 10) || 0;
+  const units  = select.find('option:selected').data('units') || [];
   const field  = form.find('select.rps-session-units');
-  const max    = form.find('input[name="max_answers"]');
 
   if (units.length) {
     field.val(units.map(String)).trigger('change');
   }
-  if (people > 0 && String(max.val()).trim() === '') {
-    max.val(people);
-  }
+  window.digiriskdolibarr.rpsQuestionnaire.refreshLimits.call(field[0], true);
 };
 
 /**
- * Déplie ou replie le détail d'une unité de travail d'une session : la moyenne de chaque critère.
+ * Une ligne par unité choisie dans le tableau des réponses attendues : l'effectif exposé de la catégorie dans l'unité
+ * et le nombre de réponses accepté, proposé d'après cet effectif. Un nombre saisi est gardé quand d'autres unités
+ * sont ajoutées ; un changement de catégorie repropose tous les nombres.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @param  {boolean} reset Vrai pour reproposer les nombres déjà saisis (changement de catégorie)
+ * @return {void}
+ */
+window.digiriskdolibarr.rpsQuestionnaire.refreshLimits = function(reset) {
+  const field    = $(this);
+  const form     = field.closest('.rps-session-form');
+  const block    = form.find('.rps-session-limits');
+  const body     = block.find('tbody');
+  const group    = String(form.find('select[name="fk_exposuregroup"]').val() || '0');
+  const proposed = (block.data('proposed') || {})[group] || {};
+  const units    = (field.val() || []).map(String);
+  const typed    = {};
+
+  body.find('tr[data-unit]').each(function() {
+    typed[$(this).attr('data-unit')] = $(this).find('input').val();
+  });
+
+  body.empty();
+  units.forEach(function(unitId) {
+    const people = proposed[unitId];
+    const label  = field.find('option[value="' + unitId + '"]').text();
+    const value  = (reset !== true && typed[unitId] !== undefined) ? typed[unitId] : (people !== undefined ? String(people) : '');
+    const input  = $('<input type="number" min="0" step="1" class="width75">')
+      .attr('name', 'unit_max[' + unitId + ']')
+      .attr('placeholder', block.data('label-no-limit'))
+      .attr('aria-label', block.data('label-max') + ' - ' + label)
+      .val(value);
+
+    body.append($('<tr>').attr('data-unit', unitId).append(
+      $('<td class="rps-session-limits__unit">').text(label),
+      $('<td class="center rps-session-limits__people">').text(people !== undefined ? people : '-'),
+      $('<td class="center">').append(input)
+    ));
+  });
+  block.find('.rps-session-limits__empty').prop('hidden', units.length > 0);
+};
+
+/**
+ * Déplie ou replie une ligne sous une unité de travail : le détail de ses moyennes, ou son lien et son QR code.
  *
  * @since   23.10.0
- * @version 23.10.0
+ * @version 23.12.0
  *
  * @return {void}
  */
