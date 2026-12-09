@@ -253,8 +253,13 @@ class LegalDisplay extends DigiriskDocuments
 			$json['LegalDisplay']['safety_rule']['location_of_detailed_instruction']                      = $conf->global->DIGIRISKDOLIBARR_LOCATION_OF_DETAILED_INSTRUCTION;
 			$json['LegalDisplay']['derogation_schedule']['permanent']                                     = $conf->global->DIGIRISKDOLIBARR_DEROGATION_SCHEDULE_PERMANENT;
 			$json['LegalDisplay']['derogation_schedule']['occasional']                                    = $conf->global->DIGIRISKDOLIBARR_DEROGATION_SCHEDULE_OCCASIONAL;
-			$json['LegalDisplay']['collective_agreement']['title_of_the_applicable_collective_agreement'] = getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE');
-            $idcc = $this->getIDCCByCode(getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'));
+			// The empty choice of the agreement list was saved as -1: no agreement chosen, nothing to print
+			$collectiveAgreementCode = getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE');
+			if ($collectiveAgreementCode == '-1') {
+				$collectiveAgreementCode = '';
+			}
+			$json['LegalDisplay']['collective_agreement']['title_of_the_applicable_collective_agreement'] = $collectiveAgreementCode;
+            $idcc = $this->getIDCCByCode($collectiveAgreementCode);
             if (!empty($idcc)) {
                 $json['LegalDisplay']['collective_agreement']['title_of_the_applicable_collective_agreement'] .= ' - ' . $idcc->libelle;
             }
@@ -283,7 +288,7 @@ class LegalDisplay extends DigiriskDocuments
 		if (isset($code) && $code !== '') {
 			$sql = "SELECT rowid, libelle";
 			$sql .= " FROM ".MAIN_DB_PREFIX.'c_conventions_collectives';
-			$sql .= " WHERE code = " . $code ;
+			$sql .= " WHERE code = '" . $this->db->escape($code) . "'";
 
 			$result = $this->db->query($sql);
 			$obj = '';
