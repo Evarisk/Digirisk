@@ -272,7 +272,7 @@ function digiriskdolibarr_ticket_log_field_change(Ticket $ticket, string $fieldL
 }
 
 /**
- * Log the creation of a corrective or preventive action of a ticket - issue #5998
+ * Log the creation of a curative, corrective or preventive action of a ticket - issue #5998
  *
  * The title gives the type, the ref and the start of the label, enough to tell the actions apart in the agenda and in
  * the timeline of the ticket. The description holds the whole action as entered: label, assignee, budget, dates, tags
@@ -374,7 +374,9 @@ function digiriskdolibarr_ticket_create_parent_task(Ticket $ticket, User $user, 
 }
 
 /**
- * Sections of the actions tab of a ticket, by digirisk_action_type
+ * Sections of the actions tab of a ticket, by digirisk_action_type, in the order the problem is dealt with: the
+ * curative action treats the finding at once (#6050), the corrective one removes its cause, the preventive one keeps
+ * it from happening elsewhere
  *
  * @return array<int, array{titleKey: string, addKey: string, tabKey: string, shortKey: string}> Title, add-button, tab
  *                                                                                                and abbreviation keys
@@ -382,13 +384,14 @@ function digiriskdolibarr_ticket_create_parent_task(Ticket $ticket, User $user, 
 function digiriskdolibarr_ticket_action_sections(): array
 {
     return [
+        1 => ['titleKey' => 'CurativeActions',   'addKey' => 'AddCurativeAction',   'tabKey' => 'TicketActionsTabCurative',   'shortKey' => 'CurativeActionShort'],
         2 => ['titleKey' => 'CorrectiveActions', 'addKey' => 'AddCorrectiveAction', 'tabKey' => 'TicketActionsTabCorrective', 'shortKey' => 'CorrectiveActionShort'],
         3 => ['titleKey' => 'PreventiveActions', 'addKey' => 'AddPreventiveAction', 'tabKey' => 'TicketActionsTabPreventive', 'shortKey' => 'PreventiveActionShort'],
     ];
 }
 
 /**
- * Return the corrective and preventive actions of a ticket (#5549)
+ * Return the curative, corrective and preventive actions of a ticket (#5549, #6050)
  *
  * They are project tasks typed by digirisk_action_type, under one container task per type, itself a child of the
  * parent task "TKP-<ref>" of the ticket.
@@ -432,8 +435,8 @@ function digiriskdolibarr_ticket_count_actions(array $actionsByType): array
 }
 
 /**
- * Return the tasks of a ticket that are no corrective or preventive action: the tasks added under its parent task
- * "TKP-<ref>" before the actions existed (#4881)
+ * Return the tasks of a ticket that are no curative, corrective or preventive action: the tasks added under its
+ * parent task "TKP-<ref>" before the actions existed (#4881)
  *
  * The rows have the columns of digiriskdolibarr_get_actions_by_type(), so that the ticket card lists both the same way.
  *

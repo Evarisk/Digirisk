@@ -242,13 +242,14 @@ class TicketStatsDashboard extends DigiriskDolibarrDashboard
     }
 
     /**
-     * Get the corrective and preventive actions of the tickets (#5549)
+     * Get the curative, corrective and preventive actions of the tickets (#5549, #6050)
      *
-     * The actions of a ticket are the project tasks typed by digirisk_action_type (2 corrective, 3 preventive) under
-     * a container task, itself a child of the parent task "TKP-<ref>" of the ticket. They are read in one query, the
-     * actions of the accident investigations, which hang under other parents, are left out.
+     * The actions of a ticket are the project tasks typed by digirisk_action_type (1 curative, 2 corrective,
+     * 3 preventive) under a container task, itself a child of the parent task "TKP-<ref>" of the ticket. They are read
+     * in one query, the actions of the accident investigations, which hang under other parents, are left out.
      *
-     * @return array Widget of the actions in progress, done and late, each split into corrective and preventive
+     * @return array Widget of the actions in progress, done and late, each split into curative, corrective and
+     *               preventive
      */
     public function getTicketActions(): array
     {
@@ -268,7 +269,7 @@ class TicketStatsDashboard extends DigiriskDolibarrDashboard
         ];
 
         // Counters of each state, by type of action
-        $counters = ['progress' => [2 => 0, 3 => 0], 'done' => [2 => 0, 3 => 0], 'late' => [2 => 0, 3 => 0]];
+        $counters = ['progress' => [1 => 0, 2 => 0, 3 => 0], 'done' => [1 => 0, 2 => 0, 3 => 0], 'late' => [1 => 0, 2 => 0, 3 => 0]];
         $now      = dol_now();
 
         $sql  = 'SELECT ef.digirisk_action_type, t.progress, t.datee';
@@ -276,7 +277,7 @@ class TicketStatsDashboard extends DigiriskDolibarrDashboard
         $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task_extrafields ef ON ef.fk_object = t.rowid';
         $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task container ON container.rowid = t.fk_task_parent';
         $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task parent ON parent.rowid = container.fk_task_parent';
-        $sql .= ' WHERE ef.digirisk_action_type IN (2, 3)';
+        $sql .= ' WHERE ef.digirisk_action_type IN (1, 2, 3)';
         $sql .= " AND parent.ref LIKE 'TKP-%'";
         $sql .= ' AND t.entity IN (' . getEntity('project') . ')';
 
@@ -300,10 +301,10 @@ class TicketStatsDashboard extends DigiriskDolibarrDashboard
             dol_syslog(__METHOD__ . ' ' . $this->db->lasterror(), LOG_ERR);
         }
 
-        // Widget content parameters: the total, then how many are corrective and preventive
+        // Widget content parameters: the total, then how many are curative, corrective and preventive
         foreach ($counters as $counter) {
-            $array['content'][]     = $counter[2] + $counter[3];
-            $array['moreContent'][] = ' (' . $langs->transnoentities('TicketActionsSplit', (string) $counter[2], (string) $counter[3]) . ')';
+            $array['content'][]     = $counter[1] + $counter[2] + $counter[3];
+            $array['moreContent'][] = ' (' . $langs->transnoentities('TicketActionsSplit', (string) $counter[1], (string) $counter[2], (string) $counter[3]) . ')';
         }
 
         return ['ticketActions' => $array];

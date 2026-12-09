@@ -808,7 +808,8 @@ $morehtmlref .= '</div>';
 
 $linkback = '<a href="' . dol_buildpath('/digiriskdolibarr/view/ticket/ticket_action_card.php', 1) . '"><strong>' . $langs->trans('BackToList') . '</strong></a>';
 
-// Summary of the corrective and preventive actions under the status (#5549), each counter leads to the actions tab
+// Summary of the curative, corrective and preventive actions under the status (#5549, #6050), each counter leads to
+// the actions tab
 $morehtmlstatus = '';
 if (isModEnabled('project') && !empty($object->fk_project) && $user->hasRight('projet', 'lire')) {
     $actionsCounters = digiriskdolibarr_ticket_count_actions(digiriskdolibarr_ticket_get_actions($db, digiriskdolibarr_ticket_get_parent_task($db, $object)));
@@ -1191,7 +1192,7 @@ print '</td></tr>';
 
 print '</tbody></table>';
 
-// ---- Corrective and preventive actions of the ticket (#5549), the same as on its actions tab (#5644) ----
+// ---- Curative, corrective and preventive actions of the ticket (#5549, #6050), the same as on its actions tab (#5644) ----
 // The block lists the actions of the tab and of the summary of the banner, by type, then the tasks left directly under
 // the parent task "TKP-<ref>" before the actions existed (#4881)
 if (isModEnabled('project') && $user->hasRight('projet', 'lire')) {
@@ -1571,7 +1572,7 @@ print dol_get_fiche_end();
 
 print '</div>'; // digirisk-ticket-card
 
-// --- Modals adding a corrective or preventive action (#5644) ---
+// --- Modals adding a curative, corrective or preventive action (#5644, #6050) ---
 // They post to the actions tab (view/ticket/ticket_actions.php), which creates the action as from its own form, the
 // fields carry the same names, then comes back to this card
 if (!empty($object->fk_project) && $permissionToAddAction) {
