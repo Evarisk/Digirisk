@@ -215,6 +215,7 @@ window.digiriskdolibarr.psychosocialScope.event = function() {
   $(document).on('click', '#rps-eval-save', scope.saveAssessment);
   $(document).on('change', '#rps_eval_modal .rps-grid-import-file', scope.importGrid);
   $(document).on('click', '.rps-consolidate', scope.consolidate);
+  $(document).on('click', '.rps-scope-table .rps-consolidate-all, .rps-scope-table .rps-bulk-consolidate', scope.consolidateUnits);
 
   // Plan d'action de l'unité, tenu depuis le bloc
   $(document).on('change', '.rps-action-item .rps-task-done', scope.saveTaskDone);
@@ -836,6 +837,55 @@ window.digiriskdolibarr.psychosocialScope.bulkApply = function() {
 };
 
 /**
+ * Consolide les anciens risques psychosociaux de plusieurs unités : toutes celles qui en portent (bouton de la
+ * note), ou celles de la sélection du tableau. Un récapitulatif est confirmé avant de lancer, puis le compte
+ * rendu du serveur s'affiche : unités consolidées, risques archivés, échecs (#5883).
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.consolidateUnits = function() {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const button = $(this);
+  const block  = button.closest('.rps-scope');
+  const all    = button.hasClass('rps-consolidate-all');
+  const rows   = (all ? block.find('.rps-row') : scope.selectedRows(block)).filter(function() {
+    return parseInt($(this).attr('data-legacy'), 10) > 0;
+  });
+
+  if (!rows.length) {
+    window.alert(scope.label('consolidateNoneSelected'));
+    return;
+  }
+
+  const ids  = [];
+  const refs = [];
+  let risks  = 0;
+  rows.each(function() {
+    ids.push(parseInt($(this).attr('data-element'), 10));
+    refs.push($(this).find('.rps-unit-ref').text().trim());
+    risks += parseInt($(this).attr('data-legacy'), 10);
+  });
+
+  const shownRefs = refs.slice(0, 10).join(', ') + (refs.length > 10 ? '…' : '');
+  if (!window.confirm(scope.label('consolidateAllConfirm', ids.length, shownRefs, risks))) {
+    return;
+  }
+
+  const label = button.html();
+  button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
+  scope.post({action: 'consolidate_all', fk_elements: ids}).then(function(result) {
+    window.alert((result.body && (result.body.message || result.body.error)) ? (result.body.message || result.body.error) : scope.label('consolidationFailed'));
+    window.location.reload();
+  }).catch(function() {
+    button.prop('disabled', false).html(label);
+    window.alert(scope.label('consolidationFailed'));
+  });
+};
+
+/**
  * Modifie le motif d'une unité non concernée.
  *
  * @since   23.5.1
@@ -1335,10 +1385,11 @@ window.digiriskdolibarr.psychosocialScope.showError = function(message) {
 
 /**
  * Enregistre l'évaluation : les réponses du volet actif, et les actions saisies, qui
- * deviennent des tâches du projet préfixées du facteur.
+ * deviennent des tâches du projet préfixées du facteur. Évaluer une unité non concernée demande
+ * une confirmation : l'enregistrement la repasse concernée et efface son motif (#5881).
  *
  * @since   23.5.1
- * @version 23.7.1
+ * @version 23.10.1
  *
  * @return {void}
  */
@@ -1384,24 +1435,35 @@ window.digiriskdolibarr.psychosocialScope.saveAssessment = function() {
   $('#rps-eval-error').prop('hidden', true);
   button.prop('disabled', true);
 
-  scope.post({
+  const payload = {
     action: 'assessment',
     fk_element: parseInt(modal.attr('data-element'), 10),
     date: modal.find('#rps-eval-date').val(),
     comment: modal.find('#rps-eval-comment').val(),
     answers: answers,
     tasks: tasks
-  }).then(function(result) {
-    if (result.ok) {
-      window.location.reload();
-      return;
-    }
-    scope.showError((result.body && result.body.error) ? result.body.error : scope.label('saveFailed'));
-    button.prop('disabled', false);
-  }).catch(function() {
-    scope.showError(scope.label('saveFailed'));
-    button.prop('disabled', false);
-  });
+  };
+
+  const send = function() {
+    scope.post(payload).then(function(result) {
+      if (result.ok) {
+        window.location.reload();
+        return;
+      }
+      // Une unité déclarée non concernée ne repasse concernée qu'avec l'accord explicite de l'utilisateur
+      if (result.body && result.body.code === 'not_concerned' && !payload.confirm_concerned && window.confirm(result.body.error)) {
+        payload.confirm_concerned = 1;
+        send();
+        return;
+      }
+      scope.showError((result.body && result.body.error) ? result.body.error : scope.label('saveFailed'));
+      button.prop('disabled', false);
+    }).catch(function() {
+      scope.showError(scope.label('saveFailed'));
+      button.prop('disabled', false);
+    });
+  };
+  send();
 };
 
 /**
@@ -1536,7 +1598,8 @@ window.digiriskdolibarr.psychosocialScope.consolidate = function() {
       return;
     }
     button.prop('disabled', false).html(label);
-    window.alert((result.body && result.body.error) ? result.body.error : scope.label('consolidationFailed'));
+    // « Rien à consolider » n'est pas une erreur : la réponse porte alors un message
+    window.alert((result.body && (result.body.error || result.body.message)) ? (result.body.error || result.body.message) : scope.label('consolidationFailed'));
   }).catch(function() {
     button.prop('disabled', false).html(label);
     window.alert(scope.label('consolidationFailed'));

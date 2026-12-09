@@ -57,32 +57,12 @@ if (!is_array($data)) {
     exit;
 }
 
-/**
- * Traduit une cotation Digirisk (0 a 100) en palier de la grille RPS (1 a 4).
- *
- * @param  int $cotation Cotation enregistree sur l'evaluation
- * @return int           Palier de 1 a 4
- */
-function rps_cotation_to_scale(int $cotation): int
-{
-    if ($cotation >= 80) {
-        return 4;
-    }
-    if ($cotation >= 51) {
-        return 3;
-    }
-    if ($cotation >= 48) {
-        return 2;
-    }
-    return 1;
-}
-
 $action    = $data['action'] ?? '';
 $elementId = (int) ($data['fk_element'] ?? 0);
 
 // La qualification peut viser plusieurs unites d'un coup : la selection du tableau du niveau 0
 $elementIds = $elementId > 0 ? [$elementId] : [];
-if ($action == 'scope' && isset($data['fk_elements']) && is_array($data['fk_elements'])) {
+if (in_array($action, ['scope', 'consolidate_all'], true) && isset($data['fk_elements']) && is_array($data['fk_elements'])) {
     $elementIds = array_values(array_unique(array_filter(array_map('intval', $data['fk_elements']), function ($id) {
         return $id > 0;
     })));
@@ -94,45 +74,48 @@ if (empty($elementIds)) {
     exit;
 }
 
+// Chaque unite visee doit etre une unite de travail active de l'entite (#5881) : ni un groupement, ni un
+// element a la corbeille, ni une unite d'une autre entite. Le perimetre RPS appartient a l'entite courante
+$digiriskElement     = new DigiriskElement($db);
+$activeEntityElements = $digiriskElement->getActiveDigiriskElements();
+foreach ($elementIds as $checkedElementId) {
+    if (!is_array($activeEntityElements) || !isset($activeEntityElements[$checkedElementId]) || $activeEntityElements[$checkedElementId]->element_type != 'workunit') {
+        http_response_code(404);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialWorkUnitNotFound', $checkedElementId)]);
+        exit;
+    }
+}
+
 /* --------------------------------------------------------------------------
  * Qualification du perimetre : une ligne par unite de travail
  * ----------------------------------------------------------------------- */
 
 if ($action == 'scope') {
     $concerned = (int) ($data['concerned'] ?? -1);
-    if (!in_array($concerned, [-1, 0, 1], true)) {
+    if (!in_array($concerned, [RpsScope::STATE_TO_QUALIFY, RpsScope::STATE_NOT_CONCERNED, RpsScope::STATE_CONCERNED], true)) {
         http_response_code(400);
         echo json_encode(['error' => 'Invalid state']);
         exit;
     }
 
+    // Le motif d'une non-exposition est obligatoire : le DU doit pouvoir la justifier (#5881)
     $reason = trim((string) ($data['reason'] ?? ''));
+    if ($concerned === RpsScope::STATE_NOT_CONCERNED && $reason === '') {
+        http_response_code(400);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialReasonRequired')]);
+        exit;
+    }
 
     $db->begin();
 
-    // Toutes les unites ou aucune : une selection a moitie qualifiee ne se verrait pas dans le tableau
+    // Toutes les unites ou aucune : une selection a moitie qualifiee ne se verrait pas dans le tableau.
+    // Chaque changement passe par RpsScope : il laisse un evenement sur l'unite (#5882)
     foreach ($elementIds as $scopeElementId) {
-        $sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-        $sql .= ' WHERE fk_element = ' . $scopeElementId . ' AND entity = ' . (int) $conf->entity;
-        $resql = $db->query($sql);
-        $existing = ($resql && $db->num_rows($resql) > 0) ? $db->fetch_object($resql)->rowid : 0;
-
-        if ($existing > 0) {
-            $sql  = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-            $sql .= " SET concerned = " . $concerned . ", reason = '" . $db->escape($reason) . "'";
-            $sql .= ', fk_user_modif = ' . (int) $user->id;
-            $sql .= ' WHERE rowid = ' . (int) $existing;
-        } else {
-            $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-            $sql .= ' (entity, date_creation, fk_element, concerned, reason, fk_user_modif) VALUES (';
-            $sql .= (int) $conf->entity . ", '" . $db->idate(dol_now()) . "', " . $scopeElementId . ', ';
-            $sql .= $concerned . ", '" . $db->escape($reason) . "', " . (int) $user->id . ')';
-        }
-
-        if (!$db->query($sql)) {
+        $rpsScope = new RpsScope($db);
+        if ($rpsScope->qualify($user, $scopeElementId, $concerned, $reason) < 0) {
             $db->rollback();
             http_response_code(500);
-            echo json_encode(['error' => $db->lasterror()]);
+            echo json_encode(['error' => $rpsScope->errorsToString() ?: $rpsScope->error]);
             exit;
         }
     }
@@ -348,207 +331,63 @@ if ($action == 'task_update' || $action == 'task_delete') {
  * ----------------------------------------------------------------------- */
 
 if ($action == 'consolidate') {
-    $criteria   = Risk::getPsychosocialRiskGrid();
-    $byName     = [];
-    foreach ($criteria as $criterion) {
-        $byName[mb_strtolower(trim($criterion['name']))] = $criterion;
-    }
+    $risk   = new Risk($db);
+    $report = $risk->consolidatePsychosocialRisks($user, $elementId);
 
-    $needles = [
-        'exigences' => 0, 'motionnel' => 0,
-        'intensit'  => 1, 'horaires'  => 1,
-        'autonomie' => 2,
-        'rapports'  => 3,
-        'sens'      => 4, 'valeurs'   => 4,
-        'curit'     => 5,
-    ];
-
-    $sql  = 'SELECT r.rowid, r.sub_category, r.description,';
-    $sql .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
-    $sql .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS cotation,';
-    $sql .= ' (SELECT ra.date_riskassessment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
-    $sql .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt,';
-    $sql .= ' CASE WHEN ' . Risk::getConsolidatedPsychosocialSqlCondition('r') . ' THEN 1 ELSE 0 END AS consolidated';
-    $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r';
-    $sql .= ' WHERE r.fk_element = ' . $elementId;
-    $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sql .= ' AND r.status NOT IN (' . Risk::STATUS_DELETED . ', ' . Risk::STATUS_ARCHIVED . ')';
-    $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sql .= ' ORDER BY r.rowid ASC';
-
-    $resql = $db->query($sql);
-    if (!$resql) {
+    if ($report['result'] < 0) {
         http_response_code(500);
-        echo json_encode(['error' => $db->lasterror()]);
+        echo json_encode(['error' => $report['error']]);
         exit;
     }
-
-    $sources    = [];
-    $extraIds   = [];
-    $keepRiskId = 0;
-    $latestDate = '';
-    while ($o = $db->fetch_object($resql)) {
-        $sub = ($o->sub_category === null || $o->sub_category === '') ? null : (int) $o->sub_category;
-
-        // Le risque consolide est celui qui ne porte pas de facteur et dont la derniere evaluation vient
-        // du bloc : il est conserve. Un risque saisi avant le bloc, avec sa propre cotation, n'en tient pas lieu.
-        if (($sub === null || $sub < 0) && !empty($o->consolidated)) {
-            if ($keepRiskId <= 0) {
-                $keepRiskId = (int) $o->rowid;
-                continue;
-            }
-        }
-
-        if ($sub === null || $sub > 5) {
-            $description = mb_strtolower(trim((string) $o->description));
-            foreach ($needles as $needle => $position) {
-                if (mb_strpos($description, $needle) !== false) {
-                    $sub = $position;
-                    break;
-                }
-            }
-        }
-
-        // Les positions 6 et 7 decrivent le contexte de prevention et l'impact des RPS : ce ne
-        // sont pas des facteurs d'exposition, mais elles viennent du meme lot de risques et
-        // n'ont rien a faire dans la liste une fois l'unite consolidee.
-        if ($sub === 6 || $sub === 7) {
-            $extraIds[] = (int) $o->rowid;
-            continue;
-        }
-
-        if ($sub === null || $sub < 0 || $sub > 5) {
-            continue;
-        }
-
-        $matched = $byName[mb_strtolower(trim((string) $o->description))] ?? null;
-
-        $sources[] = [
-            'rowid'     => (int) $o->rowid,
-            'sub'       => $sub,
-            'scale'     => rps_cotation_to_scale((int) $o->cotation),
-            'criterion' => $matched ? (int) $matched['position'] : 0,
-            'label'     => (string) $o->description,
-        ];
-
-        if (!empty($o->dt)) {
-            $latestDate = max($latestDate, (string) $o->dt);
-        }
-    }
-
-    if (empty($sources)) {
-        echo json_encode(['success' => 0, 'message' => 'Rien a consolider']);
+    if ($report['result'] == 0) {
+        echo json_encode(['success' => 0, 'message' => $langs->transnoentities('PsychosocialNothingToConsolidate')]);
         exit;
     }
-
-    $db->begin();
-
-    $risk           = new Risk($db);
-    $riskAssessment = new RiskAssessment($db);
-    $project        = new Project($db);
-
-    $numberingModuleName = [
-        'riskanalysis/' . $risk->element           => $conf->global->DIGIRISKDOLIBARR_RISK_ADDON,
-        'riskanalysis/' . $riskAssessment->element => $conf->global->DIGIRISKDOLIBARR_RISKASSESSMENT_ADDON,
-        $project->element                          => $conf->global->PROJECT_ADDON,
-        'project/task'                             => $conf->global->PROJECT_TASK_ADDON,
-    ];
-    list($refRiskMod, $refEvaluationMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
-
-    if ($keepRiskId <= 0) {
-        $risk               = new Risk($db);
-        $risk->fk_element   = $elementId;
-        $risk->ref          = $refRiskMod->getNextValue($risk);
-        $risk->category     = Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-        $risk->sub_category = Risk::SUB_CATEGORY_NOT_SPECIFIED;
-        $risk->description  = 'Risques psychosociaux';
-        $risk->status       = 1;
-        $risk->fk_projet    = $conf->global->DIGIRISKDOLIBARR_DU_PROJECT;
-
-        if ($risk->create($user) <= 0) {
-            $db->rollback();
-            http_response_code(500);
-            echo json_encode(['error' => $risk->errorsToString() ?: $risk->error]);
-            exit;
-        }
-        $keepRiskId = $risk->id;
-    }
-
-    // Un facteur porte par plusieurs risques, puis l'unite, se cotent comme une grille saisie dans le bloc :
-    // moyenne ou niveau le plus eleve, selon la configuration
-    $factorCriteria = [];
-    foreach ($sources as $source) {
-        $factorCriteria[$source['sub']][] = $source['scale'];
-    }
-    $factors = [];
-    foreach ($factorCriteria as $factor => $criteria) {
-        $factors[$factor] = Risk::getPsychosocialRatingLevel($criteria);
-    }
-    $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
-
-    $evaluation                      = new RiskAssessment($db);
-    $evaluation->fk_risk             = $keepRiskId;
-    $evaluation->ref                 = $refEvaluationMod->getNextValue($evaluation);
-    $evaluation->cotation            = $scaleToCotation[Risk::getPsychosocialRatingLevel($factors)];
-    $evaluation->status              = 1;
-    $evaluation->method              = 'rps';
-    $evaluation->comment             = 'Consolidation de ' . count($sources) . ' risques psychosociaux';
-    $evaluation->date_riskassessment = $latestDate ? $db->jdate($latestDate) : dol_now();
-
-    if ($evaluation->create($user) <= 0) {
-        $db->rollback();
-        http_response_code(500);
-        echo json_encode(['error' => $evaluation->errorsToString() ?: $evaluation->error]);
-        exit;
-    }
-
-    $now  = $db->idate(dol_now());
-    $seen = [];
-    foreach ($sources as $source) {
-        // La contrainte d'unicite porte sur (evaluation, critere) : un critere vu deux fois
-        // ne doit pas faire echouer toute la consolidation
-        $criterion = $source['criterion'];
-        while (isset($seen[$criterion])) {
-            $criterion += 1000;
-        }
-        $seen[$criterion] = true;
-
-        $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
-        $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, fk_user_creat)';
-        $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $evaluation->id . ', ';
-        $sql .= (int) $criterion . ", '" . $db->escape(dol_trunc($source['label'], 255, 'right', 'UTF-8', 1)) . "', ";
-        $sql .= (int) $source['sub'] . ', ' . (int) $source['scale'] . ', ' . $scaleToCotation[$source['scale']] . ', ' . (int) $user->id . ')';
-
-        if (!$db->query($sql)) {
-            $db->rollback();
-            http_response_code(500);
-            echo json_encode(['error' => $db->lasterror()]);
-            exit;
-        }
-    }
-
-    // Les originaux partent aux archives : ils sortent de la liste active sans etre detruits
-    $archivedIds = $extraIds;
-    foreach ($sources as $source) {
-        $archivedIds[] = $source['rowid'];
-    }
-    $sql = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk SET status = ' . Risk::STATUS_ARCHIVED;
-    $sql .= ' WHERE rowid IN (' . implode(',', $archivedIds) . ')';
-    if (!$db->query($sql)) {
-        $db->rollback();
-        http_response_code(500);
-        echo json_encode(['error' => $db->lasterror()]);
-        exit;
-    }
-
-    $db->commit();
 
     echo json_encode([
         'success'  => 1,
-        'archived' => count($archivedIds),
-        'fk_risk'  => $keepRiskId,
-        'cotation' => $evaluation->cotation,
+        'archived' => $report['archived'],
+        'fk_risk'  => $report['fk_risk'],
+        'cotation' => $report['cotation'],
     ]);
+    exit;
+}
+
+/* --------------------------------------------------------------------------
+ * Consolidation de plusieurs unites d'un coup, depuis le niveau 0 (#5883) :
+ * une transaction par unite, puis un compte rendu
+ * ----------------------------------------------------------------------- */
+
+if ($action == 'consolidate_all') {
+    $risk     = new Risk($db);
+    $response = ['success' => 1, 'units' => 0, 'risks' => 0, 'archived' => 0, 'nothing' => [], 'failed' => []];
+
+    foreach ($elementIds as $consolidatedElementId) {
+        $unitRef = $activeEntityElements[$consolidatedElementId]->ref;
+        $report  = $risk->consolidatePsychosocialRisks($user, $consolidatedElementId);
+
+        if ($report['result'] < 0) {
+            $response['failed'][] = ['ref' => $unitRef, 'error' => $report['error']];
+        } elseif ($report['result'] == 0) {
+            $response['nothing'][] = $unitRef;
+        } else {
+            $response['units']++;
+            $response['risks']    += $report['consolidated'];
+            $response['archived'] += $report['archived'];
+        }
+    }
+
+    // Le compte rendu, tel que l'ecran l'affiche
+    $lines = [$langs->transnoentities('PsychosocialConsolidateAllReport', $response['units'], $response['archived'])];
+    if (!empty($response['nothing'])) {
+        $lines[] = $langs->transnoentities('PsychosocialConsolidateAllNothing', implode(', ', $response['nothing']));
+    }
+    foreach ($response['failed'] as $failure) {
+        $lines[] = $langs->transnoentities('PsychosocialConsolidateAllFailed', $failure['ref'], $failure['error']);
+    }
+    $response['message'] = implode("\n", $lines);
+
+    echo json_encode($response);
     exit;
 }
 
@@ -566,6 +405,19 @@ $answers = (isset($data['answers']) && is_array($data['answers'])) ? $data['answ
 if (empty($answers)) {
     http_response_code(400);
     echo json_encode(['error' => 'No answer']);
+    exit;
+}
+
+// Evaluer une unite declaree non concernee la repasse concernee et efface son motif : pas sans l'accord
+// explicite de l'utilisateur, que l'ecran demande sur cette reponse (#5881)
+$unitScope = new RpsScope($db);
+if ($unitScope->fetchByElement($elementId) > 0 && (int) $unitScope->concerned === RpsScope::STATE_NOT_CONCERNED && empty($data['confirm_concerned'])) {
+    http_response_code(409);
+    echo json_encode([
+        'error'  => $langs->transnoentities('PsychosocialAssessNotConcernedConfirm', $activeEntityElements[$elementId]->ref, (string) $unitScope->reason),
+        'code'   => 'not_concerned',
+        'reason' => (string) $unitScope->reason,
+    ]);
     exit;
 }
 
@@ -628,9 +480,7 @@ if ($riskId <= 0) {
     $risk->ref          = $refRiskMod->getNextValue($risk);
     $risk->category     = Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
     $risk->sub_category = Risk::SUB_CATEGORY_NOT_SPECIFIED;
-    $risk->description  = $langs->transnoentities('PsychosocialRisks') != 'PsychosocialRisks'
-        ? $langs->transnoentities('PsychosocialRisks')
-        : 'Risques psychosociaux';
+    $risk->description  = $langs->transnoentities('PsychosocialRisks');
     $risk->status       = 1;
     $risk->fk_projet    = $conf->global->DIGIRISKDOLIBARR_DU_PROJECT;
 
@@ -662,24 +512,17 @@ if ($evaluation->create($user) <= 0) {
     exit;
 }
 
-$now = $db->idate(dol_now());
 foreach ($answers as $answer) {
     $scale = (int) ($answer['scale'] ?? 0);
     if ($scale < 1 || $scale > 4) {
         continue;
     }
 
-    $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
-    $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, comment, fk_user_creat)';
-    $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $evaluation->id . ', ';
-    $sql .= (int) ($answer['criterion'] ?? 0) . ", '" . $db->escape(dol_trunc((string) ($answer['label'] ?? ''), 255, 'right', 'UTF-8', 1)) . "', ";
-    $sql .= (int) ($answer['sub_category'] ?? 0) . ', ' . $scale . ', ' . $scaleToCotation[$scale] . ', ';
-    $sql .= "'" . $db->escape((string) ($answer['comment'] ?? '')) . "', " . (int) $user->id . ')';
-
-    if (!$db->query($sql)) {
+    $rpsAnswer = new RpsAnswer($db);
+    if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) ($answer['criterion'] ?? 0), (string) ($answer['label'] ?? ''), (int) ($answer['sub_category'] ?? 0), $scale, (string) ($answer['comment'] ?? '')) <= 0) {
         $db->rollback();
         http_response_code(500);
-        echo json_encode(['error' => $db->lasterror()]);
+        echo json_encode(['error' => $rpsAnswer->errorsToString() ?: $rpsAnswer->error]);
         exit;
     }
 }
@@ -722,16 +565,14 @@ foreach (($data['tasks'] ?? []) as $taskData) {
     }
 }
 
-// La qualification suit l'evaluation : evaluer une unite, c'est la declarer concernee
-$sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-$sql .= ' WHERE fk_element = ' . $elementId . ' AND entity = ' . (int) $conf->entity;
-$resql = $db->query($sql);
-if ($resql && $db->num_rows($resql) > 0) {
-    $db->query('UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope SET concerned = 1, fk_user_modif = ' . (int) $user->id
-        . ' WHERE rowid = ' . (int) $db->fetch_object($resql)->rowid);
-} else {
-    $db->query('INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope (entity, date_creation, fk_element, concerned, fk_user_modif) VALUES ('
-        . (int) $conf->entity . ", '" . $now . "', " . $elementId . ', 1, ' . (int) $user->id . ')');
+// La qualification suit l'evaluation : evaluer une unite, c'est la declarer concernee. Le motif d'une
+// ancienne non-exposition est vide, et l'evaluation ne passe pas si la qualification echoue
+$rpsScope = new RpsScope($db);
+if ($rpsScope->qualify($user, $elementId, RpsScope::STATE_CONCERNED) < 0) {
+    $db->rollback();
+    http_response_code(500);
+    echo json_encode(['error' => $rpsScope->errorsToString() ?: $rpsScope->error]);
+    exit;
 }
 
 $db->commit();

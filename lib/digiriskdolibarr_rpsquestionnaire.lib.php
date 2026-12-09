@@ -43,6 +43,8 @@
 
 require_once __DIR__ . '/../class/riskanalysis/risk.class.php';
 require_once __DIR__ . '/../class/riskanalysis/riskassessment.class.php';
+require_once __DIR__ . '/../class/riskanalysis/rpsanswer.class.php';
+require_once __DIR__ . '/../class/riskanalysis/rpsscope.class.php';
 require_once __DIR__ . '/digiriskdolibarr_exposuregroup.lib.php';
 require_once __DIR__ . '/digiriskdolibarr_rpsdigiquali.lib.php';
 require_once __DIR__ . '/digiriskdolibarr_rpscriterion.lib.php';
@@ -1021,7 +1023,8 @@ function digiriskRpsQuestionnaireYears(DoliDB $db): array
  *
  * Same record as an assessment typed in the modal (core/ajax/save_rps_assessment.php): the consolidated
  * psychosocial risk of the work unit, created when missing, gets an assessment with the "rps" method, the level
- * of each criterion goes to llx_digiriskdolibarr_rpsanswer and the work unit is declared concerned.
+ * of each criterion goes to RpsAnswer and the work unit is declared concerned through RpsScope, which leaves the
+ * event of its qualification (#5882).
  *
  * @param  DoliDB    $db      Database handler
  * @param  User      $user    User recording the averages
@@ -1048,7 +1051,6 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
     list($refRiskMod, $refEvaluationMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
 
     $recorded = [];
-    $now      = $db->idate(dol_now());
 
     $db->begin();
 
@@ -1058,17 +1060,7 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
         }
 
         // The consolidated psychosocial risk of the work unit, as the modal finds it
-        $sql  = 'SELECT r.rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
-        $sql .= ' WHERE r.fk_element = ' . (int) $elementId;
-        $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-        $sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = -1)';
-        $sql .= ' AND ' . Risk::getConsolidatedPsychosocialSqlCondition('r');
-        $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
-        $sql .= ' ORDER BY r.rowid ASC LIMIT 1';
-
-        $resql  = $db->query($sql);
-        $obj    = $resql ? $db->fetch_object($resql) : false;
-        $riskId = $obj ? (int) $obj->rowid : 0;
+        $riskId = Risk::getConsolidatedPsychosocialRiskId($db, (int) $elementId);
 
         if ($riskId <= 0) {
             $risk               = new Risk($db);
@@ -1114,28 +1106,17 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
         foreach ($result['criteria'] as $position => $criterionResult) {
             $answerComment = $langs->transnoentities($result['statistic'] === 'median' ? 'PsychosocialQuestionnaireCriterionCommentMedian' : 'PsychosocialQuestionnaireCriterionComment', price(round($criterionResult['value'], 1), 0, $langs, 0, 1, 1), (string) $criterionResult['count']);
 
-            $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
-            $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, comment, fk_user_creat)';
-            $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $evaluation->id . ', ' . (int) $position . ', ';
-            $sql .= "'" . $db->escape(dol_trunc((string) $grid[$position]['name'], 255, 'right', 'UTF-8', 1)) . "', ";
-            $sql .= (int) $grid[$position]['subCategory'] . ', ' . (int) $criterionResult['level'] . ', ' . $scaleToCotation[$criterionResult['level']] . ', ';
-            $sql .= "'" . $db->escape($answerComment) . "', " . (int) $user->id . ')';
-            if (!$db->query($sql)) {
+            $rpsAnswer = new RpsAnswer($db);
+            if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) $position, (string) $grid[$position]['name'], (int) $grid[$position]['subCategory'], (int) $criterionResult['level'], $answerComment) < 0) {
                 $db->rollback();
                 return -1;
             }
         }
 
-        // Assessing a work unit is declaring it concerned, as the modal does
-        $sql   = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope WHERE fk_element = ' . (int) $elementId . ' AND entity = ' . (int) $conf->entity;
-        $resql = $db->query($sql);
-        $obj   = $resql ? $db->fetch_object($resql) : false;
-        if ($obj) {
-            $sql = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope SET concerned = 1, fk_user_modif = ' . (int) $user->id . ' WHERE rowid = ' . (int) $obj->rowid;
-        } else {
-            $sql = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope (entity, date_creation, fk_element, concerned, fk_user_modif) VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $elementId . ', 1, ' . (int) $user->id . ')';
-        }
-        if (!$db->query($sql)) {
+        // Assessing a work unit is declaring it concerned, as the modal does: RpsScope clears the reason of a
+        // former non exposure and leaves the event of the qualification (#5882)
+        $rpsScope = new RpsScope($db);
+        if ($rpsScope->qualify($user, (int) $elementId, RpsScope::STATE_CONCERNED) < 0) {
             $db->rollback();
             return -1;
         }

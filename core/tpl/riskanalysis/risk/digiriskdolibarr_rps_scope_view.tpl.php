@@ -83,6 +83,17 @@ $rpsDone      = count($rpsValues);
 $rpsConcerned = $rpsCounts[1];
 $rpsAverage   = $rpsDone > 0 ? Risk::getPsychosocialRatingValue($rpsValues) : 0;
 $rpsBand      = $rpsDone > 0 ? rps_scope_band($rpsAverage) : 0;
+
+// Unites qui portent encore des risques de l'ancienne methode, un par facteur : elles se consolident ici en une
+// fois, ou sur la selection du tableau (#5883). Tant qu'elles ne le sont pas, ces risques comptent dans les statistiques
+$rpsLegacyUnits = [];
+$rpsLegacyRisks = 0;
+foreach ($rpsLines as $rpsLine) {
+    if (!empty($rpsLine['legacyFactors'])) {
+        $rpsLegacyUnits[(int) $rpsLine['id']] = $rpsLine['ref'];
+        $rpsLegacyRisks += count($rpsLine['legacy']);
+    }
+}
 $rpsCoverage  = $rpsConcerned > 0 ? round(100 * $rpsDone / $rpsConcerned) : 0;
 // Le niveau le plus eleve est un palier entier : sans decimales
 $rpsWorst     = Risk::isPsychosocialRatingWorst();
@@ -188,6 +199,7 @@ $rpsTabs        = [
                             data-state="<?php echo $rpsState; ?>"
                             data-done="<?php echo $rpsHasEval ? 1 : 0; ?>"
                             data-average="<?php echo $rpsHasEval ? sprintf('%.4f', $rpsLineAverage) : ''; ?>"
+                            data-legacy="<?php echo !empty($rpsLine['legacyFactors']) ? count($rpsLine['legacy']) : 0; ?>"
                             data-search="<?php echo dol_escape_htmltag($rpsLine['ref'] . ' ' . $rpsLine['label']); ?>">
                             <td class="rps-col-check">
                                 <input type="checkbox" class="rps-select" aria-label="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialSelectUnit', $rpsLine['ref'])); ?>">
@@ -235,6 +247,9 @@ $rpsTabs        = [
                                 <?php if (!empty($rpsLine['untreated'])) : ?>
                                     <i class="fas fa-exclamation-triangle rps-untreated" title="<?php echo dol_escape_htmltag($langs->trans(count($rpsLine['untreated']) > 1 ? 'PsychosocialHighFactorsWithoutAction' : 'PsychosocialHighFactorWithoutAction', count($rpsLine['untreated']))); ?>"></i>
                                 <?php endif; ?>
+                                <?php if (!empty($rpsLine['legacyFactors'])) : ?>
+                                    <i class="fas fa-layer-group rps-legacy" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialLegacyRisksOfUnit', count($rpsLine['legacy']))); ?>"></i>
+                                <?php endif; ?>
                             </td>
                             <td class="rps-col-go">
                                 <a class="wpeo-button button-transparent button-square-30" href="<?php echo $rpsUnitUrl . (int) $rpsLine['id']; ?>" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialOpenUnit')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('PsychosocialOpenUnit')); ?>">
@@ -255,6 +270,9 @@ $rpsTabs        = [
         <button type="button" class="wpeo-button button-size-small rps-bulk-apply" data-state="1"><i class="fas fa-check"></i> <?php echo $langs->trans('PsychosocialFilterConcerned'); ?></button>
         <button type="button" class="wpeo-button button-size-small rps-bulk-apply" data-state="0"><i class="fas fa-times"></i> <?php echo $langs->trans('PsychosocialFilterNotConcerned'); ?>…</button>
         <button type="button" class="wpeo-button button-size-small rps-bulk-apply" data-state="-1"><i class="fas fa-question"></i> <?php echo $langs->trans('PsychosocialStateToQualify'); ?></button>
+        <?php if (!empty($rpsLegacyUnits)) : ?>
+            <button type="button" class="wpeo-button button-grey button-size-small rps-bulk-consolidate"><i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateSelection'); ?>…</button>
+        <?php endif; ?>
         <button type="button" class="wpeo-button button-transparent button-square-30 rps-bulk-clear" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialDeselect')); ?>" aria-label="<?php echo dol_escape_htmltag($langs->trans('PsychosocialDeselect')); ?>">
             <i class="fas fa-times button-icon"></i>
         </button>
@@ -277,12 +295,16 @@ $rpsTabs        = [
         </div>
     </div>
 
-    <?php if (!empty($rpsExistingTotal) && $rpsExistingTotal > 1) : ?>
+    <?php if (!empty($rpsLegacyUnits)) : ?>
         <div class="rps-note">
             <span>
                 <i class="fas fa-exclamation-triangle"></i>
-                <?php echo $langs->trans('PsychosocialSeparateRisksNote', (int) $rpsExistingTotal); ?>
+                <?php echo $langs->trans('PsychosocialLegacyUnitsNote', count($rpsLegacyUnits), $rpsLegacyRisks); ?>
             </span>
+            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate-all"
+                    data-elements="<?php echo dol_escape_htmltag(json_encode(array_map('intval', array_keys($rpsLegacyUnits)))); ?>">
+                <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateUnits'); ?>…
+            </button>
         </div>
     <?php endif; ?>
 </div>
