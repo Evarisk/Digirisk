@@ -1644,9 +1644,23 @@ ticketdocument_sign.odt        = Karta zgłoszenia z podpisem
 ticketdocument_event_sign.odt  = Karta zgłoszenia ze zdarzeniem i podpisem
 TicketSuccessMessage           = Komunikat o powodzeniu zgłoszenia
 TicketSuccessMessageSet        = Komunikat został zmodyfikowany
-TicketDocumentPDF              = FT-A4-POZIOMO
-TicketDocumentPDFDescription   = Pokaż kartę zgłoszenia
+TicketDocumentPDF              = FT-A4-PIONOWO
+TicketDocumentPDFDescription   = Karta zgłoszenia: zgłoszenie, analiza 5W2H, działania, zdarzenia i podpis
 GeneratedTicketDocumentDate    = Data eksportu tego zgłoszenia
+TicketSheetDeclarationSection  = Zgłoszenie
+TicketSheetDeclarant           = Zgłaszający
+TicketSheetRegisters           = Rejestry
+TicketSheetContacts            = Kontakty
+TicketSheetPhotos              = Zdjęcia
+TicketSheetQuestionsFilled     = %s / %s pytań z odpowiedzią
+TicketSheetAnalysisEmpty       = Analiza 5W2H nieuzupełniona
+TicketSheetEventsSection       = Historia zgłoszenia
+TicketSheetEventsCount         = Zdarzenia: %s
+TicketSheetNoEvent             = Brak zdarzeń
+TicketSheetSignatureSection    = Podpis
+TicketSheetSignedOn            = Podpisano %s
+TicketSheetSigned              = Podpisano
+TicketSheetNotSigned           = Niepodpisane
 
 
 # Dokument projektu

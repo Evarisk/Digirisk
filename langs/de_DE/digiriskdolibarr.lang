@@ -1644,9 +1644,23 @@ ticketdocument_sign.odt        = Datenblatt des Tickets mit Unterschrift
 ticketdocument_event_sign.odt  = Datenblatt des Tickets mit Ereignis und Unterschrift
 TicketSuccessMessage           = Erfolgsmeldung des Tickets
 TicketSuccessMessageSet        = Die Meldung wurde geändert
-TicketDocumentPDF              = FT-A4-QUERFORMAT
-TicketDocumentPDFDescription   = Das Datenblatt des Tickets anzeigen
+TicketDocumentPDF              = FT-A4-HOCHFORMAT
+TicketDocumentPDFDescription   = Datenblatt des Tickets: Meldung, 5W2H-Analyse, Maßnahmen, Ereignisse und Unterschrift
 GeneratedTicketDocumentDate    = Datum des Exports dieses Tickets
+TicketSheetDeclarationSection  = Meldung
+TicketSheetDeclarant           = Meldende Person
+TicketSheetRegisters           = Register
+TicketSheetContacts            = Kontakte
+TicketSheetPhotos              = Fotos
+TicketSheetQuestionsFilled     = %s / %s Fragen beantwortet
+TicketSheetAnalysisEmpty       = 5W2H-Analyse nicht ausgefüllt
+TicketSheetEventsSection       = Verlauf des Tickets
+TicketSheetEventsCount         = %s Ereignis(se)
+TicketSheetNoEvent             = Kein Ereignis
+TicketSheetSignatureSection    = Unterschrift
+TicketSheetSignedOn            = Unterschrieben am %s
+TicketSheetSigned              = Unterschrieben
+TicketSheetNotSigned           = Nicht unterschrieben
 
 
 # Projektdokument

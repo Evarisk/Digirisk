@@ -1644,9 +1644,23 @@ ticketdocument_sign.odt        = Ficha do ticket com assinatura
 ticketdocument_event_sign.odt  = Ficha do ticket com evento e assinatura
 TicketSuccessMessage           = Mensagem de êxito do ticket
 TicketSuccessMessageSet        = A mensagem foi modificada
-TicketDocumentPDF              = FT-A4-PAISAGEM
-TicketDocumentPDFDescription   = Mostrar a ficha do ticket
+TicketDocumentPDF              = FT-A4-RETRATO
+TicketDocumentPDFDescription   = Ficha do ticket: declaração, análise 5W2H, ações, eventos e assinatura
 GeneratedTicketDocumentDate    = Data da exportação deste ticket
+TicketSheetDeclarationSection  = Declaração
+TicketSheetDeclarant           = Declarante
+TicketSheetRegisters           = Registos
+TicketSheetContacts            = Contactos
+TicketSheetPhotos              = Fotos
+TicketSheetQuestionsFilled     = %s / %s perguntas respondidas
+TicketSheetAnalysisEmpty       = Análise 5W2H não preenchida
+TicketSheetEventsSection       = Histórico do ticket
+TicketSheetEventsCount         = %s evento(s)
+TicketSheetNoEvent             = Nenhum evento
+TicketSheetSignatureSection    = Assinatura
+TicketSheetSignedOn            = Assinado em %s
+TicketSheetSigned              = Assinado
+TicketSheetNotSigned           = Não assinado
 
 
 # Documento de projeto

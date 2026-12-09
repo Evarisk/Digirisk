@@ -1644,9 +1644,23 @@ ticketdocument_sign.odt        = Fișa tichetului cu semnătură
 ticketdocument_event_sign.odt  = Fișa tichetului cu eveniment și semnătură
 TicketSuccessMessage           = Mesaj de succes al tichetului
 TicketSuccessMessageSet        = Mesajul a fost modificat
-TicketDocumentPDF              = FT-A4-PEISAJ
-TicketDocumentPDFDescription   = Afișați fișa tichetului
+TicketDocumentPDF              = FT-A4-PORTRET
+TicketDocumentPDFDescription   = Fișa tichetului: declarație, analiză 5W2H, acțiuni, evenimente și semnătură
 GeneratedTicketDocumentDate    = Data exportului acestui tichet
+TicketSheetDeclarationSection  = Declarație
+TicketSheetDeclarant           = Declarant
+TicketSheetRegisters           = Registre
+TicketSheetContacts            = Contacte
+TicketSheetPhotos              = Fotografii
+TicketSheetQuestionsFilled     = %s / %s întrebări completate
+TicketSheetAnalysisEmpty       = Analiza 5W2H necompletată
+TicketSheetEventsSection       = Istoricul tichetului
+TicketSheetEventsCount         = %s eveniment(e)
+TicketSheetNoEvent             = Niciun eveniment
+TicketSheetSignatureSection    = Semnătură
+TicketSheetSignedOn            = Semnat pe %s
+TicketSheetSigned              = Semnat
+TicketSheetNotSigned           = Nesemnat
 
 
 # Document de proiect
