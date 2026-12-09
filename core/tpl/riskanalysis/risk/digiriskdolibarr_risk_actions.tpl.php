@@ -276,11 +276,12 @@ if ( ! $error && $action == 'addEvaluation' && $permissiontoadd) {
 	$data = json_decode(file_get_contents('php://input'), true);
 
 	$evaluationComment  = $data['comment'];
-	$riskAssessmentDate = $data['date'];
+	// Left out by the JS when the date field is hidden or the assessment has no photo: both stay empty
+	$riskAssessmentDate = $data['date'] ?? '';
 	$riskID             = $data['riskId'];
 	$cotation           = $data['cotation'];
 	$method             = $data['method'];
-	$photo              = $data['photo'];
+	$photo              = $data['photo'] ?? null;
 
 	$risktmp = new Risk($db);
 	$risktmp->fetch($riskID);
@@ -332,7 +333,8 @@ if ( ! $error && $action == 'saveEvaluation' && $permissiontoadd) {
 	$cotation           = $data['cotation'];
 	$method             = $data['method'];
 	$evaluationComment  = $data['comment'];
-	$riskAssessmentDate = $data['date'];
+	// Left out by the JS when the date field is hidden: the date stays empty
+	$riskAssessmentDate = $data['date'] ?? '';
 
 	$evaluation->fetch($evaluationID);
 
