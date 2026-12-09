@@ -742,6 +742,8 @@ class modDigiriskdolibarr extends DolibarrModules
             // chacune reste activable séparément depuis la configuration des risques
             $i++ => ['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 'integer', 1, '', 0, 'current'],
             $i++ => ['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 'integer', 1, '', 0, 'current'],
+            // Cotation des RPS : la moyenne a chaque etape, ou le niveau le plus eleve une fois active
+            $i++ => ['DIGIRISKDOLIBARR_RPS_RATING_WORST', 'integer', 0, '', 0, 'current'],
             // Public overview of the risks of the GP/UT: closed until opened in the setup, which creates its key
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
             // Its strenuousness, psychosocial and register tabs are shown until switched off
@@ -2400,6 +2402,11 @@ class modDigiriskdolibarr extends DolibarrModules
                 }
             }
         }
+
+        // The current psychosocial assessments follow the rating method of the setup: those recorded before it
+        // existed took the worst criterion of each factor. Only the cotations that differ are rewritten
+        require_once __DIR__ . '/../../class/riskanalysis/risk.class.php';
+        Risk::rateConsolidatedPsychosocialAssessments($this->db);
 
         dolibarr_set_const($this->db, 'DIGIRISKDOLIBARR_VERSION', $this->version, 'chaine', 0, '', $conf->entity);
         dolibarr_set_const($this->db, 'DIGIRISKDOLIBARR_DB_VERSION', $this->version, 'chaine', 0, '', $conf->entity);

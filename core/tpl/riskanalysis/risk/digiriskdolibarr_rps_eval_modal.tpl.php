@@ -68,7 +68,8 @@ $rpsGridNumber  = 0;
 $rpsPointScale = [1 => $rpsScale[1], 2 => $rpsScale[2], 3 => $rpsScale[3]];
 
 ?>
-<div class="wpeo-modal" id="rps_eval_modal" data-element="<?php echo (int) $object->id; ?>" data-method="<?php echo $rpsActiveMethod; ?>">
+<div class="wpeo-modal" id="rps_eval_modal" data-element="<?php echo (int) $object->id; ?>" data-method="<?php echo $rpsActiveMethod; ?>"
+     data-rating="<?php echo Risk::isPsychosocialRatingWorst() ? 'worst' : 'average'; ?>">
     <div class="modal-container rps-modal-container">
 
         <div class="modal-header">

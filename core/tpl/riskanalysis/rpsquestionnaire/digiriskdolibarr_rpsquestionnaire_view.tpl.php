@@ -252,7 +252,7 @@ $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use
                         <tr>
                             <th><?php echo $langs->trans('PsychosocialQuestionnaireUnit'); ?> · <?php echo $langs->trans('PsychosocialQuestionnaireAnswers'); ?></th>
                             <th><?php echo $langs->trans('PsychosocialFactors'); ?></th>
-                            <th><?php echo $langs->trans('PsychosocialQuestionnaireAverage'); ?></th>
+                            <th><?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialQuestionnaireAverage')); ?></th>
                             <th></th>
                         </tr>
                     </thead>

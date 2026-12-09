@@ -70,22 +70,23 @@ foreach (flatten_tree(recurse_tree(0, 0, $activeDigiriskElementList)) as $rpsNod
 }
 
 $rpsCounts = [1 => 0, 0 => 0, -1 => 0];
-$rpsDone   = 0;
-$rpsTotal  = 0.0;
-$rpsBand   = 0;
+$rpsValues = [];
 foreach ($rpsLines as $rpsLine) {
     $rpsCounts[$rpsLine['state']]++;
     if ($rpsLine['done']) {
-        $rpsDone++;
-        $rpsTotal += $rpsLine['average'];
-        // Cotation du risque = la plus severe des unites concernees : a ce niveau, une
-        // unite en rouge ne doit pas disparaitre derriere la moyenne des autres unites.
-        $rpsBand = max($rpsBand, $rpsLine['band']);
+        $rpsValues[] = $rpsLine['average'];
     }
 }
+// Cotation de la societe : la moyenne des unites evaluees, ou l'unite la plus exposee si la
+// configuration le demande (Risk::isPsychosocialRatingWorst()), comme a chaque etape de la cotation
+$rpsDone      = count($rpsValues);
 $rpsConcerned = $rpsCounts[1];
-$rpsAverage   = $rpsDone > 0 ? $rpsTotal / $rpsDone : 0;
+$rpsAverage   = $rpsDone > 0 ? Risk::getPsychosocialRatingValue($rpsValues) : 0;
+$rpsBand      = $rpsDone > 0 ? rps_scope_band($rpsAverage) : 0;
 $rpsCoverage  = $rpsConcerned > 0 ? round(100 * $rpsDone / $rpsConcerned) : 0;
+// Le niveau le plus eleve est un palier entier : sans decimales
+$rpsWorst     = Risk::isPsychosocialRatingWorst();
+$rpsDecimals  = $rpsWorst ? 0 : 2;
 
 $rpsStateLabels = [1 => $langs->trans('PsychosocialStateConcerned'), 0 => $langs->trans('PsychosocialStateNotConcerned'), -1 => $langs->trans('PsychosocialStateToQualify')];
 $rpsTabs        = [
@@ -99,7 +100,8 @@ $rpsTabs        = [
 <div class="rps-scope rps-scope-table" data-endpoint="<?php echo dol_buildpath('/digiriskdolibarr/core/ajax/save_rps_assessment.php', 1); ?>"
      data-scale-labels="<?php echo dol_escape_htmltag(json_encode($rpsScaleLabels)); ?>"
      data-labels="<?php echo dol_escape_htmltag(json_encode($rpsJsLabels)); ?>"
-     data-decimal="<?php echo dol_escape_htmltag($langs->transnoentitiesnoconv('SeparatorDecimal')); ?>">
+     data-decimal="<?php echo dol_escape_htmltag($langs->transnoentitiesnoconv('SeparatorDecimal')); ?>"
+     data-rating="<?php echo $rpsWorst ? 'worst' : 'average'; ?>">
 
     <div class="rps-head">
         <span class="rps-head-icon"><i class="fas fa-brain"></i></span>
@@ -110,12 +112,12 @@ $rpsTabs        = [
 
         <div class="rps-head-metrics">
             <div class="rps-metric">
-                <span class="rps-metric-label"><?php echo $langs->trans('PsychosocialAverage'); ?></span>
+                <span class="rps-metric-label"><?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialAverage')); ?></span>
                 <span class="rps-metric-value">
-                    <b class="rps-num" id="rps-average"><?php echo $rpsDone > 0 ? price($rpsAverage, 0, $langs, 0, 2, 2) : '—'; ?></b> / 4
+                    <b class="rps-num" id="rps-average"><?php echo $rpsDone > 0 ? price($rpsAverage, 0, $langs, 0, $rpsDecimals, $rpsDecimals) : '—'; ?></b> / 4
                 </span>
             </div>
-            <span class="rps-band" id="rps-band" data-scale="<?php echo $rpsDone > 0 ? (int) $rpsBand : 0; ?>" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialMostExposedUnitLevel')); ?>">
+            <span class="rps-band" id="rps-band" data-scale="<?php echo $rpsDone > 0 ? (int) $rpsBand : 0; ?>" title="<?php echo dol_escape_htmltag($langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialScopeLevelHelp'))); ?>">
                 <?php echo $rpsDone > 0 ? $rpsScaleLabels[$rpsBand] : $langs->trans('PsychosocialRatingNone'); ?>
             </span>
             <div class="rps-metric">
@@ -150,7 +152,7 @@ $rpsTabs        = [
                     <?php foreach ($rpsSubCategories as $rpsPosition => $rpsSub) : ?>
                         <th class="rps-col-factor"><abbr title="<?php echo dol_escape_htmltag($langs->trans($rpsSub['label'])); ?>">F<?php echo (int) $rpsPosition + 1; ?></abbr></th>
                     <?php endforeach; ?>
-                    <th class="rps-col-score"><?php echo $langs->trans('PsychosocialAverageShort'); ?></th>
+                    <th class="rps-col-score"><?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialAverageShort')); ?></th>
                     <th class="rps-col-date"><?php echo $langs->trans('PsychosocialAssessedOn'); ?></th>
                     <th class="rps-col-go"></th>
                 </tr>
@@ -178,8 +180,8 @@ $rpsTabs        = [
                         $rpsState   = (int) $rpsLine['state'];
                         $rpsLevels  = $rpsLine['levels'];
                         $rpsHasEval = count($rpsLevels) > 0;
-                        // La moyenne est gardee meme hors perimetre : repasser l'unite en concernee la retrouve
-                        $rpsLineAverage = $rpsHasEval ? array_sum($rpsLevels) / count($rpsLevels) : null; ?>
+                        // La cotation est gardee meme hors perimetre : repasser l'unite en concernee la retrouve
+                        $rpsLineAverage = $rpsHasEval ? Risk::getPsychosocialRatingValue($rpsLevels) : null; ?>
                         <tr class="rps-row" id="rps-unit-<?php echo (int) $rpsLine['id']; ?>"
                             data-element="<?php echo (int) $rpsLine['id']; ?>"
                             data-group="<?php echo (int) $rpsLine['parent']; ?>"
@@ -223,7 +225,7 @@ $rpsTabs        = [
                             </td>
                             <td class="rps-col-score">
                                 <?php if ($rpsHasEval) : ?>
-                                    <span class="rps-score"><i class="rps-dot" data-scale="<?php echo rps_scope_band($rpsLineAverage); ?>"></i><b><?php echo price($rpsLineAverage, 0, $langs, 0, 2, 2); ?></b></span>
+                                    <span class="rps-score"><i class="rps-dot" data-scale="<?php echo rps_scope_band($rpsLineAverage); ?>"></i><b><?php echo price($rpsLineAverage, 0, $langs, 0, $rpsDecimals, $rpsDecimals); ?></b></span>
                                 <?php endif; ?>
                             </td>
                             <td class="rps-col-date">

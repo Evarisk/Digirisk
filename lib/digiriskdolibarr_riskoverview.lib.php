@@ -951,11 +951,13 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
         }
     }
 
+    // A groupment takes the average of its assessed work units, factor by factor and as a whole, or the most
+    // exposed of them when the setup asks for it (Risk::isPsychosocialRatingWorst())
     foreach ($groupments as $groupmentId => $groupment) {
-        $averages = $groupment['averages'] ?? [];
-        $levels   = [];
+        $average = Risk::getPsychosocialRatingValue($groupment['averages'] ?? []);
+        $levels  = [];
         foreach ($groupment['levels'] ?? [] as $factor => $factorLevels) {
-            $levels[$factor] = array_sum($factorLevels) / count($factorLevels);
+            $levels[$factor] = Risk::getPsychosocialRatingValue($factorLevels);
         }
 
         // Concerned when one of its work units is, out of scope when all of them are
@@ -965,8 +967,8 @@ function digiriskRiskOverviewRows(DoliDB $db, array $activeDigiriskElementList, 
         $rows[$groupmentId]['rps'] = [
             'state'   => $state,
             'levels'  => $levels,
-            'average' => empty($averages) ? null : array_sum($averages) / count($averages),
-            'band'    => empty($averages) ? 0 : rps_scope_band(array_sum($averages) / count($averages)),
+            'average' => $average,
+            'band'    => $average === null ? 0 : rps_scope_band($average),
             'reason'  => '',
         ];
     }
@@ -1017,7 +1019,7 @@ function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColu
     $ticketColours   = ['E7F3FF', '1E3A5F'];
 
     $tabLabels   = ['risk' => 'RiskOverviewTabRisks', 'penibility' => 'RiskOverviewTabPenibility', 'rps' => 'RiskOverviewTabPsychosocial', 'register' => 'RiskOverviewTabRegisters'];
-    $countLabels = ['risk' => 'RiskOverviewRiskCount', 'penibility' => 'RiskOverviewRiskCount', 'rps' => 'RiskOverviewPsychosocialAverage', 'register' => 'RiskOverviewTicketCount'];
+    $countLabels = ['risk' => 'RiskOverviewRiskCount', 'penibility' => 'RiskOverviewRiskCount', 'rps' => Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialAverage'), 'register' => 'RiskOverviewTicketCount'];
     $levelLabels = [1 => 'GreyRisk', 2 => 'OrangeRisk', 3 => 'RedRisk', 4 => 'BlackRisk'];
 
     $fill = function (array $colours, bool $bold = false): array {
@@ -1110,7 +1112,7 @@ function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColu
 
         // Legend under the table, as on the page; a number of tickets has no colour scale
         $rowIndex += 2;
-        $legendTexts = ['risk' => 'RiskOverviewLegendRisks', 'penibility' => 'RiskOverviewLegendRisks', 'rps' => 'RiskOverviewLegendPsychosocial', 'register' => 'RiskOverviewLegendRegisters'];
+        $legendTexts = ['risk' => 'RiskOverviewLegendRisks', 'penibility' => 'RiskOverviewLegendRisks', 'rps' => Risk::getPsychosocialRatingLangKey('RiskOverviewLegendPsychosocial'), 'register' => 'RiskOverviewLegendRegisters'];
         $sheet->setCellValue($cellName(1, $rowIndex), $langs->transnoentities($legendTexts[$tab]));
         if ($tab == 'register' && $registerFilterLabel !== '') {
             $rowIndex++;
