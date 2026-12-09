@@ -36,6 +36,7 @@ require_once DOL_DOCUMENT_ROOT . '/core/lib/images.lib.php';
 
 // Load Saturne libraries
 dol_include_once('/saturne/class/saturnemail.class.php');
+dol_include_once('/saturne/class/saturnedocumentgeneration.class.php');
 
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../../class/digiriskstandard.class.php';
@@ -177,8 +178,15 @@ if (empty($resHook)) {
         $moreparams['objectType'] = 'riskassessment';
         $moreparams['uploadDir']  = $upload_dir;
         $moreparams['digiriskElement'] = $digiriskelement;
-        // Sheets the generation modal generated just before, one request each: the archive takes them as they are
-        $moreparams['digiriskElementDocuments'] = GETPOST('digiriskelementdocuments', 'array:alphanohtml');
+
+        // Generation sent to the background by the documents box (Saturne): the sheets of the archive first, a step
+        // each, that the user follows and that a generation picked up again does not redo. The archive takes them as
+        // they are. A Saturne older than its background generation has not the class: the page generates as before
+        $generation = class_exists('SaturneDocumentGeneration') ? SaturneDocumentGeneration::current() : null;
+        if ($generation !== null) {
+            $moreparams['digiriskElementDocuments'] = $document->generateDigiriskElementDocumentsInSteps($generation, (string) $model, $outputlangs, $digiriskelement);
+            $generation->startStep('document');
+        }
 
         $result = $document->generateDocument($model, $outputlangs, $hidedetails, $hidedesc, $hideref, $moreparams);
         if ($result <= 0) {
@@ -199,6 +207,13 @@ if (empty($resHook)) {
                 $error++;
                 $action = '';
             }
+        }
+
+        if ($generation !== null) {
+            if ($error) {
+                $generation->abort(dol_string_nohtmltag(implode(' ', array_unique(array_filter(array_merge([$document->error], (array) $document->errors))))));
+            }
+            $generation->finish($document->getGeneratedFiles($upload_dir));
         }
 
         if (!$error && empty($donotredirect)) {
@@ -330,12 +345,6 @@ if ($object->id > 0) {
         $urlSource =  $_SERVER['PHP_SELF'] .'?id=' . $object->id;
 
         print saturne_show_documents($object->module . ':RiskAssessmentDocument', $document->element, $fileDir, $urlSource, $permissiontoadd, $permissiontodelete, '', 1, 0, 0, 0, '', '', '', $langs->defaultlang, '', $object);
-
-        if ($permissiontoadd) {
-            $generationUrl  = dol_buildpath('/digiriskdolibarr/core/ajax/riskassessmentdocument_generation.php', 1);
-            $archiveEnabled = getDolGlobalInt('DIGIRISKDOLIBARR_GENERATE_ARCHIVE_WITH_DIGIRISKELEMENT_DOCUMENTS');
-            require_once __DIR__ . '/../../core/tpl/digiriskdocuments/digiriskdolibarr_riskassessmentdocument_generation_modal.tpl.php';
-        }
     }
 
     // Select mail models is same action as presend
