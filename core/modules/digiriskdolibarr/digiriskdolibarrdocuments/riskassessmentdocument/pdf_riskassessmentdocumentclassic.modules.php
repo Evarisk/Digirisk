@@ -643,6 +643,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $this->heading($pdf, 1, $outputLangs->transnoentities('DigiriskDuClassicOrganisationCharts'), $outputLangs, $size, 50);
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicOrganisationChartCompany', $mysoc->name), $outputLangs, $size);
         $this->organisationTree($pdf, $outputLangs, $size, $data, 'current');
+        $this->exposureGroupSpreadTable($pdf, $outputLangs, $size);
 
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicOrganisationChartShared'), $outputLangs, $size);
         if (!empty($data['shared']['elements'])) {
@@ -731,8 +732,9 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             $pdf->SetFont('', 'B', $size - 2.5);
             $refWidth = max(12, $pdf->GetStringWidth($ref) + 5);
 
-            // Effectif expose sous le nom, aligne sur lui : les groupes d'exposition sont ceux de l'entite (#5837)
-            $exposureLine = $scope == 'current' ? $this->exposureLine((int) $element['object']->id, $outputLangs) : '';
+            // Personnes presentes (#5933) et effectif expose (#5837) sous le nom, alignes sur lui : les groupes
+            // d'exposition et l'effectif de l'entreprise sont ceux de l'entite
+            $exposureLine = $scope == 'current' ? $this->headcountLines($element['object'], $outputLangs) : '';
             $exposureX    = $x + $refWidth + 2.5;
             $exposureW    = $width - ($exposureX - $this->marge_gauche);
             $exposureH    = 0.0;
@@ -785,6 +787,48 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
         $pdf->SetTextColor(0, 0, 0);
         $pdf->SetY($pdf->GetY() + 3);
+    }
+
+    /**
+     * Repartition des groupes d'exposition sous l'organigramme de l'entite (#5933) : effectif de chaque groupe et
+     * part de son temps de travail repartie sur les GP/UT, pour voir ceux qui ne sont pas repartis a 100 %.
+     * Rien sans groupe.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     * @throws Exception
+     */
+    protected function exposureGroupSpreadTable($pdf, Translate $outputLangs, float $size)
+    {
+        $spread = $this->exposureGroupSpread();
+        if (empty($spread)) {
+            return;
+        }
+
+        $rows = [];
+        foreach ($spread as $group) {
+            $colors = $this->exposureShareColors($group['state']);
+            $people = $outputLangs->transnoentities('ExposureGroupNbPeopleShort', (string) $group['nbPeople']);
+            $share  = digiriskdolibarr_exposuregroup_format_number($group['totalShare'], 2) . ' %';
+            $rows[] = [
+                ['text' => $group['label'], 'style' => 'B'],
+                ['text' => $people, 'align' => 'R'],
+                ['chip' => true, 'text' => $share, 'style' => 'B', 'chipFill' => $colors['fill'], 'color' => $colors['color']]
+            ];
+        }
+
+        $width = $this->contentWidth($pdf);
+        $help  = $outputLangs->transnoentities('ExposureGroupTotalShareHelp');
+
+        $this->heading($pdf, 3, $outputLangs->transnoentities('ExposureGroupGrid'), $outputLangs, $size, 30);
+        $this->text($pdf, $help, $size - 1.5, 'I', $this->inkMuted);
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.6, 'header' => $outputLangs->transnoentities('ExposureGroup')],
+            ['width' => $width * 0.18, 'align' => 'R', 'header' => $outputLangs->transnoentities('ExposureGroupNbPeople')],
+            ['width' => $width * 0.22, 'align' => 'C', 'header' => $outputLangs->transnoentities('ExposureGroupTotalShare')]
+        ], $rows, 7.5);
     }
 
     /**

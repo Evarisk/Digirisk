@@ -78,6 +78,8 @@ PeoplePercentageHelp                 = Percentage of the people of the company p
 PeoplePercentageOfWorkforce          = of the workforce of the company (%s people)
 PeoplePercentageNoWorkforce          = of the workforce of the company, which is not entered yet
 PeoplePercentageValue                = %s of the workforce, i.e. %s people out of %s
+PeoplePercentageValueNoWorkforce     = %s of the workforce
+PeoplePercentageLine                 = People present: %s
 ErrorPeoplePercentage                = The percentage of people present must be between 0 and 100.
 PeoplePercentageByElement            = People present in each GP/UT
 PeoplePercentageByElementDescription = Percentage of the people of the company present in each GP/UT, from which their number is deduced. Can also be changed from the card of the GP/UT.
@@ -124,6 +126,7 @@ ExposureGroupsExposedTotal           = Exposed headcount: %s
 ExposureGroupOfElementDetail         = %s: %s of %s people, i.e. %s
 ExposureGroupsExposedLine            = Exposed headcount: %s (%s)
 ExposureGroupsEditShares             = Edit the spread
+ExposureGroup                        = Exposure group
 
 # WHSRegister = Occupational health and safety register
 TicketsPublicInterfaceConfig         = Ticket public interface setup
