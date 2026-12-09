@@ -210,10 +210,7 @@ $shares = digiriskdolibarr_exposuregroup_fetch_shares($db);
 // it from: a share left on a GP/UT of the bin is not counted, it comes back if the GP/UT is restored
 $activeDigiriskElements = $digiriskElement->getActiveDigiriskElements();
 $activeElementIds       = is_array($activeDigiriskElements) ? $activeDigiriskElements : [];
-$groupTotals            = [];
-foreach ($groups as $group) {
-    $groupTotals[$group->rowid] = array_sum(array_intersect_key($shares[$group->rowid] ?? [], $activeElementIds));
-}
+$groupTotals            = digiriskdolibarr_exposuregroup_total_shares($groups, $shares, $activeElementIds);
 
 /*
  * The groups

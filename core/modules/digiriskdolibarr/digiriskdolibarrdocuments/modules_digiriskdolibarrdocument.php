@@ -74,6 +74,26 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /**
+     * People present tag of a GP/UT sheet (#5933), empty while the share of the GP/UT is not entered: the default
+     * templates show it under [!-- IF {peoplePresent_nocheck} --], so a sheet without share shows nothing
+     *   - peoplePresent_nocheck : share of the company workforce and the people it stands for (25 % de l'effectif,
+     *     soit 3 personne(s) sur 12)
+     *
+     * @param  DigiriskElement       $element     GP/UT
+     * @param  Translate             $outputLangs Lang object to use for output
+     * @return array<string, string>              Tag, to merge into the tmparray of the sheet
+     * @throws Exception
+     */
+    protected function peoplePresentTags(DigiriskElement $element, Translate $outputLangs): array
+    {
+        require_once __DIR__ . '/../../../../class/evaluator.class.php';
+
+        $nbEmployees = (int) ((new Evaluator($this->db))->getNbEmployees()['nbemployees'] ?? 0);
+
+        return ['peoplePresent_nocheck' => $element->getPeoplePresentText($nbEmployees, $outputLangs)];
+    }
+
+    /**
      * Set risk by risk assessment levels segment
      *
      * @param Odf       $odfHandler  Object builder odf library

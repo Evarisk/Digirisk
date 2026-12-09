@@ -208,10 +208,38 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     protected int $footerFirstPage = 1;
 
     /**
-     * @var array|null Groupes d'exposition de l'entite et leurs parts dans les GP/UT, lus une fois pour
-     *                 l'organisation (#5837)
+     * @var array|null Groupes d'exposition de l'entite, leurs parts dans les GP/UT et l'effectif de l'entreprise, lus
+     *                 une fois pour l'organisation (#5837, #5933)
      */
     protected ?array $exposureData = null;
+
+    /**
+     * Groupes d'exposition de l'entite, leurs parts dans les GP/UT et l'effectif de l'entreprise, base des personnes
+     * presentes : lus au premier appel, relus si le meme modele sert a une autre entite.
+     *
+     * @return array ['entity', 'groups', 'shares', 'nbEmployees']
+     * @throws Exception
+     */
+    protected function loadExposureData(): array
+    {
+        global $conf;
+
+        if (($this->exposureData['entity'] ?? null) !== (int) $conf->entity) {
+            require_once __DIR__ . '/../../../../lib/digiriskdolibarr_exposuregroup.lib.php';
+            require_once __DIR__ . '/../../../../class/digiriskelement.class.php';
+            require_once __DIR__ . '/../../../../class/evaluator.class.php';
+
+            $groups             = digiriskdolibarr_exposuregroup_fetch_all($this->db);
+            $this->exposureData = [
+                'entity'      => (int) $conf->entity,
+                'groups'      => $groups,
+                'shares'      => empty($groups) ? [] : digiriskdolibarr_exposuregroup_fetch_shares($this->db),
+                'nbEmployees' => (int) ((new Evaluator($this->db))->getNbEmployees()['nbemployees'] ?? 0)
+            ];
+        }
+
+        return $this->exposureData;
+    }
 
     /**
      * Effectif expose d'un GP/UT sur une ligne, sous son nom dans l'organisation (#5837) : vide quand aucun groupe
@@ -220,24 +248,91 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      * @param  int       $elementId   GP/UT
      * @param  Translate $outputLangs Lang object
      * @return string                 « Effectif expose : 3,5 (Agents de collecte : 25 % de 12 pers., soit 3) »
+     * @throws Exception
      */
     protected function exposureLine(int $elementId, Translate $outputLangs): string
     {
-        global $conf;
+        $data = $this->loadExposureData();
 
-        // Relu si le meme modele sert a une autre entite
-        if (($this->exposureData['entity'] ?? null) !== (int) $conf->entity) {
-            require_once __DIR__ . '/../../../../lib/digiriskdolibarr_exposuregroup.lib.php';
+        return digiriskdolibarr_exposuregroup_element_line($elementId, $data['groups'], $data['shares'], $outputLangs);
+    }
 
-            $groups             = digiriskdolibarr_exposuregroup_fetch_all($this->db);
-            $this->exposureData = [
-                'entity' => (int) $conf->entity,
-                'groups' => $groups,
-                'shares' => empty($groups) ? [] : digiriskdolibarr_exposuregroup_fetch_shares($this->db)
+    /**
+     * Effectif d'un GP/UT, sous son nom dans l'organisation : les personnes presentes (#5541, #5933), puis l'effectif
+     * expose de ses groupes d'exposition (#5837), une ligne chacun. Vide quand aucun des deux n'est renseigne.
+     *
+     * @param  DigiriskElement $element     GP/UT
+     * @param  Translate       $outputLangs Lang object
+     * @return string                       « Personnes presentes : 25 % de l'effectif, soit 3 personne(s) sur 12 »
+     * @throws Exception
+     */
+    protected function headcountLines(DigiriskElement $element, Translate $outputLangs): string
+    {
+        $lines = [];
+
+        $peoplePresent = $element->getPeoplePresentText($this->loadExposureData()['nbEmployees'], $outputLangs);
+        if ($peoplePresent !== '') {
+            $lines[] = $outputLangs->transnoentities('PeoplePercentageLine', $peoplePresent);
+        }
+
+        $exposureLine = $this->exposureLine((int) $element->id, $outputLangs);
+        if ($exposureLine !== '') {
+            $lines[] = $exposureLine;
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * Repartition des groupes d'exposition sur les GP/UT actifs, comme l'onglet Groupes d'exposition de la societe la
+     * montre (#5933) : un groupe sous 100 % n'est pas entierement reparti.
+     *
+     * @return array Groupes, dans l'ordre de leur libelle : ['label', 'nbPeople', 'totalShare',
+     *               'state' => complete|partial|over]
+     * @throws Exception
+     */
+    protected function exposureGroupSpread(): array
+    {
+        $data   = $this->loadExposureData();
+        $groups = $data['groups'];
+        if (empty($groups)) {
+            return [];
+        }
+
+        $digiriskElement  = new DigiriskElement($this->db);
+        $activeElements   = $digiriskElement->getActiveDigiriskElements();
+        $activeElementIds = is_array($activeElements) ? $activeElements : [];
+        $totals           = digiriskdolibarr_exposuregroup_total_shares($groups, $data['shares'], $activeElementIds);
+
+        $spread = [];
+        foreach ($groups as $group) {
+            $spread[] = [
+                'label'      => (string) $group->label,
+                'nbPeople'   => (int) $group->nb_people,
+                'totalShare' => $totals[$group->rowid],
+                'state'      => digiriskdolibarr_exposuregroup_share_state($totals[$group->rowid])
             ];
         }
 
-        return digiriskdolibarr_exposuregroup_element_line($elementId, $this->exposureData['groups'], $this->exposureData['shares'], $outputLangs);
+        return $spread;
+    }
+
+    /**
+     * Couleurs de la pastille de repartition d'un groupe, celles de l'onglet Groupes d'exposition
+     * (css/scss/page/_page-exposuregroup.scss) : vert reparti, orange en dessous, rouge au-dela.
+     *
+     * @param  string $state complete, partial ou over
+     * @return array         ['fill' => [r, g, b], 'color' => [r, g, b]]
+     */
+    protected function exposureShareColors(string $state): array
+    {
+        $colors = [
+            'complete' => ['fill' => [220, 252, 231], 'color' => [22, 101, 52]],
+            'partial'  => ['fill' => [255, 243, 205], 'color' => [138, 109, 29]],
+            'over'     => ['fill' => [254, 226, 226], 'color' => [153, 27, 27]]
+        ];
+
+        return $colors[$state] ?? $colors['partial'];
     }
 
     /**

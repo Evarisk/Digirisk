@@ -80,6 +80,8 @@ PeoplePercentageHelp                 = Pourcentage des personnes de l'entreprise
 PeoplePercentageOfWorkforce          = de l'effectif de l'entreprise (%s personnes)
 PeoplePercentageNoWorkforce          = de l'effectif de l'entreprise, qui n'est pas encore renseigné
 PeoplePercentageValue                = %s de l'effectif, soit %s personne(s) sur %s
+PeoplePercentageValueNoWorkforce     = %s de l'effectif
+PeoplePercentageLine                 = Personnes présentes : %s
 ErrorPeoplePercentage                = Le pourcentage de personnes présentes doit être compris entre 0 et 100.
 PeoplePercentageByElement            = Personnes présentes par GP/UT
 PeoplePercentageByElementDescription = Pourcentage des personnes de l'entreprise présentes dans chaque GP/UT, d'où est déduit leur nombre. Aussi modifiable depuis la fiche du GP/UT.
@@ -126,6 +128,7 @@ ExposureGroupsExposedTotal           = Effectif exposé : %s
 ExposureGroupOfElementDetail         = %s : %s de %s pers., soit %s
 ExposureGroupsExposedLine            = Effectif exposé : %s (%s)
 ExposureGroupsEditShares             = Modifier la répartition
+ExposureGroup                        = Groupe d'exposition
 
 # WHSRegister = Registre SST
 TicketsPublicInterfaceConfig         = Configuration de l'interface publique des tickets
