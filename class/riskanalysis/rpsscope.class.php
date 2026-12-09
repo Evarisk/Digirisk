@@ -77,7 +77,7 @@ class RpsScope extends SaturneObject
     public const STATE_CONCERNED = 1;
 
     /**
-     * @var array<string,array{type:string,label:string,enabled:int<0,2>|string,position:int,visible:int<-6,6>|string,notnull?:int<-1,1>,noteditable?:int<0,1>,default?:string|int,index?:int<0,1>}> Fields of the table
+     * @var array<string,array{type:string,label:string,enabled:int<0,2>|string,position:int,visible:int<-6,6>|string,notnull?:int<-1,1>,noteditable?:int<0,1>,default?:string,index?:int<0,1>}> Fields of the table
      */
     public $fields = [
         'rowid'         => ['type' => 'integer',  'label' => 'TechnicalID',              'enabled' => 1, 'position' => 1,  'notnull' => 1,  'visible' => 0, 'noteditable' => 1, 'index' => 1],
