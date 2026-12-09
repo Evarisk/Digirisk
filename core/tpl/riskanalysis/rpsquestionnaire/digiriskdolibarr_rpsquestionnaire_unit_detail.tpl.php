@@ -162,7 +162,7 @@ if ($detailSessionId > 0 && !empty($detailResult['answers'])) : ?>
                             <td><?php echo dol_escape_htmltag($answer['group'] > 0 ? ($groups[$answer['group']]->label ?? '-') : $langs->trans('PsychosocialQuestionnaireJobNotGiven')); ?></td>
                         <?php endif; ?>
                         <td><?php echo $rpsQuestionnaireFactors($answer['factors']); ?></td>
-                        <td><?php echo $rpsQuestionnaireBand($answer['average'], (int) $answer['band']); ?></td>
+                        <td><?php echo $rpsQuestionnaireBand((int) $answer['level']); ?></td>
                         <td class="rps-session__answer-comment">
                             <?php if (trim($answer['comment']) !== '') : ?>
                                 <span title="<?php echo dol_escape_htmltag($answer['comment']); ?>"><?php echo dol_escape_htmltag(dol_trunc($answer['comment'], 60)); ?></span>

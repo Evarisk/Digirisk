@@ -20,7 +20,7 @@
  * \ingroup digiriskdolibarr
  * \brief   Psychosocial risk questionnaires of the company (#5324): the form of a session with the number of answers
  *          of each work unit, then one card per session with its public link and QR code, and a row per work unit
- *          with its own link, its number of answers, the level of each factor and their average. Then the common
+ *          with its own link, its number of answers, the level of each factor and of the unit. Then the common
  *          average of the year, work unit by work unit, and the DigiQuali surveys.
  *
  * Variables : $sessions, $sessionResults, $sessionLinks, $unitLinks, $sessionForm, $grid, $groups, $groupUnits,
@@ -29,12 +29,13 @@
  *             (view/digiriskstandard/digiriskstandard_rpsquestionnaire.php)
  */
 
-// The level of a work unit as the other psychosocial screens write it: "2,3 · Moderate"
-$rpsQuestionnaireBand = function (?float $average, int $band) use ($rpsScaleLabels, $langs): string {
-    if ($average === null) {
+// The level of a work unit, the one of its most exposed factor (#5880), as the other psychosocial screens write it:
+// "3 · High"
+$rpsQuestionnaireBand = function (int $level) use ($rpsScaleLabels, $langs): string {
+    if ($level <= 0) {
         return '<span class="rps-band" data-scale="0">' . $langs->trans('PsychosocialRatingNone') . '</span>';
     }
-    return '<span class="rps-band" data-scale="' . $band . '">' . price(round($average, 1), 0, $langs, 0, 1, 1) . ' · ' . $rpsScaleLabels[$band] . '</span>';
+    return '<span class="rps-band" data-scale="' . $level . '" title="' . dol_escape_htmltag($langs->trans('PsychosocialUnitLevelHelp')) . '">' . $level . ' · ' . $rpsScaleLabels[$level] . '</span>';
 };
 
 // The level of each factor, F1 to F6
@@ -252,7 +253,7 @@ $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use
                         <tr>
                             <th><?php echo $langs->trans('PsychosocialQuestionnaireUnit'); ?> · <?php echo $langs->trans('PsychosocialQuestionnaireAnswers'); ?></th>
                             <th><?php echo $langs->trans('PsychosocialFactors'); ?></th>
-                            <th><?php echo $langs->trans('PsychosocialQuestionnaireAverage'); ?></th>
+                            <th><?php echo $langs->trans('PsychosocialLevelShort'); ?></th>
                             <th></th>
                         </tr>
                     </thead>
@@ -285,7 +286,7 @@ $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use
                                 </td>
                                 <td><?php echo $rpsQuestionnaireFactors($result['factors'] ?? []); ?></td>
                                 <td class="rps-session__unit-average">
-                                    <?php echo $rpsQuestionnaireBand($result['average'] ?? null, (int) ($result['band'] ?? 0)); ?>
+                                    <?php echo $rpsQuestionnaireBand((int) ($result['level'] ?? 0)); ?>
                                     <div class="rps-session__unit-assessment">
                                         <?php if ($sessionElement['fk_riskassessment'] > 0) : ?>
                                             <span class="rps-session__recorded"><i class="fas fa-check"></i> <?php echo $langs->trans('PsychosocialQuestionnaireRecorded'); ?></span>
@@ -369,7 +370,7 @@ $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use
                         <tr>
                             <th><?php echo $langs->trans('PsychosocialQuestionnaireUnit'); ?> · <?php echo $langs->trans('PsychosocialQuestionnaireAnswers'); ?></th>
                             <th><?php echo $langs->trans('PsychosocialFactors'); ?></th>
-                            <th><?php echo $langs->trans('PsychosocialQuestionnaireCommonAverageShort'); ?></th>
+                            <th><?php echo $langs->trans('PsychosocialLevelShort'); ?></th>
                             <th><?php echo $langs->trans('PsychosocialQuestionnaireAssessmentInForce'); ?></th>
                             <th></th>
                         </tr>
@@ -407,7 +408,7 @@ $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use
                                     </div>
                                 </td>
                                 <td><?php echo $rpsQuestionnaireFactors($result['factors']); ?></td>
-                                <td class="rps-session__unit-average"><?php echo $rpsQuestionnaireBand($result['average'], (int) $result['band']); ?></td>
+                                <td class="rps-session__unit-average"><?php echo $rpsQuestionnaireBand((int) $result['level']); ?></td>
                                 <td class="rps-year__assessment">
                                     <?php // The assessment in force is the one of the work unit, said on its first row
                                     if ($assessment !== null) : ?>

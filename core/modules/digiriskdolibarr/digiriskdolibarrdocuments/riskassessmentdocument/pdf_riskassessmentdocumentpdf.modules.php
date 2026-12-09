@@ -781,10 +781,10 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         $rows = [];
         foreach ($questionnaireRows as $questionnaireRow) {
             $band = (int) $questionnaireRow['band'];
-            if ($questionnaireRow['average'] === null) {
+            if ($questionnaireRow['level'] <= 0) {
                 $average = ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted];
             } else {
-                $average = ['pill' => true, 'text' => digiriskRiskOverviewFormatLevel((float) $questionnaireRow['average'], $outputLangs), 'fill' => $this->levelBg[$band] ?? $this->levelBg[1], 'color' => $this->levelText[$band] ?? $this->levelText[1]];
+                $average = ['pill' => true, 'text' => (string) (int) $questionnaireRow['level'], 'fill' => $this->levelBg[$band] ?? $this->levelBg[1], 'color' => $this->levelText[$band] ?? $this->levelText[1]];
             }
 
             $rows[] = [
@@ -804,7 +804,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireSession'),
             ['text' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireAnswers'), 'align' => 'C'],
             ['text' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnairePeriod'), 'align' => 'C'],
-            ['text' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'],
+            ['text' => $outputLangs->transnoentities('DigiriskDuClassicLevel'), 'align' => 'C'],
         ];
 
         $this->table($pdf, $header, $rows, [$width * 0.28, $width * 0.17, $width * 0.19, $width * 0.10, $width * 0.15, $width * 0.11], $size - 1);

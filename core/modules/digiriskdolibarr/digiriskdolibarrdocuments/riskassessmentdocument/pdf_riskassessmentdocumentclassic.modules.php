@@ -1020,7 +1020,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
     /**
      * Questionnaires RPS des salaries (#5324) : la methode, puis une ligne par unite de travail d'une session
-     * qui a recu des reponses, avec leur nombre, leur periode et leur moyenne
+     * qui a recu des reponses, avec leur nombre, leur periode et le niveau de l'unite (son facteur le plus expose, #5880)
      *
      * @param  TCPDF     $pdf         PDF handler
      * @param  Translate $outputLangs Lang object
@@ -1043,10 +1043,10 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $rows = [];
         foreach ($questionnaireRows as $questionnaireRow) {
             $band = (int) $questionnaireRow['band'];
-            if ($questionnaireRow['average'] === null) {
+            if ($questionnaireRow['level'] <= 0) {
                 $average = ['chip' => true, 'text' => '-', 'chipFill' => $this->rpsEmpty['fill'], 'color' => $this->rpsEmpty['ink']];
             } else {
-                $average = ['chip' => true, 'text' => digiriskRiskOverviewFormatLevel((float) $questionnaireRow['average'], $outputLangs), 'style' => 'B', 'chipFill' => $this->rpsFill[$band] ?? $this->rpsFill[1], 'color' => $this->rpsInk[$band] ?? $this->rpsInk[1]];
+                $average = ['chip' => true, 'text' => (string) (int) $questionnaireRow['level'], 'style' => 'B', 'chipFill' => $this->rpsFill[$band] ?? $this->rpsFill[1], 'color' => $this->rpsInk[$band] ?? $this->rpsInk[1]];
             }
 
             $rows[] = [
@@ -1066,7 +1066,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             ['width' => 34, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireSession')],
             ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireAnswers'), 'align' => 'C'],
             ['width' => 26, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnairePeriod'), 'align' => 'C'],
-            ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'],
+            ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuClassicLevel'), 'align' => 'C'],
             ['width' => 14, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireStatus'), 'align' => 'C'],
         ];
 

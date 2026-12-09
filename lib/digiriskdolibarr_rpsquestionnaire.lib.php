@@ -26,8 +26,8 @@
  * Each answer is given for one of those work units, through the link of the session or the link of the work
  * unit. The answers of a work unit are averaged criterion by criterion, then read as the grid of the assessment
  * modal reads them: a criterion takes the level of its average, a factor the worst of its criteria, the work
- * unit the average of its factors. A work unit with few answers takes the median of each criterion instead of
- * its average: one answer far from the others does not move it.
+ * unit the level of its most exposed factor (#5880). A work unit with few answers takes the median of each
+ * criterion instead of its average: one answer far from the others does not move it.
  *
  * The sessions created in the same year make one campaign: a work unit covered by several sessions (one per job
  * category) gets one average of all their answers, with those of the DigiQuali surveys of the year linked to it
@@ -43,6 +43,8 @@
 
 require_once __DIR__ . '/../class/riskanalysis/risk.class.php';
 require_once __DIR__ . '/../class/riskanalysis/riskassessment.class.php';
+require_once __DIR__ . '/../class/riskanalysis/rpsanswer.class.php';
+require_once __DIR__ . '/../class/riskanalysis/rpsscope.class.php';
 require_once __DIR__ . '/digiriskdolibarr_exposuregroup.lib.php';
 require_once __DIR__ . '/digiriskdolibarr_rpsdigiquali.lib.php';
 require_once __DIR__ . '/digiriskdolibarr_rpscriterion.lib.php';
@@ -317,12 +319,12 @@ function digiriskRpsMedian(array $spread): ?float
 }
 
 /**
- * Levels of one answer, read as the grid reads them: a factor takes the worst of its criteria, the answer the
- * average of its factors
+ * Levels of one answer, read as the grid reads them: a factor takes the worst of its criteria, the answer the level
+ * of its most exposed factor (#5880)
  *
  * @param  array $answers Level from 1 to 4 by position of the criterion
  * @param  array $grid    Criteria of digiriskRpsQuestionnaireGrid()
- * @return array          factors (level by factor), average (of the factors, null without a criterion), band (its level, 0 without)
+ * @return array          factors (level by factor), level (of the most exposed factor, 0 without a criterion), band (the same level)
  */
 function digiriskRpsAnswerLevels(array $answers, array $grid): array
 {
@@ -338,9 +340,9 @@ function digiriskRpsAnswerLevels(array $answers, array $grid): array
     }
     ksort($factors);
 
-    $average = !empty($factors) ? array_sum($factors) / count($factors) : null;
+    $level = Risk::getPsychosocialUnitLevel($factors);
 
-    return ['factors' => $factors, 'average' => $average, 'band' => $average !== null ? digiriskRpsQuestionnaireBand($average) : 0];
+    return ['factors' => $factors, 'level' => $level, 'band' => $level];
 }
 
 /**
@@ -805,8 +807,8 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
  * Averages of answer sets, work unit by work unit
  *
  * A criterion takes the level of the average of its answers, a factor the worst level of its criteria and the
- * work unit the average of its factors, as the assessment modal reads its grid: once recorded, the work unit
- * shows the same levels everywhere. Below digiriskRpsMedianBelow() answers, a criterion takes the level of the
+ * work unit the level of its most exposed factor (#5880), as the assessment modal reads its grid: once recorded,
+ * the work unit shows the same levels everywhere. Below digiriskRpsMedianBelow() answers, a criterion takes the level of the
  * median of its answers instead: with few answers, one answer far from the others would move the average.
  *
  * Each answer is also read on its own, as the grid reads it: its level makes the histogram of the work unit,
@@ -817,9 +819,9 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
  * @return array<int, array> By work unit ID: count, first, last (dates of the answers), groups (answers by job category),
  *                           statistic (median or mean, what the criteria take), criteria (by position: mean, median,
  *                           value (the statistic), level, count, spread of the levels), factors (level by factor),
- *                           average (of the factors, null without answer), band (level of the average), histogram
+ *                           level (of the most exposed factor, 0 without answer), band (the same level), histogram
  *                           (answers by their own level, 1 to 4), answers (each answer: id, date, group, source,
- *                           sourceId, factors, average, band, comment), comments, sessions (answers by session ID),
+ *                           sourceId, factors, level, band, comment), comments, sessions (answers by session ID),
  *                           digiquali (answers from DigiQuali surveys)
  */
 function digiriskRpsAggregate(array $answerSets, array $grid): array
@@ -838,7 +840,7 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
                 'sums'      => [],
                 'criteria'  => [],
                 'factors'   => [],
-                'average'   => null,
+                'level'     => 0,
                 'band'      => 0,
                 'histogram' => [1 => 0, 2 => 0, 3 => 0, 4 => 0],
                 'answers'   => [],
@@ -862,7 +864,7 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
             'source'   => $answerSet['source'],
             'sourceId' => (int) $answerSet['sourceId'],
             'factors'  => $answerLevels['factors'],
-            'average'  => $answerLevels['average'],
+            'level'    => $answerLevels['level'],
             'band'     => $answerLevels['band'],
             'comment'  => (string) $answerSet['comment'],
         ];
@@ -926,8 +928,8 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
 
         if (!empty($results[$elementId]['factors'])) {
             ksort($results[$elementId]['factors']);
-            $results[$elementId]['average'] = array_sum($results[$elementId]['factors']) / count($results[$elementId]['factors']);
-            $results[$elementId]['band']    = digiriskRpsQuestionnaireBand($results[$elementId]['average']);
+            $results[$elementId]['level'] = Risk::getPsychosocialUnitLevel($results[$elementId]['factors']);
+            $results[$elementId]['band']  = $results[$elementId]['level'];
         }
     }
 
@@ -1012,7 +1014,8 @@ function digiriskRpsQuestionnaireYears(DoliDB $db): array
  *
  * Same record as an assessment typed in the modal (core/ajax/save_rps_assessment.php): the consolidated
  * psychosocial risk of the work unit, created when missing, gets an assessment with the "rps" method, the level
- * of each criterion goes to llx_digiriskdolibarr_rpsanswer and the work unit is declared concerned.
+ * of each criterion goes to RpsAnswer and the work unit is declared concerned through RpsScope, which leaves the
+ * event of its qualification (#5882).
  *
  * @param  DoliDB    $db      Database handler
  * @param  User      $user    User recording the averages
@@ -1026,8 +1029,7 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
 {
     global $conf;
 
-    $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
-    $grid            = digiriskRpsQuestionnaireCriteria($method);
+    $grid = digiriskRpsQuestionnaireCriteria($method);
 
     $risk           = new Risk($db);
     $riskAssessment = new RiskAssessment($db);
@@ -1039,27 +1041,16 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
     list($refRiskMod, $refEvaluationMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
 
     $recorded = [];
-    $now      = $db->idate(dol_now());
 
     $db->begin();
 
     foreach ($results as $elementId => $result) {
-        if ($result['count'] <= 0 || $result['average'] === null) {
+        if ($result['count'] <= 0 || $result['level'] <= 0) {
             continue;
         }
 
         // The consolidated psychosocial risk of the work unit, as the modal finds it
-        $sql  = 'SELECT r.rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
-        $sql .= ' WHERE r.fk_element = ' . (int) $elementId;
-        $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-        $sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = -1)';
-        $sql .= ' AND ' . Risk::getConsolidatedPsychosocialSqlCondition('r');
-        $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
-        $sql .= ' ORDER BY r.rowid ASC LIMIT 1';
-
-        $resql  = $db->query($sql);
-        $obj    = $resql ? $db->fetch_object($resql) : false;
-        $riskId = $obj ? (int) $obj->rowid : 0;
+        $riskId = Risk::getConsolidatedPsychosocialRiskId($db, (int) $elementId);
 
         if ($riskId <= 0) {
             $risk               = new Risk($db);
@@ -1091,7 +1082,7 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
         $evaluation                      = new RiskAssessment($db);
         $evaluation->fk_risk             = $riskId;
         $evaluation->ref                 = $refEvaluationMod->getNextValue($evaluation);
-        $evaluation->cotation            = $scaleToCotation[$result['band']];
+        $evaluation->cotation            = Risk::PSYCHOSOCIAL_SCALE_COTATIONS[$result['level']];
         $evaluation->status              = 1;
         $evaluation->method              = 'rps';
         $evaluation->comment             = $comment;
@@ -1105,28 +1096,16 @@ function digiriskRpsRecordAssessments(DoliDB $db, User $user, array $results, st
         foreach ($result['criteria'] as $position => $criterionResult) {
             $answerComment = $langs->transnoentities($result['statistic'] === 'median' ? 'PsychosocialQuestionnaireCriterionCommentMedian' : 'PsychosocialQuestionnaireCriterionComment', price(round($criterionResult['value'], 1), 0, $langs, 0, 1, 1), (string) $criterionResult['count']);
 
-            $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer';
-            $sql .= ' (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, comment, fk_user_creat)';
-            $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $evaluation->id . ', ' . (int) $position . ', ';
-            $sql .= "'" . $db->escape(dol_trunc((string) $grid[$position]['name'], 255, 'right', 'UTF-8', 1)) . "', ";
-            $sql .= (int) $grid[$position]['subCategory'] . ', ' . (int) $criterionResult['level'] . ', ' . $scaleToCotation[$criterionResult['level']] . ', ';
-            $sql .= "'" . $db->escape($answerComment) . "', " . (int) $user->id . ')';
-            if (!$db->query($sql)) {
+            $rpsAnswer = new RpsAnswer($db);
+            if ($rpsAnswer->createAnswer($user, (int) $evaluation->id, (int) $position, (string) $grid[$position]['name'], (int) $grid[$position]['subCategory'], (int) $criterionResult['level'], $answerComment) < 0) {
                 $db->rollback();
                 return -1;
             }
         }
 
         // Assessing a work unit is declaring it concerned, as the modal does
-        $sql   = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope WHERE fk_element = ' . (int) $elementId . ' AND entity = ' . (int) $conf->entity;
-        $resql = $db->query($sql);
-        $obj   = $resql ? $db->fetch_object($resql) : false;
-        if ($obj) {
-            $sql = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope SET concerned = 1, fk_user_modif = ' . (int) $user->id . ' WHERE rowid = ' . (int) $obj->rowid;
-        } else {
-            $sql = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope (entity, date_creation, fk_element, concerned, fk_user_modif) VALUES (' . (int) $conf->entity . ", '" . $now . "', " . (int) $elementId . ', 1, ' . (int) $user->id . ')';
-        }
-        if (!$db->query($sql)) {
+        $rpsScope = new RpsScope($db);
+        if ($rpsScope->qualify($user, (int) $elementId, RpsScope::STATE_CONCERNED) < 0) {
             $db->rollback();
             return -1;
         }
@@ -1276,7 +1255,7 @@ function digiriskRpsUnitAssessments(DoliDB $db, array $elementIds): array
 
         $assessments[(int) $obj->fk_element] = [
             'cotation' => $cotation,
-            'band'     => $cotation < 48 ? 1 : ($cotation < 51 ? 2 : ($cotation < 80 ? 3 : 4)),
+            'band'     => Risk::getPsychosocialScaleOfCotation($cotation),
             'date'     => $obj->date_riskassessment ? $db->jdate($obj->date_riskassessment) : $db->jdate($obj->date_creation),
         ];
     }
@@ -1292,8 +1271,8 @@ function digiriskRpsUnitAssessments(DoliDB $db, array $elementIds): array
  *
  * @param  DoliDB    $db          Database handler
  * @param  Translate $outputLangs Language of the document
- * @return array                  Rows: element (ref - label), group, session, count, answers (n, or n / max), period, average
- *                                (null when no level), band, status (label), recorded (whether the average was recorded), common
+ * @return array                  Rows: element (ref - label), group, session, count, answers (n, or n / max), period, level
+ *                                (of the most exposed factor, 0 when none), band, status (label), recorded (whether it was recorded), common
  *                                (whether the row repeats the answers of the others as the common average of the year)
  */
 function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs): array
@@ -1357,7 +1336,7 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
                     'count'    => $result['count'],
                     'answers'  => $sessionElement['max_answers'] > 0 ? $result['count'] . ' / ' . $sessionElement['max_answers'] : (string) $result['count'],
                     'period'   => $period($result),
-                    'average'  => $result['average'],
+                    'level'    => $result['level'],
                     'band'     => $result['band'],
                     'status'   => $outputLangs->transnoentities($session['status'] === DIGIRISK_RPS_SESSION_OPEN ? 'PsychosocialQuestionnaireOpen' : 'PsychosocialQuestionnaireClosed'),
                     'recorded' => $sessionElement['fk_riskassessment'] > 0,
@@ -1382,7 +1361,7 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
                     'count'    => $result['count'],
                     'answers'  => (string) $result['count'],
                     'period'   => $period($result),
-                    'average'  => $result['average'],
+                    'level'    => $result['level'],
                     'band'     => $result['band'],
                     'status'   => '-',
                     'recorded' => false,
@@ -1402,7 +1381,7 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
                     'count'    => $result['count'],
                     'answers'  => (string) $result['count'],
                     'period'   => $period($result),
-                    'average'  => $result['average'],
+                    'level'    => $result['level'],
                     'band'     => $result['band'],
                     'status'   => '-',
                     'recorded' => false,
