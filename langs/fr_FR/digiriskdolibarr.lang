@@ -1764,6 +1764,9 @@ ShowRiskAssessmentDate                      = Date des évaluations
 ShowRiskAssessmentDateDescription           = Remplace la date de création par la date de début des évaluations dans la fiche et les documents
 RiskAssessmentHideDateInDocument            = Masquer la date de l'évaluation dans les documents
 RiskAssessmentHideDateInDocumentDescription = Masquer la date de l'évaluation de la colonne "Informations sur l'évaluation" dans les documents
+RiskAssessmentReviewDelay                   = Délai de revue des évaluations
+RiskAssessmentReviewDelayDescription        = Un risque dont la dernière évaluation date de plus longtemps est compté comme non réévalué (tableaux de bord, filtre de la liste des risques)
+RiskAssessmentReviewDelayUnit               = mois
 RiskTaskComplete                            = Tâche %s complétée
 
 # Stats - Statistisques
@@ -3418,7 +3421,10 @@ FireWatchValidateRound           = Valider la ronde n°%s
 LastRisksAdded                   = 3 derniers risques ajoutés
 DigiriskElementRiskKeyFigures    = Chiffres clés des risques
 LastRiskAssessmentDate           = Date de la dernière évaluation
-RisksNotReassessedForOneYear     = Non réévalués depuis plus d'un an
+RisksNotReassessedForMonths      = Non réévalués depuis plus de %s mois
+RisksNotReassessedShare          = Part des risques non réévalués depuis plus de %s mois
+RisksToReassessActionDone        = Action terminée depuis la dernière évaluation
+RiskReview                       = Revue des évaluations
 
 #
 # Synthèse publique des risques - Public risk overview

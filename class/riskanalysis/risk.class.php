@@ -72,6 +72,21 @@ class Risk extends SaturneObject
     public const COTATION_NOT_ASSESSED = -2;
 
     /**
+     * @var string Review of the assessments: risks whose last assessment is older than the review delay
+     */
+    public const REVIEW_OUTDATED = 'outdated';
+
+    /**
+     * @var string Review of the assessments: risks with an action done since their last assessment
+     */
+    public const REVIEW_ACTION_DONE = 'actiondone';
+
+    /**
+     * @var int Review delay, in months, when the setting is missing
+     */
+    public const DEFAULT_REVIEW_DELAY = 12;
+
+    /**
      * @var int Position of the psychosocial danger category, the only one carrying sub-categories.
      */
     public const PSYCHOSOCIAL_CATEGORY_POSITION = 17;
@@ -2063,6 +2078,8 @@ class Risk extends SaturneObject
         $riskByDangerCategoriesAndRiskAssessments = $this->getRiskByDangerCategoriesAndRiskAssessments($dangerCategories, $riskType);
 
         $lastRisksWidgetData = $this->getLastRisksForDashboard($riskType, 3);
+        $riskReviewCounts    = $this->getRiskReviewCounts($riskType);
+        $reviewDelay         = self::getReviewDelay();
         $array['widgets']    = [
             'lastrisks' => [
                 'title'      => $langs->transnoentities('LastRisksAdded'),
@@ -2071,6 +2088,22 @@ class Risk extends SaturneObject
                 'label'      => $lastRisksWidgetData['labels'],
                 'content'    => $lastRisksWidgetData['contents'],
                 'widgetName' => $langs->transnoentities('LastRisksAdded'),
+            ],
+            'riskreview' => [
+                'title'      => $langs->transnoentities('RiskReview'),
+                'picto'      => 'fas fa-history',
+                'pictoColor' => '#D35968',
+                'label'      => [
+                    $langs->transnoentities('RisksToReassessActionDone'),
+                    $langs->transnoentities('RisksNotReassessedForMonths', $reviewDelay),
+                    $langs->transnoentities('RisksNotReassessedShare', $reviewDelay),
+                ],
+                'content'    => [
+                    $this->getReviewCountHtml($riskReviewCounts[self::REVIEW_ACTION_DONE], self::REVIEW_ACTION_DONE),
+                    $this->getReviewCountHtml($riskReviewCounts[self::REVIEW_OUTDATED], self::REVIEW_OUTDATED),
+                    ($riskReviewCounts['total'] > 0 ? round($riskReviewCounts[self::REVIEW_OUTDATED] * 100 / $riskReviewCounts['total']) : 0) . ' %',
+                ],
+                'widgetName' => $langs->transnoentities('RiskReview'),
             ],
         ];
 
@@ -2145,8 +2178,10 @@ class Risk extends SaturneObject
         }
         $labels[]   = $langs->transnoentities('LastRiskAssessmentDate');
         $contents[] = $assessmentDates['lastAssessment'] > 0 ? dol_print_date($assessmentDates['lastAssessment'], 'day') : '-';
-        $labels[]   = $langs->transnoentities('RisksNotReassessedForOneYear');
-        $contents[] = $assessmentDates['notReassessed'];
+        $labels[]   = $langs->transnoentities('RisksNotReassessedForMonths', self::getReviewDelay());
+        $contents[] = $this->getReviewCountHtml($assessmentDates['notReassessed'], self::REVIEW_OUTDATED);
+        $labels[]   = $langs->transnoentities('RisksToReassessActionDone');
+        $contents[] = $this->getReviewCountHtml($assessmentDates['actionDone'], self::REVIEW_ACTION_DONE);
 
         $lastRisksWidgetData = $this->getLastRisksForDashboard($riskType, 3, $fkElements);
         // Keys of their own: the widgets closed on the home dashboard stay shown here, and the other way round
@@ -2193,34 +2228,33 @@ class Risk extends SaturneObject
     }
 
     /**
-     * Get the date of the last assessment of a set of risks and how many were not reassessed for a year
+     * Get the date of the last assessment of a set of risks and how many of them are due for a review
      *
      * The date read is the one the risk lists show: the assessment date when DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE
      * is on, the creation date of the assessment otherwise.
      *
      * @param  int[]  $fkElements GP/UT the risks belong to
      * @param  string $riskType   Risk type ('risk' or 'riskenvironmental')
-     * @return array{lastAssessment: int, notReassessed: int} Timestamp of the last assessment (0 without any) and number of risks last assessed more than a year ago
+     * @return array{lastAssessment: int, notReassessed: int, actionDone: int} Timestamp of the last assessment (0 without
+     *                                                                       any), number of risks last assessed before the
+     *                                                                       review delay and with an action done since
      */
     public function getRiskAssessmentDatesForDashboard(array $fkElements, string $riskType = 'risk'): array
     {
         global $conf;
 
-        require_once DOL_DOCUMENT_ROOT . '/core/lib/date.lib.php';
-
-        $result = ['lastAssessment' => 0, 'notReassessed' => 0];
+        $result = ['lastAssessment' => 0, 'notReassessed' => 0, 'actionDone' => 0];
         if (empty($fkElements)) {
             return $result;
         }
 
-        $dateField = getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') ? 'COALESCE(lastra.date_riskassessment, lastra.date_creation)' : 'lastra.date_creation';
-        $oneYearAgo = $this->db->idate(dol_time_plus_duree(dol_now(), -1, 'y'));
-
-        $sql  = 'SELECT MAX(' . $dateField . ') as last_assessment,';
-        $sql .= ' SUM(CASE WHEN ' . $dateField . " < '" . $oneYearAgo . "' THEN 1 ELSE 0 END) as not_reassessed";
+        $sql  = 'SELECT MAX(' . $this->getRiskAssessmentDateSqlField('lastra') . ') as last_assessment,';
+        $sql .= ' SUM(CASE WHEN ' . $this->getReviewSqlCondition(self::REVIEW_OUTDATED) . ' THEN 1 ELSE 0 END) as not_reassessed,';
+        $sql .= ' SUM(CASE WHEN ' . $this->getReviewSqlCondition(self::REVIEW_ACTION_DONE) . ' THEN 1 ELSE 0 END) as action_done';
         $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as r';
         $sql .= ' INNER JOIN ' . $this->getLastRiskAssessmentSqlTable() . ' as lastid ON lastid.fk_risk = r.rowid';
         $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . (new RiskAssessment($this->db))->table_element . ' as lastra ON lastra.rowid = lastid.rowid';
+        $sql .= ' LEFT JOIN ' . $this->getLastDoneTaskSqlTable() . ' as lastdone ON lastdone.fk_risk = r.rowid';
         $sql .= ' WHERE r.entity = ' . ((int) $conf->entity);
         $sql .= ' AND r.status = ' . self::STATUS_VALIDATED;
         $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
@@ -2236,9 +2270,104 @@ class Risk extends SaturneObject
         if ($obj) {
             $result['lastAssessment'] = !empty($obj->last_assessment) ? (int) $this->db->jdate($obj->last_assessment) : 0;
             $result['notReassessed']  = (int) $obj->not_reassessed;
+            $result['actionDone']     = (int) $obj->action_done;
         }
 
         return $result;
+    }
+
+    /**
+     * Get the number of risks due for a review, for the dashboards
+     *
+     * Counts the same risks as getRiskCountsByCotationLevel(): the ones of the current entity attached to an active
+     * element, outside the bin and the archives. Each count matches the number of rows of the risk list filtered on
+     * that review with getReviewSqlFilter().
+     *
+     * @param  string $riskType Type of risk ('risk' or 'riskenvironmental')
+     * @return array{total: int, outdated: int, actiondone: int} Number of risks, of risks last assessed before the review
+     *                                                           delay and of risks with an action done since
+     */
+    public function getRiskReviewCounts(string $riskType = 'risk'): array
+    {
+        global $conf;
+
+        $counts = ['total' => 0, self::REVIEW_OUTDATED => 0, self::REVIEW_ACTION_DONE => 0];
+
+        $digiriskElement = new DigiriskElement($this->db);
+        $activeElements  = $digiriskElement->getActiveDigiriskElements();
+        if (!is_array($activeElements) || empty($activeElements)) {
+            return $counts;
+        }
+
+        $sql  = 'SELECT COUNT(r.rowid) as total,';
+        $sql .= ' SUM(CASE WHEN ' . $this->getReviewSqlCondition(self::REVIEW_OUTDATED) . ' THEN 1 ELSE 0 END) as outdated,';
+        $sql .= ' SUM(CASE WHEN ' . $this->getReviewSqlCondition(self::REVIEW_ACTION_DONE) . ' THEN 1 ELSE 0 END) as action_done';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as r';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . $digiriskElement->table_element . ' as e ON e.rowid = r.fk_element';
+        $sql .= ' AND e.rowid IN (' . implode(',', array_map('intval', array_keys($activeElements))) . ') AND e.entity = ' . (int) $conf->entity;
+        $sql .= ' LEFT JOIN ' . $this->getLastRiskAssessmentSqlTable() . ' as lastid ON lastid.fk_risk = r.rowid';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . (new RiskAssessment($this->db))->table_element . ' as lastra ON lastra.rowid = lastid.rowid';
+        $sql .= ' LEFT JOIN ' . $this->getLastDoneTaskSqlTable() . ' as lastdone ON lastdone.fk_risk = r.rowid';
+        $sql .= ' WHERE r.entity IN (' . getEntity($this->element) . ')';
+        $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
+        $sql .= ' AND r.status NOT IN (' . self::STATUS_DELETED . ', ' . self::STATUS_ARCHIVED . ')';
+
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            $this->errors[] = 'Error ' . $this->db->lasterror();
+            dol_syslog(__METHOD__ . ' ' . implode(',', $this->errors), LOG_ERR);
+
+            return $counts;
+        }
+
+        $obj = $this->db->fetch_object($resql);
+        if ($obj) {
+            $counts['total']                  = (int) $obj->total;
+            $counts[self::REVIEW_OUTDATED]    = (int) $obj->outdated;
+            $counts[self::REVIEW_ACTION_DONE] = (int) $obj->action_done;
+        }
+        $this->db->free($resql);
+
+        return $counts;
+    }
+
+    /**
+     * Get the ids of the risks with an action done since their last assessment
+     *
+     * The risk list offers to assess each of them again, as it does in the row of a task just done (#5644).
+     *
+     * @return int[] Risk ids
+     */
+    public function getRiskIdsWithActionDone(): array
+    {
+        $riskIds = [];
+
+        $resql = $this->db->query($this->getReviewSqlSubquery(self::REVIEW_ACTION_DONE));
+        if (!$resql) {
+            dol_syslog(__METHOD__ . ' ' . $this->db->lasterror(), LOG_ERR);
+            return $riskIds;
+        }
+
+        while ($obj = $this->db->fetch_object($resql)) {
+            $riskIds[] = (int) $obj->fk_risk;
+        }
+        $this->db->free($resql);
+
+        return $riskIds;
+    }
+
+    /**
+     * Get the count of risks due for a review, linked to the risk list filtered on that review when the dashboard has one
+     *
+     * @param  int    $count  Number of risks
+     * @param  string $review REVIEW_OUTDATED or REVIEW_ACTION_DONE
+     * @return string         HTML of the count
+     */
+    protected function getReviewCountHtml(int $count, string $review): string
+    {
+        $url = $count > 0 ? $this->getRiskListUrl(['search_review=' . $review]) : '';
+
+        return $url !== '' ? '<a href="' . $url . '">' . $count . '</a>' : (string) $count;
     }
 
     /**
@@ -2535,6 +2664,126 @@ class Risk extends SaturneObject
         }
 
         return empty($criterias) ? '' : ' AND (' . implode(' OR ', $criterias) . ')';
+    }
+
+    /**
+     * Get the delay past which the last assessment of a risk is due for a review
+     *
+     * @return int Delay in months, DEFAULT_REVIEW_DELAY when the setting is missing or not a positive number
+     */
+    public static function getReviewDelay(): int
+    {
+        $reviewDelay = getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_REVIEW_DELAY', self::DEFAULT_REVIEW_DELAY);
+
+        return $reviewDelay > 0 ? $reviewDelay : self::DEFAULT_REVIEW_DELAY;
+    }
+
+    /**
+     * Get the SQL expression of the date of an assessment, the one the risk lists show
+     *
+     * The assessment date when DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE is on, the creation date of the assessment
+     * otherwise.
+     *
+     * @param  string $alias Alias of the assessment table
+     * @return string        SQL expression
+     */
+    public function getRiskAssessmentDateSqlField(string $alias): string
+    {
+        if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE')) {
+            return 'COALESCE(' . $alias . '.date_riskassessment, ' . $alias . '.date_creation)';
+        }
+
+        return $alias . '.date_creation';
+    }
+
+    /**
+     * Get the SQL derived table giving when the last action of every risk was done
+     *
+     * Its columns are fk_risk and last_done. An action is done once its progress reaches 100 %; the task keeps no
+     * date of completion, so the date of its last change stands for it. The actions of the risk count, and the ones
+     * linked to it as well (#5878).
+     *
+     * @return string SQL derived table, between parentheses and without alias
+     */
+    public function getLastDoneTaskSqlTable(): string
+    {
+        $doneTasks  = 'SELECT pte.fk_risk as fk_risk, t.tms as tms';
+        $doneTasks .= ' FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields as pte';
+        $doneTasks .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task as t ON t.rowid = pte.fk_object';
+        $doneTasks .= ' WHERE pte.fk_risk > 0 AND t.progress >= 100';
+        $doneTasks .= ' UNION ALL';
+        $doneTasks .= ' SELECT ee.fk_target as fk_risk, t.tms as tms';
+        $doneTasks .= ' FROM ' . MAIN_DB_PREFIX . 'element_element as ee';
+        $doneTasks .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task as t ON t.rowid = ee.fk_source';
+        $doneTasks .= " WHERE ee.sourcetype = '" . $this->db->escape(self::LINKED_TASK_SOURCETYPE) . "'";
+        $doneTasks .= " AND ee.targettype = 'digiriskdolibarr_risk' AND t.progress >= 100";
+
+        return '(SELECT donetask.fk_risk as fk_risk, MAX(donetask.tms) as last_done FROM (' . $doneTasks . ') as donetask GROUP BY donetask.fk_risk)';
+    }
+
+    /**
+     * Get the SQL condition a risk is due for a review on
+     *
+     * Reads the last validated assessment of the risk under the alias "lastra", and for REVIEW_ACTION_DONE the
+     * derived table of getLastDoneTaskSqlTable() under the alias "lastdone".
+     *
+     * @param  string $review REVIEW_OUTDATED or REVIEW_ACTION_DONE
+     * @return string         SQL condition, empty for any other review
+     */
+    public function getReviewSqlCondition(string $review): string
+    {
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/date.lib.php';
+
+        if ($review == self::REVIEW_OUTDATED) {
+            return $this->getRiskAssessmentDateSqlField('lastra') . " < '" . $this->db->idate(dol_time_plus_duree(dol_now(), -self::getReviewDelay(), 'm')) . "'";
+        }
+        if ($review == self::REVIEW_ACTION_DONE) {
+            // Both sides are timestamp columns, read in the same time zone: date_creation is written in the one of
+            // PHP and a server set to another one would keep showing a risk assessed again as still to assess.
+            // An assessment changed after the action counts as its review, as one added after it.
+            return 'lastdone.last_done > lastra.tms';
+        }
+
+        return '';
+    }
+
+    /**
+     * Get the SQL query giving the ids, under the fk_risk column, of the risks due for a review
+     *
+     * @param  string $review REVIEW_OUTDATED or REVIEW_ACTION_DONE
+     * @return string         SQL query, empty for any other review
+     */
+    public function getReviewSqlSubquery(string $review): string
+    {
+        $reviewCondition = $this->getReviewSqlCondition($review);
+        if ($reviewCondition === '') {
+            return '';
+        }
+
+        $sql  = 'SELECT lastid.fk_risk FROM ' . $this->getLastRiskAssessmentSqlTable() . ' as lastid';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . (new RiskAssessment($this->db))->table_element . ' as lastra ON lastra.rowid = lastid.rowid';
+        if ($review == self::REVIEW_ACTION_DONE) {
+            $sql .= ' INNER JOIN ' . $this->getLastDoneTaskSqlTable() . ' as lastdone ON lastdone.fk_risk = lastid.fk_risk';
+        }
+        $sql .= ' WHERE ' . $reviewCondition;
+
+        return $sql;
+    }
+
+    /**
+     * Get the SQL criteria restricting a risk list, whose risks are read from the table aliased "r", to the risks
+     * due for a review
+     *
+     * A risk without any validated assessment is never due for one: it is still to assess, see getCotationSqlFilter().
+     *
+     * @param  string $review REVIEW_OUTDATED or REVIEW_ACTION_DONE, any other value for no criteria
+     * @return string         SQL criteria
+     */
+    public function getReviewSqlFilter(string $review): string
+    {
+        $reviewSubquery = $this->getReviewSqlSubquery($review);
+
+        return $reviewSubquery === '' ? '' : ' AND r.rowid IN (' . $reviewSubquery . ')';
     }
 
     /**

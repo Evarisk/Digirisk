@@ -72,6 +72,8 @@ $sortorder   = GETPOST('sortorder', 'alpha');
 $riskType    = GETPOSTISSET('risk_type') ? GETPOST('risk_type') : 'risk';
 // Level of the cotation scale the last assessment of the risk must fall in, 0 for all of them
 $searchCotation = GETPOSTINT('search_cotation');
+// Review the last assessment of the risk is due for (Risk::REVIEW_*), empty for none
+$searchReview = GETPOST('search_review', 'aZ09');
 $page        = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST("page", 'int');
 $page        = is_numeric($page) ? $page : 0;
 $page        = $page == -1 ? 0 : $page;
@@ -223,6 +225,7 @@ if (empty($reshook)) {
 		$search_array_options  = [];
         $search_category_array = [];
         $searchCotation        = 0;
+        $searchReview          = '';
 	}
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')
 		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')) {
@@ -254,6 +257,7 @@ if (!empty($conf->global->DIGIRISKDOLIBARR_SHOW_RISKS)) {
     // A dashboard full of zeros teaches nothing on a document unique without any risk of that type yet
     $riskCountsByCotationLevel = $risk->getRiskCountsByCotationLevel($riskType);
     if ($riskCountsByCotationLevel['total'] > 0) {
+        $riskReviewCounts = $risk->getRiskReviewCounts($riskType);
         require_once './../../core/tpl/riskanalysis/risk/digiriskdolibarr_riskdashboard_view.tpl.php';
     }
 

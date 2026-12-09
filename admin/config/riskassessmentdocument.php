@@ -142,6 +142,19 @@ if ($action == 'setRiskOverviewPin' && saturne_check_admin_write_access()) {
     exit;
 }
 
+// Months past which the last assessment of a risk is due for a review (#6017)
+if ($action == 'setRiskAssessmentReviewDelay' && saturne_check_admin_write_access()) {
+    $reviewDelay = GETPOSTINT('riskAssessmentReviewDelay');
+    if ($reviewDelay > 0) {
+        dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENT_REVIEW_DELAY', $reviewDelay, 'integer', 0, '', $conf->entity);
+        setEventMessages($langs->trans('SavedConfig'), null, 'mesgs');
+    } else {
+        setEventMessages($langs->trans('ErrorFieldFormat', $langs->transnoentities('RiskAssessmentReviewDelay')), null, 'errors');
+    }
+    header('Location: ' . $_SERVER['PHP_SELF'] . '#riskassessmentreviewdelay');
+    exit;
+}
+
 if ($action == 'setmod') {
     $value = GETPOST('value');
     $valueArray = explode('_', $value);
@@ -328,6 +341,25 @@ $constArray[$moduleNameLowerCase] = [
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
+
+// Review of the assessments (#6017)
+print '<form method="POST" action="' . $_SERVER['PHP_SELF'] . '" id="riskassessmentreviewdelay">';
+print '<input type="hidden" name="token" value="' . newToken() . '">';
+print '<input type="hidden" name="action" value="setRiskAssessmentReviewDelay">';
+print '<table class="noborder centpercent editmode">';
+print '<tr class="liste_titre">';
+print '<td>' . $langs->trans('Parameters') . '</td>';
+print '<td>' . $langs->trans('Description') . '</td>';
+print '<td>' . $langs->trans('Value') . '</td>';
+print '<td>' . $langs->trans('Action') . '</td>';
+print '</tr>';
+print '<tr class="oddeven"><td><label for="riskAssessmentReviewDelay">' . $langs->trans('RiskAssessmentReviewDelay') . '</label></td>';
+print '<td>' . $langs->trans('RiskAssessmentReviewDelayDescription') . '</td>';
+print '<td class="nowrap"><input type="number" min="1" step="1" class="maxwidth75" id="riskAssessmentReviewDelay" name="riskAssessmentReviewDelay" value="' . Risk::getReviewDelay() . '"' . ($permissiontowrite ? '' : ' disabled') . '> ' . $langs->trans('RiskAssessmentReviewDelayUnit') . '</td>';
+print '<td><input type="submit" class="button smallpaddingimp" value="' . $langs->trans('Save') . '"' . ($permissiontowrite ? '' : ' disabled') . '></td>';
+print '</tr>';
+print '</table>';
+print '</form>';
 
 // Evaluators
 print load_fiche_titre('<i class="fas fa-user-check"></i> ' . $langs->trans("EvaluatorConfig"), '', '');

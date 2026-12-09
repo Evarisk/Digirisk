@@ -77,6 +77,8 @@ $riskType    = GETPOSTISSET('risk_type') ? GETPOST('risk_type') : 'risk';
 $elementID   = GETPOSTINT('element_id');
 // Level of the cotation scale the last assessment of the risk must fall in, 0 for all of them
 $searchCotation = GETPOSTINT('search_cotation');
+// Review the last assessment of the risk is due for (Risk::REVIEW_*), empty for none
+$searchReview = GETPOST('search_review', 'aZ09');
 $page           = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST('page', 'int');
 $page           = is_numeric($page) ? $page : 0;
 $page           = $page == -1 ? 0 : $page;
