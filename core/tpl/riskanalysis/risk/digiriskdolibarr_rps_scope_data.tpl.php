@@ -85,6 +85,8 @@ $rpsJsKeys   = [
     'actionsDone'           => 'PsychosocialActionsDone',
     'confirmDeleteAction'   => 'PsychosocialConfirmDeleteAction',
     'actionNotSaved'        => 'PsychosocialActionNotSaved',
+    'confirmUnlinkAction'   => 'PsychosocialConfirmUnlinkAction',
+    'noLinkableAction'      => 'PsychosocialNoLinkableAction',
 ];
 foreach ($rpsJsKeys as $rpsJsKey => $rpsLangKey) {
     $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s');
@@ -277,23 +279,37 @@ if (!isset($rpsTasksByElement)) {
         $rpsFactorPrefixes[$rpsPosition] = $langs->transnoentities($rpsSub['label']) . ' : ';
     }
 
-    // Le responsable d'une tache est son contact interne "TASKEXECUTIVE" : c'est la
-    // convention Dolibarr, celle qu'affiche la fiche de la tache.
-    $sqlTasks  = 'SELECT r.fk_element, t.rowid, t.ref, t.label, t.fk_statut, t.progress, t.datee,';
-    $sqlTasks .= ' u.rowid AS fk_user, u.lastname, u.firstname';
-    $sqlTasks .= ' FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields te';
-    $sqlTasks .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = te.fk_risk';
-    $sqlTasks .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task t ON t.rowid = te.fk_object';
-    $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'element_contact ec ON ec.element_id = t.rowid';
-    $sqlTasks .= '   AND ec.fk_c_type_contact = (SELECT rowid FROM ' . MAIN_DB_PREFIX . 'c_type_contact';
-    $sqlTasks .= "      WHERE element = 'project_task' AND source = 'internal' AND code = 'TASKEXECUTIVE' LIMIT 1)";
-    $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'user u ON u.rowid = ec.fk_socpeople';
-    $sqlTasks .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sqlTasks .= ' AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sqlTasks .= ' ORDER BY t.rowid ASC';
+    // Les actions du risque psychosocial (fk_risk), puis celles qui lui sont liees sans lui appartenir, une
+    // action commune a plusieurs unites par exemple (llx_element_element, #5878) : celles-ci se delient
+    $rpsTaskSources = [
+        'own'    => ' FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields te'
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = te.fk_risk'
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task t ON t.rowid = te.fk_object',
+        'linked' => ' FROM ' . MAIN_DB_PREFIX . 'element_element ee'
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . "digiriskdolibarr_risk r ON r.rowid = ee.fk_target AND ee.targettype = 'digiriskdolibarr_risk'"
+            . " AND ee.sourcetype = '" . $db->escape(Risk::LINKED_TASK_SOURCETYPE) . "'"
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task t ON t.rowid = ee.fk_source',
+    ];
 
-    $resTasks = $db->query($sqlTasks);
-    if ($resTasks) {
+    foreach ($rpsTaskSources as $rpsTaskSource => $rpsTaskFrom) {
+        // Le responsable d'une tache est son contact interne "TASKEXECUTIVE" : c'est la
+        // convention Dolibarr, celle qu'affiche la fiche de la tache.
+        $sqlTasks  = 'SELECT r.fk_element, t.rowid, t.ref, t.label, t.fk_statut, t.progress, t.datee,';
+        $sqlTasks .= ' u.rowid AS fk_user, u.lastname, u.firstname';
+        $sqlTasks .= $rpsTaskFrom;
+        $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'element_contact ec ON ec.element_id = t.rowid';
+        $sqlTasks .= '   AND ec.fk_c_type_contact = (SELECT rowid FROM ' . MAIN_DB_PREFIX . 'c_type_contact';
+        $sqlTasks .= "      WHERE element = 'project_task' AND source = 'internal' AND code = 'TASKEXECUTIVE' LIMIT 1)";
+        $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'user u ON u.rowid = ec.fk_socpeople';
+        $sqlTasks .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
+        $sqlTasks .= ' AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
+        $sqlTasks .= ' ORDER BY t.rowid ASC';
+
+        $resTasks = $db->query($sqlTasks);
+        if (!$resTasks) {
+            continue;
+        }
+
         while ($o = $db->fetch_object($resTasks)) {
             $rpsTaskFactor = null;
             $rpsTaskText   = (string) $o->label;
@@ -317,6 +333,8 @@ if (!isset($rpsTasksByElement)) {
                 'due'      => $o->datee,
                 'owner'    => $o->fk_user ? trim($o->firstname . ' ' . $o->lastname) : '',
                 'owner_id' => (int) $o->fk_user,
+                // Liee au risque sans lui appartenir : elle se delie, elle ne se supprime pas d'ici
+                'linked'   => $rpsTaskSource == 'linked',
             ];
         }
     }

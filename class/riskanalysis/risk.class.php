@@ -417,6 +417,24 @@ class Risk extends SaturneObject
             }
         }
 
+        // Actions linked to a risk besides their own fk_risk (#5878): the documents list them under that risk too
+        $tasksById = [];
+        foreach ($array['tasks'] as $task) {
+            $tasksById[(int) $task->id] = $task;
+        }
+        foreach (self::getLinkedTaskIdsByRisk($this->db) as $riskId => $taskIds) {
+            foreach ($taskIds as $taskId) {
+                if (!isset($tasksById[$taskId])) {
+                    $linkedTask = new SaturneTask($this->db);
+                    if ($linkedTask->fetch($taskId) <= 0) {
+                        continue;
+                    }
+                    $tasksById[$taskId] = $linkedTask;
+                }
+                $array['current']['riskTasks'][$riskId][] = $tasksById[$taskId];
+            }
+        }
+
         return $array;
     }
 
@@ -1402,6 +1420,149 @@ class Risk extends SaturneObject
 		}
 	}
 
+    /**
+     * @var string Source type, in llx_element_element, of a task linked to a risk other than the one of its fk_risk
+     */
+    public const LINKED_TASK_SOURCETYPE = 'project_task';
+
+    /**
+     * Consolidated psychosocial risk of a work unit: the oldest risk without factor whose latest assessment comes
+     * from the psychosocial block, or which has none yet.
+     *
+     * @param  DoliDB $db        Database handler
+     * @param  int    $elementId Work unit
+     * @return int               Risk id, 0 when the unit has none yet
+     */
+    public static function getConsolidatedPsychosocialRiskId(DoliDB $db, int $elementId): int
+    {
+        $sql  = 'SELECT r.rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
+        $sql .= ' WHERE r.fk_element = ' . $elementId;
+        $sql .= ' AND r.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION;
+        $sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = ' . self::SUB_CATEGORY_NOT_SPECIFIED . ')';
+        $sql .= ' AND ' . self::getConsolidatedPsychosocialSqlCondition('r');
+        $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
+        $sql .= ' ORDER BY r.rowid ASC LIMIT 1';
+
+        $resql = $db->query($sql);
+        $obj   = $resql ? $db->fetch_object($resql) : null;
+
+        return $obj ? (int) $obj->rowid : 0;
+    }
+
+    /**
+     * Actions of the project of the risk assessment document that could be linked to this risk: matching the search
+     * on their reference or label, neither created for this risk nor already linked to it (#5878).
+     *
+     * @param  string $search Text searched in the reference and the label, every action when empty
+     * @param  int    $limit  Maximum number of actions
+     * @return array          Actions: id, ref, label, and the reference of the GP/UT of their own risk
+     */
+    public function searchLinkableTasks(string $search, int $limit = 20): array
+    {
+        $projectId = getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+        if ($projectId <= 0) {
+            return [];
+        }
+
+        $excluded = self::getLinkedTaskIdsByRisk($this->db, [(int) $this->id])[(int) $this->id] ?? [];
+
+        $sql  = 'SELECT t.rowid, t.ref, t.label, d.ref AS element_ref';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'projet_task t';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'projet_task_extrafields te ON te.fk_object = t.rowid';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = te.fk_risk';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement d ON d.rowid = r.fk_element';
+        $sql .= ' WHERE t.fk_projet = ' . $projectId;
+        $sql .= ' AND (te.fk_risk IS NULL OR te.fk_risk <> ' . (int) $this->id . ')';
+        if (!empty($excluded)) {
+            $sql .= ' AND t.rowid NOT IN (' . implode(',', array_map('intval', $excluded)) . ')';
+        }
+        if (trim($search) !== '') {
+            $sql .= natural_search(['t.ref', 't.label'], trim($search));
+        }
+        $sql .= ' ORDER BY t.rowid DESC';
+        $sql .= $this->db->plimit($limit);
+
+        $tasks = [];
+        $resql = $this->db->query($sql);
+        if ($resql) {
+            while ($obj = $this->db->fetch_object($resql)) {
+                $tasks[] = ['id' => (int) $obj->rowid, 'ref' => (string) $obj->ref, 'label' => (string) $obj->label, 'element' => (string) $obj->element_ref];
+            }
+        }
+
+        return $tasks;
+    }
+
+    /**
+     * Link an existing action to this risk, without changing the risk it was created for (#5878).
+     *
+     * An action shared by several work units - training of the managers, listening cell... - is followed once: the
+     * link lives in llx_element_element (task -> risk), the extrafield fk_risk of the task keeps its original risk.
+     *
+     * @param  User $user   User linking
+     * @param  int  $taskId Task of the project of the risk assessment document
+     * @return int          1 if linked, 0 if it already was (or already belongs to this risk), < 0 if KO
+     */
+    public function linkTask(User $user, int $taskId): int
+    {
+        $linkedTaskIds = self::getLinkedTaskIdsByRisk($this->db, [(int) $this->id]);
+        if (in_array($taskId, $linkedTaskIds[(int) $this->id] ?? [], true)) {
+            return 0;
+        }
+
+        $sql   = 'SELECT fk_risk FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields WHERE fk_object = ' . $taskId;
+        $resql = $this->db->query($sql);
+        $obj   = $resql ? $this->db->fetch_object($resql) : null;
+        if ($obj && (int) $obj->fk_risk === (int) $this->id) {
+            return 0;
+        }
+
+        return $this->add_object_linked(self::LINKED_TASK_SOURCETYPE, $taskId, $user) > 0 ? 1 : -1;
+    }
+
+    /**
+     * Unlink an action linked to this risk: the action itself stays, with its original risk.
+     *
+     * @param  User $user   User unlinking
+     * @param  int  $taskId Linked task
+     * @return int          > 0 if OK, < 0 if KO
+     */
+    public function unlinkTask(User $user, int $taskId): int
+    {
+        return $this->deleteObjectLinked($taskId, self::LINKED_TASK_SOURCETYPE, (int) $this->id, $this->getElementType(), 0, $user);
+    }
+
+    /**
+     * Actions linked to risks besides their own fk_risk, by risk.
+     *
+     * @param  DoliDB $db      Database handler
+     * @param  int[]  $riskIds Risks, every risk when empty
+     * @return array           Task ids by risk id
+     */
+    public static function getLinkedTaskIdsByRisk(DoliDB $db, array $riskIds = []): array
+    {
+        $links = [];
+
+        $sql  = 'SELECT fk_source, fk_target FROM ' . MAIN_DB_PREFIX . 'element_element';
+        $sql .= " WHERE sourcetype = '" . $db->escape(self::LINKED_TASK_SOURCETYPE) . "'";
+        $sql .= " AND targettype = 'digiriskdolibarr_risk'";
+        if (!empty($riskIds)) {
+            $sql .= ' AND fk_target IN (' . implode(',', array_map('intval', $riskIds)) . ')';
+        }
+        $sql .= ' ORDER BY rowid ASC';
+
+        $resql = $db->query($sql);
+        if (!$resql) {
+            return $links;
+        }
+
+        while ($obj = $db->fetch_object($resql)) {
+            $links[(int) $obj->fk_target][] = (int) $obj->fk_source;
+        }
+
+        return $links;
+    }
+
 	/**
 	 * Get children tasks
 	 *
@@ -1426,6 +1587,15 @@ class Risk extends SaturneObject
 				$i++;
 			}
 			$this->db->free($resql);
+
+            // Actions linked to a risk besides their own (#5878): the list of the risk shows them as well
+            foreach (self::getLinkedTaskIdsByRisk($this->db) as $riskId => $taskIds) {
+                foreach ($taskIds as $taskId) {
+                    if (isset($tasksList[$taskId])) {
+                        $records[$riskId]['linked' . $taskId] = $tasksList[$taskId];
+                    }
+                }
+            }
 
 			return $records;
 		} else {

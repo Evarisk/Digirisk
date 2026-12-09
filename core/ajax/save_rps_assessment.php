@@ -175,16 +175,7 @@ if ($action == 'task_create') {
     }
 
     // L'action se rattache au risque de l'evaluation consolidee, comme celles saisies dans l'evaluation
-    $sql  = 'SELECT r.rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
-    $sql .= ' WHERE r.fk_element = ' . $elementId;
-    $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = -1)';
-    $sql .= ' AND ' . Risk::getConsolidatedPsychosocialSqlCondition('r');
-    $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sql .= ' ORDER BY r.rowid ASC LIMIT 1';
-
-    $resql  = $db->query($sql);
-    $riskId = ($resql && $db->num_rows($resql) > 0) ? (int) $db->fetch_object($resql)->rowid : 0;
+    $riskId = Risk::getConsolidatedPsychosocialRiskId($db, $elementId);
     if ($riskId <= 0) {
         http_response_code(409);
         echo json_encode(['error' => $langs->transnoentities('PsychosocialAssessBeforeAction')]);
@@ -227,6 +218,45 @@ if ($action == 'task_create') {
 }
 
 /* --------------------------------------------------------------------------
+ * Action existante liee au risque psychosocial de l'unite, sans changer le risque
+ * pour lequel elle a ete creee (#5878) : recherche, liaison, deliaison
+ * ----------------------------------------------------------------------- */
+
+if (in_array($action, ['task_search', 'task_link', 'task_unlink'], true)) {
+    $riskId = Risk::getConsolidatedPsychosocialRiskId($db, $elementId);
+    $risk   = new Risk($db);
+    if ($riskId <= 0 || $risk->fetch($riskId) <= 0) {
+        http_response_code(409);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialAssessBeforeAction')]);
+        exit;
+    }
+
+    if ($action == 'task_search') {
+        echo json_encode(['success' => 1, 'tasks' => $risk->searchLinkableTasks((string) ($data['search'] ?? ''))]);
+        exit;
+    }
+
+    $taskId = (int) ($data['task_id'] ?? 0);
+    $task   = new Task($db);
+    // Seule une action du projet du document unique se lie : pas n'importe quelle tache de l'instance
+    if ($taskId <= 0 || $task->fetch($taskId) <= 0 || (int) $task->fk_project !== getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT')) {
+        http_response_code(404);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialActionNotFound')]);
+        exit;
+    }
+
+    $result = $action == 'task_link' ? $risk->linkTask($user, $taskId) : $risk->unlinkTask($user, $taskId);
+    if ($result < 0) {
+        http_response_code(500);
+        echo json_encode(['error' => $risk->errorsToString() ?: $risk->error]);
+        exit;
+    }
+
+    echo json_encode(['success' => 1, 'task' => $taskId]);
+    exit;
+}
+
+/* --------------------------------------------------------------------------
  * Pilotage d'une action : responsable, echeance, etat, suppression.
  * Le bloc psychosocial affiche le plan d'action de l'unite ; il doit aussi
  * permettre de le tenir, sans ouvrir chaque tache une par une.
@@ -250,10 +280,24 @@ if ($action == 'task_update' || $action == 'task_delete') {
     $sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
     $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
 
-    $resql = $db->query($sql);
-    if (!$resql || $db->num_rows($resql) == 0) {
+    $resql   = $db->query($sql);
+    $ownTask = $resql && $db->num_rows($resql) > 0;
+
+    // Une action liee au risque psychosocial de l'unite (#5878) se pilote d'ici aussi, mais ne s'y supprime
+    // pas : elle appartient au risque pour lequel elle a ete creee, elle se delie
+    $linkedTask = false;
+    if (!$ownTask) {
+        $unitRiskId = Risk::getConsolidatedPsychosocialRiskId($db, $elementId);
+        $linkedTask = $unitRiskId > 0 && in_array($taskId, Risk::getLinkedTaskIdsByRisk($db, [$unitRiskId])[$unitRiskId] ?? [], true);
+    }
+    if (!$ownTask && !$linkedTask) {
         http_response_code(404);
         echo json_encode(['error' => $langs->transnoentities('PsychosocialActionNotFoundOnUnit')]);
+        exit;
+    }
+    if ($linkedTask && $action == 'task_delete') {
+        http_response_code(409);
+        echo json_encode(['error' => $langs->transnoentities('PsychosocialLinkedActionUnlinkOnly')]);
         exit;
     }
 
@@ -584,16 +628,7 @@ list($refRiskMod, $refEvaluationMod, $refProjectMod, $refTaskMod) = saturne_requ
 // Le risque psychosocial consolide de l'unite : celui qui ne porte pas de facteur et dont la derniere
 // evaluation vient de ce bloc, ou qui n'en a pas encore. Les risques de l'ancienne methode, un par
 // facteur, ne sont pas repris ici, ni ceux saisis avant le bloc avec leur propre cotation.
-$sql  = 'SELECT r.rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
-$sql .= ' WHERE r.fk_element = ' . $elementId;
-$sql .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-$sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = -1)';
-$sql .= ' AND ' . Risk::getConsolidatedPsychosocialSqlCondition('r');
-$sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
-$sql .= ' ORDER BY r.rowid ASC LIMIT 1';
-
-$resql  = $db->query($sql);
-$riskId = ($resql && $db->num_rows($resql) > 0) ? (int) $db->fetch_object($resql)->rowid : 0;
+$riskId = Risk::getConsolidatedPsychosocialRiskId($db, $elementId);
 
 if ($riskId <= 0) {
     $risk               = new Risk($db);
