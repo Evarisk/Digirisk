@@ -3,6 +3,8 @@ $allRisks             = $allRisks ?? 0;
 // Archive tab of an element: same list, restricted to the archived risks, without the creation
 // buttons and with Unarchive as the only mass action
 $archivedRiskList     = $archivedRiskList ?? 0;
+// Review the last assessment of the risk is due for (Risk::REVIEW_*), empty for none
+$searchReview         = $searchReview ?? '';
 $selectedfields_label = 'risklist_selectedfields';
 // Selection of new fields
 require __DIR__ . '/../../../../class/actions_changeselectedfields.php';
@@ -218,12 +220,10 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
     </div>
     <!-- A task of the risk just done: its row offers to assess the risk again (#5644), see task.js -->
     <template id="riskReassessProposal">
-        <div class="risk-reassess-proposal">
-            <i class="fas fa-check-circle risk-reassess-proposal__icon"></i>
-            <span class="risk-reassess-proposal__text"><?php echo $langs->trans('RiskReassessProposal'); ?></span>
-            <button type="button" class="wpeo-button button-blue button-radius-2 risk-reassess-proposal__open"><?php echo $langs->trans('RiskReassessProposalButton'); ?></button>
-            <button type="button" class="risk-reassess-proposal__dismiss" aria-label="<?php echo dol_escape_htmltag($langs->trans('Close')); ?>"><i class="fas fa-times"></i></button>
-        </div>
+        <?php
+        $reassessRiskId = 0;
+        require __DIR__ . '/digiriskdolibarr_riskreassessproposal_view.tpl.php';
+        ?>
     </template>
     <div class="messageSuccessTaskDelete notice hidden">
         <input type="hidden" class="valueForDeleteTask1" value="<?php echo $langs->trans('TheTask') . ' ' ?>">
@@ -336,6 +336,8 @@ $protections = $riskSign->getProtectionsByElement($allRisks ? [] : [(int) $id]);
 // on demand instead of instantiating every user and every risk assessment of the database
 $usersList                    = digirisk_get_user_list();
 $riskAssessmentsOrderedByRisk = digirisk_get_risk_assessments_by_risk();
+// Their row asks to assess them again, see digiriskdolibarr_riskassessment_view.tpl.php
+$risksWithActionDone          = array_flip($risk->getRiskIdsWithActionDone());
 
 $deletedElements = $digiriskelement->getMultiEntityTrashList();
 if (empty($deletedElements)) {
@@ -476,6 +478,7 @@ if (!empty($conf->categorie->enabled) && getDolGlobalInt('DIGIRISKDOLIBARR_CATEG
     $sql .= Categorie::getFilterSelectQuery('risk', 'r.rowid', $search_category_array);
 }
 $sql .= $risk->getCotationSqlFilter($searchCotation);
+$sql .= $risk->getReviewSqlFilter($searchReview);
 // Add where from extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_sql.tpl.php';
 // Add where from hooks
@@ -535,6 +538,9 @@ foreach ($search as $key => $val) {
     else $param                                                                                  .= '&search_' . $key . '=' . urlencode($search[$key]);
 }
 if ($searchCotation > 0 || $searchCotation == Risk::COTATION_NOT_ASSESSED) $param .= '&search_cotation=' . urlencode($searchCotation);
+if ($risk->getReviewSqlFilter($searchReview) !== '') {
+    $param .= '&search_review=' . urlencode($searchReview);
+}
 // Add $param from extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_param.tpl.php';
 
@@ -983,6 +989,12 @@ foreach ($evaluation->fields as $key => $val) {
             }
             $cotationLabels[Risk::COTATION_NOT_ASSESSED] = $langs->trans('RisksNotAssessed');
             print $form->selectarray('search_cotation', $cotationLabels, $searchCotation, 1, 0, 0, '', 0, 0, 0, '', 'maxwidth100');
+            // Risks due for a review (#6017), also reached from the dashboard above the list
+            $reviewLabels = [
+                Risk::REVIEW_ACTION_DONE => $langs->trans('RisksToReassessActionDone'),
+                Risk::REVIEW_OUTDATED    => $langs->trans('RisksNotReassessedForMonths', Risk::getReviewDelay()),
+            ];
+            print '<br>' . $form->selectarray('search_review', $reviewLabels, $searchReview, $langs->trans('RiskReview'), 0, 0, '', 0, 0, 0, '', 'maxwidth100');
         }
         print '</td>';
     }

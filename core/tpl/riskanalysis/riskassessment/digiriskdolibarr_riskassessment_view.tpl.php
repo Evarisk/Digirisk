@@ -43,6 +43,12 @@ if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 		</div>
 	</div>
 	<?php
+	// An action done since the last assessment: the row of an active risk asks to assess it again (#6017), where the
+	// add button is shown only
+	if (isset($risksWithActionDone[$risk->id]) && empty($archivedRiskList) && $permissiontoadd && $contextpage != 'sharedrisk' && $contextpage != 'inheritedrisk') {
+		$reassessRiskId = (int) $risk->id;
+		require __DIR__ . '/../risk/digiriskdolibarr_riskreassessproposal_view.tpl.php';
+	}
 	print '<div class="risk-evaluation-list-content risk-evaluation-list-content-'. $risk->id .'">';
 	$riskAssessmentShown = 0;
 	foreach ($allRiskAssessment as $lastEvaluation) {

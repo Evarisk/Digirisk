@@ -1759,6 +1759,9 @@ ShowRiskAssessmentDate                      = Assessment date
 ShowRiskAssessmentDateDescription           = Replaces the creation date with the assessment start date in the sheet and the documents
 RiskAssessmentHideDateInDocument            = Hide the assessment date in the documents
 RiskAssessmentHideDateInDocumentDescription = Hide the assessment date from the "Assessment information" column in the documents
+RiskAssessmentReviewDelay                   = Assessment review delay
+RiskAssessmentReviewDelayDescription        = A risk last assessed longer ago is counted as not reassessed (dashboards, filter of the risk list)
+RiskAssessmentReviewDelayUnit               = months
 RiskTaskComplete                            = Task %s completed
 
 # Stats
@@ -3422,7 +3425,10 @@ FireWatchValidateRound           = Validate round #%s
 LastRisksAdded                   = Last 3 added risks
 DigiriskElementRiskKeyFigures    = Risk key figures
 LastRiskAssessmentDate           = Date of the last assessment
-RisksNotReassessedForOneYear     = Not reassessed for over a year
+RisksNotReassessedForMonths      = Not reassessed for over %s months
+RisksNotReassessedShare          = Share of risks not reassessed for over %s months
+RisksToReassessActionDone        = Action done since the last assessment
+RiskReview                       = Assessment review
 
 #
 # Public risk overview

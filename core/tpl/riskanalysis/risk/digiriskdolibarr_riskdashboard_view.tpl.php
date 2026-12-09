@@ -23,8 +23,10 @@
  * Variables expected from calling PHP:
  * - $risk                      Risk      Risk object, holds the cotation scale
  * - $riskCountsByCotationLevel array     Counts from Risk::getRiskCountsByCotationLevel()
+ * - $riskReviewCounts          array     Counts from Risk::getRiskReviewCounts()
  * - $riskType                  string    Type of risk listed ('risk' or 'riskenvironmental')
  * - $searchCotation            int       Level the list is currently filtered on, 0 for none
+ * - $searchReview              string    Review the list is currently filtered on (Risk::REVIEW_*), empty for none
  * - $langs                     Translate Translation object
  */
 
@@ -36,7 +38,7 @@ $riskDashboardTiles = [[
     'scale'    => 'total',
     'label'    => $langs->transnoentities(ucfirst($riskType) . 's'),
     'count'    => $riskCountsByCotationLevel['total'],
-    'selected' => empty($searchCotation),
+    'selected' => empty($searchCotation) && empty($searchReview),
     'url'      => $riskListUrl
 ]];
 
@@ -59,6 +61,29 @@ if ($riskCountsByCotationLevel[Risk::COTATION_NOT_ASSESSED] > 0) {
         'count'    => $riskCountsByCotationLevel[Risk::COTATION_NOT_ASSESSED],
         'selected' => $searchCotation == Risk::COTATION_NOT_ASSESSED,
         'url'      => $riskListUrl . ($searchCotation == Risk::COTATION_NOT_ASSESSED ? '' : '&search_cotation=' . Risk::COTATION_NOT_ASSESSED . '&sortfield=r.ref&sortorder=ASC')
+    ];
+}
+
+// Risks due for a review (#6017): an action done since their last assessment, or that assessment older than the
+// review delay. Shown only when there is one, as the risks left to assess.
+$reviewDelay       = Risk::getReviewDelay();
+$riskReviewLabels  = [
+    Risk::REVIEW_ACTION_DONE => $langs->transnoentities('RisksToReassessActionDone'),
+    Risk::REVIEW_OUTDATED    => $langs->transnoentities('RisksNotReassessedForMonths', $reviewDelay),
+];
+foreach ($riskReviewLabels as $review => $reviewLabel) {
+    if (empty($riskReviewCounts[$review]) && $searchReview != $review) {
+        continue;
+    }
+    if ($review == Risk::REVIEW_OUTDATED && $riskReviewCounts['total'] > 0) {
+        $reviewLabel .= ' (' . round($riskReviewCounts[$review] * 100 / $riskReviewCounts['total']) . ' %)';
+    }
+    $riskDashboardTiles[] = [
+        'scale'    => $review,
+        'label'    => $reviewLabel,
+        'count'    => (int) $riskReviewCounts[$review],
+        'selected' => $searchReview == $review,
+        'url'      => $riskListUrl . ($searchReview == $review ? '' : '&search_review=' . $review)
     ];
 }
 ?>

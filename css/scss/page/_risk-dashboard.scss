@@ -70,6 +70,14 @@
       background: #fff;
       border: 1px dashed #b0b0b0;
     }
+
+    /** Risks due for a review (#6017): an action done since their last assessment, or that assessment too old */
+    &[data-scale="actiondone"],
+    &[data-scale="outdated"] {
+      background: #fff;
+      border: 1px solid $color__yellow;
+      color: $color__text-main;
+    }
   }
 
   &__label {
