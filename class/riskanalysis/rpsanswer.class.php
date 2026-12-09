@@ -214,7 +214,7 @@ class RpsAnswer extends SaturneObject
                 $assessments[$element] = [
                     'id'       => (int) $obj->fk_riskassessment,
                     'date'     => $obj->date_riskassessment,
-                    // The cotation it was saved with: a past assessment is not computed again (#5880)
+                    // The cotation it was saved with: a past assessment is not computed again
                     'cotation' => (int) $obj->cotation,
                     'criteria' => [],
                     'factors'  => [],
