@@ -209,12 +209,9 @@ if (!isset($rpsExistingByElement)) {
                 continue;
             }
 
-            // Plusieurs risques peuvent porter le meme facteur : on retient le plus severe,
-            // comme le fait loadRiskAssessmentDocumentInfos pour le document unique.
-            $previous = $rpsExistingByElement[$o->fk_element][$subCategory] ?? null;
-            if (is_null($previous) || (int) $o->cotation > $previous) {
-                $rpsExistingByElement[$o->fk_element][$subCategory] = (int) $o->cotation;
-            }
+            // Plusieurs risques peuvent porter le meme facteur : leurs niveaux sont gardes, le facteur
+            // prend leur moyenne ou le plus eleve selon la configuration, comme dans le document unique.
+            $rpsExistingByElement[$o->fk_element][$subCategory][] = rps_scope_level((int) $o->cotation);
         }
     }
 }
@@ -255,12 +252,19 @@ if (!isset($rpsAssessmentByElement)) {
             $scale = (int) $o->scale;
             $rpsAssessmentByElement[$element]['criteria'][(int) $o->criterion] = $scale;
 
-            // Un facteur prend le plus severe de ses criteres. Les positions 6 et 7 decrivent
-            // le contexte de prevention et l'impact : conservees, mais hors cotation.
+            // Les positions 6 et 7 decrivent le contexte de prevention et l'impact : conservees,
+            // mais hors cotation.
             $factor = (int) $o->sub_category;
             if ($factor <= 5) {
-                $rpsAssessmentByElement[$element]['factors'][$factor] = max($rpsAssessmentByElement[$element]['factors'][$factor] ?? 0, $scale);
+                $rpsAssessmentByElement[$element]['factors'][$factor][] = $scale;
             }
+        }
+    }
+
+    // Un facteur prend la moyenne de ses criteres, ou le plus eleve selon la configuration
+    foreach ($rpsAssessmentByElement as $element => $rpsAssessment) {
+        foreach ($rpsAssessment['factors'] as $factor => $rpsCriteria) {
+            $rpsAssessmentByElement[$element]['factors'][$factor] = Risk::getPsychosocialRatingLevel($rpsCriteria);
         }
     }
 }
@@ -423,17 +427,17 @@ if (is_array($activeDigiriskElementList)) {
             // Une unite declaree non concernee le reste, ses risques sont signales comme a archiver.
             $line['state'] = 1;
             $line['date']  = $rpsExistingDate[$elementId];
-            foreach (($rpsExistingByElement[$elementId] ?? []) as $position => $cotation) {
-                $line['levels'][$position] = rps_scope_level($cotation);
+            foreach (($rpsExistingByElement[$elementId] ?? []) as $position => $rpsExistingLevels) {
+                $line['levels'][$position] = Risk::getPsychosocialRatingLevel($rpsExistingLevels);
             }
         }
 
         $line['done'] = $line['state'] === 1 && count($line['levels']) > 0;
         if ($line['done']) {
-            // La cotation suit la moyenne des facteurs : c'est le chiffre affiche, le palier
-            // doit lui correspondre. Le facteur le plus severe est signale a part plutot que
-            // de tirer toute l'unite vers le haut.
-            $line['average'] = array_sum($line['levels']) / count($line['levels']);
+            // La cotation suit le chiffre affiche, et le palier lui correspond : la moyenne des
+            // facteurs, ou le facteur le plus eleve si la configuration le demande. 'average' garde
+            // son nom pour les lecteurs de la ligne (vue d'ensemble, document unique).
+            $line['average'] = Risk::getPsychosocialRatingValue($line['levels']);
             $line['band']    = rps_scope_band($line['average']);
             $line['worst']   = max($line['levels']);
 

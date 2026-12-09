@@ -25,8 +25,8 @@
  * his) and some work units, each with the number of answers it accepts, proposed from its exposed headcount.
  * Each answer is given for one of those work units, through the link of the session or the link of the work
  * unit. The answers of a work unit are averaged criterion by criterion, then read as the grid of the assessment
- * modal reads them: a criterion takes the level of its average, a factor the worst of its criteria, the work
- * unit the average of its factors. A work unit with few answers takes the median of each criterion instead of
+ * modal reads them: a criterion takes the level of its average, a factor the average of its criteria, the work
+ * unit the average of its factors, or the highest level at each step when the setup asks for it. A work unit with few answers takes the median of each criterion instead of
  * its average: one answer far from the others does not move it.
  *
  * The sessions created in the same year make one campaign: a work unit covered by several sessions (one per job
@@ -317,28 +317,33 @@ function digiriskRpsMedian(array $spread): ?float
 }
 
 /**
- * Levels of one answer, read as the grid reads them: a factor takes the worst of its criteria, the answer the
- * average of its factors
+ * Levels of one answer, read as the grid reads them: a factor takes the average of its criteria and the answer
+ * the average of its factors, or the highest level at each step when the setup asks for it
+ * (Risk::isPsychosocialRatingWorst())
  *
  * @param  array $answers Level from 1 to 4 by position of the criterion
  * @param  array $grid    Criteria of digiriskRpsQuestionnaireGrid()
- * @return array          factors (level by factor), average (of the factors, null without a criterion), band (its level, 0 without)
+ * @return array          factors (level by factor), average (value of the factors, null without a criterion), band (its level, 0 without)
  */
 function digiriskRpsAnswerLevels(array $answers, array $grid): array
 {
-    $factors = [];
+    $criteria = [];
     foreach ($answers as $position => $level) {
         $position = (int) $position;
         $level    = (int) $level;
         if (!isset($grid[$position]) || $level < 1 || $level > 4) {
             continue;
         }
-        $factor           = (int) $grid[$position]['subCategory'];
-        $factors[$factor] = max($factors[$factor] ?? 0, $level);
+        $criteria[(int) $grid[$position]['subCategory']][] = $level;
+    }
+
+    $factors = [];
+    foreach ($criteria as $factor => $factorCriteria) {
+        $factors[$factor] = Risk::getPsychosocialRatingLevel($factorCriteria);
     }
     ksort($factors);
 
-    $average = !empty($factors) ? array_sum($factors) / count($factors) : null;
+    $average = Risk::getPsychosocialRatingValue($factors);
 
     return ['factors' => $factors, 'average' => $average, 'band' => $average !== null ? digiriskRpsQuestionnaireBand($average) : 0];
 }
@@ -804,8 +809,9 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
 /**
  * Averages of answer sets, work unit by work unit
  *
- * A criterion takes the level of the average of its answers, a factor the worst level of its criteria and the
- * work unit the average of its factors, as the assessment modal reads its grid: once recorded, the work unit
+ * A criterion takes the level of the average of its answers, a factor the average of its criteria and the work
+ * unit the average of its factors, or the highest level at each step when the setup asks for it
+ * (Risk::isPsychosocialRatingWorst()), as the assessment modal reads its grid: once recorded, the work unit
  * shows the same levels everywhere. Below digiriskRpsMedianBelow() answers, a criterion takes the level of the
  * median of its answers instead: with few answers, one answer far from the others would move the average.
  *
@@ -919,14 +925,17 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
                 'spread' => $result['sums'][$position]['spread'],
             ];
 
-            $factor = (int) $criterion['subCategory'];
-            $results[$elementId]['factors'][$factor] = max($results[$elementId]['factors'][$factor] ?? 0, $level);
+            $results[$elementId]['factors'][(int) $criterion['subCategory']][] = $level;
         }
         unset($results[$elementId]['sums']);
 
+        foreach ($results[$elementId]['factors'] as $factor => $factorCriteria) {
+            $results[$elementId]['factors'][$factor] = Risk::getPsychosocialRatingLevel($factorCriteria);
+        }
+
         if (!empty($results[$elementId]['factors'])) {
             ksort($results[$elementId]['factors']);
-            $results[$elementId]['average'] = array_sum($results[$elementId]['factors']) / count($results[$elementId]['factors']);
+            $results[$elementId]['average'] = Risk::getPsychosocialRatingValue($results[$elementId]['factors']);
             $results[$elementId]['band']    = digiriskRpsQuestionnaireBand($results[$elementId]['average']);
         }
     }

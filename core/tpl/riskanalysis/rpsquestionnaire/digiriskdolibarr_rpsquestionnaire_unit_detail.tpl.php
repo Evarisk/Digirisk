@@ -50,7 +50,7 @@ $detailBarShare = function (int $number, int $scale): int {
     <figure class="rps-histogram">
         <figcaption class="rps-histogram__caption">
             <b><?php echo $langs->trans('PsychosocialQuestionnaireHistogram'); ?></b>
-            <small class="opacitymedium"><?php echo $langs->trans('PsychosocialQuestionnaireHistogramHelp'); ?></small>
+            <small class="opacitymedium"><?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialQuestionnaireHistogramHelp')); ?></small>
         </figcaption>
         <div class="rps-histogram__plot">
             <?php foreach ($detailHistogram as $histogramLevel => $histogramCount) : ?>

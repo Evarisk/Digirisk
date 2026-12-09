@@ -258,6 +258,9 @@ class Risk extends SaturneObject
         }
         $array['shared']['projectEntities'] = [];
 
+        // Cotations of the psychosocial table, cell by cell, before they are merged
+        $psychosocialCells = [];
+
         $currentRisks = saturne_fetch_all_object_type('Risk', 'DESC', 'riskAssessmentCotation', 0, 0, ['customsql' => $currentFilter], 'AND', false, false, false, $join, [], $select, $moreSelects);
         if (is_array($currentRisks)) {
             $array['current']['risks'] = $currentRisks;
@@ -369,9 +372,7 @@ class Risk extends SaturneObject
 
                         $array[$entity]['riskBySubCategories'][$factorPosition][$factorScale] = ($array[$entity]['riskBySubCategories'][$factorPosition][$factorScale] ?? 0) + 1;
 
-                        $lastCotation = $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$factorPosition][$risk->riskAssessmentDate] ?? null;
-
-                        $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$factorPosition][$risk->riskAssessmentDate] = is_null($lastCotation) ? $factorCotation : max($lastCotation, $factorCotation);
+                        $psychosocialCells[$entity][$fkElement][$factorPosition][$risk->riskAssessmentDate][] = (int) $factorCotation;
                     }
 
                     // Restore the cotation of the risk itself for the counters that follow
@@ -380,18 +381,37 @@ class Risk extends SaturneObject
                     $array[$entity]['riskBySubCategories'][$subCategory][$scale] = ($array[$entity]['riskBySubCategories'][$subCategory][$scale] ?? 0) + 1;
 
                     if ($subCategory != self::SUB_CATEGORY_NOT_SPECIFIED) {
-                        // The table holds one cell per element and sub-category: when a session assesses
-                        // several factors of the same family on the same date, as the RPS-DU grid does,
-                        // the cell has to report the worst of them rather than the last one read
-                        $lastCotation = $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$subCategory][$risk->riskAssessmentDate] ?? null;
-
-                        $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$subCategory][$risk->riskAssessmentDate] = is_null($lastCotation) ? $riskAssessment->cotation : max($lastCotation, $riskAssessment->cotation);
+                        $psychosocialCells[$entity][$fkElement][$subCategory][$risk->riskAssessmentDate][] = (int) $riskAssessment->cotation;
                     }
                 }
             }
             $array['riskByEntities'][$risk->entity]['nbTotalRisks']++;
             $array['riskByEntities'][$risk->entity][$scale]++;
             $nbTotalRisks[$entity]++;
+        }
+
+        // The table holds one cell per element and sub-category: when a session assesses several factors
+        // of the same family on the same date, as the RPS-DU grid does, the cell reports their average or
+        // the highest of them, as the setup asks, rather than the last one read
+        $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+        foreach ($psychosocialCells as $entity => $cellElements) {
+            foreach ($cellElements as $fkElement => $cellFactors) {
+                foreach ($cellFactors as $subCategory => $cellDates) {
+                    foreach ($cellDates as $assessmentDate => $cotations) {
+                        if (count($cotations) == 1 || self::isPsychosocialRatingWorst()) {
+                            $cellCotation = max($cotations);
+                        } else {
+                            $levels = [];
+                            foreach ($cotations as $cotation) {
+                                $riskAssessment->cotation = $cotation;
+                                $levels[]                 = $riskAssessment->getEvaluationScale();
+                            }
+                            $cellCotation = $scaleToCotation[self::getPsychosocialRatingLevel($levels)];
+                        }
+                        $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$subCategory][$assessmentDate] = $cellCotation;
+                    }
+                }
+            }
         }
 
         $array['current']['totalRisks'] = $nbTotalRisks['current'];
@@ -914,6 +934,153 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Whether the psychosocial levels take the highest level rather than the average
+     *
+     * The setting applies at each step: the criteria of a factor, the factors of a work unit, and the
+     * work units of a groupment or of the company. By default each step takes the average of its levels;
+     * with DIGIRISKDOLIBARR_RPS_RATING_WORST it takes the highest of them, so that a red factor is not
+     * hidden behind green ones.
+     *
+     * @return bool True for the highest level, false for the average
+     */
+    public static function isPsychosocialRatingWorst(): bool
+    {
+        return getDolGlobalInt('DIGIRISKDOLIBARR_RPS_RATING_WORST') > 0;
+    }
+
+    /**
+     * Value of psychosocial levels, from 1 to 4: their average, or the highest of them when the setup
+     * asks for it (isPsychosocialRatingWorst())
+     *
+     * @param  array      $levels Levels from 1 to 4, any other value is left out
+     * @return float|null         Average or highest level, null without any level
+     */
+    public static function getPsychosocialRatingValue(array $levels): ?float
+    {
+        $levels = array_values(array_filter(array_map('floatval', $levels), function ($level) {
+            return $level >= 1 && $level <= 4;
+        }));
+
+        if (empty($levels)) {
+            return null;
+        }
+
+        return self::isPsychosocialRatingWorst() ? max($levels) : array_sum($levels) / count($levels);
+    }
+
+    /**
+     * Level from 1 to 4 of a psychosocial value: the levels change at .5
+     *
+     * @param  float $value Average or level from 1 to 4
+     * @return int          Level from 1 to 4
+     */
+    public static function getPsychosocialScaleOfValue(float $value): int
+    {
+        if ($value >= 3.5) {
+            return 4;
+        }
+        if ($value >= 2.5) {
+            return 3;
+        }
+        if ($value >= 1.5) {
+            return 2;
+        }
+        return 1;
+    }
+
+    /**
+     * Level from 1 to 4 of psychosocial levels, read with the setup: the level of their average or the
+     * highest of them
+     *
+     * @param  array $levels Levels from 1 to 4
+     * @return int           Level from 1 to 4, 0 without any level
+     */
+    public static function getPsychosocialRatingLevel(array $levels): int
+    {
+        $value = self::getPsychosocialRatingValue($levels);
+
+        return $value === null ? 0 : self::getPsychosocialScaleOfValue($value);
+    }
+
+    /**
+     * Translation key of a text that names or explains the psychosocial rating: the key itself for the
+     * average, the key followed by "Worst" for the highest level
+     *
+     * @param  string $key Translation key of the average
+     * @return string      Translation key matching the setup
+     */
+    public static function getPsychosocialRatingLangKey(string $key): string
+    {
+        return self::isPsychosocialRatingWorst() ? $key . 'Worst' : $key;
+    }
+
+    /**
+     * Rate again the current consolidated psychosocial assessments of the entity from their answers, once
+     * the rating method changed
+     *
+     * The blocks compute the levels from the answers, while the risk list, the statistics and the single
+     * document read the cotation recorded on the assessment: without this, they would keep the previous
+     * method until the next assessment of each work unit. Only the current assessment of each risk is
+     * rated again, the history keeps the cotation it was recorded with.
+     *
+     * @param  DoliDB $db Database handler
+     * @return int        Number of assessments whose cotation changed, -1 on error
+     */
+    public static function rateConsolidatedPsychosocialAssessments(DoliDB $db): int
+    {
+        global $conf;
+
+        $sql  = 'SELECT ra.rowid, ra.cotation, a.sub_category, a.scale';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = ra.fk_risk';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a ON a.fk_riskassessment = ra.rowid';
+        $sql .= ' WHERE r.category = ' . self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND r.status > 0';
+        $sql .= ' AND r.entity = ' . (int) $conf->entity . " AND ra.status > 0 AND ra.method = 'rps'";
+        $sql .= ' AND ra.rowid = (SELECT MAX(ra_last.rowid) FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra_last';
+        $sql .= '   WHERE ra_last.fk_risk = ra.fk_risk AND ra_last.status > 0)';
+
+        $resql = $db->query($sql);
+        if (!$resql) {
+            return -1;
+        }
+
+        $assessments = [];
+        while ($obj = $db->fetch_object($resql)) {
+            $assessmentId = (int) $obj->rowid;
+            $subCategory  = (int) $obj->sub_category;
+
+            $assessments[$assessmentId]['cotation'] = (int) $obj->cotation;
+            // Positions 6 and 7 describe the prevention context and the impact, not an exposure
+            if ($subCategory >= 0 && $subCategory <= 5) {
+                $assessments[$assessmentId]['criteria'][$subCategory][] = (int) $obj->scale;
+            }
+        }
+
+        $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+        $changed         = 0;
+        foreach ($assessments as $assessmentId => $assessment) {
+            $factors = [];
+            foreach ($assessment['criteria'] ?? [] as $subCategory => $criteria) {
+                $factors[$subCategory] = self::getPsychosocialRatingLevel($criteria);
+            }
+
+            $level = self::getPsychosocialRatingLevel($factors);
+            if ($level == 0 || $scaleToCotation[$level] == $assessment['cotation']) {
+                continue;
+            }
+
+            $sql = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment SET cotation = ' . $scaleToCotation[$level];
+            $sql .= ' WHERE rowid = ' . $assessmentId;
+            if (!$db->query($sql)) {
+                return -1;
+            }
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    /**
      * SQL condition true when a psychosocial risk is the consolidated risk of its work unit
      *
      * Before the consolidated block, a psychosocial risk was a risk like any other: several per
@@ -944,7 +1111,7 @@ class Risk extends SaturneObject
      * need those factors rather than the single line of the risk.
      *
      * Only the latest assessment of each risk is read, and a factor assessed by several criteria
-     * keeps the worst of them, as the grid itself does.
+     * takes their average or the highest of them, as the setup asks (getPsychosocialRatingLevel()).
      *
      * @param  array $risks Risks the document is built on
      * @return array        Cotation of each factor, by risk id then sub-category position
@@ -964,7 +1131,7 @@ class Risk extends SaturneObject
             return [];
         }
 
-        $sql  = 'SELECT ra.fk_risk, ra.rowid AS fk_riskassessment, a.sub_category, a.cotation';
+        $sql  = 'SELECT ra.fk_risk, ra.rowid AS fk_riskassessment, a.sub_category, a.scale';
         $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
         $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
         $sql .= ' WHERE ra.status > 0 AND ra.fk_risk IN (' . implode(',', $riskIds) . ')';
@@ -997,7 +1164,20 @@ class Risk extends SaturneObject
                 continue;
             }
 
-            $factors[$riskId][$subCategory] = max($factors[$riskId][$subCategory] ?? 0, (int) $obj->cotation);
+            $factors[$riskId][$subCategory][] = (int) $obj->scale;
+        }
+
+        // A factor takes the level of its criteria as the setup reads them, back to the cotation of that level
+        $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+        foreach ($factors as $riskId => $riskFactors) {
+            foreach ($riskFactors as $subCategory => $criteria) {
+                $level = self::getPsychosocialRatingLevel($criteria);
+                if ($level > 0) {
+                    $factors[$riskId][$subCategory] = $scaleToCotation[$level];
+                } else {
+                    unset($factors[$riskId][$subCategory]);
+                }
+            }
         }
 
         return $factors;

@@ -198,7 +198,9 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
 
         <div class="rps-unit-score">
             <?php if ($rpsUnitLine['done']) : ?>
-                <b class="rps-num"><?php echo price($rpsUnitLine['average'], 0, $langs, 0, 2, 2); ?></b>
+                <?php // Le niveau le plus eleve est un palier entier : sans decimales
+                $rpsUnitDecimals = Risk::isPsychosocialRatingWorst() ? 0 : 2; ?>
+                <b class="rps-num" title="<?php echo dol_escape_htmltag($langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialAverage'))); ?>"><?php echo price($rpsUnitLine['average'], 0, $langs, 0, $rpsUnitDecimals, $rpsUnitDecimals); ?></b>
                 <span class="rps-unit-max">/ 4</span>
                 <span class="rps-band" data-scale="<?php echo (int) $rpsUnitLine['band']; ?>"><?php echo $rpsScaleLabels[$rpsUnitLine['band']]; ?></span>
             <?php else : ?>

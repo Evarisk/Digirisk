@@ -21,7 +21,8 @@
  * \brief   Additional psychosocial criteria of the entity (#5877): questions of its own, asked after the 26 criteria
  *          of the RPS-DU grid of the INRS (ED 6403), in the assessment modal of a work unit and in the questionnaires
  *          of the employees. Each one belongs to a factor and counts in its rating as a criterion of the grid: a
- *          factor takes the worst of its criteria. The criteria of the INRS are not disabled: only their questions may
+ *          factor takes the average of its criteria, or the highest of them when the setup asks for it
+ *          (Risk::isPsychosocialRatingWorst()). The criteria of the INRS are not disabled: only their questions may
  *          be reworded in the words of the entity, their number, factor and direction stay those of the ED 6403.
  *
  * Table: llx_digiriskdolibarr_rpscriterion. The answers of a criterion carry the number 1000 + its ID, apart from the
