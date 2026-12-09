@@ -213,6 +213,7 @@ window.digiriskdolibarr.psychosocialScope.event = function() {
   $(document).on('click', '#rps_eval_modal .rps-method', scope.switchMethod);
   $(document).on('click', '#rps-actions-more', scope.toggleActions);
   $(document).on('click', '#rps-eval-save', scope.saveAssessment);
+  $(document).on('change', '#rps_eval_modal .rps-grid-import-file', scope.importGrid);
   $(document).on('click', '.rps-consolidate', scope.consolidate);
 
   // Plan d'action de l'unité, tenu depuis le bloc
@@ -220,6 +221,22 @@ window.digiriskdolibarr.psychosocialScope.event = function() {
   $(document).on('change', '.rps-action-item .rps-task-owner', scope.saveTaskOwner);
   $(document).on('change', '.rps-action-item .rps-task-due', scope.saveTaskDue);
   $(document).on('click', '.rps-action-item .rps-task-delete', scope.deleteTask);
+  $(document).on('click', '.rps-action-item .rps-task-unlink', scope.unlinkTask);
+  $(document).on('input focus', '.rps-task-link-input', scope.searchLinkableTasks);
+  $(document).on('keydown', '.rps-task-link-input', scope.keepEnter);
+  $(document).on('click', '.rps-task-link-pick', scope.linkTask);
+  $(document).on('click', scope.closeLinkResults);
+
+  // Questions complémentaires de l'entité, dans la fenêtre des critères
+  $(document).on('click', '#rps_dict_modal .rps-dict-add', scope.newCriterion);
+  $(document).on('click', '#rps_dict_modal .rps-dict-edit-button', scope.editCriterion);
+  $(document).on('click', '#rps_dict_modal .rps-dict-cancel', scope.closeCriterionForm);
+  $(document).on('click', '#rps_dict_modal .rps-dict-save', scope.saveCriterion);
+  $(document).on('click', '#rps_dict_modal .rps-dict-delete', scope.deleteCriterion);
+  $(document).on('change', '#rps_dict_modal .rps-dict-toggle', scope.toggleCriterion);
+  $(document).on('click', '#rps_dict_modal .rps-dict-reword-button', scope.rewordCriterion);
+  $(document).on('click', '#rps_dict_modal .rps-dict-reword-save', scope.saveRewording);
+  $(document).on('click', '#rps_dict_modal .rps-dict-restore', scope.restoreRewording);
 };
 
 /**
@@ -274,6 +291,27 @@ window.digiriskdolibarr.psychosocialScope.bandOf = function(average) {
     return 2;
   }
   return 1;
+};
+
+/**
+ * Valeur de niveaux de 1 à 4, comme Risk::getPsychosocialRatingValue() : leur moyenne, ou le plus
+ * élevé quand la configuration le demande (data-rating="worst" sur le bloc ou la fenêtre).
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @param  {number[]} levels Niveaux de 1 à 4
+ * @param  {jQuery}   holder Élément qui porte data-rating, ou l'un de ses descendants
+ * @return {?number}         Moyenne ou niveau le plus élevé, null sans niveau
+ */
+window.digiriskdolibarr.psychosocialScope.rate = function(levels, holder) {
+  if (!levels.length) {
+    return null;
+  }
+  if (holder.closest('[data-rating]').attr('data-rating') === 'worst') {
+    return Math.max.apply(null, levels);
+  }
+  return levels.reduce((sum, value) => sum + value, 0) / levels.length;
 };
 
 /**
@@ -394,11 +432,11 @@ window.digiriskdolibarr.psychosocialScope.normalize = function(text) {
 
 /**
  * Recalcule l'en-tête et les compteurs des onglets après un changement de qualification.
- * La cotation du bloc est celle de l'unité la plus sévère, comme côté PHP ; la moyenne prend le
- * séparateur décimal de la langue (data-decimal du bloc).
+ * La cotation du bloc est la moyenne des unités évaluées, ou la plus exposée selon la configuration,
+ * comme côté PHP ; la moyenne prend le séparateur décimal de la langue (data-decimal du bloc).
  *
  * @since   23.5.1
- * @version 23.7.1
+ * @version 23.12.0
  *
  * @param  {jQuery} block Bloc de qualification
  * @return {void}
@@ -406,7 +444,8 @@ window.digiriskdolibarr.psychosocialScope.normalize = function(text) {
 window.digiriskdolibarr.psychosocialScope.refreshScope = function(block) {
   const scope  = window.digiriskdolibarr.psychosocialScope;
   const counts = {all: 0, '1': 0, '0': 0, '-1': 0};
-  let concerned = 0, assessed = 0, sum = 0, band = 0;
+  const values = [];
+  let concerned = 0;
 
   block.find('.rps-row').each(function() {
     const state = $(this).attr('data-state');
@@ -418,9 +457,7 @@ window.digiriskdolibarr.psychosocialScope.refreshScope = function(block) {
     concerned++;
     const average = parseFloat($(this).attr('data-average'));
     if (!isNaN(average)) {
-      assessed++;
-      sum += average;
-      band = Math.max(band, scope.bandOf(average));
+      values.push(average);
     }
   });
 
@@ -428,11 +465,15 @@ window.digiriskdolibarr.psychosocialScope.refreshScope = function(block) {
     scope.setText($(this).find('.rps-tab-count'), counts[$(this).attr('data-filter')] || 0);
   });
 
-  scope.setText(block.find('#rps-average'), assessed > 0 ? (sum / assessed).toFixed(2).replace('.', block.closest('.rps-scope').attr('data-decimal') || ',') : '—');
+  // Moyenne des unités évaluées, ou unité la plus exposée : le niveau le plus élevé est un palier entier
+  const assessed = values.length;
+  const value    = scope.rate(values, block);
+  const worst    = block.closest('[data-rating]').attr('data-rating') === 'worst';
+  scope.setText(block.find('#rps-average'), assessed > 0 ? value.toFixed(worst ? 0 : 2).replace('.', block.closest('.rps-scope').attr('data-decimal') || ',') : '—');
   scope.setText(block.find('#rps-done'), assessed);
   scope.setText(block.find('#rps-concerned'), concerned);
   block.find('#rps-bar').val(concerned > 0 ? Math.round(100 * assessed / concerned) : 0);
-  scope.setBand(block.find('#rps-band'), band);
+  scope.setBand(block.find('#rps-band'), assessed > 0 ? scope.bandOf(value) : 0);
 };
 
 /**
@@ -1073,6 +1114,13 @@ window.digiriskdolibarr.psychosocialScope.toast = function(message, onUndo) {
 window.digiriskdolibarr.psychosocialScope.openFromHash = function() {
   const hash = window.location.hash;
 
+  // Retour après l'enregistrement d'une question complémentaire : la fenêtre des critères se rouvre
+  if (window.sessionStorage.getItem('digiriskRpsCriteria') && $('#rps_dict_modal').length) {
+    window.sessionStorage.removeItem('digiriskRpsCriteria');
+    $('#rps_dict_modal').addClass('modal-active');
+    return;
+  }
+
   if (hash === '#rps-eval') {
     // Retiré de l'adresse : recharger la page après l'enregistrement ne doit pas rouvrir l'évaluation
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
@@ -1171,15 +1219,18 @@ window.digiriskdolibarr.psychosocialScope.pickAnswer = function() {
 
   $(this).siblings().addBack().removeClass('is-picked');
   $(this).toggleClass('is-picked', !wasPicked);
+  // Un critère resté sans réponse dans la grille importée n'est plus signalé une fois répondu
+  $(this).closest('.rps-grid-row').removeClass('is-import-missing');
   window.digiriskdolibarr.psychosocialScope.refreshAssessment();
 };
 
 /**
  * Recalcule la fenêtre d'évaluation : avancement, facteurs, cotation retenue et actions.
- * Un facteur prend le plus sévère de ses critères, la cotation suit la moyenne des facteurs.
+ * Un facteur prend la moyenne de ses critères et la cotation celle des facteurs, ou le niveau le
+ * plus élevé à chaque étape si la configuration le demande (data-rating de la fenêtre).
  *
  * @since   23.5.1
- * @version 23.5.1
+ * @version 23.12.0
  *
  * @return {void}
  */
@@ -1187,8 +1238,9 @@ window.digiriskdolibarr.psychosocialScope.refreshAssessment = function() {
   const scope = window.digiriskdolibarr.psychosocialScope;
   const modal = $('#rps_eval_modal');
   const rows  = scope.activePane().find('.rps-grid-row');
-  const factors = {};
-  let answered  = 0;
+  const criteria = {};
+  const factors  = {};
+  let answered   = 0;
 
   rows.each(function() {
     const picked = $(this).find('.rps-grid-answer.is-picked');
@@ -1199,8 +1251,12 @@ window.digiriskdolibarr.psychosocialScope.refreshAssessment = function() {
     const factor = parseInt($(this).attr('data-sub-category'), 10);
     // Les positions 6 et 7 décrivent le contexte et l'impact : hors cotation
     if (factor <= 5) {
-      factors[factor] = Math.max(factors[factor] || 0, parseInt(picked.attr('data-scale'), 10));
+      (criteria[factor] = criteria[factor] || []).push(parseInt(picked.attr('data-scale'), 10));
     }
+  });
+
+  Object.keys(criteria).forEach(function(factor) {
+    factors[factor] = scope.bandOf(scope.rate(criteria[factor], modal));
   });
 
   scope.setText(modal.find('#rps-eval-answered'), answered);
@@ -1210,7 +1266,7 @@ window.digiriskdolibarr.psychosocialScope.refreshAssessment = function() {
   });
 
   const levels = Object.values(factors);
-  const level  = levels.length ? scope.bandOf(levels.reduce((sum, value) => sum + value, 0) / levels.length) : 0;
+  const level  = levels.length ? scope.bandOf(scope.rate(levels, modal)) : 0;
   scope.setBand(modal.find('#rps-eval-band'), level);
   modal.find('#rps-eval-save').prop('disabled', answered === 0);
 
@@ -1300,7 +1356,9 @@ window.digiriskdolibarr.psychosocialScope.saveAssessment = function() {
         criterion: parseInt($(this).attr('data-criterion'), 10),
         label: $(this).attr('data-label'),
         sub_category: parseInt($(this).attr('data-sub-category'), 10),
-        scale: parseInt(picked.attr('data-scale'), 10)
+        scale: parseInt(picked.attr('data-scale'), 10),
+        // Notes du groupe lues dans une grille importée
+        comment: $(this).attr('data-comment') || ''
       });
     }
   });
@@ -1344,6 +1402,118 @@ window.digiriskdolibarr.psychosocialScope.saveAssessment = function() {
     scope.showError(scope.label('saveFailed'));
     button.prop('disabled', false);
   });
+};
+
+/**
+ * Lit la grille RPS-DU de l'INRS remplie hors de Digirisk (le fichier Excel de l'ED 6403) : le serveur renvoie la
+ * réponse de chaque critère et les notes du groupe, que la fenêtre affiche pour relecture avant l'enregistrement.
+ * Le fichier rejoint le rapport de l'évaluation.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.importGrid = function() {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const input  = this;
+  const file   = input.files && input.files[0];
+  const block  = $(input).closest('.rps-grid-import');
+  const result = block.find('.rps-grid-import-result');
+  if (!file) {
+    return;
+  }
+
+  const data = new FormData();
+  data.append('token', window.saturne.toolbox.getToken());
+  data.append('fk_element', $('#rps_eval_modal').attr('data-element'));
+  data.append('grid', file);
+
+  const fail = function(message) {
+    block.removeClass('is-loading');
+    result.addClass('is-error').prop('hidden', false).text(message || scope.label('gridImportFailed'));
+  };
+
+  block.addClass('is-loading');
+  result.removeClass('is-error').prop('hidden', false).text(scope.label('gridImporting'));
+  // Le même fichier, corrigé puis choisi à nouveau, doit relancer la lecture
+  input.value = '';
+
+  fetch(block.data('endpoint'), {
+    method: 'POST',
+    headers: {'X-Requested-With': 'XMLHttpRequest'},
+    body: data,
+    credentials: 'same-origin'
+  }).then(function(response) {
+    return response.json().then(function(body) {
+      if (!response.ok || !body || !body.success) {
+        fail(body && body.error);
+        return;
+      }
+      block.removeClass('is-loading');
+      scope.applyImportedGrid(body);
+    });
+  }).catch(function() {
+    fail();
+  });
+};
+
+/**
+ * Coche dans le volet de la grille les réponses lues dans le fichier, montre les notes de chaque critère et
+ * signale les critères restés sans réponse (ou cochés deux fois) : l'utilisateur les complète avant d'enregistrer.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @param  {Object} body Réponse de core/ajax/import_rps_grid.php
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.applyImportedGrid = function(body) {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const modal  = $('#rps_eval_modal');
+  const result = modal.find('.rps-grid-import-result');
+
+  // La grille importée est celle de l'INRS : la fenêtre passe sur sa méthode
+  if (modal.attr('data-method') !== 'grid') {
+    modal.find('.rps-method[data-method="grid"]').trigger('click');
+  }
+
+  modal.find('.rps-pane[data-method="grid"] .rps-grid-row').each(function() {
+    const row     = $(this);
+    const level   = body.answers[row.attr('data-criterion')];
+    const comment = body.comments[row.attr('data-criterion')] || '';
+
+    row.find('.rps-grid-answer').removeClass('is-picked');
+    if (level) {
+      row.find('.rps-grid-answer[data-scale="' + level + '"]').addClass('is-picked');
+    }
+    row.toggleClass('is-import-missing', !level);
+    row.attr('data-comment', comment);
+    row.find('.rps-grid-note-text').text(comment);
+    row.find('.rps-grid-note').prop('hidden', comment === '');
+  });
+
+  result.removeClass('is-error').prop('hidden', false).empty().append($('<div>').text(body.message));
+  if (body.unanswered && body.unanswered.length) {
+    result.append($('<div class="rps-grid-import-warning">').text(scope.label('gridImportUnanswered', body.unanswered.join(' ; '))));
+  }
+  if (body.ambiguous && body.ambiguous.length) {
+    result.append($('<div class="rps-grid-import-warning">').text(scope.label('gridImportAmbiguous', body.ambiguous.join(' ; '))));
+  }
+
+  // Le fichier a rejoint le rapport : le bloc des fichiers est relu, sa fenêtre des fichiers remplace l'ancienne
+  if (body.report) {
+    const report = $('<div>').html(body.report);
+    report.find('.saturne-files-modal').each(function() {
+      if (this.id) {
+        $('body > .rps-detached-modal[id="' + this.id + '"]').remove();
+      }
+    });
+    modal.find('.rps-report').empty().append(report.contents());
+    scope.detachFilesModals();
+  }
+
+  scope.refreshAssessment();
 };
 
 /**
@@ -1492,6 +1662,125 @@ window.digiriskdolibarr.psychosocialScope.deleteTask = function() {
   });
 };
 
+/**
+ * Délie une action liée au risque psychosocial de l'unité, après confirmation : l'action reste dans le plan
+ * d'action du risque pour lequel elle a été créée (#5878).
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.unlinkTask = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const item  = $(this).closest('.rps-action-item');
+  const card  = item.closest('.rps-unit-card');
+
+  if (!window.confirm(scope.label('confirmUnlinkAction', item.find('.rps-action-label').text().trim()))) {
+    return;
+  }
+  scope.saveTask(item, {action: 'task_unlink'}, function() {
+    item.remove();
+    scope.refreshTaskCount(card);
+  });
+};
+
+/**
+ * Cherche, parmi les actions du projet du document unique, celles qui peuvent être liées à l'unité : à la
+ * saisie (après une courte pause) ou à l'entrée dans le champ, les plus récentes d'abord.
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.searchLinkableTasks = function() {
+  const scope   = window.digiriskdolibarr.psychosocialScope;
+  const input   = $(this);
+  const card    = input.closest('.rps-unit-card');
+  const results = input.closest('.rps-task-link').find('.rps-task-link-results');
+
+  window.clearTimeout(scope.linkSearchTimer);
+  scope.linkSearchTimer = window.setTimeout(function() {
+    scope.post({action: 'task_search', fk_element: parseInt(card.attr('data-element'), 10), search: input.val().trim()}).then(function(result) {
+      results.empty();
+      const tasks = (result.ok && result.body.tasks) ? result.body.tasks : [];
+      if (!tasks.length) {
+        results.append($('<div class="rps-task-link-empty"></div>').text(scope.label('noLinkableAction')));
+      }
+      tasks.forEach(function(task) {
+        const pick = $('<button type="button" class="rps-task-link-pick"></button>').attr('data-task', task.id);
+        pick.append($('<b></b>').text(task.ref)).append(document.createTextNode(' ' + task.label));
+        if (task.element) {
+          pick.append($('<span class="rps-task-link-element"></span>').text(task.element));
+        }
+        results.append(pick);
+      });
+      results.prop('hidden', false);
+    });
+  }, 250);
+};
+
+/**
+ * Lie l'action choisie au risque psychosocial de l'unité, puis recharge la page, le détail déplié.
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.linkTask = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const pick  = $(this);
+  const card  = pick.closest('.rps-unit-card');
+
+  pick.prop('disabled', true);
+  scope.post({action: 'task_link', fk_element: parseInt(card.attr('data-element'), 10), task_id: parseInt(pick.attr('data-task'), 10)}).then(function(result) {
+    if (result.ok) {
+      scope.showDetail(card, true, true);
+      scope.refreshTasks();
+      return;
+    }
+    pick.prop('disabled', false);
+    window.alert((result.body && result.body.error) ? result.body.error : scope.label('actionNotSaved'));
+  }).catch(function() {
+    pick.prop('disabled', false);
+    window.alert(scope.label('actionNotSaved'));
+  });
+};
+
+/**
+ * Après l'ajout ou la liaison d'une action : la liste des risques de l'unité est relue (refreshUnit), le détail
+ * reste déplié (showDetail l'a retenu) et la page ne remonte pas. Une page sans liste des risques est rechargée.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.refreshTasks = function() {
+  if (!$('.fichecenter.risklist #searchFormListRisks').length) {
+    window.location.reload();
+    return;
+  }
+  window.digiriskdolibarr.psychosocialScope.refreshUnit();
+};
+
+/**
+ * Referme la liste des actions proposées quand le clic tombe en dehors.
+ *
+ * @since   23.10.1
+ * @version 23.10.1
+ *
+ * @param  {Event} event Clic
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.closeLinkResults = function(event) {
+  if (!$(event.target).closest('.rps-task-link').length) {
+    $('.rps-task-link-results').prop('hidden', true);
+  }
+};
+
 /* ---------------------------------------------------------------------------
  * Détail de la ligne de l'unité
  * ------------------------------------------------------------------------ */
@@ -1593,9 +1882,9 @@ window.digiriskdolibarr.psychosocialScope.addTask = function() {
     label: label
   }).then(function(result) {
     if (result.ok) {
-      // La page rechargée reprend l'action avec son responsable et son échéance modifiables
+      // La liste relue reprend l'action avec son responsable et son échéance modifiables
       scope.showDetail(card, true, true);
-      window.location.reload();
+      scope.refreshTasks();
       return;
     }
     button.prop('disabled', false);
@@ -1649,4 +1938,319 @@ window.digiriskdolibarr.psychosocialScope.keepEnter = function(event) {
  */
 window.digiriskdolibarr.psychosocialScope.clearInvalid = function() {
   $(this).removeClass('is-invalid');
+};
+
+/* ---------------------------------------------------------------------------
+ * Questions complémentaires de l'entité (#5877)
+ * ------------------------------------------------------------------------ */
+
+/**
+ * Envoie une requête à core/ajax/save_rps_criterion.php, l'adresse portée par la fenêtre des critères.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @param  {Object} payload Données envoyées en JSON
+ * @return {Promise}        Réponse décodée : {ok, body}
+ */
+window.digiriskdolibarr.psychosocialScope.postCriterion = function(payload) {
+  const endpoint = $('#rps_dict_modal').data('endpoint');
+
+  return fetch(endpoint + '?token=' + window.saturne.toolbox.getToken(), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest'},
+    body: JSON.stringify(payload),
+    credentials: 'same-origin'
+  }).then(function(response) {
+    return response.json().then(function(body) {
+      return {ok: response.ok && body && body.success, body: body};
+    });
+  });
+};
+
+/**
+ * Message d'erreur de la fenêtre des critères ; un message vide le retire.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @param  {string} message Message
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.showCriterionError = function(message) {
+  $('#rps_dict_modal .rps-dict-error').text(message || '').prop('hidden', !message);
+};
+
+/**
+ * Ouvre le formulaire d'une question complémentaire, vide ou rempli d'après sa ligne.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @param  {jQuery|null} row Ligne de la question modifiée, null pour une nouvelle
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.openCriterionForm = function(row) {
+  const form = $('#rps_dict_modal .rps-dict-form:not(.rps-dict-reword)');
+
+  window.digiriskdolibarr.psychosocialScope.closeCriterionForm();
+
+  form.find('.rps-dict-form-id').val(row ? row.attr('data-id') : 0);
+  form.find('.rps-dict-form-label').val(row ? row.attr('data-label') : '');
+  form.find('.rps-dict-form-question').val(row ? row.attr('data-question') : '');
+  form.find('.rps-dict-form-factor').val(row ? row.attr('data-factor') : form.find('.rps-dict-form-factor option').first().val());
+  form.find('.rps-dict-form-direction[value="' + (row ? row.attr('data-reversed') : '0') + '"]').prop('checked', true);
+  form.find('.rps-dict-delete').prop('hidden', !row);
+  window.digiriskdolibarr.psychosocialScope.showCriterionError('');
+
+  form.prop('hidden', false);
+  form[0].scrollIntoView({block: 'nearest'});
+  form.find('.rps-dict-form-label').trigger('focus');
+};
+
+/**
+ * Recharge la page après une modification des questions complémentaires : la fenêtre d'évaluation les pose dès lors,
+ * et la fenêtre des critères se rouvre (openFromHash).
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.reloadCriteria = function() {
+  window.sessionStorage.setItem('digiriskRpsCriteria', '1');
+  window.location.reload();
+};
+
+/**
+ * Nouvelle question complémentaire.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.newCriterion = function() {
+  window.digiriskdolibarr.psychosocialScope.openCriterionForm(null);
+};
+
+/**
+ * Modification d'une question complémentaire depuis sa ligne.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.editCriterion = function() {
+  window.digiriskdolibarr.psychosocialScope.openCriterionForm($(this).closest('.rps-dict-row'));
+};
+
+/**
+ * Referme le formulaire sans rien enregistrer.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.closeCriterionForm = function() {
+  $('#rps_dict_modal .rps-dict-form').prop('hidden', true);
+  $('#rps_dict_modal .rps-dict-reword-row').prop('hidden', true);
+  window.digiriskdolibarr.psychosocialScope.showCriterionError('');
+};
+
+/**
+ * Enregistre la question du formulaire, puis recharge la page : la fenêtre d'évaluation et les questionnaires la
+ * posent dès lors, et la fenêtre des critères se rouvre.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.saveCriterion = function() {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const modal  = $('#rps_dict_modal');
+  const form   = modal.find('.rps-dict-form:not(.rps-dict-reword)');
+  const button = $(this);
+  const label    = form.find('.rps-dict-form-label').val().trim();
+  const question = form.find('.rps-dict-form-question').val().trim();
+
+  if (!label || !question) {
+    scope.showCriterionError(modal.data('label-required'));
+    return;
+  }
+
+  button.prop('disabled', true);
+  scope.postCriterion({
+    action: 'save',
+    id: parseInt(form.find('.rps-dict-form-id').val(), 10) || 0,
+    label: label,
+    question: question,
+    sub_category: parseInt(form.find('.rps-dict-form-factor').val(), 10),
+    reversed: form.find('.rps-dict-form-direction:checked').val() === '1' ? 1 : 0
+  }).then(function(result) {
+    if (!result.ok) {
+      button.prop('disabled', false);
+      scope.showCriterionError((result.body && result.body.error) || '');
+      return;
+    }
+    window.digiriskdolibarr.psychosocialScope.reloadCriteria();
+  }).catch(function() {
+    button.prop('disabled', false);
+  });
+};
+
+/**
+ * Supprime la question du formulaire, après confirmation. Une question qui a des réponses est refusée par le
+ * serveur : elle se désactive à la place.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.deleteCriterion = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const modal = $('#rps_dict_modal');
+  const id    = parseInt(modal.find('.rps-dict-form:not(.rps-dict-reword) .rps-dict-form-id').val(), 10) || 0;
+
+  if (!id || !window.confirm(modal.data('label-confirm-delete'))) {
+    return;
+  }
+
+  scope.postCriterion({action: 'delete', id: id}).then(function(result) {
+    if (!result.ok) {
+      scope.showCriterionError((result.body && result.body.error) || '');
+      return;
+    }
+    window.digiriskdolibarr.psychosocialScope.reloadCriteria();
+  });
+};
+
+/**
+ * Pose une question complémentaire de nouveau, ou plus : ses réponses restent. Remise dans son état si le serveur
+ * refuse.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.toggleCriterion = function() {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const input  = $(this);
+  const row    = input.closest('.rps-dict-row');
+  const active = input.prop('checked');
+
+  input.prop('disabled', true);
+  scope.postCriterion({action: 'active', id: parseInt(row.attr('data-id'), 10), active: active ? 1 : 0}).then(function(result) {
+    input.prop('disabled', false);
+    if (!result.ok) {
+      input.prop('checked', !active);
+      scope.showCriterionError((result.body && result.body.error) || '');
+      return;
+    }
+    row.toggleClass('is-inactive', !active);
+    scope.showCriterionError('');
+  });
+};
+
+/**
+ * Ouvre, sous la ligne d'un critère de l'INRS, le formulaire qui reformule ses deux questions : celle de
+ * l'évaluation en groupe et celle du questionnaire du salarié. Le texte de l'INRS est rappelé sous chacune.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.rewordCriterion = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const modal = $('#rps_dict_modal');
+  const row   = $(this).closest('.rps-dict-inrs-row');
+  const form  = modal.find('.rps-dict-reword');
+  const label = String(modal.data('label-original') || '%s');
+  let holder  = modal.find('.rps-dict-reword-row');
+
+  scope.closeCriterionForm();
+  if (!holder.length) {
+    holder = $('<tr class="rps-dict-reword-row"><td colspan="5"></td></tr>');
+  }
+  holder.find('td').append(form);
+  row.after(holder);
+
+  form.find('.rps-dict-reword-position').val(row.attr('data-position'));
+  form.find('.rps-dict-reword-title').text(row.attr('data-name'));
+  form.find('.rps-dict-reword-question').val(row.attr('data-question'));
+  form.find('.rps-dict-reword-question-self').val(row.attr('data-question-self'));
+  form.find('.rps-dict-reword-original').text(label.replace('%s', row.attr('data-inrs-question')));
+  form.find('.rps-dict-reword-original-self').text(label.replace('%s', row.attr('data-inrs-question-self')));
+  form.find('.rps-dict-restore').prop('hidden', row.attr('data-reworded') !== '1');
+
+  holder.prop('hidden', false);
+  form.prop('hidden', false);
+  form[0].scrollIntoView({block: 'nearest'});
+  form.find('.rps-dict-reword-question').trigger('focus');
+};
+
+/**
+ * Enregistre les deux questions reformulées d'un critère de l'INRS. Reprendre les deux textes de l'INRS revient à
+ * retirer la reformulation.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.saveRewording = function() {
+  const scope  = window.digiriskdolibarr.psychosocialScope;
+  const form   = $('#rps_dict_modal .rps-dict-reword');
+  const button = $(this);
+  const question     = form.find('.rps-dict-reword-question').val().trim();
+  const questionSelf = form.find('.rps-dict-reword-question-self').val().trim();
+
+  if (!question || !questionSelf) {
+    scope.showCriterionError($('#rps_dict_modal').data('label-reword-required'));
+    return;
+  }
+
+  button.prop('disabled', true);
+  scope.postCriterion({
+    action: 'reword',
+    position: parseInt(form.find('.rps-dict-reword-position').val(), 10),
+    question: question,
+    question_self: questionSelf
+  }).then(function(result) {
+    if (!result.ok) {
+      button.prop('disabled', false);
+      scope.showCriterionError((result.body && result.body.error) || '');
+      return;
+    }
+    scope.reloadCriteria();
+  }).catch(function() {
+    button.prop('disabled', false);
+  });
+};
+
+/**
+ * Rend à un critère de l'INRS ses deux questions d'origine.
+ *
+ * @since   23.12.0
+ * @version 23.12.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.restoreRewording = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const form  = $('#rps_dict_modal .rps-dict-reword');
+
+  scope.postCriterion({action: 'restore', position: parseInt(form.find('.rps-dict-reword-position').val(), 10)}).then(function(result) {
+    if (!result.ok) {
+      scope.showCriterionError((result.body && result.body.error) || '');
+      return;
+    }
+    scope.reloadCriteria();
+  });
 };

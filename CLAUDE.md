@@ -137,7 +137,7 @@ require_once __DIR__ . '/../../saturne/class/saturneobject.class.php';          
 ```php
 $id     = GETPOSTINT('id');           // never $_GET / $_POST
 $label  = GETPOST('label', 'alpha');
-$name   = dol_sanitize_filename($name);
+$name   = dol_sanitizeFileName($name);
 $html   = dol_escape_htmltag($value);
 $user->hasRight('digiriskdolibarr', 'write'); // check before any action
 $db->escape($value);                  // escape SQL values

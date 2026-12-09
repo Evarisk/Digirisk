@@ -98,6 +98,23 @@ if (saturne_check_admin_write_access()) {
     }
 }
 
+// Psychosocial rating, average or highest level: the switch reloads the page rather than saving itself, so
+// that the current assessment of each work unit is rated again at once with the new method
+if (in_array($action, ['setPsychosocialRatingWorst', 'delPsychosocialRatingWorst']) && saturne_check_admin_write_access()) {
+    $db->begin();
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RPS_RATING_WORST', $action == 'setPsychosocialRatingWorst' ? 1 : 0, 'integer', 0, '', $conf->entity);
+    $ratedAssessments = Risk::rateConsolidatedPsychosocialAssessments($db);
+    if ($ratedAssessments < 0) {
+        $db->rollback();
+        setEventMessages($db->lasterror(), null, 'errors');
+    } else {
+        $db->commit();
+        setEventMessages($langs->trans('PsychosocialRatingUpdated', $ratedAssessments), null, 'mesgs');
+    }
+    header('Location: ' . $_SERVER['PHP_SELF'] . '#psychosocialrating');
+    exit;
+}
+
 // A new key cuts off every link handed out so far
 if ($action == 'setNewRiskOverviewKey' && saturne_check_admin_write_access()) {
     dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_KEY', bin2hex(random_bytes(24)), 'chaine', 0, '', $conf->entity);
@@ -248,6 +265,23 @@ $constArray[$moduleNameLowerCase] = [
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
+
+// Psychosocial rating: a link rather than the switch of the table, which saves itself without the page, for the
+// action above to rate again the current assessments
+$psychosocialRatingWorst = Risk::isPsychosocialRatingWorst();
+$psychosocialRatingPicto = $psychosocialRatingWorst ? img_picto($langs->trans('Enabled'), 'switch_on') : img_picto($langs->trans('Disabled'), 'switch_off');
+print '<table class="noborder" id="psychosocialrating">';
+print '<tr class="liste_titre"><td>' . $langs->trans('Parameters') . '</td><td>' . $langs->trans('Description') . '</td><td class="center">' . $langs->trans('Status') . '</td></tr>';
+print '<tr class="oddeven"><td>' . $langs->trans('PsychosocialRatingWorst') . '</td>';
+print '<td>' . $langs->trans('PsychosocialRatingWorstDescription') . '</td>';
+print '<td class="center">';
+if ($permissiontowrite) {
+    print '<a class="reposition inline-block" href="' . $_SERVER['PHP_SELF'] . '?action=' . ($psychosocialRatingWorst ? 'del' : 'set') . 'PsychosocialRatingWorst&token=' . newToken() . '">' . $psychosocialRatingPicto . '</a>';
+} else {
+    print '<span class="opacitymedium">' . $psychosocialRatingPicto . '</span>';
+}
+print '</td></tr>';
+print '</table>';
 
 // Risk Assessments
 print load_fiche_titre('<i class="fas fa-exclamation-circle"></i> ' . $langs->trans('RiskAssessmentConfig'), '', '');

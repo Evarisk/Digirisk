@@ -317,6 +317,21 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       padding-left: 0;
     }
+
+    // The three levels of "Faire le point" stay on one row, on a phone too
+    &--3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+
+      @media (max-width: $rps-questionnaire-phone) {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+  }
+
+  // "Faire le point": the factor asked, above its question
+  .rps-questionnaire__factor {
+    display: block;
+    margin-bottom: 2px;
   }
 
   .rps-questionnaire__answer {
@@ -503,6 +518,68 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
       }
     }
 
+    // The questions asked: one card per method, the one picked outlined
+    &__methods {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+
+      @media (max-width: 768px) {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    &__method {
+      position: relative;
+      display: block;
+      cursor: pointer;
+
+      input {
+        position: absolute;
+        top: 14px;
+        left: 12px;
+        margin: 0;
+      }
+
+      > span {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        height: 100%;
+        padding: 10px 12px 10px 36px;
+        border: 1px solid $dr-border-strong;
+        border-radius: $dr-radius-sm;
+        background: #ffffff;
+        transition: border-color $dr-transition, background $dr-transition;
+      }
+
+      small {
+        color: $dr-text-soft;
+        font-size: 12px;
+        line-height: 1.35;
+      }
+
+      input:checked + span {
+        border-color: $dr-primary;
+        background: $dr-surface-soft;
+        box-shadow: inset 0 0 0 1px $dr-primary;
+      }
+
+      input:focus-visible + span {
+        box-shadow: $dr-ring;
+      }
+    }
+
+    &__locked {
+      color: $dr-text;
+      font-weight: 600;
+
+      .fas {
+        margin-right: 4px;
+        color: $dr-faint;
+      }
+    }
+
     &__buttons {
       display: flex;
       justify-content: flex-end;
@@ -515,6 +592,7 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
     @include dr-card;
     margin: 0 0 18px;
     overflow: hidden;
+    scroll-margin-top: 72px;
 
     &__head {
       display: grid;
@@ -581,6 +659,16 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
         justify-content: flex-start;
         grid-column: 1;
         grid-row: auto;
+      }
+
+      // A link button: the link colour of eldy (a:link) would beat the white text of the blue button
+      a.wpeo-button.button-blue {
+        &:link,
+        &:visited,
+        &:hover,
+        &:active {
+          color: #ffffff;
+        }
       }
     }
 
@@ -767,23 +855,23 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
       }
     }
 
+    // An additional criterion of the entity (#5877), beside its name
+    &__criterion-custom {
+      margin-left: 4px;
+      padding: 0 6px;
+      border-radius: $dr-radius-pill;
+      background: $dr-primary-soft;
+      color: $dr-primary;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
     &__criterion-factor {
       display: inline-block;
       min-width: 24px;
       color: $dr-faint;
       font-size: 10px;
       font-weight: 700;
-    }
-
-    &__spread {
-      white-space: nowrap;
-
-      .rps-cell {
-        width: 26px;
-        height: 22px;
-        margin-right: 3px;
-        font-size: 11px;
-      }
     }
 
     &__comments {
@@ -801,6 +889,224 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
         display: block;
         margin-top: 2px;
         color: $dr-faint;
+      }
+    }
+
+    // A work unit with few answers takes the median of each criterion: said beside its number of answers
+    &__statistic {
+      padding: 1px 8px;
+      border-radius: $dr-radius-pill;
+      background: $dr-bg;
+      color: $dr-text-soft;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: help;
+    }
+
+    // Top of the detail of a work unit: its histogram, beside the median notice and the answers by job category
+    &__overview {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 12px 24px;
+      margin: 0 0 12px;
+    }
+
+    &__overview-side {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 240px;
+
+      .rps-session__groups {
+        margin: 0;
+      }
+    }
+
+    &__statistic-note {
+      margin: 0;
+      color: $dr-text-soft;
+      font-size: 12px;
+
+      .fas {
+        margin-right: 4px;
+        color: $dr-faint;
+      }
+    }
+
+    // The answers of a session one by one, folded under the criteria. Reached by the anchor of the page after an
+    // answer is deleted: kept below the fixed top bar of Dolibarr
+    &__answers {
+      margin-top: 12px;
+      font-size: 12px;
+      scroll-margin-top: 72px;
+
+      > summary {
+        color: $dr-primary;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      .rps-session__answer-list {
+        margin-top: 8px;
+
+        td {
+          vertical-align: middle;
+        }
+      }
+
+      .rps-session__factors {
+        gap: 4px;
+      }
+
+      .rps-cell {
+        width: 24px;
+        height: 24px;
+        font-size: 11px;
+      }
+    }
+
+    &__answer-comment {
+      max-width: 260px;
+      color: $dr-text-soft;
+    }
+  }
+
+  // Histogram of the answers of a work unit: a column per level with its number of answers on the cap, the bars
+  // in the colours of the psychosocial scale. Heights are given in twentieths of the plot (data-share from 0 to
+  // 20), the markup has no inline style
+  .rps-histogram {
+    flex: none;
+    margin: 0;
+    padding: 10px 14px 8px;
+    border: 1px solid $dr-border;
+    border-radius: $dr-radius-sm;
+    background: #ffffff;
+
+    &__caption {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      max-width: 4 * 72px + 3 * 2px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    &__plot {
+      display: flex;
+      gap: 2px;
+    }
+
+    &__column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 72px;
+      cursor: help;
+    }
+
+    &__track {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      box-sizing: content-box;
+      width: 100%;
+      height: 80px;
+      padding-top: 18px;
+      border-bottom: 1px solid $dr-border-strong;
+    }
+
+    &__bar {
+      @include rps-scale-fill;
+      position: relative;
+      width: 24px;
+      height: 0;
+      border-radius: 4px 4px 0 0;
+
+      @for $share from 1 through 20 {
+        &[data-share="#{$share}"] {
+          height: $share * 5%;
+        }
+      }
+    }
+
+    &__column:hover &__bar {
+      filter: brightness(0.9);
+    }
+
+    &__value {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      padding-bottom: 2px;
+      color: $dr-text;
+      font-size: 12px;
+      font-weight: 700;
+      transform: translateX(-50%);
+    }
+
+    &__label {
+      margin-top: 4px;
+      color: $dr-text-soft;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+  }
+
+  // Histogram of the answers of a criterion, in its row: same bars, their number under each one
+  .rps-minihist {
+    display: inline-flex;
+    gap: 2px;
+    vertical-align: middle;
+
+    &__column {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      width: 18px;
+      cursor: help;
+    }
+
+    &__track {
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      box-sizing: content-box;
+      width: 100%;
+      height: 24px;
+      border-bottom: 1px solid $dr-border-strong;
+    }
+
+    &__bar {
+      @include rps-scale-fill;
+      width: 12px;
+      height: 0;
+      border-radius: 3px 3px 0 0;
+
+      @for $share from 1 through 20 {
+        &[data-share="#{$share}"] {
+          height: $share * 5%;
+        }
+      }
+    }
+
+    &__column:hover &__bar {
+      filter: brightness(0.9);
+    }
+
+    &__value {
+      margin-top: 2px;
+      color: $dr-text-soft;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+
+      &.is-zero {
+        color: $dr-faint;
+        font-weight: 400;
       }
     }
   }
@@ -831,6 +1137,149 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
       .rps-session-copied-label {
         display: inline;
       }
+    }
+  }
+
+  // Expected answers of each work unit of the form, proposed from its exposed headcount
+  .rps-session-limits {
+    &__table {
+      width: 100%;
+      max-width: 680px;
+      border-collapse: collapse;
+      font-size: 13px;
+
+      th {
+        @include dr-label;
+        padding: 6px 8px;
+        border-bottom: 1px solid $dr-border;
+        text-align: left;
+      }
+
+      th.center,
+      td.center {
+        text-align: center;
+      }
+
+      td {
+        padding: 5px 8px;
+        border-bottom: 1px solid $dr-border;
+      }
+    }
+
+    &__people {
+      color: $dr-muted;
+    }
+
+    &__empty {
+      font-size: 12px;
+
+      &[hidden] {
+        display: none;
+      }
+    }
+  }
+
+  // The link and QR code of a work unit, unfolded under its row
+  .rps-session__unit-share > td {
+    padding: 0;
+
+    .rps-session__share {
+      border-bottom: 0;
+    }
+  }
+
+  // Common average of the year, work unit by work unit
+  .rps-year {
+    margin-top: 28px;
+
+    .rps-session__table {
+      @include dr-card;
+    }
+
+    // Method of a row, when the year has answers of both methods
+    &__method {
+      padding: 1px 8px;
+      border-radius: $dr-radius-pill;
+      background: $dr-primary-soft;
+      color: $dr-primary;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: help;
+    }
+
+    &__picks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    &__pick {
+      padding: 3px 10px;
+      border: 1px solid $dr-border;
+      border-radius: $dr-radius-pill;
+      color: $dr-text-soft;
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+
+      &.is-on {
+        border-color: $dr-primary;
+        background: $dr-primary-soft;
+        color: $dr-primary-strong;
+      }
+    }
+
+    &__intro {
+      margin: 0 0 12px;
+      font-size: 12px;
+    }
+
+    &__record-all {
+      display: flex;
+      justify-content: flex-end;
+      margin: 0 0 10px;
+    }
+
+    &__record {
+      display: inline-block;
+      margin: 0 4px 0 0;
+    }
+
+    &__assessment small {
+      display: block;
+      margin-top: 2px;
+    }
+  }
+
+  // The RPS-DU sheet in DigiQuali and its surveys
+  .rps-digiquali {
+    margin-top: 28px;
+
+    &__card {
+      @include dr-card;
+      padding: 16px 18px;
+
+      p {
+        margin: 0 0 10px;
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+    }
+
+    &__sheet {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 16px;
+      margin: 0 0 10px;
+    }
+
+    &__count {
+      color: $dr-muted;
+      font-size: 12px;
     }
   }
 

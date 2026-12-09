@@ -680,7 +680,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
         // Risques psychosociaux
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicRpsCotation'), $outputLangs, $size, 50);
-        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsCotationIntro'), $size - 1);
+        $this->text($pdf, $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicRpsCotationIntro')), $size - 1);
         $this->psychosocialCotationTable($pdf, $outputLangs, $size);
 
         // Questionnaires RPS des salaries (#5324) : la methode, puis les unites evaluees par leurs reponses
@@ -1012,7 +1012,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         foreach ($factorColumns as $factorColumn) {
             $columns[] = ['width' => $factorWidth, 'header' => ['text' => $factorColumn['factor'] . "\n" . $factorColumn['name'], 'align' => 'C', 'size' => 5.6, 'upper' => false], 'align' => 'C'];
         }
-        $columns[] = ['width' => 18, 'header' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'];
+        $columns[] = ['width' => 18, 'header' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C'];
 
         $this->gridTable($pdf, $columns, $rows, 7);
         $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsLegend'), $size - 2.5, 'I', $this->inkMuted);
@@ -1032,7 +1032,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_riskoverview.lib.php';
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_rpsquestionnaire.lib.php';
 
-        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireMethod'), $size - 1);
+        $this->text($pdf, $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuRpsQuestionnaireMethod')), $size - 1);
 
         $questionnaireRows = digiriskRpsQuestionnaireDocumentRows($this->db, $outputLangs);
         if (empty($questionnaireRows)) {
@@ -1066,7 +1066,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             ['width' => 34, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireSession')],
             ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireAnswers'), 'align' => 'C'],
             ['width' => 26, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnairePeriod'), 'align' => 'C'],
-            ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'],
+            ['width' => 16, 'header' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C'],
             ['width' => 14, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireStatus'), 'align' => 'C'],
         ];
 

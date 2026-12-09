@@ -258,6 +258,9 @@ class Risk extends SaturneObject
         }
         $array['shared']['projectEntities'] = [];
 
+        // Cotations of the psychosocial table, cell by cell, before they are merged
+        $psychosocialCells = [];
+
         $currentRisks = saturne_fetch_all_object_type('Risk', 'DESC', 'riskAssessmentCotation', 0, 0, ['customsql' => $currentFilter], 'AND', false, false, false, $join, [], $select, $moreSelects);
         if (is_array($currentRisks)) {
             $array['current']['risks'] = $currentRisks;
@@ -369,9 +372,7 @@ class Risk extends SaturneObject
 
                         $array[$entity]['riskBySubCategories'][$factorPosition][$factorScale] = ($array[$entity]['riskBySubCategories'][$factorPosition][$factorScale] ?? 0) + 1;
 
-                        $lastCotation = $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$factorPosition][$risk->riskAssessmentDate] ?? null;
-
-                        $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$factorPosition][$risk->riskAssessmentDate] = is_null($lastCotation) ? $factorCotation : max($lastCotation, $factorCotation);
+                        $psychosocialCells[$entity][$fkElement][$factorPosition][$risk->riskAssessmentDate][] = (int) $factorCotation;
                     }
 
                     // Restore the cotation of the risk itself for the counters that follow
@@ -380,18 +381,37 @@ class Risk extends SaturneObject
                     $array[$entity]['riskBySubCategories'][$subCategory][$scale] = ($array[$entity]['riskBySubCategories'][$subCategory][$scale] ?? 0) + 1;
 
                     if ($subCategory != self::SUB_CATEGORY_NOT_SPECIFIED) {
-                        // The table holds one cell per element and sub-category: when a session assesses
-                        // several factors of the same family on the same date, as the RPS-DU grid does,
-                        // the cell has to report the worst of them rather than the last one read
-                        $lastCotation = $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$subCategory][$risk->riskAssessmentDate] ?? null;
-
-                        $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$subCategory][$risk->riskAssessmentDate] = is_null($lastCotation) ? $riskAssessment->cotation : max($lastCotation, $riskAssessment->cotation);
+                        $psychosocialCells[$entity][$fkElement][$subCategory][$risk->riskAssessmentDate][] = (int) $riskAssessment->cotation;
                     }
                 }
             }
             $array['riskByEntities'][$risk->entity]['nbTotalRisks']++;
             $array['riskByEntities'][$risk->entity][$scale]++;
             $nbTotalRisks[$entity]++;
+        }
+
+        // The table holds one cell per element and sub-category: when a session assesses several factors
+        // of the same family on the same date, as the RPS-DU grid does, the cell reports their average or
+        // the highest of them, as the setup asks, rather than the last one read
+        $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+        foreach ($psychosocialCells as $entity => $cellElements) {
+            foreach ($cellElements as $fkElement => $cellFactors) {
+                foreach ($cellFactors as $subCategory => $cellDates) {
+                    foreach ($cellDates as $assessmentDate => $cotations) {
+                        if (count($cotations) == 1 || self::isPsychosocialRatingWorst()) {
+                            $cellCotation = max($cotations);
+                        } else {
+                            $levels = [];
+                            foreach ($cotations as $cotation) {
+                                $riskAssessment->cotation = $cotation;
+                                $levels[]                 = $riskAssessment->getEvaluationScale();
+                            }
+                            $cellCotation = $scaleToCotation[self::getPsychosocialRatingLevel($levels)];
+                        }
+                        $array[$entity]['psychosocialRisksByGPUT'][$fkElement][$subCategory][$assessmentDate] = $cellCotation;
+                    }
+                }
+            }
         }
 
         $array['current']['totalRisks'] = $nbTotalRisks['current'];
@@ -414,6 +434,24 @@ class Risk extends SaturneObject
             $array[$entity]['riskTasks'][$task->array_options['options_fk_risk']][] = $task;
             if ($task->entity != $conf->entity) {
                 $array['shared']['projectEntities'][$task->entity] = '';
+            }
+        }
+
+        // Actions linked to a risk besides their own fk_risk (#5878): the documents list them under that risk too
+        $tasksById = [];
+        foreach ($array['tasks'] as $task) {
+            $tasksById[(int) $task->id] = $task;
+        }
+        foreach (self::getLinkedTaskIdsByRisk($this->db) as $riskId => $taskIds) {
+            foreach ($taskIds as $taskId) {
+                if (!isset($tasksById[$taskId])) {
+                    $linkedTask = new SaturneTask($this->db);
+                    if ($linkedTask->fetch($taskId) <= 0) {
+                        continue;
+                    }
+                    $tasksById[$taskId] = $linkedTask;
+                }
+                $array['current']['riskTasks'][$riskId][] = $tasksById[$taskId];
             }
         }
 
@@ -896,6 +934,153 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Whether the psychosocial levels take the highest level rather than the average
+     *
+     * The setting applies at each step: the criteria of a factor, the factors of a work unit, and the
+     * work units of a groupment or of the company. By default each step takes the average of its levels;
+     * with DIGIRISKDOLIBARR_RPS_RATING_WORST it takes the highest of them, so that a red factor is not
+     * hidden behind green ones.
+     *
+     * @return bool True for the highest level, false for the average
+     */
+    public static function isPsychosocialRatingWorst(): bool
+    {
+        return getDolGlobalInt('DIGIRISKDOLIBARR_RPS_RATING_WORST') > 0;
+    }
+
+    /**
+     * Value of psychosocial levels, from 1 to 4: their average, or the highest of them when the setup
+     * asks for it (isPsychosocialRatingWorst())
+     *
+     * @param  array      $levels Levels from 1 to 4, any other value is left out
+     * @return float|null         Average or highest level, null without any level
+     */
+    public static function getPsychosocialRatingValue(array $levels): ?float
+    {
+        $levels = array_values(array_filter(array_map('floatval', $levels), function ($level) {
+            return $level >= 1 && $level <= 4;
+        }));
+
+        if (empty($levels)) {
+            return null;
+        }
+
+        return self::isPsychosocialRatingWorst() ? max($levels) : array_sum($levels) / count($levels);
+    }
+
+    /**
+     * Level from 1 to 4 of a psychosocial value: the levels change at .5
+     *
+     * @param  float $value Average or level from 1 to 4
+     * @return int          Level from 1 to 4
+     */
+    public static function getPsychosocialScaleOfValue(float $value): int
+    {
+        if ($value >= 3.5) {
+            return 4;
+        }
+        if ($value >= 2.5) {
+            return 3;
+        }
+        if ($value >= 1.5) {
+            return 2;
+        }
+        return 1;
+    }
+
+    /**
+     * Level from 1 to 4 of psychosocial levels, read with the setup: the level of their average or the
+     * highest of them
+     *
+     * @param  array $levels Levels from 1 to 4
+     * @return int           Level from 1 to 4, 0 without any level
+     */
+    public static function getPsychosocialRatingLevel(array $levels): int
+    {
+        $value = self::getPsychosocialRatingValue($levels);
+
+        return $value === null ? 0 : self::getPsychosocialScaleOfValue($value);
+    }
+
+    /**
+     * Translation key of a text that names or explains the psychosocial rating: the key itself for the
+     * average, the key followed by "Worst" for the highest level
+     *
+     * @param  string $key Translation key of the average
+     * @return string      Translation key matching the setup
+     */
+    public static function getPsychosocialRatingLangKey(string $key): string
+    {
+        return self::isPsychosocialRatingWorst() ? $key . 'Worst' : $key;
+    }
+
+    /**
+     * Rate again the current consolidated psychosocial assessments of the entity from their answers, once
+     * the rating method changed
+     *
+     * The blocks compute the levels from the answers, while the risk list, the statistics and the single
+     * document read the cotation recorded on the assessment: without this, they would keep the previous
+     * method until the next assessment of each work unit. Only the current assessment of each risk is
+     * rated again, the history keeps the cotation it was recorded with.
+     *
+     * @param  DoliDB $db Database handler
+     * @return int        Number of assessments whose cotation changed, -1 on error
+     */
+    public static function rateConsolidatedPsychosocialAssessments(DoliDB $db): int
+    {
+        global $conf;
+
+        $sql  = 'SELECT ra.rowid, ra.cotation, a.sub_category, a.scale';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = ra.fk_risk';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a ON a.fk_riskassessment = ra.rowid';
+        $sql .= ' WHERE r.category = ' . self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND r.status > 0';
+        $sql .= ' AND r.entity = ' . (int) $conf->entity . " AND ra.status > 0 AND ra.method = 'rps'";
+        $sql .= ' AND ra.rowid = (SELECT MAX(ra_last.rowid) FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra_last';
+        $sql .= '   WHERE ra_last.fk_risk = ra.fk_risk AND ra_last.status > 0)';
+
+        $resql = $db->query($sql);
+        if (!$resql) {
+            return -1;
+        }
+
+        $assessments = [];
+        while ($obj = $db->fetch_object($resql)) {
+            $assessmentId = (int) $obj->rowid;
+            $subCategory  = (int) $obj->sub_category;
+
+            $assessments[$assessmentId]['cotation'] = (int) $obj->cotation;
+            // Positions 6 and 7 describe the prevention context and the impact, not an exposure
+            if ($subCategory >= 0 && $subCategory <= 5) {
+                $assessments[$assessmentId]['criteria'][$subCategory][] = (int) $obj->scale;
+            }
+        }
+
+        $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+        $changed         = 0;
+        foreach ($assessments as $assessmentId => $assessment) {
+            $factors = [];
+            foreach ($assessment['criteria'] ?? [] as $subCategory => $criteria) {
+                $factors[$subCategory] = self::getPsychosocialRatingLevel($criteria);
+            }
+
+            $level = self::getPsychosocialRatingLevel($factors);
+            if ($level == 0 || $scaleToCotation[$level] == $assessment['cotation']) {
+                continue;
+            }
+
+            $sql = 'UPDATE ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment SET cotation = ' . $scaleToCotation[$level];
+            $sql .= ' WHERE rowid = ' . $assessmentId;
+            if (!$db->query($sql)) {
+                return -1;
+            }
+            $changed++;
+        }
+
+        return $changed;
+    }
+
+    /**
      * SQL condition true when a psychosocial risk is the consolidated risk of its work unit
      *
      * Before the consolidated block, a psychosocial risk was a risk like any other: several per
@@ -926,7 +1111,7 @@ class Risk extends SaturneObject
      * need those factors rather than the single line of the risk.
      *
      * Only the latest assessment of each risk is read, and a factor assessed by several criteria
-     * keeps the worst of them, as the grid itself does.
+     * takes their average or the highest of them, as the setup asks (getPsychosocialRatingLevel()).
      *
      * @param  array $risks Risks the document is built on
      * @return array        Cotation of each factor, by risk id then sub-category position
@@ -946,7 +1131,7 @@ class Risk extends SaturneObject
             return [];
         }
 
-        $sql  = 'SELECT ra.fk_risk, ra.rowid AS fk_riskassessment, a.sub_category, a.cotation';
+        $sql  = 'SELECT ra.fk_risk, ra.rowid AS fk_riskassessment, a.sub_category, a.scale';
         $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
         $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
         $sql .= ' WHERE ra.status > 0 AND ra.fk_risk IN (' . implode(',', $riskIds) . ')';
@@ -979,7 +1164,20 @@ class Risk extends SaturneObject
                 continue;
             }
 
-            $factors[$riskId][$subCategory] = max($factors[$riskId][$subCategory] ?? 0, (int) $obj->cotation);
+            $factors[$riskId][$subCategory][] = (int) $obj->scale;
+        }
+
+        // A factor takes the level of its criteria as the setup reads them, back to the cotation of that level
+        $scaleToCotation = [1 => 0, 2 => 48, 3 => 51, 4 => 100];
+        foreach ($factors as $riskId => $riskFactors) {
+            foreach ($riskFactors as $subCategory => $criteria) {
+                $level = self::getPsychosocialRatingLevel($criteria);
+                if ($level > 0) {
+                    $factors[$riskId][$subCategory] = $scaleToCotation[$level];
+                } else {
+                    unset($factors[$riskId][$subCategory]);
+                }
+            }
         }
 
         return $factors;
@@ -1402,6 +1600,149 @@ class Risk extends SaturneObject
 		}
 	}
 
+    /**
+     * @var string Source type, in llx_element_element, of a task linked to a risk other than the one of its fk_risk
+     */
+    public const LINKED_TASK_SOURCETYPE = 'project_task';
+
+    /**
+     * Consolidated psychosocial risk of a work unit: the oldest risk without factor whose latest assessment comes
+     * from the psychosocial block, or which has none yet.
+     *
+     * @param  DoliDB $db        Database handler
+     * @param  int    $elementId Work unit
+     * @return int               Risk id, 0 when the unit has none yet
+     */
+    public static function getConsolidatedPsychosocialRiskId(DoliDB $db, int $elementId): int
+    {
+        $sql  = 'SELECT r.rowid FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r';
+        $sql .= ' WHERE r.fk_element = ' . $elementId;
+        $sql .= ' AND r.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION;
+        $sql .= ' AND r.status > 0 AND (r.sub_category IS NULL OR r.sub_category = ' . self::SUB_CATEGORY_NOT_SPECIFIED . ')';
+        $sql .= ' AND ' . self::getConsolidatedPsychosocialSqlCondition('r');
+        $sql .= ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
+        $sql .= ' ORDER BY r.rowid ASC LIMIT 1';
+
+        $resql = $db->query($sql);
+        $obj   = $resql ? $db->fetch_object($resql) : null;
+
+        return $obj ? (int) $obj->rowid : 0;
+    }
+
+    /**
+     * Actions of the project of the risk assessment document that could be linked to this risk: matching the search
+     * on their reference or label, neither created for this risk nor already linked to it (#5878).
+     *
+     * @param  string $search Text searched in the reference and the label, every action when empty
+     * @param  int    $limit  Maximum number of actions
+     * @return array          Actions: id, ref, label, and the reference of the GP/UT of their own risk
+     */
+    public function searchLinkableTasks(string $search, int $limit = 20): array
+    {
+        $projectId = getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+        if ($projectId <= 0) {
+            return [];
+        }
+
+        $excluded = self::getLinkedTaskIdsByRisk($this->db, [(int) $this->id])[(int) $this->id] ?? [];
+
+        $sql  = 'SELECT t.rowid, t.ref, t.label, d.ref AS element_ref';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'projet_task t';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'projet_task_extrafields te ON te.fk_object = t.rowid';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = te.fk_risk';
+        $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement d ON d.rowid = r.fk_element';
+        $sql .= ' WHERE t.fk_projet = ' . $projectId;
+        $sql .= ' AND (te.fk_risk IS NULL OR te.fk_risk <> ' . (int) $this->id . ')';
+        if (!empty($excluded)) {
+            $sql .= ' AND t.rowid NOT IN (' . implode(',', array_map('intval', $excluded)) . ')';
+        }
+        if (trim($search) !== '') {
+            $sql .= natural_search(['t.ref', 't.label'], trim($search));
+        }
+        $sql .= ' ORDER BY t.rowid DESC';
+        $sql .= $this->db->plimit($limit);
+
+        $tasks = [];
+        $resql = $this->db->query($sql);
+        if ($resql) {
+            while ($obj = $this->db->fetch_object($resql)) {
+                $tasks[] = ['id' => (int) $obj->rowid, 'ref' => (string) $obj->ref, 'label' => (string) $obj->label, 'element' => (string) $obj->element_ref];
+            }
+        }
+
+        return $tasks;
+    }
+
+    /**
+     * Link an existing action to this risk, without changing the risk it was created for (#5878).
+     *
+     * An action shared by several work units - training of the managers, listening cell... - is followed once: the
+     * link lives in llx_element_element (task -> risk), the extrafield fk_risk of the task keeps its original risk.
+     *
+     * @param  User $user   User linking
+     * @param  int  $taskId Task of the project of the risk assessment document
+     * @return int          1 if linked, 0 if it already was (or already belongs to this risk), < 0 if KO
+     */
+    public function linkTask(User $user, int $taskId): int
+    {
+        $linkedTaskIds = self::getLinkedTaskIdsByRisk($this->db, [(int) $this->id]);
+        if (in_array($taskId, $linkedTaskIds[(int) $this->id] ?? [], true)) {
+            return 0;
+        }
+
+        $sql   = 'SELECT fk_risk FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields WHERE fk_object = ' . $taskId;
+        $resql = $this->db->query($sql);
+        $obj   = $resql ? $this->db->fetch_object($resql) : null;
+        if ($obj && (int) $obj->fk_risk === (int) $this->id) {
+            return 0;
+        }
+
+        return $this->add_object_linked(self::LINKED_TASK_SOURCETYPE, $taskId, $user) > 0 ? 1 : -1;
+    }
+
+    /**
+     * Unlink an action linked to this risk: the action itself stays, with its original risk.
+     *
+     * @param  User $user   User unlinking
+     * @param  int  $taskId Linked task
+     * @return int          > 0 if OK, < 0 if KO
+     */
+    public function unlinkTask(User $user, int $taskId): int
+    {
+        return $this->deleteObjectLinked($taskId, self::LINKED_TASK_SOURCETYPE, (int) $this->id, $this->getElementType(), 0, $user);
+    }
+
+    /**
+     * Actions linked to risks besides their own fk_risk, by risk.
+     *
+     * @param  DoliDB $db      Database handler
+     * @param  int[]  $riskIds Risks, every risk when empty
+     * @return array           Task ids by risk id
+     */
+    public static function getLinkedTaskIdsByRisk(DoliDB $db, array $riskIds = []): array
+    {
+        $links = [];
+
+        $sql  = 'SELECT fk_source, fk_target FROM ' . MAIN_DB_PREFIX . 'element_element';
+        $sql .= " WHERE sourcetype = '" . $db->escape(self::LINKED_TASK_SOURCETYPE) . "'";
+        $sql .= " AND targettype = 'digiriskdolibarr_risk'";
+        if (!empty($riskIds)) {
+            $sql .= ' AND fk_target IN (' . implode(',', array_map('intval', $riskIds)) . ')';
+        }
+        $sql .= ' ORDER BY rowid ASC';
+
+        $resql = $db->query($sql);
+        if (!$resql) {
+            return $links;
+        }
+
+        while ($obj = $db->fetch_object($resql)) {
+            $links[(int) $obj->fk_target][] = (int) $obj->fk_source;
+        }
+
+        return $links;
+    }
+
 	/**
 	 * Get children tasks
 	 *
@@ -1426,6 +1767,15 @@ class Risk extends SaturneObject
 				$i++;
 			}
 			$this->db->free($resql);
+
+            // Actions linked to a risk besides their own (#5878): the list of the risk shows them as well
+            foreach (self::getLinkedTaskIdsByRisk($this->db) as $riskId => $taskIds) {
+                foreach ($taskIds as $taskId) {
+                    if (isset($tasksList[$taskId])) {
+                        $records[$riskId]['linked' . $taskId] = $tasksList[$taskId];
+                    }
+                }
+            }
 
 			return $records;
 		} else {

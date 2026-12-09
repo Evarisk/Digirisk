@@ -640,6 +640,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             $rows, array_merge([$width * 0.07, $width * 0.33, $width * 0.11, $width * 0.09], array_fill(0, 4, $width * 0.10)), $size - 0.5);
 
         $this->dashboardPsychosocial($pdf, $outputLangs, $size, $stats);
+        $this->dashboardPsychosocialQuestionnaires($pdf, $outputLangs, $size);
     }
 
     /**
@@ -751,6 +752,62 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             $this->table($pdf, $header, $rows, array_merge([$factorWidth], array_fill(0, count($chunk), $unitWidth)), $size - 1);
             $pdf->Ln(3);
         }
+    }
+
+    /**
+     * Questionnaires RPS des salaries (#5324) : la methode, puis une ligne par unite et par session, par sondages
+     * DigiQuali et par moyenne commune de l'annee, comme dans le gabarit ODT et le DU complet.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     */
+    protected function dashboardPsychosocialQuestionnaires($pdf, Translate $outputLangs, float $size)
+    {
+        require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_riskoverview.lib.php';
+        require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_rpsquestionnaire.lib.php';
+
+        $questionnaireRows = digiriskRpsQuestionnaireDocumentRows($this->db, $outputLangs);
+        if (empty($questionnaireRows)) {
+            return;
+        }
+
+        $pdf->Ln(4);
+        $this->sectionTitle($pdf, $outputLangs->transnoentities('DigiriskDuRpsQuestionnaires'), $size, 60);
+        $this->paragraph($pdf, $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuRpsQuestionnaireMethod')), $size - 1, '', $this->inkMuted);
+        $pdf->Ln(2);
+
+        $rows = [];
+        foreach ($questionnaireRows as $questionnaireRow) {
+            $band = (int) $questionnaireRow['band'];
+            if ($questionnaireRow['average'] === null) {
+                $average = ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted];
+            } else {
+                $average = ['pill' => true, 'text' => digiriskRiskOverviewFormatLevel((float) $questionnaireRow['average'], $outputLangs), 'fill' => $this->levelBg[$band] ?? $this->levelBg[1], 'color' => $this->levelText[$band] ?? $this->levelText[1]];
+            }
+
+            $rows[] = [
+                ['text' => $questionnaireRow['element'], 'bold' => true],
+                $questionnaireRow['group'],
+                $questionnaireRow['session'],
+                ['text' => $questionnaireRow['answers'], 'align' => 'C'],
+                ['text' => $questionnaireRow['period'], 'align' => 'C'],
+                $average,
+            ];
+        }
+
+        $width  = $this->contentWidth($pdf);
+        $header = [
+            $outputLangs->transnoentities('DigiriskDuUnit'),
+            $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireGroup'),
+            $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireSession'),
+            ['text' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireAnswers'), 'align' => 'C'],
+            ['text' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnairePeriod'), 'align' => 'C'],
+            ['text' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C'],
+        ];
+
+        $this->table($pdf, $header, $rows, [$width * 0.28, $width * 0.17, $width * 0.19, $width * 0.10, $width * 0.15, $width * 0.11], $size - 1);
     }
 
     /**

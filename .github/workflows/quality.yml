@@ -108,6 +108,16 @@ jobs:
                   ref: develop
                   path: htdocs/custom/doliletter
 
+            # Les questionnaires RPS lisent les sondages de DigiQuali et y creent leur fiche, le registre des
+            # tickets lit ses controles : sans lui, ses classes remonteraient comme inconnues.
+            # A garder en phase avec les scanDirectories de phpstan.neon.
+            - name: Checkout DigiQuali
+              uses: actions/checkout@v7
+              with:
+                  repository: Evarisk/DigiQuali
+                  ref: develop
+                  path: htdocs/custom/digiquali
+
             # Le coeur Dolibarr est necessaire a la resolution des classes (scanDirectories).
             # Epingle sur la derniere version stable pour que le verdict soit reproductible.
             # A garder en phase avec les scanDirectories de phpstan.neon.

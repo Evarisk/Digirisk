@@ -151,8 +151,8 @@ $emptyCellTitles = [
                         <tr>
                             <th class="risk-overview__element" scope="col"><?php echo $langs->trans('RiskOverviewElement'); ?></th>
                             <?php if ($panelTab == 'rps') : ?>
-                                <th class="risk-overview__total" scope="col" title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewPsychosocialAverageHelp')); ?>">
-                                    <?php echo $langs->trans('RiskOverviewPsychosocialAverage'); ?>
+                                <th class="risk-overview__total" scope="col" title="<?php echo dol_escape_htmltag($langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialAverageHelp'))); ?>">
+                                    <?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialAverage')); ?>
                                 </th>
                             <?php elseif ($panelTab == 'register') : ?>
                                 <th class="risk-overview__total" scope="col" title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewTicketCountHelp')); ?>">
@@ -244,7 +244,7 @@ $emptyCellTitles = [
                                     <?php else :
                                         // A count reads the level of the worst risk, a psychosocial value its level of the scale
                                         // The psychosocial column of the risk tab shows the rounded average: the exact one in its tooltip
-                                        $cellName  = $position < 0 ? $langs->trans('RiskOverviewPsychosocialAverage') : ($position == Risk::PSYCHOSOCIAL_CATEGORY_POSITION && $panelTab != 'rps' ? $langs->trans('RiskOverviewPsychosocialAverageHelp') . ' : ' . digiriskRiskOverviewFormatLevel((float) $overviewRow['rps']['average']) : $columns[$position]['name']);
+                                        $cellName  = $position < 0 ? $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialAverage')) : ($position == Risk::PSYCHOSOCIAL_CATEGORY_POSITION && $panelTab != 'rps' ? $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialAverageHelp')) . ' : ' . digiriskRiskOverviewFormatLevel((float) $overviewRow['rps']['average']) : $columns[$position]['name']);
                                         $cellLevel = $cell['kind'] == 'count' ? $langs->trans($riskLevelLabels[$cell['scale']] ?? 'GreyRisk') : $rpsScale[$cell['scale']]['range'] . ' · ' . $rpsScale[$cell['scale']]['label']; ?>
                                         <td class="<?php echo $totalClass; ?>risk-overview__cell<?php echo $cell['kind'] == 'level' ? ' is-psychosocial' : ''; ?><?php echo $hasRiskTooltip || $hasPsychosocialTooltip ? ' has-risk-tooltip' : ''; ?>" data-scale="<?php echo (int) $cell['scale']; ?>">
                                             <a class="risk-overview__link" href="<?php echo dol_escape_htmltag($elementUrl); ?>" target="_blank" rel="noopener"
@@ -271,7 +271,7 @@ $emptyCellTitles = [
                             <strong><?php echo $langs->trans('RiskOverviewRegisterFilterShown', digiriskRiskOverviewRegisterFilterLabel($registerFilters)); ?></strong>
                         </span>
                     <?php elseif ($panelTab == 'rps') : ?>
-                        <span class="risk-overview__legend-text"><?php echo $langs->trans('RiskOverviewLegendPsychosocial'); ?></span>
+                        <span class="risk-overview__legend-text"><?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewLegendPsychosocial')); ?></span>
                         <span class="risk-overview__keys">
                             <?php foreach ($rpsScale as $rpsLevel => $rpsMeta) : ?>
                                 <span class="risk-overview__key"><i class="risk-overview__swatch" data-scale="<?php echo (int) $rpsLevel; ?>"></i><?php echo $rpsLevel . ' ' . dol_escape_htmltag($rpsMeta['label']); ?></span>
@@ -282,7 +282,7 @@ $emptyCellTitles = [
                         <span class="risk-overview__legend-text">
                             <?php echo $langs->trans('RiskOverviewLegendRisks'); ?>
                             <?php if (isset($columns[Risk::PSYCHOSOCIAL_CATEGORY_POSITION])) : ?>
-                                <?php echo $langs->trans('RiskOverviewLegendRisksPsychosocial'); ?>
+                                <?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewLegendRisksPsychosocial')); ?>
                             <?php endif; ?>
                         </span>
                         <span class="risk-overview__keys">

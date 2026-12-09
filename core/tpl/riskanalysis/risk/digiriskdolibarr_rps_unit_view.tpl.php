@@ -40,9 +40,10 @@ if (empty($rpsUnitLine)) {
 $rpsQuestionnaireNotices = [];
 foreach (digiriskRpsSessionsOfElement($db, (int) $object->id) as $rpsSession) {
     $rpsSessionCount = $rpsSession['elements'][(int) $object->id]['count'];
+    $rpsSessionMax   = $rpsSession['elements'][(int) $object->id]['max_answers'];
     // The label is typed by a user: the whole sentence is escaped, not only translated
-    if ($rpsSession['max_answers'] > 0) {
-        $rpsQuestionnaireNotices[] = dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireUnitNoticeMax', $rpsSession['label'], $rpsSessionCount, $rpsSession['max_answers']));
+    if ($rpsSessionMax > 0) {
+        $rpsQuestionnaireNotices[] = dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireUnitNoticeMax', $rpsSession['label'], $rpsSessionCount, $rpsSessionMax));
     } else {
         $rpsQuestionnaireNotices[] = dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireUnitNotice', $rpsSession['label'], $rpsSessionCount));
     }
@@ -197,7 +198,9 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
 
         <div class="rps-unit-score">
             <?php if ($rpsUnitLine['done']) : ?>
-                <b class="rps-num"><?php echo price($rpsUnitLine['average'], 0, $langs, 0, 2, 2); ?></b>
+                <?php // Le niveau le plus eleve est un palier entier : sans decimales
+                $rpsUnitDecimals = Risk::isPsychosocialRatingWorst() ? 0 : 2; ?>
+                <b class="rps-num" title="<?php echo dol_escape_htmltag($langs->trans(Risk::getPsychosocialRatingLangKey('PsychosocialAverage'))); ?>"><?php echo price($rpsUnitLine['average'], 0, $langs, 0, $rpsUnitDecimals, $rpsUnitDecimals); ?></b>
                 <span class="rps-unit-max">/ 4</span>
                 <span class="rps-band" data-scale="<?php echo (int) $rpsUnitLine['band']; ?>"><?php echo $rpsScaleLabels[$rpsUnitLine['band']]; ?></span>
             <?php else : ?>
@@ -269,6 +272,9 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                             <?php if ($rpsTask['factor'] !== null) : ?>
                                 <abbr class="rps-task-factor" title="<?php echo dol_escape_htmltag($langs->trans($rpsSubCategories[$rpsTask['factor']]['label'])); ?>">F<?php echo (int) $rpsTask['factor'] + 1; ?></abbr>
                             <?php endif; ?>
+                            <?php if (!empty($rpsTask['linked'])) : ?>
+                                <i class="fas fa-link rps-task-linked" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialLinkedActionHelp')); ?>"></i>
+                            <?php endif; ?>
                             <select class="rps-task-owner" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialActionOwner')); ?>">
                                 <option value=""><?php echo $langs->trans('PsychosocialNoOwner'); ?></option>
                                 <?php foreach ($rpsUsers as $rpsUserId => $rpsUserName) : ?>
@@ -279,9 +285,15 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                             </select>
                             <input type="date" class="rps-task-due" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialDueDate')); ?>"
                                    value="<?php echo !empty($rpsTask['due']) ? dol_print_date(strtotime($rpsTask['due']), '%Y-%m-%d') : ''; ?>">
-                            <button type="button" class="wpeo-button button-transparent button-square-30 rps-task-delete" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialDeleteAction')); ?>">
-                                <i class="fas fa-trash button-icon"></i>
-                            </button>
+                            <?php if (!empty($rpsTask['linked'])) : // An action linked from another risk unlinks, it is not deleted from here (#5878) ?>
+                                <button type="button" class="wpeo-button button-transparent button-square-30 rps-task-unlink" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialUnlinkAction')); ?>">
+                                    <i class="fas fa-unlink button-icon"></i>
+                                </button>
+                            <?php else : ?>
+                                <button type="button" class="wpeo-button button-transparent button-square-30 rps-task-delete" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialDeleteAction')); ?>">
+                                    <i class="fas fa-trash button-icon"></i>
+                                </button>
+                            <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -300,6 +312,14 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                     </select>
                     <input type="text" class="rps-task-add-label" placeholder="<?php echo dol_escape_htmltag($langs->trans('PsychosocialNewPreventionAction')); ?>…" autocomplete="off" aria-label="<?php echo dol_escape_htmltag($langs->trans('PsychosocialNewPreventionAction')); ?>">
                     <button type="button" class="wpeo-button button-grey button-size-small rps-task-add-submit"><i class="fas fa-plus"></i> <?php echo $langs->trans('Add'); ?></button>
+                </div>
+                <?php // An action already in the plan of another unit, or of the project, is linked rather than created again (#5878) ?>
+                <div class="rps-task-link">
+                    <label class="rps-task-link-search">
+                        <i class="fas fa-link"></i>
+                        <input type="search" class="rps-task-link-input" placeholder="<?php echo dol_escape_htmltag($langs->trans('PsychosocialLinkExistingAction')); ?>…" autocomplete="off" aria-label="<?php echo dol_escape_htmltag($langs->trans('PsychosocialLinkExistingAction')); ?>">
+                    </label>
+                    <div class="rps-task-link-results" hidden></div>
                 </div>
             <?php else : ?>
                 <div class="rps-actions-empty"><?php echo $langs->trans('PsychosocialActionsAfterAssessment'); ?></div>
