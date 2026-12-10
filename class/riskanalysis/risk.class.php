@@ -153,8 +153,12 @@ class Risk extends SaturneObject
 	public $riskAssessmentRef;
 	public $riskAssessmentDateCreation;
 	public $riskAssessmentCotation;
-	public $riskAssessmentMethod;
 	public $riskAssessmentDate;
+
+    /**
+     * @var string|null Method of the risk assessment loaded with the risk (standard, advanced, rps)
+     */
+    public $riskAssessmentMethod;
 
     private $cotations = [];
 
