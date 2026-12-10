@@ -70,9 +70,9 @@ $hookmanager->initHooks(['accidentmetadatalesion', 'globalcard']); // Note that 
 
 // Security check
 
-$permissiontoread   = $user->rights->digiriskdolibarr->accident->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->accident->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->accident->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'accident', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'accident', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'accident', 'delete');
 
 saturne_check_access($permissiontoread, $object);
 

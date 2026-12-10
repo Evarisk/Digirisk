@@ -234,6 +234,13 @@ if ($id > 0 && $object->fetch($id) > 0) {
     }
 }
 
+// Responsable de l'entreprise utilisatrice : celui de la configuration, comme sur la fiche Dolibarr, et
+// en modification celui que le permis porte deja. Il ne signe d'office que s'il est la personne connectee,
+// avec sa propre signature : un autre signe ensuite, depuis l'ecran de succes ou dans Dolibarr
+$currentMasterWorker = $isEdit ? digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $object->id, 'firepermit') : null;
+$masterWorkerUser    = digiriskMobileGetMasterWorker($db, $user, 'firepermit', $currentMasterWorker);
+$signsAsMasterWorker = ((int) $masterWorkerUser->id === (int) $user->id);
+
 /*
  * Actions
  */
@@ -427,9 +434,10 @@ if ($action == 'add_mobile' && $permissiontoadd) {
     $dateStart = digiriskMobileParseDateTime($dateStartStr);
     $dateEnd   = digiriskMobileParseDateTime($dateEndStr);
 
-    // Interior company: a saved electronic signature is only required to create (and auto-sign) a permit
+    // Interior company: a saved electronic signature is only required to create (and auto-sign) a permit,
+    // when the connected user is its responsible
     $savedSignature = digiriskGetUserElectronicSignature($db, $user->id);
-    if (!$isEdit && !digiriskIsValidSignature($savedSignature)) {
+    if (!$isEdit && $signsAsMasterWorker && !digiriskIsValidSignature($savedSignature)) {
         $addError($langs->trans('MobilePPErrorNoSignature'));
     }
 
@@ -701,7 +709,7 @@ if ($action == 'add_mobile' && $permissiontoadd) {
                     $digiriskresources->setDigiriskResources($db, $user->id, 'LabourInspectorAssigned', 'socpeople', [$allLinks['LabourInspectorContact']->id[0]], $conf->entity, 'firepermit', $object->id, 1);
                 }
 
-                $signatory->setSignatory($object->id, 'firepermit', 'user', [$user->id], 'MasterWorker');
+                $signatory->setSignatory($object->id, 'firepermit', 'user', [$masterWorkerUser->id], 'MasterWorker');
                 $signatory->setSignatory($object->id, 'firepermit', 'socpeople', [$respContactId], 'ExtSocietyResponsible');
 
                 // Selected types of work become fire permit lines
@@ -717,8 +725,9 @@ if ($action == 'add_mobile' && $permissiontoadd) {
 
                 $saveRiskPhotos();
 
-                // Auto-sign the interior side (MasterWorker) with the responsible saved signature
-                $masterWorkers = $signatory->fetchSignatory('MasterWorker', $object->id, 'firepermit');
+                // Auto-sign the interior side (MasterWorker) with the responsible saved signature, only
+                // when the connected user is that responsible: nobody signs with someone else's signature
+                $masterWorkers = $signsAsMasterWorker ? $signatory->fetchSignatory('MasterWorker', $object->id, 'firepermit') : [];
                 if (is_array($masterWorkers) && !empty($masterWorkers)) {
                     $masterWorker                 = array_shift($masterWorkers);
                     $masterWorker->signature      = $savedSignature;

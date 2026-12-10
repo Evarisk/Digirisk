@@ -40,6 +40,14 @@
     color: $dr-muted;
   }
 
+  // Tutorial animations (Saturne buttons), on the right of the title; an empty box without them
+  &__help {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+  }
+
   &__fields {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;

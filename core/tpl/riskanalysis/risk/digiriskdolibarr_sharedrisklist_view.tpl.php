@@ -225,7 +225,10 @@ $arrayofmassactions = [];
 $massactionbutton   = $form->selectMassAction('', $arrayofmassactions);
 
 $title = digirisk_trans_risk_type('DigiriskElementShared', $riskType, 'sList');
-print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'digiriskdolibarr_color.png@digiriskdolibarr', 0, '', '', $limit, 0, 0, 1);
+// Animation of the import of the shared risks into a work unit (#6065)
+require_once __DIR__ . '/../../../../lib/digiriskdolibarr.lib.php';
+$tutoButton = $riskType == 'risk' ? digiriskdolibarr_tuto_button('risk', 'import_shared_risks') : '';
+print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'digiriskdolibarr_color.png@digiriskdolibarr', 0, $tutoButton, '', $limit, 0, 0, 1);
 
 include DOL_DOCUMENT_ROOT . '/core/tpl/massactions_pre.tpl.php';
 
@@ -461,7 +464,8 @@ while ($i < ($limit ? min($num, $limit) : $num)) {
 			} elseif ($key == 'applied_on') {
 				if (!empty($risk->linkedObjectsIds['digiriskdolibarr_digiriskelement']) && is_array($risk->linkedObjectsIds['digiriskdolibarr_digiriskelement'])) {
 					foreach($risk->linkedObjectsIds['digiriskdolibarr_digiriskelement'] as $digiriskelement_id) {
-						if (is_object($digiriskElementsOfEntity[$digiriskelement_id])) {
+						// A shared risk is also linked to the GP/UT of the other entities, which are not in this list
+						if (isset($digiriskElementsOfEntity[$digiriskelement_id]) && is_object($digiriskElementsOfEntity[$digiriskelement_id])) {
 							print $digiriskElementsOfEntity[$digiriskelement_id]->getNomUrl(1);
 							print '<br>';
 						}

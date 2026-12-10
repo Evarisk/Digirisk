@@ -20,7 +20,8 @@
  * \ingroup digiriskdolibarr
  * \brief   Creation form screen of the mobile fire permit interface.
  *          Expects: $conf, $db, $form, $langs, $mysoc, $user, $savedSignature, $uploadToken,
- *                   $prefill, $isEdit, $object, $preventionplan, $digiriskelement.
+ *                   $prefill, $isEdit, $object, $preventionplan, $digiriskelement,
+ *                   $masterWorkerUser, $signsAsMasterWorker, $currentMasterWorker.
  */
 
 global $conf, $db, $langs, $mysoc, $user;
@@ -71,7 +72,7 @@ foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 's
 ?>
 <div class="pwa-container digirisk-mobile">
     <form method="POST" action="<?php print $_SERVER['PHP_SELF']; ?>" class="digirisk-mobile-form digirisk-mobile-form--firepermit"
-          data-has-signature="<?php print ($hasSignature || !empty($isEdit)) ? '1' : '0'; ?>"
+          data-has-signature="<?php print ($hasSignature || !empty($isEdit) || !$signsAsMasterWorker) ? '1' : '0'; ?>"
           data-siren-lookup-url="<?php print dol_escape_htmltag($sirenLookupUrl); ?>"
           data-save-signature-url="<?php print dol_escape_htmltag($saveSignatureUrl); ?>"
           data-preventionplan-lookup-url="<?php print dol_escape_htmltag($preventionPlanLookupUrl); ?>"
@@ -220,17 +221,26 @@ foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 's
             </div>
         </div>
 
-        <!-- Card 2: interior company, auto-signed by the connected responsible -->
+        <!-- Card 2: interior company, auto-signed by its responsible when it is the connected user -->
         <div class="digirisk-mobile-card digirisk-mobile-extsign digirisk-mobile-extsign--form">
             <div class="digirisk-mobile-extsign__title digirisk-mobile-extsign__title--split">
                 <div class="digirisk-mobile-extsign__heading"><i class="fas fa-user-tie"></i> <?php print $langs->trans('FirePermitUserCompany'); ?></div>
 
+                <?php if (!$signsAsMasterWorker) { ?>
+                <!-- Another responsible signs afterwards, from the success screen or from Dolibarr -->
+                <?php if (is_object($currentMasterWorker) && !empty($currentMasterWorker->signature)) { ?>
+                <div class="digirisk-mobile-extsign__signed"><i class="fas fa-check"></i> <?php print $langs->trans('MobilePPExtAlreadySigned', dol_print_date($currentMasterWorker->signature_date, 'dayhour', 'tzuser')); ?></div>
+                <?php } else { ?>
+                <div class="digirisk-mobile-extsign__signed digirisk-mobile-extsign__signed--not"><i class="fas fa-hourglass-half"></i> <?php print $langs->trans('MobileNotSignedYet'); ?></div>
+                <?php } ?>
+                <?php } else { ?>
                 <div class="digirisk-mobile-signature-saved <?php print $hasSignature ? '' : 'hidden'; ?>">
                     <div class="digirisk-mobile-signature-badge">
                         <span><i class="fas fa-check-circle"></i> <?php print $langs->trans('MobilePPSignatureSaved'); ?></span>
                         <button type="button" class="digirisk-mobile-signature-show" aria-label="<?php print dol_escape_htmltag($langs->trans('MobilePPSignatureSaved')); ?>"><i class="fas fa-signature"></i></button>
                     </div>
                 </div>
+                <?php } ?>
             </div>
 
             <div class="digirisk-mobile-extsign__who">
@@ -239,15 +249,16 @@ foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 's
                     <div><span><?php print $langs->transcountry('ProfId1Short', $mysoc->country_code); ?> :</span> <?php print dol_escape_htmltag($mysoc->idprof1); ?></div>
                 </div>
                 <div class="digirisk-mobile-extsign__line">
-                    <div><span><?php print $langs->trans('MobileResponsibleShort'); ?></span> <strong><?php print dol_escape_htmltag($user->getFullName($langs)); ?></strong></div>
-                    <div><span><?php print $langs->trans('PhoneShort'); ?> :</span> <?php print dol_escape_htmltag($user->office_phone); ?></div>
+                    <div><span><?php print $langs->trans('MobileResponsibleShort'); ?></span> <strong><?php print dol_escape_htmltag($masterWorkerUser->getFullName($langs)); ?></strong></div>
+                    <div><span><?php print $langs->trans('PhoneShort'); ?> :</span> <?php print dol_escape_htmltag($masterWorkerUser->office_phone); ?></div>
                 </div>
                 <div class="digirisk-mobile-extsign__line">
-                    <div><span><?php print $langs->trans('Email'); ?> :</span> <?php print dol_escape_htmltag($user->email); ?></div>
-                    <div><span><?php print $langs->trans('PostOrFunction'); ?> :</span> <?php print dol_escape_htmltag($user->job ?? ''); ?></div>
+                    <div><span><?php print $langs->trans('Email'); ?> :</span> <?php print dol_escape_htmltag($masterWorkerUser->email); ?></div>
+                    <div><span><?php print $langs->trans('PostOrFunction'); ?> :</span> <?php print dol_escape_htmltag($masterWorkerUser->job ?? ''); ?></div>
                 </div>
             </div>
 
+            <?php if ($signsAsMasterWorker) { ?>
             <div class="digirisk-mobile-signature">
                 <div class="digirisk-mobile-signature-draw <?php print $hasSignature ? 'hidden' : ''; ?>">
                     <div class="digirisk-mobile-signature-hint"><i class="fas fa-pen-nib"></i> <?php print $langs->trans('MobilePPDrawSignatureHint'); ?></div>
@@ -276,6 +287,7 @@ foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 's
                     </div>
                 </div>
             </div>
+            <?php } ?>
         </div>
 
         <!-- Card 3: parent prevention plan (mandatory) — picking it pre-fills the company and the period -->

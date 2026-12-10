@@ -149,6 +149,37 @@ function digiriskSaveUserElectronicSignature(DoliDB $db, User $user, int $userId
 }
 
 /**
+ * Responsable de l'entreprise utilisatrice d'un plan de prevention ou d'un permis de feu de l'appli.
+ *
+ * L'appli prenait toujours la personne connectee et ignorait celui choisi dans la configuration, que
+ * la fiche Dolibarr reprend. C'est donc celui de la configuration, sauf s'il n'y en a pas ou que son
+ * compte est desactive. En modification, c'est celui que le document porte deja.
+ *
+ * @param  DoliDB                $db      Database handler
+ * @param  User                  $user    Connected user, the responsible by default
+ * @param  string                $element Element (preventionplan, firepermit)
+ * @param  SaturneSignature|null $current Current responsible of the document, null on creation
+ * @return User                           Responsible of the interior company
+ */
+function digiriskMobileGetMasterWorker(DoliDB $db, User $user, string $element, ?SaturneSignature $current = null): User
+{
+    if (is_object($current)) {
+        $masterWorkerId = ($current->element_type == 'user') ? (int) $current->element_id : 0;
+    } else {
+        $masterWorkerId = getDolGlobalInt('DIGIRISKDOLIBARR_' . strtoupper($element) . '_MAITRE_OEUVRE');
+    }
+
+    if ($masterWorkerId > 0 && $masterWorkerId != $user->id) {
+        $masterWorker = new User($db);
+        if ($masterWorker->fetch($masterWorkerId) > 0 && (is_object($current) || (int) $masterWorker->status === User::STATUS_ENABLED)) {
+            return $masterWorker;
+        }
+    }
+
+    return $user;
+}
+
+/**
  * Validate that a string is a base64 PNG/JPEG image data URL (the format produced by the signature canvas).
  *
  * @param  string $signature Candidate signature string

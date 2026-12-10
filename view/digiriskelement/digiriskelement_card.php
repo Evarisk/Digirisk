@@ -89,9 +89,9 @@ $hookmanager->initHooks(array('digiriskelementcard', 'digiriskelementview','glob
 $upload_dir = $conf->digiriskdolibarr->multidir_output[!empty($object->entity) ? $object->entity : $conf->entity] ?? $conf->digiriskdolibarr->dir_output;
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->digiriskelement->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->digiriskelement->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->digiriskelement->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete');
 
 // Les elements n'ont pas de liste, ils se parcourent dans l'arborescence : c'est la que renvoie
 // un element introuvable, plutot que sur l'accueil du module

@@ -54,7 +54,7 @@ function digiriskstandard_prepare_head(DigiriskStandard $object): array
     }
 
     // Qualification des unites de travail face aux risques psychosociaux, prise une seule fois pour toute l'organisation
-    if ($user->rights->digiriskdolibarr->risk->read) {
+    if ($user->hasRight('digiriskdolibarr', 'risk', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_psychosocial.php', 1);
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-brain pictofixedwidth"></i>' . $langs->trans('PsychosocialRisks') : '<i class="fas fa-brain"></i>';
         $head[$h][2] = 'standardPsychosocial';
@@ -77,49 +77,49 @@ function digiriskstandard_prepare_head(DigiriskStandard $object): array
         $h++;
     }
 
-    if ($user->rights->digiriskdolibarr->legaldisplay->read) {
+    if ($user->hasRight('digiriskdolibarr', 'legaldisplay', 'read')) {
         $head[$h][0] = dol_buildpath("/digiriskdolibarr/view/digiriskstandard/digiriskstandard_legaldisplay.php", 1);
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-file pictofixedwidth"></i>' . $langs->trans('LegalDisplay') : '<i class="fas fa-file"></i>';
         $head[$h][2] = 'standardLegalDisplay';
         $h++;
     }
 
-    if ($user->rights->digiriskdolibarr->informationssharing->read) {
+    if ($user->hasRight('digiriskdolibarr', 'informationssharing', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_informationssharing.php', 1);
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-comment-dots pictofixedwidth"></i>' . $langs->trans('InformationsSharing') : '<i class="fas fa-comment-dots"></i>';
         $head[$h][2] = 'standardInformationsSharing';
         $h++;
     }
 
-    if ($user->rights->ticket->read) {
+    if ($user->hasRight('ticket', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_registerdocument.php', 1);
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-ticket-alt pictofixedwidth"></i>' . $langs->trans('RegisterDocument') : '<i class="fas fa-ticket-alt"></i>';
         $head[$h][2] = 'standardRegisterDocument';
         $h++;
     }
 
-    if ($user->rights->digiriskdolibarr->listingrisksaction->read && $user->rights->digiriskdolibarr->listingrisksphoto->read  && $user->rights->digiriskdolibarr->listingrisksdocument->read) {
+    if ($user->hasRight('digiriskdolibarr', 'listingrisksaction', 'read') && $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'read')  && $user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_listingrisksdocument.php', 1) . '?type=standard';
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-list pictofixedwidth"></i>' . $langs->trans('ListingRisksHeader', 'PRO') : '<i class="fas fa-list"></i>';
         $head[$h][2] = 'elementListingRisksDocument';
         $h++;
     }
 
-    if ($user->rights->digiriskdolibarr->riskassessmentdocument->read) {
+    if ($user->hasRight('digiriskdolibarr', 'riskassessmentdocument', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_riskassessmentdocument.php', 1) . '?id=' . $object->id;
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-file-alt pictofixedwidth"></i>' . $langs->trans("RiskAssessmentDocument") : '<i class="fas fa-file-alt"></i>';
         $head[$h][2] = 'standardRiskAssessmentDocument';
         $h++;
     }
 
-    if ($user->rights->digiriskdolibarr->auditreportdocument->read) {
+    if ($user->hasRight('digiriskdolibarr', 'auditreportdocument', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_auditreportdocument.php', 1) . '?id=' . $object->id;
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-file-alt pictofixedwidth"></i>' . $langs->trans('AuditReportDocument') : '<i class="fas fa-file-alt"></i>';
         $head[$h][2] = 'standardAuditReportDocument';
         $h++;
     }
 
-    if ($user->rights->digiriskdolibarr->listingrisksenvironmentalaction->read) {
+    if ($user->hasRight('digiriskdolibarr', 'listingrisksenvironmentalaction', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_environment.php', 1) . '?type=standard';
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-list pictofixedwidth"></i>' . $langs->trans('ListingRisksHeader', 'ENV') : '<i class="fas fa-list"></i>';
         $head[$h][2] = 'elementEnvironment';

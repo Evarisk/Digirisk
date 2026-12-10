@@ -25,15 +25,21 @@
  * Return the tuto image illustrating a configuration setting
  *
  * Images live in img/config_tuto/<page>/<slug>.png and are optional: a missing file
- * renders an empty cell instead of a broken image.
+ * renders an empty cell instead of a broken image. A <slug>.mp4 next to the image is a
+ * short animation, that Saturne plays when the thumbnail is clicked (Evarisk/Saturne#2084).
+ * With an older Saturne, the image alone shows, enlarged by digiriskdolibarr_tuto_overlay().
  *
  * @param  string $page Configuration page the image belongs to (sub directory name)
  * @param  string $slug Image name, without its .png extension
  * @param  string $alt  Alternative text, usually the setting label
- * @return string       HTML img tag, empty string when the file does not exist
+ * @return string       HTML of the thumbnail, empty string when the image does not exist
  */
 function digiriskdolibarr_tuto_image(string $page, string $slug, string $alt = ''): string
 {
+    if (function_exists('saturne_tuto_media')) {
+        return saturne_tuto_media('digiriskdolibarr', $page, $slug, $alt);
+    }
+
     $file = '/digiriskdolibarr/img/config_tuto/' . $page . '/' . $slug . '.png';
 
     if (!dol_is_file(dol_buildpath($file, 0))) {
@@ -44,9 +50,30 @@ function digiriskdolibarr_tuto_image(string $page, string $slug, string $alt = '
 }
 
 /**
+ * Return a help button playing a tutorial animation of Digirisk
+ *
+ * The animation is img/config_tuto/<page>/<slug>.mp4, its first frame <slug>.png. Empty without
+ * the animation, and with a Saturne older than Evarisk/Saturne#2084 that cannot play it.
+ *
+ * @param  string $page  Sub directory of img/config_tuto
+ * @param  string $slug  File name, without its extension
+ * @param  string $label Text of the button, Saturne's "Watch the animation" when empty
+ * @return string        HTML of the button, empty string when it cannot play
+ */
+function digiriskdolibarr_tuto_button(string $page, string $slug, string $label = ''): string
+{
+    if (!function_exists('saturne_tuto_button')) {
+        return '';
+    }
+
+    return saturne_tuto_button('digiriskdolibarr', $page, $slug, $label);
+}
+
+/**
  * Print the styles and scripts displaying a tuto image full size when clicked
  *
- * Safe to call several times: only the first call prints something.
+ * Safe to call several times: only the first call prints something. Nothing to print with a
+ * Saturne that plays the tutorials itself (js/modules/tuto.js, Evarisk/Saturne#2084).
  *
  * @return void
  */
@@ -54,7 +81,7 @@ function digiriskdolibarr_tuto_overlay()
 {
     static $printed = false;
 
-    if ($printed) {
+    if ($printed || function_exists('saturne_tuto_media')) {
         return;
     }
     $printed = true;
@@ -223,5 +250,23 @@ function digiriskdolibarr_admin_prepare_head(): array
 
     complete_head_from_modules($conf, $langs, null, $head, $h, 'digiriskdolibarr@digiriskdolibarr', 'remove');
 
-    return $head;
+    // One tab per group, as on the company card (#5960); the settings, documents, PWA and about tabs go in the
+    // group that Saturne gives every module
+    return saturne_admin_head_set_groups($head, [
+        'evaluation' => [
+            'label' => $langs->trans('TabGroupEvaluation'),
+            'picto' => 'fas fa-clipboard-list',
+            'tabs'  => ['riskassessmentdocument', 'digiriskelement', 'actionplan', 'digiai', 'product'],
+        ],
+        'followUp' => [
+            'label' => $langs->trans('TabGroupFollowUp'),
+            'picto' => 'fas fa-clipboard-check',
+            'tabs'  => ['ticket', 'ticket_kanban', 'accident', 'event'],
+        ],
+        'prevention' => [
+            'label' => $langs->trans('TabGroupPrevention'),
+            'picto' => 'fas fa-hard-hat',
+            'tabs'  => ['preventionplan', 'firepermit', 'meteovigilance'],
+        ],
+    ]);
 }

@@ -182,6 +182,13 @@ if ($id > 0 && $object->fetch($id) > 0) {
     }
 }
 
+// Responsable de l'entreprise utilisatrice : celui de la configuration, comme sur la fiche Dolibarr, et
+// en modification celui que le plan porte deja. Il ne signe d'office que s'il est la personne connectee,
+// avec sa propre signature : un autre signe ensuite, depuis l'ecran de succes ou dans Dolibarr
+$currentMasterWorker = $isEdit ? digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $object->id, 'preventionplan') : null;
+$masterWorkerUser    = digiriskMobileGetMasterWorker($db, $user, 'preventionplan', $currentMasterWorker);
+$signsAsMasterWorker = ((int) $masterWorkerUser->id === (int) $user->id);
+
 // Partir d'une trame : le formulaire d'un nouveau plan reprend son contenu, tout reste modifiable.
 // Les valeurs par defaut ci-dessus restent pour ce que la trame ne porte pas (dates, entreprise)
 $planTemplates   = [];
@@ -405,9 +412,10 @@ if ($action == 'add_mobile' && $permissiontoadd) {
     $dateStart = digiriskMobileParseDateTime($dateStartStr);
     $dateEnd   = digiriskMobileParseDateTime($dateEndStr);
 
-    // Interior company: a saved electronic signature is only required to create (and auto-sign) a plan
+    // Interior company: a saved electronic signature is only required to create (and auto-sign) a plan,
+    // when the connected user is its responsible
     $savedSignature = digiriskGetUserElectronicSignature($db, $user->id);
-    if (!$isEdit && !digiriskIsValidSignature($savedSignature)) {
+    if (!$isEdit && $signsAsMasterWorker && !digiriskIsValidSignature($savedSignature)) {
         $addError($langs->trans('MobilePPErrorNoSignature'));
     }
 
@@ -697,7 +705,7 @@ if ($action == 'add_mobile' && $permissiontoadd) {
 
                 $object->setInProgress($user, true);
                 $digiriskresources->setDigiriskResources($db, $user->id, 'ExtSociety', 'societe', [$extSocietyId], $conf->entity, 'preventionplan', $object->id, 1);
-                $signatory->setSignatory($object->id, 'preventionplan', 'user', [$user->id], 'MasterWorker');
+                $signatory->setSignatory($object->id, 'preventionplan', 'user', [$masterWorkerUser->id], 'MasterWorker');
                 $signatory->setSignatory($object->id, 'preventionplan', 'socpeople', [$respContactId], 'ExtSocietyResponsible');
 
                 // Selected risks (danger categories) become prevention plan lines, and their photos
@@ -726,8 +734,9 @@ if ($action == 'add_mobile' && $permissiontoadd) {
 
                 $saveRiskPhotos();
 
-                // Auto-sign the interior side (MasterWorker) with the responsible saved signature
-                $masterWorkers = $signatory->fetchSignatory('MasterWorker', $object->id, 'preventionplan');
+                // Auto-sign the interior side (MasterWorker) with the responsible saved signature, only
+                // when the connected user is that responsible: nobody signs with someone else's signature
+                $masterWorkers = $signsAsMasterWorker ? $signatory->fetchSignatory('MasterWorker', $object->id, 'preventionplan') : [];
                 if (is_array($masterWorkers) && !empty($masterWorkers)) {
                     $masterWorker                 = array_shift($masterWorkers);
                     $masterWorker->signature      = $savedSignature;

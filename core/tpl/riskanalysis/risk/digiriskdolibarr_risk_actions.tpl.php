@@ -164,58 +164,34 @@ if ( ! $error && $action == 'saveRisk' && $permissiontoadd) {
 	}
 }
 
-// Archiving keeps the risk and its assessments, it only moves them to the archive tab of the element
-if ( ! $error && $massaction == 'archive' && $permissiontoadd) {
-	if ( ! empty($toselect)) {
-		$archivedRiskCount = 0;
+// Archiving keeps the risk and its assessments, it only moves them to the archive tab of the element; restoring puts
+// it back into the active list. The list is posted by form.js, which keeps the form of the answer only: no redirect,
+// the list drawn after the action holds the notice, shown at once (#6066), a message of setEventMessages() would wait
+// in the session for the next page
+if (!$error && ($massaction == 'archive' || $massaction == 'unarchive') && $permissiontoadd && !empty($toselect)) {
+	$archiving       = $massaction == 'archive';
+	$archivedCount   = 0;
+	$archivingErrors = [];
 
-		foreach ($toselect as $toSelectedId) {
-			if ($risk->fetch($toSelectedId) <= 0) {
-				continue;
-			}
-
-			if ($risk->setArchived($user, 1) > 0) {
-				$archivedRiskCount++;
-			} else {
-				if ( ! empty($risk->errors)) setEventMessages(null, $risk->errors, 'errors');
-				else setEventMessages($risk->error, null, 'errors');
-			}
+	foreach ($toselect as $toSelectedId) {
+		if ($risk->fetch($toSelectedId) <= 0) {
+			continue;
 		}
 
-		if ($archivedRiskCount > 0) {
-			setEventMessages($langs->trans('RisksArchived', $archivedRiskCount), null);
+		if (($archiving ? $risk->setArchived($user, 1) : $risk->setUnarchived($user, 1)) > 0) {
+			$archivedCount++;
+		} else {
+			$archivingErrors[] = $risk->ref . ' : ' . (!empty($risk->errors) ? implode(', ', $risk->errors) : $langs->trans($risk->error ?: 'Error'));
 		}
-
-		header('Location: ' . str_replace('__ID__', $id, $backtopage));
-		exit;
 	}
-}
 
-// Restoring an archived risk puts it back into the active list of its element
-if ( ! $error && $massaction == 'unarchive' && $permissiontoadd) {
-	if ( ! empty($toselect)) {
-		$unarchivedRiskCount = 0;
-
-		foreach ($toselect as $toSelectedId) {
-			if ($risk->fetch($toSelectedId) <= 0) {
-				continue;
-			}
-
-			if ($risk->setUnarchived($user, 1) > 0) {
-				$unarchivedRiskCount++;
-			} else {
-				if ( ! empty($risk->errors)) setEventMessages(null, $risk->errors, 'errors');
-				else setEventMessages($risk->error, null, 'errors');
-			}
-		}
-
-		if ($unarchivedRiskCount > 0) {
-			setEventMessages($langs->trans('RisksUnarchived', $unarchivedRiskCount), null);
-		}
-
-		header('Location: ' . str_replace('__ID__', $id, $backtopage));
-		exit;
-	}
+	// Read by digiriskdolibarr_risklist_view.tpl.php
+	$riskListNoticeTitle = $langs->trans($archiving ? 'Archive' : 'Unarchive');
+	$riskListNotice      = $archivedCount > 0 ? $langs->trans($archiving ? 'RisksArchived' : 'RisksUnarchived', $archivedCount) : '';
+	$riskListError       = implode(', ', $archivingErrors);
+	$riskListNoticeShown = 1;
+	$massaction          = '';
+	$toselect            = [];
 }
 
 if ( ! $error && ($massaction == 'delete' || ($action == 'delete' && $confirm == 'yes')) && $permissiontodelete) {
@@ -276,11 +252,12 @@ if ( ! $error && $action == 'addEvaluation' && $permissiontoadd) {
 	$data = json_decode(file_get_contents('php://input'), true);
 
 	$evaluationComment  = $data['comment'];
-	$riskAssessmentDate = $data['date'];
+	// Left out by the JS when the date field is hidden or the assessment has no photo: both stay empty
+	$riskAssessmentDate = $data['date'] ?? '';
 	$riskID             = $data['riskId'];
 	$cotation           = $data['cotation'];
 	$method             = $data['method'];
-	$photo              = $data['photo'];
+	$photo              = $data['photo'] ?? null;
 
 	$risktmp = new Risk($db);
 	$risktmp->fetch($riskID);
@@ -332,7 +309,8 @@ if ( ! $error && $action == 'saveEvaluation' && $permissiontoadd) {
 	$cotation           = $data['cotation'];
 	$method             = $data['method'];
 	$evaluationComment  = $data['comment'];
-	$riskAssessmentDate = $data['date'];
+	// Left out by the JS when the date field is hidden: the date stays empty
+	$riskAssessmentDate = $data['date'] ?? '';
 
 	$evaluation->fetch($evaluationID);
 
@@ -357,6 +335,52 @@ if ( ! $error && $action == 'saveEvaluation' && $permissiontoadd) {
 	$entity = ($conf->entity > 1) ? '/' . $conf->entity : '';
 
 	$evaluation->update($user);
+}
+
+// The last assessment of a risk still holds (#6063): an identical one, dated now, takes its place. One risk from the
+// button of its row, posted by riskAssessment.js, which shows the notice of the page it gets back; several from the
+// mass action of the list, posted by form.js, which puts back the list with its filters and the notice shown. Both
+// notices are in the list (digiriskdolibarr_risklist_view.tpl.php): a message of setEventMessages() would never show
+// in an answer read by the scripts, and would wait in the session for the next page
+if (!$error && ($action == 'confirmStillRelevant' || $massaction == 'stillrelevant') && $permissiontoadd) {
+    $stillRelevantRiskIds = $action == 'confirmStillRelevant' ? [GETPOSTINT('riskId')] : array_map('intval', (array) $toselect);
+    $stillRelevantRefs    = [];
+    $stillRelevantErrors  = [];
+
+    foreach ($stillRelevantRiskIds as $stillRelevantRiskId) {
+        $stillRelevantRisk = new Risk($db);
+        // A risk of another entity, shared with this one, is assessed by its own entity only
+        if ($stillRelevantRiskId <= 0 || $stillRelevantRisk->fetch($stillRelevantRiskId) <= 0 || $stillRelevantRisk->entity != $conf->entity || $stillRelevantRisk->status != Risk::STATUS_VALIDATED) {
+            continue;
+        }
+
+        $lastRiskAssessments = $evaluation->fetchFromParent($stillRelevantRiskId, 1, 'DESC');
+        if (!is_array($lastRiskAssessments) || empty($lastRiskAssessments)) {
+            continue;
+        }
+        $lastRiskAssessment = array_shift($lastRiskAssessments);
+
+        if ($lastRiskAssessment->confirmStillRelevant($user, $refEvaluationMod->getNextValue($lastRiskAssessment)) > 0) {
+            $stillRelevantRefs[] = $stillRelevantRisk->ref;
+        } else {
+            $stillRelevantErrors[] = $stillRelevantRisk->ref . ' : ' . $langs->trans($lastRiskAssessment->error ?: 'Error');
+        }
+    }
+
+    // Read by digiriskdolibarr_risklist_view.tpl.php, which shows the notices of the mass action at once
+    $riskListNoticeTitle = $langs->trans('RiskStillRelevantButton');
+    if (count($stillRelevantRefs) > 1) {
+        $riskListNotice = $langs->trans('RiskAssessmentsStillRelevantDone', count($stillRelevantRefs));
+    } else {
+        $riskListNotice = !empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantDone', $stillRelevantRefs[0]) : '';
+    }
+    $riskListError = !empty($stillRelevantErrors) ? implode(', ', $stillRelevantErrors) : (empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantNone') : '');
+
+    if ($massaction == 'stillrelevant') {
+        $riskListNoticeShown = 1;
+        $massaction          = '';
+        $toselect            = [];
+    }
 }
 
 if ( ! $error && $action == "deleteEvaluation" && $permissiontodelete) {

@@ -17,7 +17,7 @@
  *             ne s affiche qu au niveau de l entite, et la ligne du risque psychosocial
  *             n apparait sur une unite de travail que si elle est declaree concernee.
  *
- *             La persistance de la qualification n est pas encore branchee.
+ *             Qualification : RpsScope ; reponses des evaluations consolidees : RpsAnswer.
  *             Referentiels : Risk::getDangerSubCategories() et Risk::getPsychosocialRiskGrid()
  *             (outil RPS-DU de l INRS, ED 6403).
  *
@@ -74,16 +74,24 @@ $rpsJsKeys   = [
     'undo'                  => 'PsychosocialUndo',
     'rateAtLeastOne'        => 'PsychosocialRateAtLeastOneCriterion',
     'saveFailed'            => 'PsychosocialSaveFailed',
+    'gridImporting'         => 'PsychosocialGridImporting',
+    'gridImportFailed'      => 'PsychosocialGridImportFailed',
+    'gridImportUnanswered'  => 'PsychosocialGridImportUnanswered',
+    'gridImportAmbiguous'   => 'PsychosocialGridImportAmbiguous',
     'consolidating'         => 'PsychosocialConsolidating',
     'consolidationFailed'   => 'PsychosocialConsolidationFailed',
+    'consolidateAllConfirm' => 'PsychosocialConsolidateAllConfirm',
+    'consolidateNoneSelected' => 'PsychosocialConsolidateNoneSelected',
     'updateFailed'          => 'PsychosocialUpdateFailed',
     'actions'               => 'PsychosocialActions',
     'actionsDone'           => 'PsychosocialActionsDone',
     'confirmDeleteAction'   => 'PsychosocialConfirmDeleteAction',
     'actionNotSaved'        => 'PsychosocialActionNotSaved',
+    'confirmUnlinkAction'   => 'PsychosocialConfirmUnlinkAction',
+    'noLinkableAction'      => 'PsychosocialNoLinkableAction',
 ];
 foreach ($rpsJsKeys as $rpsJsKey => $rpsLangKey) {
-    $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s');
+    $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s', '%s');
 }
 
 if (!function_exists('rps_scope_level')) {
@@ -158,26 +166,20 @@ if (!isset($rpsExistingByElement)) {
     $rpsExistingRefs      = [];
     $rpsExistingDate      = [];
     $rpsExistingTotal     = 0;
+    // Risques de l'ancienne methode, un par facteur, qu'une consolidation archive (#5883) : references, et
+    // nombre de ceux qui portent un facteur d'exposition, sans lesquels il n'y a rien a consolider
+    $rpsLegacyRefs    = [];
+    $rpsLegacyFactors = [];
 
-    // Rattrapage des risques crees avant que sub_category soit renseignee : le facteur
-    // est alors retrouve sur le libelle, comme le fait deja le document unique.
-    $rpsNeedles = [
-        'exigences' => 0, 'motionnel' => 0,
-        'intensit'  => 1, 'horaires'  => 1,
-        'autonomie' => 2,
-        'rapports'  => 3,
-        'sens'      => 4, 'valeurs'   => 4,
-        'curit'     => 5,
-    ];
-
-    $sqlRps  = 'SELECT r.rowid, r.ref, r.fk_element, r.sub_category, r.description,';
+    $sqlRps = 'SELECT r.rowid, r.ref, r.fk_element, r.sub_category, r.description,';
     $sqlRps .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
     $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS cotation,';
     $sqlRps .= ' (SELECT ra.date_riskassessment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
     $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt';
     $sqlRps .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r';
     $sqlRps .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sqlRps .= ' AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
+    // Les risques archives, ceux d'une unite deja consolidee notamment, n'en font plus partie
+    $sqlRps .= ' AND r.status > 0 AND r.status <> ' . Risk::STATUS_ARCHIVED . ' AND r.entity IN (' . getEntity('digiriskelement') . ')';
 
     $resRps = $db->query($sqlRps);
     if ($resRps) {
@@ -186,29 +188,29 @@ if (!isset($rpsExistingByElement)) {
             $rpsExistingRefs[$o->fk_element][] = $o->ref;
             $rpsExistingDate[$o->fk_element]   = max($rpsExistingDate[$o->fk_element] ?? '', (string) $o->dt);
 
-            $subCategory = null;
-            if ($o->sub_category !== null && $o->sub_category !== '') {
-                $subCategory = (int) $o->sub_category;
-            } else {
-                $desc = mb_strtolower((string) $o->description);
-                foreach ($rpsNeedles as $needle => $position) {
-                    if (mb_strpos($desc, $needle) !== false) {
-                        $subCategory = $position;
-                        break;
-                    }
+            // Rattrapage des risques crees avant que sub_category soit renseignee : le facteur se lit
+            // sur la description, par les libelles traduits des facteurs (#5884)
+            $subCategory = ($o->sub_category !== null && $o->sub_category !== '')
+                ? (int) $o->sub_category
+                : Risk::guessPsychosocialFactor((string) $o->description);
+
+            // Le contexte de prevention et l'impact (6, 7) partent aux archives avec les facteurs, comme le fait
+            // Risk::consolidatePsychosocialRisks()
+            if ($subCategory !== null && $subCategory >= 0 && $subCategory <= 7) {
+                $rpsLegacyRefs[$o->fk_element][] = $o->ref;
+                if ($subCategory <= 5) {
+                    $rpsLegacyFactors[$o->fk_element] = ($rpsLegacyFactors[$o->fk_element] ?? 0) + 1;
                 }
             }
 
-            if ($subCategory === null || $subCategory > 5) {
+            // Un risque sans facteur (-1) n'est pas un facteur de l'ancienne methode, ni le contexte et l'impact (6, 7)
+            if ($subCategory === null || $subCategory < 0 || $subCategory > 5) {
                 continue;
             }
 
-            // Plusieurs risques peuvent porter le meme facteur : on retient le plus severe,
-            // comme le fait loadRiskAssessmentDocumentInfos pour le document unique.
-            $previous = $rpsExistingByElement[$o->fk_element][$subCategory] ?? null;
-            if (is_null($previous) || (int) $o->cotation > $previous) {
-                $rpsExistingByElement[$o->fk_element][$subCategory] = (int) $o->cotation;
-            }
+            // Plusieurs risques peuvent porter le meme facteur : leurs niveaux sont gardes, le facteur
+            // prend leur moyenne ou le plus eleve selon la configuration, comme dans le document unique.
+            $rpsExistingByElement[$o->fk_element][$subCategory][] = rps_scope_level((int) $o->cotation);
         }
     }
 }
@@ -218,45 +220,8 @@ if (!isset($rpsExistingByElement)) {
  * ----------------------------------------------------------------------- */
 
 if (!isset($rpsAssessmentByElement)) {
-    $rpsAssessmentByElement = [];
-
-    $sqlAnswers  = 'SELECT r.fk_element, ra.rowid AS fk_riskassessment, ra.date_riskassessment,';
-    $sqlAnswers .= ' a.criterion, a.sub_category, a.scale';
-    $sqlAnswers .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
-    $sqlAnswers .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
-    $sqlAnswers .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = ra.fk_risk';
-    $sqlAnswers .= ' WHERE ra.status > 0 AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sqlAnswers .= ' ORDER BY r.fk_element ASC, ra.rowid ASC';
-
-    $resAnswers = $db->query($sqlAnswers);
-    if ($resAnswers) {
-        while ($o = $db->fetch_object($resAnswers)) {
-            $element = (int) $o->fk_element;
-
-            // Les reponses arrivent triees : une evaluation plus recente remplace la precedente
-            if (($rpsAssessmentByElement[$element]['id'] ?? 0) != (int) $o->fk_riskassessment) {
-                if (($rpsAssessmentByElement[$element]['id'] ?? 0) > (int) $o->fk_riskassessment) {
-                    continue;
-                }
-                $rpsAssessmentByElement[$element] = [
-                    'id'       => (int) $o->fk_riskassessment,
-                    'date'     => $o->date_riskassessment,
-                    'criteria' => [],
-                    'factors'  => [],
-                ];
-            }
-
-            $scale = (int) $o->scale;
-            $rpsAssessmentByElement[$element]['criteria'][(int) $o->criterion] = $scale;
-
-            // Un facteur prend le plus severe de ses criteres. Les positions 6 et 7 decrivent
-            // le contexte de prevention et l'impact : conservees, mais hors cotation.
-            $factor = (int) $o->sub_category;
-            if ($factor <= 5) {
-                $rpsAssessmentByElement[$element]['factors'][$factor] = max($rpsAssessmentByElement[$element]['factors'][$factor] ?? 0, $scale);
-            }
-        }
-    }
+    // Un facteur prend la moyenne de ses criteres, ou le plus eleve selon la configuration
+    $rpsAssessmentByElement = RpsAnswer::fetchLatestByElement($db);
 }
 
 /* --------------------------------------------------------------------------
@@ -273,23 +238,37 @@ if (!isset($rpsTasksByElement)) {
         $rpsFactorPrefixes[$rpsPosition] = $langs->transnoentities($rpsSub['label']) . ' : ';
     }
 
-    // Le responsable d'une tache est son contact interne "TASKEXECUTIVE" : c'est la
-    // convention Dolibarr, celle qu'affiche la fiche de la tache.
-    $sqlTasks  = 'SELECT r.fk_element, t.rowid, t.ref, t.label, t.fk_statut, t.progress, t.datee,';
-    $sqlTasks .= ' u.rowid AS fk_user, u.lastname, u.firstname';
-    $sqlTasks .= ' FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields te';
-    $sqlTasks .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = te.fk_risk';
-    $sqlTasks .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task t ON t.rowid = te.fk_object';
-    $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'element_contact ec ON ec.element_id = t.rowid';
-    $sqlTasks .= '   AND ec.fk_c_type_contact = (SELECT rowid FROM ' . MAIN_DB_PREFIX . 'c_type_contact';
-    $sqlTasks .= "      WHERE element = 'project_task' AND source = 'internal' AND code = 'TASKEXECUTIVE' LIMIT 1)";
-    $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'user u ON u.rowid = ec.fk_socpeople';
-    $sqlTasks .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-    $sqlTasks .= ' AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
-    $sqlTasks .= ' ORDER BY t.rowid ASC';
+    // Les actions du risque psychosocial (fk_risk), puis celles qui lui sont liees sans lui appartenir, une
+    // action commune a plusieurs unites par exemple (llx_element_element, #5878) : celles-ci se delient
+    $rpsTaskSources = [
+        'own'    => ' FROM ' . MAIN_DB_PREFIX . 'projet_task_extrafields te'
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r ON r.rowid = te.fk_risk'
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task t ON t.rowid = te.fk_object',
+        'linked' => ' FROM ' . MAIN_DB_PREFIX . 'element_element ee'
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . "digiriskdolibarr_risk r ON r.rowid = ee.fk_target AND ee.targettype = 'digiriskdolibarr_risk'"
+            . " AND ee.sourcetype = '" . $db->escape(Risk::LINKED_TASK_SOURCETYPE) . "'"
+            . ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task t ON t.rowid = ee.fk_source',
+    ];
 
-    $resTasks = $db->query($sqlTasks);
-    if ($resTasks) {
+    foreach ($rpsTaskSources as $rpsTaskSource => $rpsTaskFrom) {
+        // Le responsable d'une tache est son contact interne "TASKEXECUTIVE" : c'est la
+        // convention Dolibarr, celle qu'affiche la fiche de la tache.
+        $sqlTasks  = 'SELECT r.fk_element, t.rowid, t.ref, t.label, t.fk_statut, t.progress, t.datee,';
+        $sqlTasks .= ' u.rowid AS fk_user, u.lastname, u.firstname';
+        $sqlTasks .= $rpsTaskFrom;
+        $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'element_contact ec ON ec.element_id = t.rowid';
+        $sqlTasks .= '   AND ec.fk_c_type_contact = (SELECT rowid FROM ' . MAIN_DB_PREFIX . 'c_type_contact';
+        $sqlTasks .= "      WHERE element = 'project_task' AND source = 'internal' AND code = 'TASKEXECUTIVE' LIMIT 1)";
+        $sqlTasks .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'user u ON u.rowid = ec.fk_socpeople';
+        $sqlTasks .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
+        $sqlTasks .= ' AND r.status > 0 AND r.entity IN (' . getEntity('digiriskelement') . ')';
+        $sqlTasks .= ' ORDER BY t.rowid ASC';
+
+        $resTasks = $db->query($sqlTasks);
+        if (!$resTasks) {
+            continue;
+        }
+
         while ($o = $db->fetch_object($resTasks)) {
             $rpsTaskFactor = null;
             $rpsTaskText   = (string) $o->label;
@@ -313,6 +292,8 @@ if (!isset($rpsTasksByElement)) {
                 'due'      => $o->datee,
                 'owner'    => $o->fk_user ? trim($o->firstname . ' ' . $o->lastname) : '',
                 'owner_id' => (int) $o->fk_user,
+                // Liee au risque sans lui appartenir : elle se delie, elle ne se supprime pas d'ici
+                'linked'   => $rpsTaskSource == 'linked',
             ];
         }
     }
@@ -343,20 +324,7 @@ if (!isset($rpsUsers)) {
  * ----------------------------------------------------------------------- */
 
 if (!isset($rpsScopeRows)) {
-    $rpsScopeRows = [];
-
-    $sqlScope  = 'SELECT fk_element, concerned, reason FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsscope';
-    $sqlScope .= ' WHERE entity = ' . (int) $conf->entity;
-
-    $resScope = $db->query($sqlScope);
-    if ($resScope) {
-        while ($o = $db->fetch_object($resScope)) {
-            $rpsScopeRows[(int) $o->fk_element] = [
-                'state'  => (int) $o->concerned,
-                'reason' => (string) $o->reason,
-            ];
-        }
-    }
+    $rpsScopeRows = RpsScope::getStatesByElement($db);
 }
 
 /* --------------------------------------------------------------------------
@@ -373,7 +341,7 @@ if (is_array($activeDigiriskElementList)) {
             continue;
         }
 
-        $scope = $rpsScopeRows[$elementId] ?? ['state' => -1, 'reason' => ''];
+        $scope = $rpsScopeRows[$elementId] ?? ['state' => RpsScope::STATE_TO_QUALIFY, 'reason' => '', 'date' => null];
         $line  = [
             'id'      => $elementId,
             'ref'     => $element->ref,
@@ -381,9 +349,14 @@ if (is_array($activeDigiriskElementList)) {
             'parent'  => (int) $element->fk_parent,
             'state'   => $scope['state'],
             'reason'  => $scope['reason'],
+            // Date de la derniere qualification, attendue par le DU pour une unite non concernee
+            'scopeDate' => $scope['date'],
             'date'    => '',
             'levels'  => [],
             'orphans' => $rpsExistingRefs[$elementId] ?? [],
+            // Anciens risques a consolider, et combien portent un facteur d'exposition (#5883)
+            'legacy'        => $rpsLegacyRefs[$elementId] ?? [],
+            'legacyFactors' => $rpsLegacyFactors[$elementId] ?? 0,
             'tasks'   => $rpsTasksByElement[$elementId] ?? [],
             // Une action se rattache au risque de l'evaluation consolidee : sans elle, rien a quoi la lier
             'assessed' => !empty($rpsAssessmentByElement[$elementId]),
@@ -401,17 +374,17 @@ if (is_array($activeDigiriskElementList)) {
             // Une unite declaree non concernee le reste, ses risques sont signales comme a archiver.
             $line['state'] = 1;
             $line['date']  = $rpsExistingDate[$elementId];
-            foreach (($rpsExistingByElement[$elementId] ?? []) as $position => $cotation) {
-                $line['levels'][$position] = rps_scope_level($cotation);
+            foreach (($rpsExistingByElement[$elementId] ?? []) as $position => $rpsExistingLevels) {
+                $line['levels'][$position] = Risk::getPsychosocialRatingLevel($rpsExistingLevels);
             }
         }
 
         $line['done'] = $line['state'] === 1 && count($line['levels']) > 0;
         if ($line['done']) {
-            // La cotation suit la moyenne des facteurs : c'est le chiffre affiche, le palier
-            // doit lui correspondre. Le facteur le plus severe est signale a part plutot que
-            // de tirer toute l'unite vers le haut.
-            $line['average'] = array_sum($line['levels']) / count($line['levels']);
+            // La cotation suit le chiffre affiche, et le palier lui correspond : la moyenne des
+            // facteurs, ou le facteur le plus eleve si la configuration le demande. 'average' garde
+            // son nom pour les lecteurs de la ligne (vue d'ensemble, document unique).
+            $line['average'] = Risk::getPsychosocialRatingValue($line['levels']);
             $line['band']    = rps_scope_band($line['average']);
             $line['worst']   = max($line['levels']);
 

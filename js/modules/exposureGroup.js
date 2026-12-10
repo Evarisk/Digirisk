@@ -40,12 +40,13 @@ window.digiriskdolibarr.exposureGroup.init = function() {
  * Les événements de la grille.
  *
  * @since   23.10.0
- * @version 23.10.0
+ * @version 23.13.0
  *
  * @return {void}
  */
 window.digiriskdolibarr.exposureGroup.event = function() {
   $(document).on('input', '.exposuregroup-grid .exposuregroup-share', window.digiriskdolibarr.exposureGroup.refresh);
+  $(document).on('change', '.exposuregroup-grid[data-cap] .exposuregroup-share', window.digiriskdolibarr.exposureGroup.cap);
 };
 
 /**
@@ -128,4 +129,44 @@ window.digiriskdolibarr.exposureGroup.refresh = function() {
       .addClass('exposuregroup-total--' + state)
       .text(exposureGroup.format(total, 2, decimal) + ' %');
   });
+};
+
+/**
+ * Répartition bloquée à 100 % par la configuration des GP/UT (#5962) : en quittant le champ, une part qui ferait
+ * dépasser 100 % à son groupe est ramenée à ce qu'il reste à répartir au groupe dans les autres GP/UT, et signalée.
+ * L'enregistrement refuse de toute façon une grille où un groupe dépasse 100 %.
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.exposureGroup.cap = function() {
+  const exposureGroup = window.digiriskdolibarr.exposureGroup;
+  const field         = $(this);
+  const grid          = field.closest('.exposuregroup-grid');
+  const share         = exposureGroup.parse(field.val());
+  let others          = 0;
+
+  field.removeClass('exposuregroup-share--capped');
+  // Une part invalide reste signalée telle quelle par refresh, l'enregistrement la refuse
+  if (isNaN(share) || share > 100) {
+    return;
+  }
+
+  grid.find('.exposuregroup-share[data-group="' + field.data('group') + '"]').not(field).each(function() {
+    const otherShare = exposureGroup.parse($(this).val());
+    if (!isNaN(otherShare) && otherShare <= 100) {
+      others += otherShare;
+    }
+  });
+
+  // Même tolérance que l'état « complet » du total : à un centième près, 3 x 33,33 complètent le groupe
+  const left = Math.max(0, Math.round((100 - others) * 100) / 100);
+  if (share - left < 0.01) {
+    return;
+  }
+
+  field.val(left > 0 ? exposureGroup.format(left, 2, grid.data('decimal') || ',') : '').addClass('exposuregroup-share--capped');
+  exposureGroup.refresh.call(this);
 };

@@ -373,7 +373,8 @@ function digiriskPwaCardDetails($record, DigiriskResources $digiriskresources, S
     $resql  = $db->query($sql);
     if ($resql) {
         while ($obj = $db->fetch_object($resql)) {
-            if (isset($pictoCategories[$record->element][$obj->category])) {
+            // A line without category groups under null, an array offset deprecated since PHP 8.5
+            if ($obj->category !== null && isset($pictoCategories[$record->element][$obj->category])) {
                 $pictos[] = [
                     'src'   => $pictoCategories[$record->element][$obj->category]['src'],
                     'title' => $pictoCategories[$record->element][$obj->category]['name'],

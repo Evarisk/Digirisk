@@ -123,9 +123,9 @@ $hookmanager->initHooks(array('preventionplancard', 'globalcard')); // Note that
 $upload_dir = $conf->digiriskdolibarr->multidir_output[!empty($object->entity) ? $object->entity : $conf->entity] ?? $conf->digiriskdolibarr->dir_output;
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->preventionplan->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->preventionplan->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->preventionplan->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'preventionplan', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'preventionplan', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'preventionplan', 'delete');
 
 saturne_check_access($permissiontoadd, $object);
 
@@ -1829,7 +1829,7 @@ print '<input type="hidden" name="fk_element" value="0">';
 			}
 		}
 
-		print saturne_show_documents($modulepart, $dirFiles, $filedir, $urlsource, $genallowed, 0, $defaultmodel, 1, 0, 0, 0, 0, $title, 0, 0, empty($soc->default_lang) ? '' : $soc->default_lang, $object, 0, 'remove_file', 1, $langs->trans('ObjectMustBeLockedToGenerate', ucfirst($langs->transnoentities('The' . ucfirst($object->element)))));
+		print saturne_show_documents($modulepart, $dirFiles, $filedir, $urlsource, $genallowed, 0, $defaultmodel, 1, 0, 0, 0, '', $title, '', $langs->defaultlang, '', $object);
 	}
 
 	if ($permissiontoadd) {

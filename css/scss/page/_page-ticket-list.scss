@@ -1,7 +1,7 @@
 @import "../theme/tokens";
 
-// Native list of the tickets browsed from the Digirisk menu (list of the registers), given the modern theme and no
-// left menu by ActionsDigiriskdolibarr::llxHeader().
+// Native list of the tickets browsed from the Digirisk menu (list of the registers) or from the Digirisk entries of the
+// Ticket menu, given the modern theme by ActionsDigiriskdolibarr::llxHeader().
 #{$dr-scope}.digirisk-ticket-list {
     div.fiche {
         margin-right: 24px;

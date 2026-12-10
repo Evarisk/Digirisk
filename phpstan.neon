@@ -61,6 +61,9 @@ parameters:
         # (lib/digiriskdolibarr_safetytalk.lib.php). A garder en phase avec quality.yml.
         - ../doliletter/class/
         - ../doliletter/lib/
+        # Les sondages de DigiQuali, une des sources des questionnaires RPS (lib/digiriskdolibarr_rpsdigiquali.lib.php),
+        # et ses controles, lus par le registre des tickets. A garder en phase avec quality.yml.
+        - ../digiquali/class/
         - ../../api/class/
         - ../../categories/class/
         - ../../comm/action/class/

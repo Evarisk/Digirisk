@@ -152,7 +152,14 @@ $tasksDone = count(array_filter($taskProgresses, function ($taskProgress) {
 				<div class="modal-container wpeo-modal-event">
 					<!-- Modal-Header -->
 					<div class="modal-header">
-						<h2 class="modal-title"><?php echo  '<i class="fas fa-tasks"></i>' . ' ' . $taskNextValue . '   ' . '<i class="fas fa-project-diagram em088"></i>' . ' ' . $DUProject->getNomUrl() ?><i class="fas fa-info-circle wpeo-tooltip-event" aria-label="<?php echo $langs->trans('HowToSetDUProject'); ?>"></i></h2>
+						<?php // The ref the task will take and the project it goes in: a line under the title, not the title itself ?>
+						<div class="riskassessment-task-add-heading">
+							<h2 class="modal-title"><?php echo $langs->trans('AddRiskAssessmentTask') . ' ' . $risk->ref; ?></h2>
+							<div class="riskassessment-task-add-meta">
+								<span><i class="fas fa-tasks"></i> <?php echo $taskNextValue; ?></span>
+								<span><i class="fas fa-project-diagram"></i> <?php echo $DUProject->getNomUrl(); ?> <i class="fas fa-info-circle wpeo-tooltip-event" aria-label="<?php echo $langs->trans('HowToSetDUProject'); ?>"></i></span>
+							</div>
+						</div>
 						<div class="modal-close"><i class="fas fa-times"></i></div>
 					</div>
 					<!-- MODAL ADD RISK ASSESSMENT TASK CONTENT -->
@@ -166,35 +173,39 @@ $tasksDone = count(array_filter($taskProgresses, function ($taskProgress) {
 							</div>
 						</div>
                         <div class="riskassessment-task-container">
-                            <div class="riskassessment-task">
-                                <?php // The label is the only mandatory field: named in bold with a star, as on the forms of Dolibarr (#3136) ?>
-                                <div class="wpeo-gridlayout flex flex-row items-center">
-                                    <i class="fas fa-paragraph"></i>
-                                    <label class="fieldrequired paddingleft paddingright nowraponall" for="riskassessment-task-label<?php echo $risk->id ?>"><?php echo $langs->trans('Label'); ?> *</label>
+                            <?php // A named field per value, as in the risk edit modal: the label on its own line, then the dates beside each other, then who and how much ?>
+                            <div class="riskassessment-task riskassessment-task-add-form">
+                                <?php // The label is the only mandatory field: marked with a star (#3136) ?>
+                                <div class="riskassessment-task-add-field riskassessment-task-add-field-label">
+                                    <label class="title" for="riskassessment-task-label<?php echo $risk->id ?>"><?php echo $langs->trans('Label'); ?><required>*</required></label>
                                     <input type="text" id="riskassessment-task-label<?php echo $risk->id ?>" class="riskassessment-task-label" name="label" value="" aria-required="true">
                                 </div>
-                                <div class="riskassessment-task-date wpeo-gridlayout grid-3" style="margin-top: 1em; margin-bottom: 1em;">
-                                    <div class="flex flex-row items-center">
-                                        <i class="fas fa-calendar-day" style="margin-right: 1em;"></i>
-                                        <?php print '<input type="datetime-local" id="RiskassessmentTaskDateStart' . $risk->id . '" name="RiskassessmentTaskDateStart' . $risk->id . '">'; ?>
-                                    </div>
-                                    <div class="flex flex-row items-center">
-                                        <i class="fas fa-calendar-check" style="margin-right: 1em;"></i>
-                                        <?php print '<input type="date" id="RiskassessmentTaskDateEnd' . $risk->id . '" name="RiskassessmentTaskDateEnd' . $risk->id . '">'; ?>
-                                    </div>
-                                    <div class="flex flex-row items-center paddingright">
-                                        <i class="fas fa-euro-sign" style="margin-right: 1em;"></i>
-                                        <input type="text" class="riskassessment-task-budget" name="budget" value="">
+                                <div class="riskassessment-task-add-field riskassessment-task-add-field-half">
+                                    <label class="title" for="RiskassessmentTaskDateStart<?php echo $risk->id ?>"><?php echo $langs->trans('DateStart'); ?></label>
+                                    <?php print '<input type="datetime-local" id="RiskassessmentTaskDateStart' . $risk->id . '" name="RiskassessmentTaskDateStart' . $risk->id . '">'; ?>
+                                </div>
+                                <div class="riskassessment-task-add-field riskassessment-task-add-field-half">
+                                    <label class="title" for="RiskassessmentTaskDateEnd<?php echo $risk->id ?>"><?php echo $langs->trans('Deadline'); ?></label>
+                                    <?php print '<input type="date" id="RiskassessmentTaskDateEnd' . $risk->id . '" name="RiskassessmentTaskDateEnd' . $risk->id . '">'; ?>
+                                </div>
+                                <div class="riskassessment-task-add-field riskassessment-task-add-field-half">
+                                    <label class="title" for="executive_id<?php echo $risk->id ?>"><?php echo $langs->trans('Responsible'); ?></label>
+                                    <?php // One id per risk: with the id of the risk add modal, each of these selects re-initialised its select2, closing it if it was open
+                                    print saturne_select_users('executive_id' . $risk->id, 0, 1, 'executiveSelect widthcentpercent'); ?>
+                                </div>
+                                <div class="riskassessment-task-add-field">
+                                    <?php // Planned workload, in hours (#3018): the task card and the time spent of the task count against it ?>
+                                    <label class="title" for="riskassessment-task-planned-workload<?php echo $risk->id ?>"><?php echo $langs->trans('PlannedWorkload'); ?></label>
+                                    <div class="riskassessment-task-add-unit">
+                                        <input type="number" min="0" step="0.25" id="riskassessment-task-planned-workload<?php echo $risk->id ?>" class="riskassessment-task-planned-workload" name="planned_workload" value="" title="<?php echo dol_escape_htmltag($langs->trans('TaskPlannedWorkloadHours')); ?>">
+                                        <span class="riskassessment-task-add-unit-label">h</span>
                                     </div>
                                 </div>
-                                <div>
-                                    <div class="flex flex-row items-center justify-center">
-                                        <?php // Planned workload, in hours (#3018): the task card and the time spent of the task count against it ?>
-                                        <i class="fas fa-hourglass-half" style="margin-right: 1em;"></i>
-                                        <input type="number" min="0" step="0.25" class="riskassessment-task-planned-workload maxwidth100" name="planned_workload" value="" placeholder="<?php echo dol_escape_htmltag($langs->trans('PlannedWorkload')); ?>" title="<?php echo dol_escape_htmltag($langs->trans('PlannedWorkload') . ' : ' . $langs->trans('TaskPlannedWorkloadHours')); ?>" style="margin-right: 2em;">
-                                        <i class="fas fa-user-tie 100" style="margin-right: 1em;"></i>
-                                        <?php // One id per risk: with the id of the risk add modal, each of these selects re-initialised its select2, closing it if it was open
-                                        print saturne_select_users('executive_id' . $risk->id, 0, 1, 'executiveSelect minwidth200'); ?>
+                                <div class="riskassessment-task-add-field">
+                                    <label class="title" for="riskassessment-task-budget<?php echo $risk->id ?>"><?php echo $langs->trans('Budget'); ?></label>
+                                    <div class="riskassessment-task-add-unit">
+                                        <input type="text" id="riskassessment-task-budget<?php echo $risk->id ?>" class="riskassessment-task-budget" name="budget" value="" inputmode="decimal">
+                                        <span class="riskassessment-task-add-unit-label">&euro;</span>
                                     </div>
                                 </div>
                             </div>
@@ -203,12 +214,12 @@ $tasksDone = count(array_filter($taskProgresses, function ($taskProgress) {
 					<!-- Modal-Footer -->
 					<div class="modal-footer">
 						<?php if ($permissiontoadd) : ?>
-							<div class="wpeo-button riskassessment-task-create button-blue button-disable modal-close"  style="color: #fff" value="<?php echo $risk->id ?>">
-								<i class="fas fa-plus"></i>
+							<div class="wpeo-button riskassessment-task-create button-blue button-disable modal-close" value="<?php echo $risk->id ?>">
+								<span><i class="fas fa-plus"></i> <?php echo $langs->trans('AddRiskAssessmentTaskButton'); ?></span>
 							</div>
 						<?php else : ?>
 							<div class="wpeo-button button-grey wpeo-tooltip-event" aria-label="<?php echo $langs->trans('PermissionDenied') ?>">
-								<i class="fas fa-plus"></i>
+								<span><i class="fas fa-plus"></i> <?php echo $langs->trans('AddRiskAssessmentTaskButton'); ?></span>
 							</div>
 						<?php endif; ?>
 					</div>

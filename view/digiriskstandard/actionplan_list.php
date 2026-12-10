@@ -179,6 +179,43 @@ if (in_array($action, $boardEditActions) && !$permissiontoedit) {
     exit;
 }
 
+// AJAX actions of the dashboard layout: any reader of the action plan arranges their own, an administrator of the module
+// also saves the layout every user without their own sees
+if ($action == 'saveDashboardLayout' || $action == 'resetDashboardLayout') {
+    header('Content-Type: application/json');
+
+    $forAll = GETPOST('scope', 'aZ09') == 'all';
+    if ($forAll && !$user->hasRight('digiriskdolibarr', 'adminpage', 'write')) {
+        http_response_code(403);
+        print json_encode(['success' => 0]);
+        $db->close();
+        exit;
+    }
+
+    $layout = null;
+    if ($action == 'saveDashboardLayout') {
+        $items   = GETPOST('items', 'array:aZ09');
+        $removed = GETPOST('removed', 'array:aZ09');
+        $layout  = ActionPlanDashboard::sanitizeLayout(is_array($items) ? $items : [], is_array($removed) ? $removed : []);
+    }
+
+    // No layout puts back the one below: the layout of the entity for a user, the original one for the entity. An empty
+    // value makes dol_set_user_param delete the parameter, and the layout saved for all becomes the administrator's own.
+    $value  = $layout !== null ? json_encode($layout) : '';
+    $result = dol_set_user_param($db, $conf, $user, [ActionPlanDashboard::LAYOUT_PARAM => $forAll ? '' : $value]);
+    if ($result > 0 && $forAll) {
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
+        $result = $value !== '' ? dolibarr_set_const($db, ActionPlanDashboard::DEFAULT_LAYOUT_CONST, $value, 'chaine', 0, '', $conf->entity) : dolibarr_del_const($db, ActionPlanDashboard::DEFAULT_LAYOUT_CONST, $conf->entity);
+    }
+
+    if ($result <= 0) {
+        http_response_code(500);
+    }
+    print json_encode(['success' => $result > 0 ? 1 : 0]);
+    $db->close();
+    exit;
+}
+
 // AJAX action to update task progress from Kanban drag & drop
 if ($action == 'updateTaskProgress' && !empty(GETPOSTINT('task_id'))) {
     header('Content-Type: application/json');
@@ -1146,6 +1183,13 @@ $viewUrl       = $_SERVER['PHP_SELF'] . '?' . ltrim($yearUrlParams, '&') . digir
 // Dashboard figures of the corrective actions the Kanban would show, its links open the Kanban of the same project and year
 if ($view === 'dashboard') {
     $actionPlanDashboard = (new ActionPlanDashboard($tasksJson, $kanbanColumns, $risk->getCotations(), $actionPlanFilters, $_SERVER['PHP_SELF'] . '?view=kanban' . $yearUrlParams . $menuUrlParams))->load_dashboard();
+
+    // Layout of the user, else the one an administrator saved for the entity, else the page builds the original one
+    $dashboardLayouts = [
+        'user'    => ActionPlanDashboard::readLayout(getDolUserString(ActionPlanDashboard::LAYOUT_PARAM)),
+        'default' => ActionPlanDashboard::readLayout(getDolGlobalString(ActionPlanDashboard::DEFAULT_LAYOUT_CONST)),
+        'forAll'  => $user->hasRight('digiriskdolibarr', 'adminpage', 'write')
+    ];
 }
 
 $head = [];

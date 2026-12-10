@@ -123,6 +123,24 @@ if ($action === 'setextrafield_ajax' && $permissionToWrite) {
     $value = GETPOST('value', 'none');
     $object->fetch($id);
     $object->fetch_optionals();
+
+    // A date of a field added from the category configuration (#6008) comes from the native picker, at its hour in the
+    // timezone of the user: stored as the date selector of Dolibarr stores it, then sent back as the card prints it
+    require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
+    $ticketExtraFields = new ExtraFields($db);
+    $ticketExtraFields->fetch_name_optionals_label($object->table_element);
+    $fieldType   = (string) ($ticketExtraFields->attributes['ticket']['type'][$field] ?? '');
+    $isDateField = digiriskdolibarr_ticket_is_custom_extrafield($ticketExtraFields, $field) && in_array($fieldType, ['date', 'datetime'], true);
+    if ($isDateField) {
+        $value = digiriskdolibarr_ticket_card_date_from_input((string) $value, $fieldType);
+        if ($value === false) {
+            http_response_code(400);
+            header('Content-Type: application/json');
+            print json_encode(['success' => false, 'field' => $field]);
+            exit;
+        }
+    }
+
     $oldValue = $object->array_options['options_' . $field] ?? '';
     $object->array_options['options_' . $field] = $value;
     $res = $object->insertExtraFields();
@@ -131,8 +149,12 @@ if ($action === 'setextrafield_ajax' && $permissionToWrite) {
         [, $logNew]          = digiriskdolibarr_ticket_extrafield_log_parts($field, $value);
         digiriskdolibarr_ticket_log_field_change($object, $logLabel, $logOld, $logNew, $ticketLogConst);
     }
+    $response = ['success' => ($res >= 0), 'field' => $field, 'value' => $value];
+    if ($isDateField && $res >= 0) {
+        $response['display'] = $value === '' ? '' : dol_string_nohtmltag(digiriskdolibarr_ticket_card_custom_field_output($ticketExtraFields, $field, $value));
+    }
     header('Content-Type: application/json');
-    print json_encode(['success' => ($res >= 0), 'field' => $field, 'value' => $value]);
+    print json_encode($response);
     exit;
 }
 
@@ -494,10 +516,18 @@ if ($action === 'edit_message_ajax' && $permissionToWrite) {
     $ac->fetch($msgId);
     header('Content-Type: application/json');
     if ($ac->id > 0 && (int) $ac->userownerid === (int) $user->id && strpos((string) $ac->code, 'TICKET_MSG') === 0 && $newBody !== '') {
+        $oldBody          = (string) $ac->note_private;
         $ac->note_private = $newBody;
         $ac->note         = $newBody;
         if ($ac->update($user) > 0) {
-            digiriskdolibarr_ticket_log_event($object, $langs->transnoentities('TicketMessageEdited'), dol_trunc(dol_string_nohtmltag($newBody), 500), $ticketLogConst);
+            // The message before and after, as for the initial message of the ticket - issue #5999
+            digiriskdolibarr_ticket_log_field_change(
+                $object,
+                $langs->transnoentities('TicketMessageEdited'),
+                dol_trunc(dol_string_nohtmltag($oldBody), 250),
+                dol_trunc(dol_string_nohtmltag($newBody), 250),
+                $ticketLogConst
+            );
             print json_encode(['success' => 1, 'body_html' => dolPrintHTML($newBody)]);
             exit;
         }
@@ -778,7 +808,8 @@ $morehtmlref .= '</div>';
 
 $linkback = '<a href="' . dol_buildpath('/digiriskdolibarr/view/ticket/ticket_action_card.php', 1) . '"><strong>' . $langs->trans('BackToList') . '</strong></a>';
 
-// Summary of the corrective and preventive actions under the status (#5549), each counter leads to the actions tab
+// Summary of the curative, corrective and preventive actions under the status (#5549, #6050), each counter leads to
+// the actions tab
 $morehtmlstatus = '';
 if (isModEnabled('project') && !empty($object->fk_project) && $user->hasRight('projet', 'lire')) {
     $actionsCounters = digiriskdolibarr_ticket_count_actions(digiriskdolibarr_ticket_get_actions($db, digiriskdolibarr_ticket_get_parent_task($db, $object)));
@@ -989,6 +1020,23 @@ print '</tr>';
 
 print '<tr><td class="dtc-reg-label">' . $fieldPicto('comment-dots') . $langs->trans('Condition') . '</td><td colspan="3">' . $renderInlineEditable('digiriskdolibarr_condition_message', 'textarea', ($regCondition !== '' ? dolPrintHTML($regCondition) : ''), $langs->trans('ConditionMessage'), $regCondition) . '</td></tr>';
 
+// Fields added from the category configuration (#6008), after the ones of the module: the answers the declarant gave
+// to the questions of the category, edited in place like the others when the editor has an input for their type
+require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
+$ticketExtraFields = new ExtraFields($db);
+$ticketExtraFields->fetch_name_optionals_label($object->table_element);
+foreach (digiriskdolibarr_ticket_card_custom_fields($ticketExtraFields, $object) as $customKey) {
+    $customLabel  = $langs->transnoentities($ticketExtraFields->attributes['ticket']['label'][$customKey]);
+    $customValue  = $object->array_options['options_' . $customKey];
+    $customOutput = digiriskdolibarr_ticket_card_custom_field_output($ticketExtraFields, $customKey, $customValue);
+    $customEditor = digiriskdolibarr_ticket_card_custom_field_editor($ticketExtraFields, $customKey, $customValue);
+    if ($customEditor !== null) {
+        $customOutput = $renderInlineEditable($customKey, $customEditor['type'], $customOutput, $customLabel, $customEditor['raw'], $customEditor['options']);
+    }
+    // A long label is cut by the width of its column: it shows whole on hover
+    print '<tr><td class="dtc-reg-label" title="' . dol_escape_htmltag($customLabel) . '">' . $fieldPicto('clipboard-list') . dol_escape_htmltag($customLabel) . '</td><td colspan="3">' . $customOutput . '</td></tr>';
+}
+
 // "Registre signé": disabled indicator. TODO (#4443 step 2): reflect real SaturneSignature state
 // and add the "Conditions à accepter pour la signature" (ValidateText) + category-scoped
 // "Date de départ anticipé" rows (see actions_digiriskdolibarr.class.php printCommonFooter:324-337 / 291-310).
@@ -1144,7 +1192,7 @@ print '</td></tr>';
 
 print '</tbody></table>';
 
-// ---- Corrective and preventive actions of the ticket (#5549), the same as on its actions tab (#5644) ----
+// ---- Curative, corrective and preventive actions of the ticket (#5549, #6050), the same as on its actions tab (#5644) ----
 // The block lists the actions of the tab and of the summary of the banner, by type, then the tasks left directly under
 // the parent task "TKP-<ref>" before the actions existed (#4881)
 if (isModEnabled('project') && $user->hasRight('projet', 'lire')) {
@@ -1524,7 +1572,7 @@ print dol_get_fiche_end();
 
 print '</div>'; // digirisk-ticket-card
 
-// --- Modals adding a corrective or preventive action (#5644) ---
+// --- Modals adding a curative, corrective or preventive action (#5644, #6050) ---
 // They post to the actions tab (view/ticket/ticket_actions.php), which creates the action as from its own form, the
 // fields carry the same names, then comes back to this card
 if (!empty($object->fk_project) && $permissionToAddAction) {

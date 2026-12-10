@@ -43,10 +43,18 @@
             min-width: 110px;
         }
 
+        // The fields of the theme of Saturne (body#mainbody.saturne-theme div.fiche input:not(...) x 3, then :hover and
+        // :focus) outweigh any selector of the page: without !important the state of a share never showed
         .exposuregroup-share {
             &.exposuregroup-share--invalid {
-                border-color: #dc2626;
-                background: #fef2f2;
+                border-color: #dc2626 !important;
+                background: #fef2f2 !important;
+            }
+
+            // Brought down to what the group had left to spread, the spread being capped at 100 % (#5962)
+            &.exposuregroup-share--capped {
+                border-color: #d97706 !important;
+                background: #fffbeb !important;
             }
         }
 

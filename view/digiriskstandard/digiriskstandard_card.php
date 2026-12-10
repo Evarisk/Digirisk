@@ -65,7 +65,7 @@ $hookmanager->initHooks(['digiriskstandardcard', 'digiriskstandardview', 'global
 $object->fetch(getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD'));
 
 // Security check
-$permissiontoread = $user->rights->digiriskdolibarr->digiriskstandard->read;
+$permissiontoread = $user->hasRight('digiriskdolibarr', 'digiriskstandard', 'read');
 saturne_check_access($permissiontoread);
 
 /*

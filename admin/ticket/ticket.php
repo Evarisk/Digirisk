@@ -290,12 +290,15 @@ if ($action == 'setTicketCategoriesInDocuments') {
 if ($action == 'setParentCategoryLabel') {
 	$label = GETPOST('parentCategoryLabel');
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', $label, 'chaine', 0, '', $conf->entity);
+	// The same label typed language by language, for the public interface (#5921)
+	digiriskdolibarr_ticket_public_label_save_languages('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'parentCategoryLabel', 'alphanohtml', $conf->entity);
 	setEventMessages($langs->transnoentities('ParentCategoryLabelSet'), array());
 }
 
 if ($action == 'setChildCategoryLabel') {
 	$label = GETPOST('childCategoryLabel');
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', $label, 'chaine', 0, '', $conf->entity);
+	digiriskdolibarr_ticket_public_label_save_languages('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', 'childCategoryLabel', 'alphanohtml', $conf->entity);
 	setEventMessages($langs->transnoentities('ChildCategoryLabelSet'), array());
 }
 
@@ -398,6 +401,9 @@ if ($action == 'set_multi_company_ticket_public_interface') {
     $multiCompanyTicketPublicInterfaceSubtitle = GETPOST('multiCompanyTicketPublicInterfaceSubtitle', 'none');
     dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', $multiCompanyTicketPublicInterfaceTitle, 'chaine', 0, '', 0);
     dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', $multiCompanyTicketPublicInterfaceSubtitle, 'chaine', 0, '', 0);
+    // The title and subtitle typed language by language, for every entity like them (#5921)
+    digiriskdolibarr_ticket_public_label_save_languages('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 'multiCompanyTicketPublicInterfaceTitle', 'restricthtml', 0);
+    digiriskdolibarr_ticket_public_label_save_languages('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 'multiCompanyTicketPublicInterfaceSubtitle', 'restricthtml', 0);
 
     setEventMessage('SavedConfig');
     header('Location: ' . $_SERVER['PHP_SELF'] . '?page_y=' . $pageY);
@@ -501,7 +507,7 @@ print load_fiche_titre($title, $linkback, 'title_setup');
 // Configuration header
 $head = digiriskdolibarr_admin_prepare_head();
 
-print dol_get_fiche_head($head, 'ticket', $title, -1, "digiriskdolibarr_color@digiriskdolibarr");
+print saturne_get_tabs_head($head, 'ticket', $title, "digiriskdolibarr_color@digiriskdolibarr");
 
 require_once dol_buildpath('/saturne/core/tpl/admin/admin_write_access_notice.tpl.php');
 
@@ -842,6 +848,7 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
     print '<td>';
     $dolEditor = new DolEditor('multiCompanyTicketPublicInterfaceTitle', $multiCompanyTicketPublicInterfaceTitle, '100%', 120, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_MAIL, ROWS_2, 70);
     $dolEditor->Create();
+    print digiriskdolibarr_ticket_public_label_languages_inputs('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 'multiCompanyTicketPublicInterfaceTitle', true);
     print '</td><td class="center">';
     print $form->buttonsSaveCancel('Save', '', [], 1, 'reposition');
     print '</td></tr>';
@@ -852,6 +859,7 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
     print '<td>';
     $dolEditor = new DolEditor('multiCompanyTicketPublicInterfaceSubtitle', $multiCompanyTicketPublicInterfaceSubtitle, '100%', 120, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_MAIL, ROWS_2, 70);
     $dolEditor->Create();
+    print digiriskdolibarr_ticket_public_label_languages_inputs('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 'multiCompanyTicketPublicInterfaceSubtitle', true);
     print '</td><td class="center">';
     print $form->buttonsSaveCancel('Save', '', [], 1, 'reposition');
     print '</td></tr>';
@@ -980,7 +988,8 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 
 	print '<tr class="oddeven"><td>' . $langs->transnoentities("ParentCategoryLabel") . '<sup><a href="https://wiki.dolibarr.org/index.php?title=Module_Digirisk#DigiRisk_-_Registre_de_s.C3.A9curit.C3.A9_et_Tickets" target="_blank" > 2</a></sup></td>';
 	print '<td class="center">';
-	print '<input name="parentCategoryLabel" value="'. $conf->global->DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL .'">';
+	print '<input name="parentCategoryLabel" value="'. dol_escape_htmltag(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL')) .'">';
+	print digiriskdolibarr_ticket_public_label_languages_inputs('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'parentCategoryLabel');
 	print '</td>';
 
 	print '<td class="center">';
@@ -1002,7 +1011,8 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 
 	print '<tr class="oddeven"><td>' . $langs->transnoentities("ChildCategoryLabel") . '<sup><a href="https://wiki.dolibarr.org/index.php?title=Module_Digirisk#DigiRisk_-_Registre_de_s.C3.A9curit.C3.A9_et_Tickets" target="_blank" > 3</a></sup></td>';
 	print '<td class="center">';
-	print '<input name="childCategoryLabel" value="'. $conf->global->DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL .'">';
+	print '<input name="childCategoryLabel" value="'. dol_escape_htmltag(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL')) .'">';
+	print digiriskdolibarr_ticket_public_label_languages_inputs('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', 'childCategoryLabel');
 	print '</td>';
 
 	print '<td class="center">';

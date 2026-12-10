@@ -40,7 +40,7 @@ function accident_prepare_head(Accident $object): array
     $h    = 1;
     $head = [];
 
-    if ($user->rights->digiriskdolibarr->accident->read) {
+    if ($user->hasRight('digiriskdolibarr', 'accident', 'read')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/view/accident/accident_metadata.php', 1) . '?id=' . $object->id;
         $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-info-circle pictofixedwidth"></i>' . $langs->trans('AccidentMetaData') : '<i class="fas fa-info-circle"></i>';
         $head[$h][2] = 'accidentMetadata';

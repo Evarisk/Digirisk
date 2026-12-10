@@ -202,7 +202,7 @@ class Evaluator extends SaturneObject
     /**
      * Get number employees
      *
-     * @param  array    $moreParam More param (Object/user/etc)
+     * @param  array    $moreParam More param (Object/user/etc), entity: count for this entity rather than the current one
      * @return array
      * @throws Exception
      */
@@ -210,12 +210,27 @@ class Evaluator extends SaturneObject
     {
         global $db;
 
-        if (getDolGlobalInt('DIGIRISKDOLIBARR_NB_EMPLOYEES') > 0 && getDolGlobalInt('DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES')) {
-            $array['nbemployees'] = getDolGlobalInt('DIGIRISKDOLIBARR_NB_EMPLOYEES');
+        // DigiBoard asks for each site of a multicompany instance: the constants and the users of that site, not those
+        // of the current entity, otherwise every site shows the workforce of the current one
+        $entity = (int) ($moreParam['entity'] ?? 0);
+        if ($entity > 0) {
+            require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
+
+            $nbEmployees  = (int) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_NB_EMPLOYEES', $entity);
+            $manualInput  = (int) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES', $entity);
+            $userEntities = (string) $entity;
+        } else {
+            $nbEmployees  = getDolGlobalInt('DIGIRISKDOLIBARR_NB_EMPLOYEES');
+            $manualInput  = getDolGlobalInt('DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES');
+            $userEntities = getEntity('user');
+        }
+
+        if ($nbEmployees > 0 && $manualInput) {
+            $array['nbemployees'] = $nbEmployees;
         } else {
             $sql  = 'SELECT COUNT(DISTINCT u.rowid) as nb';
             $sql .= ' FROM ' . MAIN_DB_PREFIX . 'user AS u';
-            $sql .= ' WHERE u.entity IN (' . getEntity('user') . ')';
+            $sql .= ' WHERE u.entity IN (' . $userEntities . ')';
             $sql .= ' AND u.employee = 1';
             $sql .= ' AND u.statut = 1';
             // In multicompany, users of entity 0 (superadmins, technical accounts such as USERAPI) belong to

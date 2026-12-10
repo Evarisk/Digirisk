@@ -183,6 +183,94 @@ class RiskAssessmentDocument extends DigiriskDocuments
     }
 
     /**
+     * Generate the sheets the ZIP archive holds, a step each of a generation sent to the background
+     * (saturne/class/saturnedocumentgeneration.class.php): the user follows them, and a generation picked up again
+     * goes on from the sheet it reached. The risk assessment document itself is the last step
+     *
+     * @param  SaturneDocumentGeneration $generation      Generation the request runs
+     * @param  string                    $documentModel   Model of the risk assessment document
+     * @param  Translate                 $outputLangs     Lang object to use for output
+     * @param  DigiriskElement           $digiriskElement Groupment or workunit object, to fetch them all
+     * @return array<int, string>                         Sheets generated, [element id => file name], for the archive
+     * @throws Exception
+     */
+    public function generateDigiriskElementDocumentsInSteps(SaturneDocumentGeneration $generation, string $documentModel, Translate $outputLangs, DigiriskElement $digiriskElement): array
+    {
+        global $conf, $langs;
+
+        // The elements of the archive: those of the current entity. When there is none, the archive tells why
+        $digiriskElements = [];
+        if (getDolGlobalInt('DIGIRISKDOLIBARR_GENERATE_ARCHIVE_WITH_DIGIRISKELEMENT_DOCUMENTS') && !in_array(explode(':', $documentModel)[0], self::MODELS_WITHOUT_ARCHIVE, true)) {
+            $digiriskElements = $digiriskElement->fetchDigiriskElementFlat(0, [], 'current');
+        }
+
+        $steps = [];
+        foreach ($digiriskElements as $digiriskElementSingle) {
+            $steps[] = [
+                'key'   => 'sheet-' . $digiriskElementSingle['object']->id,
+                'label' => $digiriskElementSingle['object']->ref . ' - ' . $digiriskElementSingle['object']->label,
+                'depth' => (int) $digiriskElementSingle['depth'],
+            ];
+        }
+        $steps[] = ['key' => 'document', 'label' => $langs->transnoentities(empty($digiriskElements) ? 'RiskAssessmentDocument' : 'RiskAssessmentDocumentWithArchive')];
+        $generation->plan($steps);
+
+        if (empty($digiriskElements)) {
+            return [];
+        }
+
+        $models = $this->getDigiriskElementDocumentModels();
+        if (empty($models)) {
+            $generation->abort(dol_string_nohtmltag($this->error));
+        }
+
+        $documents = [];
+        foreach ($digiriskElements as $digiriskElementSingle) {
+            $element = $digiriskElementSingle['object'];
+            $sheet   = $generation->runStep('sheet-' . $element->id, function () use ($element, $models, $outputLangs, $conf) {
+                $fileName = $this->generateDigiriskElementDocument($element, $models, $outputLangs);
+                if (!dol_strlen($fileName)) {
+                    throw new RuntimeException(dol_string_nohtmltag(implode(' ', array_unique(array_filter(array_merge([$this->error], (array) $this->errors))))));
+                }
+
+                return [
+                    'name' => $fileName,
+                    'url'  => DOL_URL_ROOT . '/document.php?modulepart=digiriskdolibarr&file=' . urlencode($element->element_type . 'document/' . $element->ref . '/' . $fileName) . '&entity=' . ((int) $conf->entity),
+                ];
+            });
+            $documents[$element->id] = $sheet['name'] ?? '';
+        }
+
+        return $documents;
+    }
+
+    /**
+     * Return the files of the risk assessment document last generated, for a generation sent to the background
+     *
+     * @param  string                                         $uploadDir Folder of the documents of the module
+     * @return array<int, array{name: string, url: string, size: int}> The document, its PDF and its ZIP archive, those generated
+     */
+    public function getGeneratedFiles(string $uploadDir): array
+    {
+        global $conf;
+
+        $fileName = pathinfo($this->last_main_doc, PATHINFO_FILENAME);
+        $files    = [];
+        foreach (array_unique([basename($this->last_main_doc), $fileName . '.pdf', $fileName . '.zip']) as $name) {
+            $path = $uploadDir . '/' . $this->element . '/' . $name;
+            if (is_file($path)) {
+                $files[] = [
+                    'name' => $name,
+                    'url'  => DOL_URL_ROOT . '/document.php?modulepart=digiriskdolibarr&file=' . urlencode($this->element . '/' . $name) . '&entity=' . ((int) $conf->entity),
+                    'size' => (int) dol_filesize($path),
+                ];
+            }
+        }
+
+        return $files;
+    }
+
+    /**
      * Generate a ZIP archive with the risk assessment document and all the groupment/workunit documents
      *
      * @param  array     $moreparams  More parameters (digiriskElement, uploadDir, user), and digiriskElementDocuments:
@@ -400,8 +488,21 @@ class RiskAssessmentDocument extends DigiriskDocuments
             $array['delaygeneratedate'] = 'N/A';
         }
 
-        $array['moreContent']  = $this->showUrlOfLastGeneratedDocument($this->module, $this->element, 'odt', 'fontawesome_fa-file-word_far_#0D8AFF', $entity);
-        $array['moreContent'] .= $this->showUrlOfLastGeneratedDocument($this->module, $this->element, 'pdf', 'fontawesome_fa-file-pdf_far_#FB4B54', $entity);
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
+
+        // The last DU PDF, not the last PDF of the folder: the user guide and the CSE presentation are generated there too
+        $array['moreContent'] = '';
+        $filter               = ['customsql' => 't.type = "' . $this->element . '" AND t.model_pdf = "riskassessmentdocumentclassic"' . ($moreParam['filter'] ?? '')];
+        $duPdfDocuments       = $this->fetchAll('desc', 't.rowid', 1, 0, $filter);
+        if (!empty($duPdfDocuments) && is_array($duPdfDocuments)) {
+            $duPdfDocument = array_shift($duPdfDocuments);
+            $filePath      = $this->element . '/' . $duPdfDocument->last_main_doc;
+            if (!empty($duPdfDocument->last_main_doc) && dol_is_file(DOL_DATA_ROOT . '/' . ($entity > 1 ? $entity . '/' : '') . $this->module . '/' . $filePath)) {
+                $fileUrl              = DOL_URL_ROOT . '/document.php?modulepart=' . $this->module . '&file=' . urlencode($filePath) . '&entity=' . $entity;
+                $array['moreContent'] = '<a class="marginleftonly" href="' . $fileUrl . '" download>' . img_picto($langs->trans('File') . ' : ' . $duPdfDocument->last_main_doc, 'fa-file-pdf') . '</a>';
+            }
+        }
+
         return $array;
     }
 }

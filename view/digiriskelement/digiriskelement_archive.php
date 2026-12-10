@@ -77,6 +77,8 @@ $riskType    = GETPOSTISSET('risk_type') ? GETPOST('risk_type') : 'risk';
 $elementID   = GETPOSTINT('element_id');
 // Level of the cotation scale the last assessment of the risk must fall in, 0 for all of them
 $searchCotation = GETPOSTINT('search_cotation');
+// Review the last assessment of the risk is due for (Risk::REVIEW_*), empty for none
+$searchReview = GETPOST('search_review', 'aZ09');
 $page           = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST('page', 'int');
 $page           = is_numeric($page) ? $page : 0;
 $page           = $page == -1 ? 0 : $page;
@@ -184,10 +186,10 @@ $arrayfields        = dol_sort_array($arrayfields, 'position');
 include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
 // Permissions
-$permissiontoread   = $user->rights->digiriskdolibarr->digiriskelement->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
-$permissionToArchiveElement = $user->rights->digiriskdolibarr->digiriskelement->write;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
+$permissionToArchiveElement = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write');
 
 // Security check
 saturne_check_access($permissiontoread, $object);
