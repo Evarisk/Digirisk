@@ -57,7 +57,7 @@ class InformationsSharing extends DigiriskDocuments
 	 */
 	public function InformationsSharingFillJSON()
 	{
-		global $conf, $langs;
+		global $langs;
 
 		$resources 			= new DigiriskResources($this->db);
 		$digirisk_resources = $resources->fetchDigiriskResources();
@@ -66,7 +66,7 @@ class InformationsSharing extends DigiriskDocuments
 		// 		*** JSON FILLING ***
 		if (!empty ($digirisk_resources)) {
 			$labour_doctor_contact = new Contact($this->db);
-			$result = $labour_doctor_contact->fetch($digirisk_resources['LabourDoctorContact']->id[0]);
+			$result = $labour_doctor_contact->fetch($digirisk_resources['LabourDoctorContact']->id[0] ?? 0);
 			if ($result > 0) {
 				$json['InformationsSharing']['occupational_health_service']['id']    = $labour_doctor_contact->id;
 				$json['InformationsSharing']['occupational_health_service']['name']  = $labour_doctor_contact->firstname . " " . $labour_doctor_contact->lastname;
@@ -74,7 +74,7 @@ class InformationsSharing extends DigiriskDocuments
 			}
 
 			$labourInspectorContact = new Contact($this->db);
-			$result = $labourInspectorContact->fetch($digirisk_resources['LabourInspectorContact']->id[0]);
+			$result = $labourInspectorContact->fetch($digirisk_resources['LabourInspectorContact']->id[0] ?? 0);
 
 			if ($result > 0) {
 				$json['InformationsSharing']['detective_work']['id']    = $labourInspectorContact->id;
@@ -83,7 +83,7 @@ class InformationsSharing extends DigiriskDocuments
 			}
 
 			$harassment_officer = new User($this->db);
-			$result = $harassment_officer->fetch($digirisk_resources['HarassmentOfficer']->id[0]);
+			$result = $harassment_officer->fetch($digirisk_resources['HarassmentOfficer']->id[0] ?? 0);
 
 			if ($result > 0) {
 				$json['InformationsSharing']['harassment_officer']['id']    = $harassment_officer->id;
