@@ -136,10 +136,11 @@ Description : Digirisk signale les risques à réévaluer (action terminée, év
 
 ### Documents
 
-* Le lien de téléchargement du tableau de bord donne toujours le dernier document unique, et plus le dernier PDF généré, une présentation du CSE par exemple.
+* Le lien de téléchargement du tableau de bord donne toujours le dernier document unique, et plus le dernier PDF généré, une présentation par exemple.
+* La présentation du document unique au CSE s'appelle maintenant **« Présentation »**, car elle ne s'adresse pas toujours à un CSE : son modèle devient « DU-PRESENTATION-16-9 ». Vos fichiers déjà générés restent dans la liste.
 * L'enquête accident et le permis de feu se génèrent quel que soit leur statut.
 * Listing des risques : les champs des tâches à afficher se choisissent par des cases, comme les autres options.
-* L'ajout d'un risque, les registres et les listes n'affichent plus d'avertissements techniques (PHP 8).
+* L'ajout d'un risque, les registres, les listes, l'affichage légal et la diffusion d'informations n'affichent plus d'avertissements techniques.
 
 ### Affichage légal
 
@@ -158,6 +159,7 @@ Description : Digirisk signale les risques à réévaluer (action terminée, év
 * L'effectif transmis à DigiBoard est celui de l'entité demandée, et le compte technique de l'API n'est plus compté comme un salarié.
 * Les réglages du partage des risques entre entités ne se grisent plus à tort.
 * Les groupes d'utilisateurs Utilisateurs et Administrateurs de Digirisk retrouvent leur propre description.
+* Les membres des groupes Lecteurs et Utilisateurs de Digirisk retrouvent les affichages légaux et les enquêtes accident.
 * Les pages de tags, de société et de projet ouvertes depuis Digirisk suivent son apparence, et leur menu de gauche descend jusqu'en bas.
 * Le « + » des sessions RPS, des groupes d'exposition et de la bibliothèque de risques ne fait plus défiler la page.
 * Des fautes sont corrigées dans la configuration des catégories de tickets et des GP/UT.
@@ -168,6 +170,12 @@ Description : Digirisk signale les risques à réévaluer (action terminée, év
 
 ## Comparaison des versions [23.12.0](https://github.com/Evarisk/Digirisk/compare/23.12.0...23.13.0) et 23.13.0
 
+* [#6080] [DU] rework: présentation CSE renommée « Présentation », elle ne s'adresse pas forcément à un CSE [`850bc86f`](https://github.com/Evarisk/Digirisk/commit/850bc86f)
+* [#6080] [DU] feat: onglets Document unique, Présentation et Mode d'emploi dans les fichiers joints [`6f51d623`](https://github.com/Evarisk/Digirisk/commit/6f51d623)
+* [#6078] [LegalDisplay] fix: avertissements PHP quand une donnée de l'affichage légal ou de la diffusion d'informations n'est pas renseignée [`59c3fd2d`](https://github.com/Evarisk/Digirisk/commit/59c3fd2d)
+* [#6076] [Utilisateurs] fix: affichages légaux et enquêtes accident pour les groupes Lecteurs et Utilisateurs [`50ddcf9f`](https://github.com/Evarisk/Digirisk/commit/50ddcf9f)
+* [#6074] [Aide] fix: animations Multi-société, Utilisateurs et Groupes retournées avec les libellés à jour [`276378a0`](https://github.com/Evarisk/Digirisk/commit/276378a0)
+* [#6074] [Utilisateurs] fix: les groupes et leurs descriptions s'écrivent « Digirisk », plus « DigiRisk » [`49417182`](https://github.com/Evarisk/Digirisk/commit/49417182)
 * [#6066] [Risques] fix: message d'« Archiver » et « Désarchiver » en masse, jamais affiché [`fe341bb0`](https://github.com/Evarisk/Digirisk/commit/fe341bb0)
 * [#6068] [Utilisateurs] fix: chaque groupe Digirisk garde sa description, pas de préfixe vide sans nom de société [`b223136a`](https://github.com/Evarisk/Digirisk/commit/b223136a)
 * [#6069] [Configuration] fix: avertissement API sur la page Utilisateurs, partage des risques comparé par identifiants, coquille « des des » [`dd7ebc50`](https://github.com/Evarisk/Digirisk/commit/dd7ebc50)
