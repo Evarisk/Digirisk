@@ -213,9 +213,9 @@ HasNotBeenDeletedM = n'a pas été supprimé
 
 DigiriskUserGroup                 = Digirisk - Utilisateurs
 DigiriskUserGroupDescription      = Le groupe d'utilisateur DigiRisk a les permissions de consulter et modifier les objets relatifs à DigiRisk
-DigiriskAdminUserGroup            = DigiRisk - Administrateurs
+DigiriskAdminUserGroup            = Digirisk - Administrateurs
 DigiriskAdminUserGroupDescription = Le groupe d'administrateur a toutes les permissions à DigiRisk et les modules nécessaires
-DigiriskReaderGroup               = DigiRisk - Lecteurs
+DigiriskReaderGroup               = Digirisk - Lecteurs
 DigiriskReaderGroupDescription    = Le groupe des lecteurs a toutes les permissions de lecture seule sur DigiRisk et les modules nécessaires
 
 ContractType              = Type de contrat

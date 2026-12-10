@@ -377,10 +377,18 @@ if (!dolibarr_get_const($db, 'DIGIRISKDOLIBARR_USERAPI_SET', 0)) {
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_USERAPI_SET', $user_id, 'integer', 0, '', 0);
 }
 
+// Digirisk groups are named "<company> - Digirisk - Readers"; without a company name yet, no prefix rather
+// than a group named " - Digirisk - Readers"
+$userGroupPrefix = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') !== '' ? getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' : '';
+
+// Each group is created from a new object, and its description set through note_private: once fetched, an object
+// keeps the stored description in note_private, and UserGroup::create() and update() write it in place of the
+// note. Reusing one object gave the three groups the description of the readers (issue #6068)
 if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_SET') == 0) {
-    $userGroup->entity = $conf->entity;
-    $userGroup->name   = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskReaderGroup');
-    $userGroup->note   = $langs->trans('DigiriskReaderGroupDescription');
+    $userGroup               = new UserGroup($db);
+    $userGroup->entity       = $conf->entity;
+    $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskReaderGroup');
+    $userGroup->note_private = $langs->trans('DigiriskReaderGroupDescription');
 
     $userGroupID = $userGroup->create($user);
 
@@ -432,8 +440,8 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobal
                 $readerGroupConf = 4;
                 break;
             case 1 :
-                $userGroup->name = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskReaderGroup');
-                $userGroup->note = $langs->trans('DigiriskReaderGroupDescription');
+                $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskReaderGroup');
+                $userGroup->note_private = $langs->trans('DigiriskReaderGroupDescription');
                 $userGroup->update($user);
 
                 $readerGroupConf = 2;
@@ -444,9 +452,10 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobal
 }
 
 if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_SET') == 0) {
-    $userGroup->entity = $conf->entity;
-    $userGroup->name   = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskUserGroup');
-    $userGroup->note   = $langs->trans('DigiriskUserGroupDescription');
+    $userGroup               = new UserGroup($db);
+    $userGroup->entity       = $conf->entity;
+    $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskUserGroup');
+    $userGroup->note_private = $langs->trans('DigiriskUserGroupDescription');
 
     $userGroupID = $userGroup->create($user);
 
@@ -525,8 +534,8 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalIn
                 $userGroupConf = 5;
                 break;
             case 1 :
-                $userGroup->name = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskUserGroup');
-                $userGroup->note = $langs->trans('DigiriskUserGroupDescription');
+                $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskUserGroup');
+                $userGroup->note_private = $langs->trans('DigiriskUserGroupDescription');
                 $userGroup->update($user);
 
                 $userGroupConf = 2;
@@ -537,9 +546,10 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalIn
 }
 
 if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_SET') == 0) {
-    $userGroup->entity = $conf->entity;
-    $userGroup->name   = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskAdminUserGroup');
-    $userGroup->note   = $langs->trans('DigiriskAdminUserGroupDescription');
+    $userGroup               = new UserGroup($db);
+    $userGroup->entity       = $conf->entity;
+    $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskAdminUserGroup');
+    $userGroup->note_private = $langs->trans('DigiriskAdminUserGroupDescription');
 
     $userGroupID = $userGroup->create($user);
 
@@ -561,8 +571,8 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED') >= 0 && getDolGlo
                 $adminUserGroupConf = 6;
                 break;
             case 1:
-                $userGroup->name = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskAdminUserGroup');
-                $userGroup->note = $langs->trans('DigiriskAdminUserGroupDescription');
+                $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskAdminUserGroup');
+                $userGroup->note_private = $langs->trans('DigiriskAdminUserGroupDescription');
                 $userGroup->update($user);
 
                 $adminUserGroupConf = 2;
@@ -570,6 +580,35 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED') >= 0 && getDolGlo
         }
         dolibarr_set_const($db, 'DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED', $adminUserGroupConf ?? 0, 'integer', 0, '', $conf->entity);
     }
+}
+
+// Groups created before issue #6068 kept the description of the readers: the users and administrators groups get
+// their own back, in the language the description was written in. A description changed by hand is left as is
+if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUPS_DESCRIPTION_UPDATED') == 0) {
+    $groupDescriptions = [
+        'DIGIRISKDOLIBARR_USERGROUP_SET'      => 'DigiriskUserGroupDescription',
+        'DIGIRISKDOLIBARR_ADMINUSERGROUP_SET' => 'DigiriskAdminUserGroupDescription',
+    ];
+    foreach ($groupDescriptions as $groupConst => $descriptionKey) {
+        $userGroup = new UserGroup($db);
+        if (getDolGlobalInt($groupConst) <= 0 || $userGroup->fetch(getDolGlobalInt($groupConst)) <= 0) {
+            continue;
+        }
+
+        $storedDescription = trim(dol_html_entity_decode((string) $userGroup->note, ENT_QUOTES | ENT_HTML5));
+        foreach (array_unique([$langs->defaultlang, 'fr_FR', 'en_US']) as $langCode) {
+            $groupLangs = new Translate('', $conf);
+            $groupLangs->setDefaultLang($langCode);
+            $groupLangs->load('digiriskdolibarr@digiriskdolibarr');
+            if ($storedDescription === $groupLangs->transnoentities('DigiriskReaderGroupDescription')) {
+                $userGroup->note_private = $groupLangs->transnoentities($descriptionKey);
+                $userGroup->update($user);
+                break;
+            }
+        }
+    }
+
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_USERGROUPS_DESCRIPTION_UPDATED', 1, 'integer', 0, '', $conf->entity);
 }
 
 if ($conf->global->DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH_UPDATED == 0) {
@@ -942,24 +981,25 @@ if ($conf->global->DIGIRISKDOLIBARR_ENCODE_BACKWARD_COMPATIBILITY == 0) {
 
 	$usergroup = new UserGroup($db);
 
+	// note_private, not note: fetch() copies the stored description into note_private, which update() writes back
 	$usergroup_id = $conf->global->DIGIRISKDOLIBARR_ADMINUSERGROUP_SET;
 	if ($usergroup_id > 0) {
 		$usergroup->fetch($usergroup_id);
-		$usergroup->note = $langs->transnoentities('DigiriskAdminUserGroupDescription');
+		$usergroup->note_private = $langs->transnoentities('DigiriskAdminUserGroupDescription');
 		$usergroup->update($user);
 	}
 
 	$usergroup_id = $conf->global->DIGIRISKDOLIBARR_USERGROUP_SET;
 	if ($usergroup_id > 0) {
 		$usergroup->fetch($usergroup_id);
-		$usergroup->note = $langs->transnoentities('DigiriskUserGroupDescription');
+		$usergroup->note_private = $langs->transnoentities('DigiriskUserGroupDescription');
 		$usergroup->update($user);
 	}
 
 	$usergroup_id = $conf->global->DIGIRISKDOLIBARR_READERGROUP_SET;
 	if ($usergroup_id > 0) {
 		$usergroup->fetch($usergroup_id);
-		$usergroup->note = $langs->transnoentities('DigiriskReaderGroupDescription');
+		$usergroup->note_private = $langs->transnoentities('DigiriskReaderGroupDescription');
 		$usergroup->update($user);
 	}
 
