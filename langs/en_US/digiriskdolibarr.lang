@@ -3561,12 +3561,12 @@ DigiriskSynthesisPeriodOn               = Assessment on %s
 DigiriskSynthesisDeadline               = Deadline
 
 #
-# Works council presentation of the risk assessment document (native PDF model, 16:9 slides)
+# Presentation of the risk assessment document (native PDF model, 16:9 slides)
 #
-DigiriskCsePresentationPDF              = CSE-SLIDES-16-9
-DigiriskCsePresentationPDFDescription   = Presentation of the risk assessment document to the works council, as 16:9 PDF slides ready to project
-DigiriskCseFileName                     = WorksCouncilPresentation
-DigiriskCsePresentationTitle            = Risk assessment document - works council presentation
+DigiriskCsePresentationPDF              = DU-PRESENTATION-16-9
+DigiriskCsePresentationPDFDescription   = Presentation of the risk assessment document, as 16:9 PDF slides ready to project
+DigiriskCseFileName                     = Presentation
+DigiriskCsePresentationTitle            = Risk assessment document - presentation
 DigiriskCseSlidePerimeter               = The assessed perimeter
 DigiriskCseSlidePerimeterSubtitle       = The work units the assessment covers.
 DigiriskCseWorkUnitsEvaluated           = Assessed work units
@@ -3589,15 +3589,15 @@ DigiriskCseSlideAccidents               = Workplace accidents
 DigiriskCseSlideAccidentsSubtitle       = What the accident record says about the assessment.
 DigiriskCseAccidentsFeedback            = Every accident is an opportunity to check that the matching risk is properly assessed, and at the right level.
 DigiriskCseAccidentsInvestigation       = The investigations carried out feed the prevention measures of the action plan.
-DigiriskCseSlideAsk                     = What we ask of the council
-DigiriskCseSlideAskSubtitle             = The points on which the council's opinion is expected.
+DigiriskCseSlideAsk                     = What we ask of the committee
+DigiriskCseSlideAskSubtitle             = The points on which the committee's opinion is expected.
 DigiriskCseAskOpinion                   = Give an opinion on the risk assessment document and on its update.
 DigiriskCseAskPriorities                = Decide on the order in which the %d priority risk(s) are handled.
 DigiriskCseAskLateActions               = Review the %d overdue action(s) and settle the resources to devote to them.
 DigiriskCseAskRps                       = Approve the qualification of the work units with regard to psychosocial risks.
 DigiriskCseAskNextUpdate                = Set the date of the next update and of the next consultation.
 DigiriskCseKicker                       = Occupational risk assessment document
-DigiriskCseHeadline                     = Works council presentation
+DigiriskCseHeadline                     = Presentation
 DigiriskSynthesisTotalRisks             = risks
 DigiriskSynthesisHighlights             = What to remember
 DigiriskSynthesisHighlightPriority      = %d risk(s) to be handled first call for a decision.
@@ -3928,7 +3928,7 @@ DigiriskGuideKeepAlive                  = Keeping the risk assessment document a
 DigiriskGuideKeepAliveUpdate            = Keep it up to date
 DigiriskGuideKeepAliveUpdateText        = At least once a year, and at each major layout change or new information on a risk.
 DigiriskGuideKeepAliveCse               = Present it to the works council
-DigiriskGuideKeepAliveCseText           = The works council presentation, generated from the same tab, takes up the figures of the risk assessment document in slides ready to project.
+DigiriskGuideKeepAliveCseText           = The presentation, generated from the same tab, takes up the figures of the risk assessment document in slides ready to project.
 DigiriskGuideKeepAliveDisplay           = Inform the employees
 DigiriskGuideKeepAliveDisplayText       = Post the notice stating how to consult the risk assessment document, at the same place as the internal rules.
 
@@ -3936,7 +3936,7 @@ DigiriskGuideKeepAliveDisplayText       = Post the notice stating how to consult
 # Risk assessment document as a native PDF
 #
 DigiriskDuPDF                           = DU-A4-PORTRAIT
-DigiriskDuPDFDescription                = Risk assessment document as a native A4 PDF: the results of the assessment, in the style of the user guide and of the works council presentation
+DigiriskDuPDFDescription                = Risk assessment document as a native A4 PDF: the results of the assessment, in the style of the user guide and of the presentation
 DigiriskDuFileName                      = RiskAssessmentDocument
 DigiriskDuDangerFamily                  = Danger family
 DigiriskDuTitle                         = Occupational risk assessment document

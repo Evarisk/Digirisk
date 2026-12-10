@@ -344,7 +344,15 @@ if ($object->id > 0) {
         $fileDir   = $upload_dir . '/' . $document->element;
         $urlSource =  $_SERVER['PHP_SELF'] .'?id=' . $object->id;
 
-        print saturne_show_documents($object->module . ':RiskAssessmentDocument', $document->element, $fileDir, $urlSource, $permissiontoadd, $permissiontodelete, '', 1, 0, 0, 0, '', '', '', $langs->defaultlang, '', $object);
+        // One tab per kind of document, opened by the model selector too. The two layouts of the risk assessment document
+        // share theirs, which comes first: it also takes the files of the models removed since
+        $documentTabs = [
+            'document'     => ['label' => $langs->trans('RiskAssessmentDocument'), 'models' => ['riskassessmentdocumentclassic', 'riskassessmentdocumentpdf']],
+            'presentation' => ['label' => $langs->trans('DigiriskCseHeadline'), 'models' => ['csepresentationdocument']],
+            'guide'        => ['label' => $langs->trans('DigiriskGuideHeadline'), 'models' => ['riskassessmentdocumentguide']]
+        ];
+
+        print saturne_show_documents($object->module . ':RiskAssessmentDocument', $document->element, $fileDir, $urlSource, $permissiontoadd, $permissiontodelete, '', 1, 0, 0, 0, '', '', '', $langs->defaultlang, '', $object, 0, 'remove_file', 1, '', $documentTabs);
     }
 
     // Select mail models is same action as presend

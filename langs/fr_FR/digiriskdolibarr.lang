@@ -3573,12 +3573,12 @@ DigiriskSynthesisPeriodOn               = Évaluation du %s
 DigiriskSynthesisDeadline               = Échéance
 
 #
-# Présentation CSE du document unique (modèle PDF natif, diapositives 16:9)
+# Présentation du document unique (modèle PDF natif, diapositives 16:9)
 #
-DigiriskCsePresentationPDF              = CSE-DIAPOSITIVES-16-9
-DigiriskCsePresentationPDFDescription   = Présentation du document unique au CSE, en diapositives PDF 16:9 prêtes à projeter
-DigiriskCseFileName                     = PresentationCSE
-DigiriskCsePresentationTitle            = Document unique - présentation au CSE
+DigiriskCsePresentationPDF              = DU-PRESENTATION-16-9
+DigiriskCsePresentationPDFDescription   = Présentation du document unique, en diapositives PDF 16:9 prêtes à projeter
+DigiriskCseFileName                     = Presentation
+DigiriskCsePresentationTitle            = Document unique - présentation
 DigiriskCseSlidePerimeter               = Le périmètre évalué
 DigiriskCseSlidePerimeterSubtitle       = Les unités de travail sur lesquelles porte l'évaluation.
 DigiriskCseWorkUnitsEvaluated           = Unités de travail évaluées
@@ -3609,7 +3609,7 @@ DigiriskCseAskLateActions               = Examiner les %d action(s) en retard et
 DigiriskCseAskRps                       = Valider la qualification des unités de travail au regard des risques psychosociaux.
 DigiriskCseAskNextUpdate                = Fixer la date de la prochaine mise à jour et de la prochaine consultation.
 DigiriskCseKicker                       = Document unique d'évaluation des risques professionnels
-DigiriskCseHeadline                     = Présentation au CSE
+DigiriskCseHeadline                     = Présentation
 DigiriskSynthesisTotalRisks             = risques
 DigiriskSynthesisHighlights             = Ce qu'il faut retenir
 DigiriskSynthesisHighlightPriority      = %d risque(s) à traiter en priorité appellent une décision.
@@ -3664,7 +3664,7 @@ DigiriskCseAccidentsRegister            = Les registres santé sécurité permet
 DigiriskCseSlideRoadmap                 = Le calendrier
 DigiriskCseSlideRoadmapSubtitle         = Les rendez-vous des douze prochains mois.
 DigiriskCseRoadmapStep1                 = Avis du comité
-DigiriskCseRoadmapStep1Text             = Présentation du document unique et du plan d'actions, recueil de l'avis du CSE.
+DigiriskCseRoadmapStep1Text             = Présentation du document unique et du plan d'actions, recueil de l'avis du comité.
 DigiriskCseRoadmapStep2                 = Point d'étape
 DigiriskCseRoadmapStep2Text             = Avancement des actions sur les risques prioritaires et des actions en retard.
 DigiriskCseRoadmapStep3                 = Revue à mi-parcours
@@ -3939,7 +3939,7 @@ DigiriskGuideKeepAlive                  = Faire vivre le document unique
 DigiriskGuideKeepAliveUpdate            = Le mettre à jour
 DigiriskGuideKeepAliveUpdateText        = Au moins une fois par an, et à chaque aménagement important ou information nouvelle sur un risque.
 DigiriskGuideKeepAliveCse               = Le présenter au CSE
-DigiriskGuideKeepAliveCseText           = La présentation CSE, générée depuis le même onglet, reprend les chiffres du document unique en diapositives prêtes à projeter.
+DigiriskGuideKeepAliveCseText           = La présentation, générée depuis le même onglet, reprend les chiffres du document unique en diapositives prêtes à projeter.
 DigiriskGuideKeepAliveDisplay           = Informer les salariés
 DigiriskGuideKeepAliveDisplayText       = Affichez l'avis indiquant comment consulter le document unique, au même endroit que le règlement intérieur.
 
@@ -3947,7 +3947,7 @@ DigiriskGuideKeepAliveDisplayText       = Affichez l'avis indiquant comment cons
 # Document unique en PDF natif
 #
 DigiriskDuPDF                           = DU-A4-PORTRAIT
-DigiriskDuPDFDescription                = Document unique en PDF natif A4 : les résultats de l'évaluation, à la charte du mode d'emploi et de la présentation CSE
+DigiriskDuPDFDescription                = Document unique en PDF natif A4 : les résultats de l'évaluation, à la charte du mode d'emploi et de la présentation
 DigiriskDuFileName                      = DocumentUnique
 DigiriskDuDangerFamily                  = Famille de danger
 DigiriskDuTitle                         = Document unique d'évaluation des risques professionnels
