@@ -159,7 +159,7 @@ Description : Digirisk signale les risques à réévaluer (action terminée, év
 * L'effectif transmis à DigiBoard est celui de l'entité demandée, et le compte technique de l'API n'est plus compté comme un salarié.
 * Les réglages du partage des risques entre entités ne se grisent plus à tort.
 * Les groupes d'utilisateurs Utilisateurs et Administrateurs de Digirisk retrouvent leur propre description.
-* Les membres des groupes Lecteurs et Utilisateurs de Digirisk retrouvent les affichages légaux et les enquêtes accident.
+* Les membres des groupes Lecteurs et Utilisateurs de Digirisk retrouvent les affichages légaux et les enquêtes accident. À la première activation du module, le groupe Administrateurs reçoit les permissions qu'annonce sa description : Digirisk et les modules nécessaires.
 * Les pages de tags, de société et de projet ouvertes depuis Digirisk suivent son apparence, et leur menu de gauche descend jusqu'en bas.
 * Le « + » des sessions RPS, des groupes d'exposition et de la bibliothèque de risques ne fait plus défiler la page.
 * Des fautes sont corrigées dans la configuration des catégories de tickets et des GP/UT.
@@ -170,6 +170,7 @@ Description : Digirisk signale les risques à réévaluer (action terminée, év
 
 ## Comparaison des versions [23.12.0](https://github.com/Evarisk/Digirisk/compare/23.12.0...23.13.0) et 23.13.0
 
+* [#6082] [Utilisateurs] fix: permissions d'un nouveau groupe « Digirisk - Administrateurs » conformes à sa description [`3fba9f8b`](https://github.com/Evarisk/Digirisk/commit/3fba9f8b)
 * [#6080] [DU] rework: présentation CSE renommée « Présentation », elle ne s'adresse pas forcément à un CSE [`850bc86f`](https://github.com/Evarisk/Digirisk/commit/850bc86f)
 * [#6080] [DU] feat: onglets Document unique, Présentation et Mode d'emploi dans les fichiers joints [`6f51d623`](https://github.com/Evarisk/Digirisk/commit/6f51d623)
 * [#6078] [LegalDisplay] fix: avertissements PHP quand une donnée de l'affichage légal ou de la diffusion d'informations n'est pas renseignée [`59c3fd2d`](https://github.com/Evarisk/Digirisk/commit/59c3fd2d)
