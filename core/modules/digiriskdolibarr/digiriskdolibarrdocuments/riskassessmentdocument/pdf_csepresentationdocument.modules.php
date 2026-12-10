@@ -18,7 +18,7 @@
 /**
  * \file    core/modules/digiriskdolibarr/digiriskdolibarrdocuments/riskassessmentdocument/pdf_csepresentationdocument.modules.php
  * \ingroup digiriskdolibarr
- * \brief   Presentation du document unique au CSE, en diapositives PDF natives au format 16:9.
+ * \brief   Presentation du document unique, en diapositives PDF natives au format 16:9.
  *
  *          Le deroule est celui d'un rapport de bilan : une couverture, un sommaire, une synthese
  *          chiffree, puis trois parties ouvertes chacune par une diapositive de separation - les
@@ -34,7 +34,7 @@ require_once __DIR__ . '/../modules_digiriskdolibarrpdfdocument.php';
 require_once __DIR__ . '/../../../../../class/riskanalysis/risk.class.php';
 
 /**
- * Classe de generation de la presentation CSE du document unique.
+ * Classe de generation de la presentation du document unique.
  */
 class pdf_csepresentationdocument extends ModelePDFDigiriskDolibarrDocument
 {

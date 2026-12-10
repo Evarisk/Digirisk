@@ -141,11 +141,11 @@ HasNotBeenDeletedF = nie została usunięta
 HasNotBeenDeletedM = nie został usunięty
 
 DigiriskUserGroup                 = Digirisk - Użytkownicy
-DigiriskUserGroupDescription      = Grupa użytkowników DigiRisk ma uprawnienia do przeglądania i modyfikowania obiektów związanych z DigiRisk
-DigiriskAdminUserGroup            = DigiRisk - Administratorzy
-DigiriskAdminUserGroupDescription = Grupa administratorów ma wszystkie uprawnienia do DigiRisk i wymaganych modułów
-DigiriskReaderGroup               = DigiRisk - Czytelnicy
-DigiriskReaderGroupDescription    = Grupa czytelników ma wszystkie uprawnienia tylko do odczytu w DigiRisk i wymaganych modułach
+DigiriskUserGroupDescription      = Grupa użytkowników Digirisk ma uprawnienia do przeglądania i modyfikowania obiektów związanych z Digirisk
+DigiriskAdminUserGroup            = Digirisk - Administratorzy
+DigiriskAdminUserGroupDescription = Grupa administratorów ma wszystkie uprawnienia do Digirisk i wymaganych modułów
+DigiriskReaderGroup               = Digirisk - Czytelnicy
+DigiriskReaderGroupDescription    = Grupa czytelników ma wszystkie uprawnienia tylko do odczytu w Digirisk i wymaganych modułach
 
 ContractType              = Rodzaj umowy
 Apprentice/Student        = Uczeń/Student

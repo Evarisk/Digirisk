@@ -330,7 +330,7 @@ CREATE TABLE IF NOT EXISTS llx_digiriskdolibarr_rpsanswer(rowid integer AUTO_INC
 DELETE FROM llx_document_model WHERE nom = 'riskassessmentdocumentsynthesis' AND type = 'riskassessmentdocument';
 INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('riskassessmentdocumentpdf', 'riskassessmentdocument', 1, 'DU-A4-PORTRAIT', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
 INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('riskassessmentdocumentguide', 'riskassessmentdocument', 1, 'DU-MODE-EMPLOI-A4', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
-INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('csepresentationdocument', 'riskassessmentdocument', 1, 'CSE-DIAPOSITIVES-16-9', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
+INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('csepresentationdocument', 'riskassessmentdocument', 1, 'DU-PRESENTATION-16-9', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
 
 -- 23.6.x - Share of the company workforce present in each GP/UT, NULL while it is not entered (issue #5541)
 ALTER TABLE llx_digiriskdolibarr_digiriskelement ADD people_percentage double(24,8) NULL AFTER show_in_selector;
@@ -358,3 +358,7 @@ UPDATE llx_extrafields SET list = '1' WHERE elementtype = 'ticket' AND list IN (
 -- method of the questions of a session (grid: the RPS-DU grid, point: one question per factor)
 ALTER TABLE llx_digiriskdolibarr_rpssession_element ADD max_answers integer NULL AFTER fk_riskassessment;
 ALTER TABLE llx_digiriskdolibarr_rpssession ADD method varchar(16) DEFAULT 'grid' NOT NULL AFTER fk_exposuregroup;
+
+-- 23.13.x - The CSE presentation of the risk assessment document is now its presentation: it is not always meant for a
+-- CSE. The INSERT of 23.5.x only renames the model of the entity 1 (issue #6080)
+UPDATE llx_document_model SET libelle = 'DU-PRESENTATION-16-9' WHERE nom = 'csepresentationdocument' AND type = 'riskassessmentdocument';
