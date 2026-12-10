@@ -124,6 +124,12 @@ $postedAnswers = GETPOST('q', 'array');
 $postedComment = GETPOST('comment', 'nohtml');
 $answerErrors  = [];
 
+// Comment typed on each question
+$postedQuestionComments = [];
+foreach ($grid as $position => $criterion) {
+    $postedQuestionComments[$position] = (string) GETPOST('question_comment_' . $position, 'nohtml');
+}
+
 // The only work unit of a session needs no choice, nor the work unit of the link posted in it while it takes answers
 $questionnaireUnitFixed = false;
 if (count($questionnaireUnits) == 1) {
@@ -163,7 +169,7 @@ if ($questionnaireState == 'form' && $action == 'answer') {
     }
 
     if (empty($answerErrors)) {
-        $result = digiriskRpsResponseAdd($db, $session, $postedUnit, $groupId, $answers, (string) $postedComment);
+        $result = digiriskRpsResponseAdd($db, $session, $postedUnit, $groupId, $answers, (string) $postedComment, $postedQuestionComments);
         if ($result > 0) {
             header('Location: ' . $pageUrl . '&done=1');
             exit;
