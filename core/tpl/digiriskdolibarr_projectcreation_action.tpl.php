@@ -585,7 +585,11 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED') >= 0 && getDolGlo
             case 3 :
             case 4 :
 			case 5 :
-                $userGroup->addrights('', 'allmodules');
+                // Every right on Digirisk and on the modules it works with, not on every module of the instance: managing
+                // the risk assessment gives no access to the accounting or the wages (#6082)
+                foreach (['digiriskdolibarr', 'saturne', 'agenda', 'categorie', 'ecm', 'export', 'projet', 'societe', 'ticket', 'user'] as $adminGroupModule) {
+                    $userGroup->addrights('', $adminGroupModule);
+                }
 
                 $adminUserGroupConf = 6;
                 break;
