@@ -192,6 +192,11 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     ];
 
     /**
+     * @var array Color of a finished action
+     */
+    protected array $doneColor = [46, 150, 90];
+
+    /**
      * @var string Texte de gauche du pied de page
      */
     protected string $footerText = '';
@@ -2035,5 +2040,146 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         }
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Whether a block of a height still fits on the current page. A block higher than a page never fits anywhere: it
+     * is said to fit, it will flow over the next page wherever it starts
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  float $height Height of the block
+     * @return bool          True when the block fits under the current position
+     */
+    protected function fitsOnPage($pdf, float $height): bool
+    {
+        if ($height >= $pdf->getPageHeight() - $this->marge_haute - $pdf->getBreakMargin()) {
+            return true;
+        }
+
+        return $pdf->GetY() + $height + $pdf->getBreakMargin() <= $pdf->getPageHeight();
+    }
+
+    /**
+     * State of an action: done, late, in progress or to do
+     *
+     * @param  stdClass  $action      Action, from digiriskdolibarr_get_actions_by_type()
+     * @param  Translate $outputLangs Lang object for output
+     * @return array{label: string, color: array, progress: int} Label and color of the state, progress of the action
+     */
+    protected function actionState($action, Translate $outputLangs): array
+    {
+        $progress = max(0, min(100, (int) $action->progress));
+        $deadline = (!empty($action->datee) && $action->datee !== '0000-00-00 00:00:00') ? $this->db->jdate($action->datee) : 0;
+
+        if ($progress >= 100) {
+            return ['label' => $outputLangs->transnoentities('QQOQCPPdfStateDone'), 'color' => $this->doneColor, 'progress' => 100];
+        }
+        if (!empty($deadline) && $deadline < dol_now()) {
+            return ['label' => $outputLangs->transnoentities('QQOQCPPdfStateLate'), 'color' => $this->accentWarn, 'progress' => $progress];
+        }
+        if ($progress > 0) {
+            return ['label' => $outputLangs->transnoentities('QQOQCPPdfStateInProgress'), 'color' => $this->accent, 'progress' => $progress];
+        }
+
+        return ['label' => $outputLangs->transnoentities('QQOQCPPdfStateTodo'), 'color' => $this->inkMuted, 'progress' => 0];
+    }
+
+    /**
+     * Pills of the tags of an action, each tinted with the color of its category
+     *
+     * @param  TCPDF $pdf   PDF handler
+     * @param  array $tags  Tags, from digiriskdolibarr_get_actions_tags()
+     * @param  float $x     Left of the area
+     * @param  float $y     Top of the area
+     * @param  float $width Width of the area
+     * @param  float $size  Font size
+     * @param  bool  $draw  Draw the pills, false only measures them
+     * @return float        Height of the pills
+     */
+    protected function tagChips($pdf, array $tags, float $x, float $y, float $width, float $size, bool $draw): float
+    {
+        $height   = 5;
+        $gap      = 1.6;
+        $fontSize = $size - 2.5;
+        $cursorX  = $x;
+        $cursorY  = $y;
+
+        foreach ($tags as $tag) {
+            $label = (string) $tag['label'];
+            $pdf->SetFont('', 'B', $fontSize);
+            $chipWidth = min($width, $pdf->GetStringWidth($label) + 6);
+            if ($cursorX > $x && $cursorX + $chipWidth > $x + $width) {
+                $cursorX  = $x;
+                $cursorY += $height + $gap;
+            }
+
+            if ($draw) {
+                $color = $this->hexColor((string) $tag['color']) ?: $this->inkMuted;
+                $this->pill($pdf, $cursorX, $cursorY, $chipWidth, $height, $label, $this->tint($color, 0.8), $this->shade($color, 0.45), $fontSize);
+            }
+            $cursorX += $chipWidth + $gap;
+        }
+
+        return $cursorY + $height - $y;
+    }
+
+    /**
+     * Darken a color towards the black
+     *
+     * @param  array $color Color
+     * @param  float $ratio Share of black, from 0 to 1
+     * @return array        Darkened color
+     */
+    protected function shade(array $color, float $ratio): array
+    {
+        return [
+            (int) round($color[0] * (1 - $ratio)),
+            (int) round($color[1] * (1 - $ratio)),
+            (int) round($color[2] * (1 - $ratio))
+        ];
+    }
+
+    /**
+     * Color of a category, stored as a hexadecimal code
+     *
+     * @param  string $hex Code, with or without its #
+     * @return array       Color, empty when the code is not a color
+     */
+    protected function hexColor(string $hex): array
+    {
+        $hex = ltrim(trim($hex), '#');
+        if (!preg_match('/^[0-9a-f]{6}$/i', $hex)) {
+            return [];
+        }
+
+        return [(int) hexdec(substr($hex, 0, 2)), (int) hexdec(substr($hex, 2, 2)), (int) hexdec(substr($hex, 4, 2))];
+    }
+
+    /**
+     * Cut a text to a number of lines, an ellipsis ending it
+     *
+     * @param  TCPDF  $pdf      PDF handler, its font set
+     * @param  string $text     Text
+     * @param  float  $width    Width of a line
+     * @param  int    $maxLines Lines to keep
+     * @return string           Text, cut when it is longer
+     */
+    protected function fitLines($pdf, string $text, float $width, int $maxLines): string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+        if ($text === '' || $pdf->getNumLines($text, $width) <= $maxLines) {
+            return $text;
+        }
+
+        $words = explode(' ', $text);
+        while (count($words) > 1) {
+            array_pop($words);
+            $candidate = implode(' ', $words) . '...';
+            if ($pdf->getNumLines($candidate, $width) <= $maxLines) {
+                return $candidate;
+            }
+        }
+
+        return $text;
     }
 }
