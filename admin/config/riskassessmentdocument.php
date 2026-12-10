@@ -206,8 +206,24 @@ $objectModSubdir = 'riskanalysis';
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-$areRisksShared = !empty($mc->entities['risk']) ? strpos($mc->entities['risk'], $conf->entity) : 0;
-$areRisksSharable = isModEnabled('multicompany') && !empty($mc->sharings['risk']) && $areRisksShared > 0;
+/**
+ * Ids of the other active entities sharing an element with this one
+ *
+ * Multicompany lists them in $mc->entities[<element>] followed by this entity: "<ids>,<this one>", or
+ * "0,<this one>" when none is active. Ids are compared as such: strpos() found entity 1 inside "10,1".
+ *
+ * @param  string $element Shared element, as in the Multicompany options (risk, risksign...)
+ * @return array           Entity ids, empty when nothing is shared with this entity
+ */
+$entitiesSharingElement = function (string $element): array {
+    global $conf, $mc;
+
+    $entities = !empty($mc->entities[$element]) ? explode(',', (string) $mc->entities[$element]) : [];
+
+    return array_values(array_diff($entities, ['0', (string) $conf->entity]));
+};
+
+$areRisksSharable = isModEnabled('multicompany') && !empty($mc->sharings['risk']) && !empty($entitiesSharingElement('risk'));
 
 $constArray[$moduleNameLowerCase] = [
 	'RiskDescription' => [
@@ -408,8 +424,7 @@ $objectModSubdir = 'riskanalysis';
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-$areRiskSignsShared    = !empty($mc->entities['risksign']) ? strpos($mc->entities['risksign'], $conf->entity) : 0;
-$areRisksSignsSharable = isModEnabled('multicompany') && !empty($mc->sharings['risksign']) && $areRiskSignsShared > 0;
+$areRisksSignsSharable = isModEnabled('multicompany') && !empty($mc->sharings['risksign']) && !empty($entitiesSharingElement('risksign'));
 
 $constArray[$moduleNameLowerCase] = [
 	'ShowInheritedRiskSigns' => [

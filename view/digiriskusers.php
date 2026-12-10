@@ -96,7 +96,7 @@ $fieldstosearchall = array(
 	'u.email' => "EMail",
 	'u.note' => "Note",
 );
-if ( ! empty($conf->api->enabled)) {
+if (isModEnabled('api')) {
 	$fieldstosearchall['u.api_key'] = "ApiKey";
 }
 
@@ -110,7 +110,7 @@ $arrayfields = array(
 	'u.accountancy_code' => array('label' => $langs->trans("AccountancyCode"), 'checked' => 0),
 	'u.email' => array('label' => $langs->trans("EMail"), 'checked' => 1),
 	'u.job' => array('label' => $langs->trans("PostOrFunction"), 'checked' => 1),
-	'u.api_key' => array('label' => $langs->trans("ApiKey"), 'checked' => 0, "enabled" => ($conf->api->enabled && $user->admin)),
+	'u.api_key' => array('label' => $langs->trans("ApiKey"), 'checked' => 0, "enabled" => (isModEnabled('api') && $user->admin)),
 	'u.fk_soc' => array('label' => $langs->trans("Company"), 'checked' => 1),
 	'u.entity' => array('label' => $langs->trans("Entity"), 'checked' => 1, 'enabled' => ( ! empty($conf->multicompany->enabled) && empty($conf->global->MULTICOMPANY_TRANSVERSE_MODE))),
 	'g.fk_usergroup' => array('label' => $langs->trans("UserGroup"), 'checked' => 1),
