@@ -72,9 +72,10 @@ require_once dol_buildpath('/saturne/core/tpl/actions/admin_conf_actions.tpl.php
 
 // Les deux méthodes d'évaluation des RPS restent proposées tant que leur constante n'existe pas :
 // sans cette création, une installation mise à jour sans réactivation du module afficherait deux
-// commutateurs éteints alors que les deux méthodes sont bien proposées dans la liste des risques
+// commutateurs éteints alors que les deux méthodes sont bien proposées dans la liste des risques.
+// De même pour le bloc RPS consolidé, actif tant que sa constante n'existe pas (#5885)
 if (saturne_check_admin_write_access()) {
-    foreach (['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 'DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD'] as $psychosocialRiskMethodConst) {
+    foreach (['DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 'DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 'DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK'] as $psychosocialRiskMethodConst) {
         if (!isset($conf->global->$psychosocialRiskMethodConst)) {
             dolibarr_set_const($db, $psychosocialRiskMethodConst, 1, 'integer', 0, '', $conf->entity);
         }
@@ -96,6 +97,23 @@ if (saturne_check_admin_write_access()) {
             dolibarr_set_const($db, $riskOverviewSwitchConst, 1, 'integer', 0, '', $conf->entity);
         }
     }
+}
+
+// Psychosocial rating, average or highest level: the switch reloads the page rather than saving itself, so
+// that the current assessment of each work unit is rated again at once with the new method
+if (in_array($action, ['setPsychosocialRatingWorst', 'delPsychosocialRatingWorst']) && saturne_check_admin_write_access()) {
+    $db->begin();
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RPS_RATING_WORST', $action == 'setPsychosocialRatingWorst' ? 1 : 0, 'integer', 0, '', $conf->entity);
+    $ratedAssessments = Risk::rateConsolidatedPsychosocialAssessments($db);
+    if ($ratedAssessments < 0) {
+        $db->rollback();
+        setEventMessages($db->lasterror(), null, 'errors');
+    } else {
+        $db->commit();
+        setEventMessages($langs->trans('PsychosocialRatingUpdated', $ratedAssessments), null, 'mesgs');
+    }
+    header('Location: ' . $_SERVER['PHP_SELF'] . '#psychosocialrating');
+    exit;
 }
 
 // A new key cuts off every link handed out so far
@@ -121,6 +139,19 @@ if ($action == 'setRiskOverviewPin' && saturne_check_admin_write_access()) {
         setEventMessages($langs->trans($riskOverviewPin === '' ? 'RiskOverviewPublicPinRemoved' : 'RiskOverviewPublicPinSaved'), null, 'mesgs');
     }
     header('Location: ' . $_SERVER['PHP_SELF'] . '#riskoverview');
+    exit;
+}
+
+// Months past which the last assessment of a risk is due for a review (#6017)
+if ($action == 'setRiskAssessmentReviewDelay' && saturne_check_admin_write_access()) {
+    $reviewDelay = GETPOSTINT('riskAssessmentReviewDelay');
+    if ($reviewDelay > 0) {
+        dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENT_REVIEW_DELAY', $reviewDelay, 'integer', 0, '', $conf->entity);
+        setEventMessages($langs->trans('SavedConfig'), null, 'mesgs');
+    } else {
+        setEventMessages($langs->trans('ErrorFieldFormat', $langs->transnoentities('RiskAssessmentReviewDelay')), null, 'errors');
+    }
+    header('Location: ' . $_SERVER['PHP_SELF'] . '#riskassessmentreviewdelay');
     exit;
 }
 
@@ -161,7 +192,7 @@ print load_fiche_titre($title, $linkback, 'title_setup');
 
 // Configuration header
 $head = digiriskdolibarr_admin_prepare_head();
-print dol_get_fiche_head($head, 'riskassessmentdocument', $title, -1, 'digiriskdolibarr_color@digiriskdolibarr');
+print saturne_get_tabs_head($head, 'riskassessmentdocument', $title, 'digiriskdolibarr_color@digiriskdolibarr');
 
 require_once dol_buildpath('/saturne/core/tpl/admin/admin_write_access_notice.tpl.php');
 
@@ -175,8 +206,24 @@ $objectModSubdir = 'riskanalysis';
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-$areRisksShared = !empty($mc->entities['risk']) ? strpos($mc->entities['risk'], $conf->entity) : 0;
-$areRisksSharable = isModEnabled('multicompany') && !empty($mc->sharings['risk']) && $areRisksShared > 0;
+/**
+ * Ids of the other active entities sharing an element with this one
+ *
+ * Multicompany lists them in $mc->entities[<element>] followed by this entity: "<ids>,<this one>", or
+ * "0,<this one>" when none is active. Ids are compared as such: strpos() found entity 1 inside "10,1".
+ *
+ * @param  string $element Shared element, as in the Multicompany options (risk, risksign...)
+ * @return array           Entity ids, empty when nothing is shared with this entity
+ */
+$entitiesSharingElement = function (string $element): array {
+    global $conf, $mc;
+
+    $entities = !empty($mc->entities[$element]) ? explode(',', (string) $mc->entities[$element]) : [];
+
+    return array_values(array_diff($entities, ['0', (string) $conf->entity]));
+};
+
+$areRisksSharable = isModEnabled('multicompany') && !empty($mc->sharings['risk']) && !empty($entitiesSharingElement('risk'));
 
 $constArray[$moduleNameLowerCase] = [
 	'RiskDescription' => [
@@ -223,16 +270,19 @@ $constArray[$moduleNameLowerCase] = [
 		'name'        => 'ShowInheritedRisksInDocuments',
 		'description' => 'ShowInheritedRisksInDocumentsDescription',
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_INHERITED_RISKS_IN_DOCUMENTS',
+		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'inherited_risks', $langs->trans('ShowInheritedRisksInDocuments')),
 	],
 	'ShowInheritedRisksInListings' => [
 		'name'        => 'ShowInheritedRisksInListings',
 		'description' => 'ShowInheritedRisksInListingsDescription',
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_INHERITED_RISKS_IN_LISTINGS',
+		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'inherited_risks', $langs->trans('ShowInheritedRisksInListings')),
 	],
 	'ShowSharedRisks' => [
 		'name'        => 'ShowSharedRisks',
 		'description' => $langs->trans('ShowSharedRisksDescription') . (!$areRisksSharable ? '<br>' . img_picto('danger', 'fa-exclamation-triangle') . $langs->trans('DisabledSharedElement') : ''),
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_SHARED_RISKS',
+		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'shared_risks', $langs->trans('ShowSharedRisks')),
         'disabled'    => !$areRisksSharable
 	],
     'PsychosocialRiskMethod' => [
@@ -245,9 +295,35 @@ $constArray[$moduleNameLowerCase] = [
         'description' => 'PsychosocialRiskGridMethodDescription',
         'code'        => 'DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD',
     ],
+    // Off, the former windows that create one risk per factor are offered again next to the block (#5885)
+    'PsychosocialScopeBlock' => [
+        'name'        => 'PsychosocialScopeBlock',
+        'description' => 'PsychosocialScopeBlockDescription',
+        'code'        => 'DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK',
+    ],
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
+
+// Click on a tuto image to display it full size, with a Saturne that does not play the animations
+digiriskdolibarr_tuto_overlay();
+
+// Psychosocial rating: a link rather than the switch of the table, which saves itself without the page, for the
+// action above to rate again the current assessments
+$psychosocialRatingWorst = Risk::isPsychosocialRatingWorst();
+$psychosocialRatingPicto = $psychosocialRatingWorst ? img_picto($langs->trans('Enabled'), 'switch_on') : img_picto($langs->trans('Disabled'), 'switch_off');
+print '<table class="noborder" id="psychosocialrating">';
+print '<tr class="liste_titre"><td>' . $langs->trans('Parameters') . '</td><td>' . $langs->trans('Description') . '</td><td class="center">' . $langs->trans('Status') . '</td></tr>';
+print '<tr class="oddeven"><td>' . $langs->trans('PsychosocialRatingWorst') . '</td>';
+print '<td>' . $langs->trans('PsychosocialRatingWorstDescription') . '</td>';
+print '<td class="center">';
+if ($permissiontowrite) {
+    print '<a class="reposition inline-block" href="' . $_SERVER['PHP_SELF'] . '?action=' . ($psychosocialRatingWorst ? 'del' : 'set') . 'PsychosocialRatingWorst&token=' . newToken() . '">' . $psychosocialRatingPicto . '</a>';
+} else {
+    print '<span class="opacitymedium">' . $psychosocialRatingPicto . '</span>';
+}
+print '</td></tr>';
+print '</table>';
 
 // Risk Assessments
 print load_fiche_titre('<i class="fas fa-exclamation-circle"></i> ' . $langs->trans('RiskAssessmentConfig'), '', '');
@@ -287,6 +363,25 @@ $constArray[$moduleNameLowerCase] = [
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
+
+// Review of the assessments (#6017)
+print '<form method="POST" action="' . $_SERVER['PHP_SELF'] . '" id="riskassessmentreviewdelay">';
+print '<input type="hidden" name="token" value="' . newToken() . '">';
+print '<input type="hidden" name="action" value="setRiskAssessmentReviewDelay">';
+print '<table class="noborder centpercent editmode">';
+print '<tr class="liste_titre">';
+print '<td>' . $langs->trans('Parameters') . '</td>';
+print '<td>' . $langs->trans('Description') . '</td>';
+print '<td>' . $langs->trans('Value') . '</td>';
+print '<td>' . $langs->trans('Action') . '</td>';
+print '</tr>';
+print '<tr class="oddeven"><td><label for="riskAssessmentReviewDelay">' . $langs->trans('RiskAssessmentReviewDelay') . '</label></td>';
+print '<td>' . $langs->trans('RiskAssessmentReviewDelayDescription') . '</td>';
+print '<td class="nowrap"><input type="number" min="1" step="1" class="maxwidth75" id="riskAssessmentReviewDelay" name="riskAssessmentReviewDelay" value="' . Risk::getReviewDelay() . '"' . ($permissiontowrite ? '' : ' disabled') . '> ' . $langs->trans('RiskAssessmentReviewDelayUnit') . '</td>';
+print '<td><input type="submit" class="button smallpaddingimp" value="' . $langs->trans('Save') . '"' . ($permissiontowrite ? '' : ' disabled') . '></td>';
+print '</tr>';
+print '</table>';
+print '</form>';
 
 // Evaluators
 print load_fiche_titre('<i class="fas fa-user-check"></i> ' . $langs->trans("EvaluatorConfig"), '', '');
@@ -329,8 +424,7 @@ $objectModSubdir = 'riskanalysis';
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-$areRiskSignsShared    = !empty($mc->entities['risksign']) ? strpos($mc->entities['risksign'], $conf->entity) : 0;
-$areRisksSignsSharable = isModEnabled('multicompany') && !empty($mc->sharings['risksign']) && $areRiskSignsShared > 0;
+$areRisksSignsSharable = isModEnabled('multicompany') && !empty($mc->sharings['risksign']) && !empty($entitiesSharingElement('risksign'));
 
 $constArray[$moduleNameLowerCase] = [
 	'ShowInheritedRiskSigns' => [

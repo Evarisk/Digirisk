@@ -67,9 +67,9 @@ $project          = new Project($db);
 $upload_dir = $conf->digiriskdolibarr->multidir_output[isset($conf->entity) ? $conf->entity : 1];
 
 // Security check
-$permissionToRead   = $user->rights->digiriskdolibarr->digiriskstandard->read && ($user->rights->digiriskdolibarr->listingrisksdocument->read || $user->rights->digiriskdolibarr->listingrisksaction->read || $user->rights->digiriskdolibarr->listingrisksphoto->read);
-$permissiontoadd    = $user->rights->digiriskdolibarr->listingrisksdocument->write || $user->rights->digiriskdolibarr->listingrisksaction->write ||  $user->rights->digiriskdolibarr->listingrisksphoto->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->listingrisksdocument->delete || $user->rights->digiriskdolibarr->listingrisksaction->delete || $user->rights->digiriskdolibarr->listingrisksphoto->delete;
+$permissionToRead   = $user->hasRight('digiriskdolibarr', 'digiriskstandard', 'read') && ($user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'read') || $user->hasRight('digiriskdolibarr', 'listingrisksaction', 'read') || $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'read'));
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'write') || $user->hasRight('digiriskdolibarr', 'listingrisksaction', 'write') ||  $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'listingrisksdocument', 'delete') || $user->hasRight('digiriskdolibarr', 'listingrisksaction', 'delete') || $user->hasRight('digiriskdolibarr', 'listingrisksphoto', 'delete');
 saturne_check_access($permissionToRead, $object);
 
 /*
@@ -111,11 +111,12 @@ if (empty($resHook)) {
         $moreParams['showElementPhoto'] = GETPOST('showelementphoto') ? 1 : 0;
 
         // Masquages du plan d'actions : ce que le formulaire poste l'emporte sur la
-        // configuration du module, le temps de cette generation - issue #5289
-        $moreParams['taskHideRef'] = GETPOST('taskhideref') ? 1 : 0;
-        $moreParams['taskHideResponsible'] = GETPOST('taskhideresponsible') ? 1 : 0;
-        $moreParams['taskHideDate'] = GETPOST('taskhidedate') ? 1 : 0;
-        $moreParams['taskHideBudget'] = GETPOST('taskhidebudget') ? 1 : 0;
+        // configuration du module, le temps de cette generation - issue #5289. Les cases
+        // disent ce qui s'affiche, comme les autres options : une case decochee masque - issue #5990
+        $moreParams['taskHideRef'] = GETPOST('taskshowref') ? 0 : 1;
+        $moreParams['taskHideResponsible'] = GETPOST('taskshowresponsible') ? 0 : 1;
+        $moreParams['taskHideDate'] = GETPOST('taskshowdate') ? 0 : 1;
+        $moreParams['taskHideBudget'] = GETPOST('taskshowbudget') ? 0 : 1;
 
         if (GETPOST('accidentdaterange')) {
             $moreParams['accidentDateStart'] = dol_mktime(0, 0, 0, GETPOSTINT('accidentdatestartmonth'), GETPOSTINT('accidentdatestartday'), GETPOSTINT('accidentdatestartyear'));
@@ -226,16 +227,19 @@ print '<td><input type="checkbox" id="showphoto" name="showphoto" checked></td><
 print '<tr class="oddeven"><td>' . $langs->trans('ListingRisksShowElementPhoto') . '</td>';
 print '<td><input type="checkbox" id="showelementphoto" name="showelementphoto"></td></tr>';
 
-// Masquages du plan d'actions : precochees sur la configuration du module, pour que
-// generer sans rien toucher rende le meme document qu avant
-print '<tr class="oddeven"><td>' . $langs->trans('TaskHideRefInDocument') . '</td>';
-print '<td><input type="checkbox" id="taskhideref" name="taskhideref"' . (getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_REF_IN_DOCUMENT') ? ' checked' : '') . '></td></tr>';
-print '<tr class="oddeven"><td>' . $langs->trans('TaskHideResponsibleInDocument') . '</td>';
-print '<td><input type="checkbox" id="taskhideresponsible" name="taskhideresponsible"' . (getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_RESPONSIBLE_IN_DOCUMENT') ? ' checked' : '') . '></td></tr>';
-print '<tr class="oddeven"><td>' . $langs->trans('TaskHideDateInDocument') . '</td>';
-print '<td><input type="checkbox" id="taskhidedate" name="taskhidedate"' . (getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_DATE_IN_DOCUMENT') ? ' checked' : '') . '></td></tr>';
-print '<tr class="oddeven"><td>' . $langs->trans('TaskHideBudgetInDocument') . '</td>';
-print '<td><input type="checkbox" id="taskhidebudget" name="taskhidebudget"' . (getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_BUDGET_IN_DOCUMENT') ? ' checked' : '') . '></td></tr>';
+// Champs des taches du plan d'actions : cochees sauf ceux que la configuration du module
+// masque, pour que generer sans rien toucher rende le meme document qu'avant. Une case
+// dit ce qui s'affiche, comme les options au-dessus - issue #5990
+$taskFields = [
+    'ref'         => ['ListingRisksShowTaskRef', 'DIGIRISKDOLIBARR_TASK_HIDE_REF_IN_DOCUMENT'],
+    'responsible' => ['ListingRisksShowTaskResponsible', 'DIGIRISKDOLIBARR_TASK_HIDE_RESPONSIBLE_IN_DOCUMENT'],
+    'date'        => ['ListingRisksShowTaskDate', 'DIGIRISKDOLIBARR_TASK_HIDE_DATE_IN_DOCUMENT'],
+    'budget'      => ['ListingRisksShowTaskBudget', 'DIGIRISKDOLIBARR_TASK_HIDE_BUDGET_IN_DOCUMENT'],
+];
+foreach ($taskFields as $field => [$labelKey, $hideConst]) {
+    print '<tr class="oddeven"><td><label for="taskshow' . $field . '">' . $langs->trans($labelKey) . '</label></td>';
+    print '<td><input type="checkbox" id="taskshow' . $field . '" name="taskshow' . $field . '"' . (getDolGlobalInt($hideConst) ? '' : ' checked') . '></td></tr>';
+}
 
 print '</table>';
 

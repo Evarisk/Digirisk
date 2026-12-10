@@ -33,6 +33,13 @@ if (empty($langs) || !isset($categoryPreview)) {
 }
 ?>
 
+<?php // The bar between the settings and the preview: dragged, it sets the width of the preview ?>
+<div class="ticket-category-config__resizer" role="separator" aria-orientation="vertical" tabindex="0" aria-valuemin="300" aria-valuenow="380"
+     title="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewResize')); ?>"
+     aria-label="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewResize')); ?>">
+    <span class="ticket-category-config__resizer-grip"><?php print img_picto('', 'fa-grip-lines-vertical'); ?></span>
+</div>
+
 <aside class="ticket-category-preview"
        data-inherited-description="<?php print $categoryPreview['inherited']['show_description'] ? 1 : 0; ?>"
        data-inherited-signatory="<?php print $categoryPreview['inherited']['use_signatory'] ? 1 : 0; ?>"
@@ -40,7 +47,15 @@ if (empty($langs) || !isset($categoryPreview)) {
     <div class="ticket-category-preview__head">
         <span class="ticket-category-preview__title"><?php print img_picto('', 'fa-eye', 'class="paddingrightonly"') . $langs->transnoentities('TicketPublicInterfacePreview'); ?></span>
         <?php if ($categoryPreview['offered']) : ?>
-            <a class="ticket-category-preview__open" href="<?php print dol_escape_htmltag($categoryPreview['url']); ?>" target="_blank" rel="noopener"><?php print img_picto('', 'fa-external-link-alt', 'class="paddingrightonly"') . $langs->transnoentities('TicketPublicInterfacePreviewOpen'); ?></a>
+            <div class="ticket-category-preview__actions">
+                <?php // Too narrow beside the settings, the preview is shown enlarged over the page, as on a computer ?>
+                <button type="button" class="ticket-category-preview__expand" aria-expanded="false"
+                        data-expand-text="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewExpand')); ?>"
+                        data-reduce-text="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewReduce')); ?>">
+                    <?php print img_picto('', 'fa-expand', 'class="paddingrightonly"'); ?><span class="ticket-category-preview__expand-text"><?php print $langs->transnoentities('TicketPublicInterfacePreviewExpand'); ?></span>
+                </button>
+                <a class="ticket-category-preview__open" href="<?php print dol_escape_htmltag($categoryPreview['url']); ?>" target="_blank" rel="noopener"><?php print img_picto('', 'fa-external-link-alt', 'class="paddingrightonly"') . $langs->transnoentities('TicketPublicInterfacePreviewOpen'); ?></a>
+            </div>
         <?php endif; ?>
     </div>
 

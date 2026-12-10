@@ -40,11 +40,16 @@ window.digiriskdolibarr.ticketCategoryPreview = {};
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.8.0
+ * @version 23.13.0
  *
  * @return {void}
  */
 window.digiriskdolibarr.ticketCategoryPreview.init = function() {
+  if ($('.ticket-category-config__resizer').length) {
+    window.digiriskdolibarr.ticketCategoryPreview.resizeEvent();
+    window.digiriskdolibarr.ticketCategoryPreview.setWidth(window.digiriskdolibarr.ticketCategoryPreview.savedWidth(), false);
+  }
+
   if (!$('.ticket-category-preview .ticket-category-preview__screen').length) {
     return;
   }
@@ -55,12 +60,12 @@ window.digiriskdolibarr.ticketCategoryPreview.init = function() {
 
 /**
  * Redraws the preview whenever a setting of the page changes, saved or not: a checkbox, the external link,
- * the order of the fields dragged in their table, or the text of an editor
+ * the order of the fields dragged in their table, or the text of an editor. Enlarges it on demand
  *
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.8.0
+ * @version 23.13.0
  *
  * @return {void}
  */
@@ -70,6 +75,19 @@ window.digiriskdolibarr.ticketCategoryPreview.event = function() {
   $(document).on('change', '.param-table input', preview.scheduleRefresh);
   $(document).on('input', '#external_link, textarea#validate_text, textarea#success_message', preview.scheduleRefresh);
   $(document).on('sortupdate', '.dragable-container', preview.scheduleRefresh);
+
+  // The enlarged preview closes with its button, a click beside it or Escape
+  $(document).on('click', '.ticket-category-preview__expand', function() {
+    preview.expand(!$('.ticket-category-preview').hasClass('ticket-category-preview--expanded'));
+  });
+  $(document).on('click', '.ticket-category-preview-backdrop', function() {
+    preview.expand(false);
+  });
+  $(document).on('keydown', function(event) {
+    if (event.key === 'Escape' && $('.ticket-category-preview').hasClass('ticket-category-preview--expanded')) {
+      preview.expand(false);
+    }
+  });
 
   // CKEditor is only there when the rich text editor is enabled. An editor may be ready before this
   // module starts, or after
@@ -81,6 +99,192 @@ window.digiriskdolibarr.ticketCategoryPreview.event = function() {
       preview.watchEditor(event.editor);
     });
   }
+};
+
+/**
+ * Width of the preview kept in the browser, in pixels
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @type {string}
+ */
+window.digiriskdolibarr.ticketCategoryPreview.widthStorageKey = 'digiriskdolibarr-ticket-category-preview-width';
+
+/**
+ * The bar between the settings and the preview: dragged, or moved with the arrow keys, it sets the width of the
+ * preview; a double click gives it back its width of origin
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketCategoryPreview.resizeEvent = function() {
+  var preview = window.digiriskdolibarr.ticketCategoryPreview;
+
+  $(document).on('pointerdown', '.ticket-category-config__resizer', preview.resizeStart);
+  $(document).on('dblclick', '.ticket-category-config__resizer', function() {
+    preview.setWidth(null);
+  });
+  $(document).on('keydown', '.ticket-category-config__resizer', function(event) {
+    var step = {ArrowLeft: 20, ArrowRight: -20}[event.key];
+    if (step) {
+      event.preventDefault();
+      preview.setWidth(Math.min($('.ticket-category-preview').outerWidth() + step, preview.maxWidth()));
+    }
+  });
+};
+
+/**
+ * Follows the pointer from the moment the bar is caught until it is released, then keeps the width reached
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @param  {Event} event Pointerdown event on the bar
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketCategoryPreview.resizeStart = function(event) {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+
+  var preview   = window.digiriskdolibarr.ticketCategoryPreview;
+  var resizer   = this;
+  var $resizer  = $(resizer);
+  var pointerId = event.originalEvent.pointerId;
+  // The preview ends at the right edge of the page: its width is what lies between the pointer and that edge
+  var right     = $('.ticket-category-config')[0].getBoundingClientRect().right - $resizer.outerWidth() / 2;
+  var maxWidth  = preview.maxWidth();
+  var width     = null;
+
+  resizer.setPointerCapture(pointerId);
+  $resizer.addClass('ticket-category-config__resizer--active');
+  $('body').addClass('ticket-category-config-resizing');
+
+  var move = function(moveEvent) {
+    width = Math.min(right - moveEvent.clientX, maxWidth);
+    preview.setWidth(width, false);
+  };
+  var stop = function() {
+    $resizer.off('pointermove', move).off('pointerup pointercancel', stop).removeClass('ticket-category-config__resizer--active');
+    $('body').removeClass('ticket-category-config-resizing');
+    if (resizer.hasPointerCapture(pointerId)) {
+      resizer.releasePointerCapture(pointerId);
+    }
+    // A plain click on the bar changes nothing
+    if (width !== null) {
+      preview.setWidth(width);
+    }
+  };
+
+  $resizer.on('pointermove', move).on('pointerup pointercancel', stop);
+};
+
+/**
+ * Widest the preview may be: the settings keep 540px beside it and the bar its 24px, as the style sheet says
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @return {number} Width in pixels
+ */
+window.digiriskdolibarr.ticketCategoryPreview.maxWidth = function() {
+  return $('.ticket-category-config').width() - 564;
+};
+
+/**
+ * Width of the preview the user chose on an earlier visit
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @return {number|null} Width in pixels, null when none was chosen
+ */
+window.digiriskdolibarr.ticketCategoryPreview.savedWidth = function() {
+  try {
+    return parseInt(window.localStorage.getItem(window.digiriskdolibarr.ticketCategoryPreview.widthStorageKey), 10) || null;
+  } catch (error) {
+    return null;
+  }
+};
+
+/**
+ * Gives the preview a width, never under 300px, or back its width of origin
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @param  {number|null} width Width in pixels, null for the width of origin
+ * @param  {boolean}     save  Whether the browser keeps it for the next visits (yes when omitted)
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketCategoryPreview.setWidth = function(width, save) {
+  var config = $('.ticket-category-config')[0];
+  if (!config) {
+    return;
+  }
+
+  if (width) {
+    width = Math.round(Math.max(width, 300));
+    config.style.setProperty('--ticket-category-preview-width', width + 'px');
+  } else {
+    config.style.removeProperty('--ticket-category-preview-width');
+  }
+  $('.ticket-category-config__resizer').attr('aria-valuenow', width || 380);
+
+  if (save !== false) {
+    try {
+      if (width) {
+        window.localStorage.setItem(window.digiriskdolibarr.ticketCategoryPreview.widthStorageKey, width);
+      } else {
+        window.localStorage.removeItem(window.digiriskdolibarr.ticketCategoryPreview.widthStorageKey);
+      }
+    } catch (error) {
+      // The browser keeps nothing (private browsing): the width holds until the page is left
+    }
+  }
+};
+
+/**
+ * Shows the preview enlarged over the page, or back beside the settings. It stays the same element: the
+ * settings changed meanwhile still redraw it
+ *
+ * @memberof DigiriskDolibarr_TicketCategoryPreview
+ *
+ * @since   23.13.0
+ * @version 23.13.0
+ *
+ * @param  {boolean} expanded Whether the preview is enlarged
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketCategoryPreview.expand = function(expanded) {
+  var $preview = $('.ticket-category-preview');
+  var $button  = $preview.find('.ticket-category-preview__expand');
+
+  $preview.toggleClass('ticket-category-preview--expanded', expanded);
+  $('.ticket-category-preview-backdrop').remove();
+  if (expanded) {
+    $preview.before('<div class="ticket-category-preview-backdrop"></div>');
+  }
+
+  $button.attr('aria-expanded', expanded ? 'true' : 'false');
+  $button.find('.fa-expand, .fa-compress').toggleClass('fa-expand', !expanded).toggleClass('fa-compress', expanded);
+  $button.find('.ticket-category-preview__expand-text').text($button.data(expanded ? 'reduce-text' : 'expand-text'));
 };
 
 /**
@@ -171,10 +375,10 @@ window.digiriskdolibarr.ticketCategoryPreview.refresh = function() {
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.8.0
+ * @version 23.13.0
  *
  * @param  {string}  label    Label of the field
- * @param  {string}  type     media, select, date, textarea, checkbox, stars or text
+ * @param  {string}  type     media, audio, select, date, textarea, checkbox, stars or text
  * @param  {boolean} required Whether the field is required
  * @return {jQuery}           Field
  */
@@ -194,7 +398,12 @@ window.digiriskdolibarr.ticketCategoryPreview.field = function(label, type, requ
     case 'media':
       $field.append($('<span class="ticket-category-preview__media"></span>').append(
         $('<span class="ticket-category-preview__media-button"></span>').append(icon('fa-camera')),
-        $('<span class="ticket-category-preview__media-button ticket-category-preview__media-button--dark"></span>').append(icon('fa-images')),
+        $('<span class="ticket-category-preview__media-button ticket-category-preview__media-button--dark"></span>').append(icon('fa-images'))
+      ));
+      break;
+    // The voice notes are a field of their own since #5985
+    case 'audio':
+      $field.append($('<span class="ticket-category-preview__media"></span>').append(
         $('<span class="ticket-category-preview__media-button"></span>').append(icon('fa-microphone'))
       ));
       break;

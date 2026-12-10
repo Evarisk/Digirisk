@@ -96,7 +96,7 @@ if (!empty($object->tms)) {
 }
 
 // Tags-Categories
-if (isModEnabled('categorie') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0 && $user->rights->categorie->lire) {
+if (isModEnabled('categorie') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0 && $user->hasRight('categorie', 'lire')) {
     print '<tr><td>' . $langs->trans('Categories') . '</td><td>';
     print $form->showCategories($object->id, 'risk', 1);
     print '</td></tr>';
@@ -115,7 +115,7 @@ if (is_object($lastRiskAssessment)) {
     $cotationLevel = isset($lastRiskAssessment->cotation) ? $object->getCotationLevel((float) $lastRiskAssessment->cotation) : Risk::COTATION_NOT_ASSESSED;
 
     print '<div class="risk-card-cotation-panel-content">';
-    print '<div class="risk-evaluation-cotation" data-scale="' . $lastRiskAssessment->getEvaluationScale() . '">' . ($lastRiskAssessment->method == 'standard' ? ($defaultCotation[$lastRiskAssessment->cotation] ?? 0) : $lastRiskAssessment->cotation) . '</div>';
+    print '<div class="risk-evaluation-cotation" data-scale="' . $lastRiskAssessment->getEvaluationScale() . '">' . ($lastRiskAssessment->method == 'standard' ? ($defaultCotation[$lastRiskAssessment->cotation ?? ''] ?? 0) : $lastRiskAssessment->cotation) . '</div>';
     print '<div class="risk-card-cotation-panel-data">';
     print '<div class="risk-card-cotation-level">' . ($cotationLevel == Risk::COTATION_NOT_ASSESSED ? $langs->trans('RiskNotAssessed') : ($cotations[$cotationLevel]['label'] ?? '')) . '</div>';
     print '<div class="risk-card-cotation-meta">';
@@ -178,7 +178,7 @@ if (!empty($riskAssessments)) {
         print '<td class="nowrap">' . $riskAssessmentSingle->ref . '</td>';
 
         print '<td class="center">';
-        print '<div class="risk-evaluation-cotation" data-scale="' . $riskAssessmentSingle->getEvaluationScale() . '">' . ($riskAssessmentSingle->method == 'standard' ? ($defaultCotation[$riskAssessmentSingle->cotation] ?? 0) : $riskAssessmentSingle->cotation) . '</div>';
+        print '<div class="risk-evaluation-cotation" data-scale="' . $riskAssessmentSingle->getEvaluationScale() . '">' . ($riskAssessmentSingle->method == 'standard' ? ($defaultCotation[$riskAssessmentSingle->cotation ?? ''] ?? 0) : $riskAssessmentSingle->cotation) . '</div>';
         // The advanced method computes the cotation from criteria worth reading next to it
         if ($riskAssessmentSingle->method == 'advanced') {
             print '<div class="risk-card-criteria">';

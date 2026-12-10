@@ -73,6 +73,28 @@ class doc_registerdocument_odt extends SaturneDocumentModel
 		return parent::info($langs);
 	}
 
+    /**
+     * Write the image of a signature to a temporary file of the generation running
+     *
+     * @param  string $tempDir   Temporary directory, with its trailing slash
+     * @param  object $signatory Signatory, its signature an image data URL
+     * @return string            Path of the image, empty when the signatory has not signed
+     * @throws Exception
+     */
+    private function writeSignatureImage(string $tempDir, object $signatory): string
+    {
+        // Not signed yet: explode() gave no second part, then base64_decode() got null (Digirisk#5956)
+        if (!SaturneSignature::isValidSignatureData((string) $signatory->signature)) {
+            return '';
+        }
+
+        // Names of their own, deleted when the generation ends: signature<id>.png was shared by the generations running
+        // at the same time
+        $signaturePath = $this->getTempFilePath($tempDir, 'signature_' . $signatory->id, 'png');
+        file_put_contents($signaturePath, base64_decode(explode(',', $signatory->signature)[1]));
+
+        return $signaturePath;
+    }
 
     /**
      * Fill all odt tags for segments lines.
@@ -182,29 +204,20 @@ class doc_registerdocument_odt extends SaturneDocumentModel
                         $userTmp->fetch($accidentMetaData->fk_user_witness);
                         $thirdparty->fetch($accidentMetaData->fk_soc_responsible);
 
-                        $victimArray = $accidentAttendants['Victim'];
-                        $careGiverArray = $accidentAttendants['Caregiver'];
+                        // An accident without caregiver (or without victim) has no entry for that role
+                        $victimArray = $accidentAttendants['Victim'] ?? [];
+                        $careGiverArray = $accidentAttendants['Caregiver'] ?? [];
 
                         if (is_array($victimArray) && !empty($victimArray)) {
                             $victimData = array_shift($victimArray);
-                            $encodedImage = explode(',', $victimData->signature)[1];
-                            $decodedImage = base64_decode($encodedImage);
-                            // Names of their own, deleted when the generation ends: signature<id>.png was shared by
-                            // the generations running at the same time
-                            $signaturePath = $this->getTempFilePath($tempDir, 'signature_' . $victimData->id, 'png');
-                            file_put_contents($signaturePath, $decodedImage);
-                            $tmpArray['register_victim_signature'] = $signaturePath;
+                            $tmpArray['register_victim_signature'] = $this->writeSignatureImage($tempDir, $victimData);
                         } else {
                             $tmpArray['register_victim_signature'] = '';
                         }
                         if (is_array($careGiverArray) && !empty($careGiverArray)) {
                             $careGiverData = array_shift($careGiverArray);
                             $tmpArray['register_caregiver_fullname'] = dol_strtoupper($careGiverData->lastname) . ' ' . ucfirst($careGiverData->firstname);
-                            $encodedImage = explode(',', $careGiverData->signature)[1];
-                            $decodedImage = base64_decode($encodedImage);
-                            $signaturePath = $this->getTempFilePath($tempDir, 'signature_' . $careGiverData->id, 'png');
-                            file_put_contents($signaturePath, $decodedImage);
-                            $tmpArray['register_caregiver_signature'] = $signaturePath;
+                            $tmpArray['register_caregiver_signature'] = $this->writeSignatureImage($tempDir, $careGiverData);
                         } else {
                             $tmpArray['register_caregiver_fullname'] = '';
                             $tmpArray['register_caregiver_signature'] = '';
@@ -247,11 +260,7 @@ class doc_registerdocument_odt extends SaturneDocumentModel
                                 } else {
                                     $tmpArray['caregiver_qualification'] = '';
                                 }
-                                $encodedImage = explode(',', $accidentCaregiver->signature)[1];
-                                $decodedImage = base64_decode($encodedImage);
-                                $signaturePath = $this->getTempFilePath($tempDir, 'signature_' . $accidentCaregiver->id, 'png');
-                                file_put_contents($signaturePath, $decodedImage);
-                                $tmpArray['caregiver_signature'] = $signaturePath;
+                                $tmpArray['caregiver_signature'] = $this->writeSignatureImage($tempDir, $accidentCaregiver);
 
                                 $this->setTmpArrayVars($tmpArray, $listLines, $outputLangs);
                             }
@@ -302,11 +311,7 @@ class doc_registerdocument_odt extends SaturneDocumentModel
                                 $tmpArray['register_controller_firstname'] = $ticketController->firstname;
                                 $tmpArray['register_controller_society'] = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
                                 $tmpArray['register_controller_date'] = dol_print_date($ticketControl->control_date);
-                                $encodedImage = explode(',', $ticketController->signature)[1];
-                                $decodedImage = base64_decode($encodedImage);
-                                $signaturePath = $this->getTempFilePath($tempDir, 'signature_' . $ticketController->id, 'png');
-                                file_put_contents($signaturePath, $decodedImage);
-                                $tmpArray['register_controller_signature'] = $signaturePath;
+                                $tmpArray['register_controller_signature'] = $this->writeSignatureImage($tempDir, $ticketController);
 
                                 $tmpArray['register_controller_note'] = $ticketControl->note_public;
 

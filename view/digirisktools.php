@@ -89,7 +89,7 @@ $environmentalCategories = Risk::getDangerCategories('riskenvironmental');
 
 // Security check - Protection if external user
 $permissiontoread = $user->hasRight('digiriskdolibarr', 'adminpage', 'read');
-$permtoupload     = $user->rights->ecm->upload;
+$permtoupload     = $user->hasRight('ecm', 'upload');
 
 saturne_check_access($permissiontoread);
 

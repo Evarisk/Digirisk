@@ -88,7 +88,9 @@ $ticket           = new Ticket($db);
 $tickets      = saturne_fetch_all_object_type('Ticket');
 $ticketsArray = [];
 foreach($tickets as $ticketId => $ticketValue) {
-    $ticketsArray[$ticketId] = $ticketValue->ref;
+    // The subject next to the ref, to find the register without opening it - issue #6001. Cut on its own, so the
+    // ref always shows in full; selectarray() escapes the label
+    $ticketsArray[$ticketId] = $ticketValue->ref . (dol_strlen($ticketValue->subject) ? ' - ' . dol_trunc($ticketValue->subject, 60) : '');
 }
 
 // Load object
@@ -116,9 +118,9 @@ $hookmanager->initHooks(['accidentcard', 'globalcard']); // Note that conf->hook
 $upload_dir = $conf->digiriskdolibarr->multidir_output[$conf->entity];
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->accident->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->accident->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->accident->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'accident', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'accident', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'accident', 'delete');
 
 saturne_check_access($permissiontoread, $object);
 
@@ -622,6 +624,13 @@ $form    = new Form($db);
 $title   = $langs->trans("Accident");
 $helpUrl = 'FR:Module_Digirisk#DigiRisk_-_Accident_b.C3.A9nins_et_presque_accidents';
 
+// The "+" of the user selects creates the user with their name, without leaving the card (#6000); a Saturne
+// without the quick creation keeps the link to the user card of Dolibarr
+dol_include_once('/saturne/lib/user.lib.php');
+$userQuickCreate = function_exists('saturne_get_user_quick_create_html');
+$addUserLink     = ' <a href="' . DOL_URL_ROOT . '/user/card.php?action=create&backtopage=' . urlencode($_SERVER['PHP_SELF'] . '?action=create') . '" target="_blank"><span class="fa fa-plus-circle valignmiddle paddingleft" title="' . $langs->trans('AddUser') . '"></span></a>';
+$userGroupArgs   = ['defaultGroupId' => getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_SET')];
+
 if ($conf->browser->layout == 'phone') {
 	$onPhone = 1;
 } else {
@@ -662,7 +671,7 @@ if ($action == 'create') {
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserEmployer', 'UserEmployer_id', '', $object, 0) . '</td>';
 	print '<td>';
 	print $form->selectarray('fk_user_employer', $userlist, GETPOST('fk_user_employer') ?: ($usertmp->id > 0 ? $usertmp->id : $user->id), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
-	print ' <a href="' . DOL_URL_ROOT . '/user/card.php?action=create&backtopage=' . urlencode($_SERVER["PHP_SELF"] . '?action=create') . '" target="_blank"><span class="fa fa-plus-circle valignmiddle paddingleft" title="' . $langs->trans("AddUser") . '"></span></a>';
+	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_employer', $userGroupArgs) : $addUserLink;
 	print '</td></tr>';
 
 	//User Victim -- Utilisateur victime de l'accident
@@ -671,7 +680,7 @@ if ($action == 'create') {
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserVictim', 'UserVictim_id', '', $object, 0) . '</td>';
 	print '<td>';
 	print $form->selectarray('fk_user_victim', $userlist, ( ! empty(GETPOST('fk_user_victim')) ? GETPOST('fk_user_victim') : (! empty(GETPOST('fromiduser')) ? $fromiduser : $user->id)), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
-	print ' <a href="' . DOL_URL_ROOT . '/user/card.php?action=create&backtopage=' . urlencode($_SERVER["PHP_SELF"] . '?action=create') . '" target="_blank"><span class="fa fa-plus-circle valignmiddle paddingleft" title="' . $langs->trans("AddUser") . '"></span></a>';
+	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_victim', $userGroupArgs) : $addUserLink;
 	print '</td></tr>';
 
 	//AccidentType
@@ -779,7 +788,7 @@ if (($id || $ref) && $action == 'edit') {
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserEmployer', 'UserEmployer_id', '', $object, 0) . '</td>';
 	print '<td>';
 	print $form->selectarray('fk_user_employer', $userlist, ( ! empty($object->fk_user_employer) ? $object->fk_user_employer : $user->id), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
-	print ' <a href="' . DOL_URL_ROOT . '/user/card.php?action=create&backtopage=' . urlencode($_SERVER["PHP_SELF"] . '?action=create') . '" target="_blank"><span class="fa fa-plus-circle valignmiddle paddingleft" title="' . $langs->trans("AddUser") . '"></span></a>';
+	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_employer', $userGroupArgs) : $addUserLink;
 	print '</td></tr>';
 
 	$userVictim = $object->getUserVictim();
@@ -789,7 +798,7 @@ if (($id || $ref) && $action == 'edit') {
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserVictim', 'UserVictim_id', '', $object, 0) . '</td>';
 	print '<td>';
 	print $form->selectarray('fk_user_victim', $userlist, ($userVictim->id ?: $user->id), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
-	print ' <a href="' . DOL_URL_ROOT . '/user/card.php?action=create&backtopage=' . urlencode($_SERVER["PHP_SELF"] . '?action=create') . '" target="_blank"><span class="fa fa-plus-circle valignmiddle paddingleft" title="' . $langs->trans("AddUser") . '"></span></a>';
+	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_victim', $userGroupArgs) : $addUserLink;
 	print '</td></tr>';
 
 	//AccidentType
@@ -1089,7 +1098,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
     print '<td>';
     if ($object->fk_ticket > 0) {
         $ticket->fetch($object->fk_ticket);
-        print $ticket->getNomUrl(1);
+        print $ticket->getNomUrl(1) . (dol_strlen($ticket->subject) ? ' - ' . dol_escape_htmltag($ticket->subject) : '');
     }
     print '</td></tr>';
 

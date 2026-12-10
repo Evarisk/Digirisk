@@ -42,6 +42,14 @@ $dr-public-scope: 'body#mainbody.page-public-card';
     max-width: 1200px;
   }
 
+  /* On a phone the register card takes nearly the whole screen: the margins around it took a sixth of
+     its width (#5987) */
+  &.page-public-ticket {
+    @media (max-width: $media__small) {
+      padding: 12px 8px 32px;
+    }
+  }
+
   .public-card__logo,
   .signature-logo {
     margin: 8px auto 24px;
@@ -194,9 +202,64 @@ $dr-public-scope: 'body#mainbody.page-public-card';
     }
   }
 
+  /* On a phone the tiles go two by two instead of one under the other: the declarant reaches the form
+     without scrolling past every register and every category first (#5987). Saturne puts every grid on
+     one column below $media__small, with !important */
+  @media (max-width: $media__small) {
+    .ticketpublicarea .wpeo-gridlayout.categories-container,
+    .ticketpublicarea .subCategories > .wpeo-gridlayout {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+      gap: 10px;
+
+      /* An odd tile left alone at the end takes the whole row */
+      > :last-child:nth-child(odd) {
+        grid-column: 1 / -1 !important;
+      }
+    }
+
+    .ticketpublicarea .ticket-parentCategory .wpeo-button {
+      min-height: 72px;
+      padding: 10px 8px;
+      font-size: 14px;
+    }
+
+    .ticketpublicarea .ticket-subCategory {
+      min-height: 56px;
+      padding: 10px 8px;
+      font-size: 14px;
+    }
+
+    /* The picture keeps its proportions in the narrower tile, whatever size the category gave it */
+    .ticketpublicarea .ticket-parentCategory .wpeo-button img,
+    .ticketpublicarea .ticket-subCategory img {
+      width: auto;
+      height: auto;
+      max-width: 100%;
+      max-height: 32px;
+    }
+
+    .ticketpublicarea .ticket-subCategory img {
+      max-height: 48px;
+    }
+  }
+
+  /* Description of the category picked (#5987): a notice the width of the form, its text as dark as the
+     rest of the page */
+  .ticketpublicarea .ticket-category-description {
+    box-sizing: border-box;
+    margin: 0;
+
+    .notice-content {
+      padding: 0 0 0 12px;
+      color: $dr-text;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+  }
+
   /* ---- Fields ---- */
 
-  .ticketpublicarea :is(input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input:not([type]), select, textarea):not(.select2-search__field) {
+  .ticketpublicarea :is(input[type="text"], input[type="email"], input[type="tel"], input[type="number"], input[type="datetime-local"], input:not([type]), select, textarea):not(.select2-search__field) {
     padding: 8px 12px;
     border: 1px solid $dr-border-strong;
     border-radius: $dr-radius;
@@ -215,6 +278,11 @@ $dr-public-scope: 'body#mainbody.page-public-card';
   .select2-container--default .select2-selection--multiple {
     border: 1px solid $dr-border-strong !important;
     border-radius: $dr-radius !important;
+  }
+
+  /* The search field a list opens: under 16px, iOS zooms the page in when it gets the focus (#5987) */
+  .select2-search__field {
+    font-size: 16px;
   }
 
   .ticketpublicarea label,
@@ -256,6 +324,16 @@ $dr-public-scope: 'body#mainbody.page-public-card';
     font-weight: 700;
     box-shadow: 0 4px 12px rgba(13, 138, 255, 0.3);
     cursor: pointer;
+  }
+
+  /* The button that sends the declaration takes the width of the phone, under the thumb (#5987) */
+  &.page-public-ticket .public-card__footer .wpeo-button {
+    @media (max-width: $media__small) {
+      justify-content: center;
+      width: 100%;
+      min-height: 52px;
+      font-size: 16px;
+    }
   }
 
   /* Disabled until the signature is drawn */

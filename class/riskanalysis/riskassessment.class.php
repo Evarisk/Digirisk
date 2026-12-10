@@ -152,6 +152,67 @@ class RiskAssessment extends SaturneObject
         return $result;
     }
 
+    /**
+     * Confirm the assessment still holds (#6063): a new validated assessment of its risk, identical to this one and
+     * dated now, takes its place. The risk leaves the review of the outdated assessments, its history keeps both.
+     *
+     * Cotation, method, criteria, comment and photo are kept: the risk list and the risk assessment document read the
+     * last assessment only. The folder of the assessment (photos, documents of a psychosocial report) is copied, and the
+     * level of each psychosocial criterion of a consolidated assessment with it. The agenda event of the creation names
+     * the assessment it confirms (context stillrelevant).
+     *
+     * @param  User   $user User confirming
+     * @param  string $ref  Reference of the new assessment
+     * @return int          ID of the new assessment if OK, < 0 if KO
+     * @throws Exception
+     */
+    public function confirmStillRelevant(User $user, string $ref): int
+    {
+        global $conf;
+
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
+
+        $confirmation = new self($this->db);
+        foreach (['method', 'cotation', 'gravite', 'protection', 'occurrence', 'formation', 'exposition', 'comment', 'photo', 'has_tasks'] as $field) {
+            $confirmation->$field = $this->$field;
+        }
+        $confirmation->ref                      = $ref;
+        $confirmation->fk_risk                  = $this->fk_risk;
+        $confirmation->status                   = self::STATUS_VALIDATED;
+        $confirmation->date_riskassessment      = dol_now();
+        $confirmation->context['stillrelevant'] = $this->ref;
+
+        $this->db->begin();
+
+        $result = $confirmation->create($user);
+        if ($result <= 0) {
+            $this->error  = $confirmation->error;
+            $this->errors = $confirmation->errors;
+            $this->db->rollback();
+            return -1;
+        }
+
+        $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer (entity, date_creation, fk_riskassessment, criterion, criterion_label, sub_category, scale, cotation, comment, fk_user_creat)';
+        $sql .= " SELECT entity, '" . $this->db->idate(dol_now()) . "', " . ((int) $result) . ', criterion, criterion_label, sub_category, scale, cotation, comment, ' . ((int) $user->id);
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer WHERE fk_riskassessment = ' . ((int) $this->id);
+        if (!$this->db->query($sql)) {
+            $this->error = $this->db->lasterror();
+            $this->db->rollback();
+            return -2;
+        }
+
+        $assessmentDir = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/riskassessment/';
+        if (dol_strlen($this->ref) > 0 && dol_is_dir($assessmentDir . $this->ref) && dolCopyDir($assessmentDir . $this->ref, $assessmentDir . $ref, '0', 0) < 0) {
+            $this->error = 'ErrorFailToCopyDir';
+            $this->db->rollback();
+            return -3;
+        }
+
+        $this->db->commit();
+
+        return $result;
+    }
+
 	/**
 	 * Load object in memory from the database with Parent ID
 	 *

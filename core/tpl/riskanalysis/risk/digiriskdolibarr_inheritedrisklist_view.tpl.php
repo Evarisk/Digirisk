@@ -205,7 +205,10 @@
     $massactionbutton   = $form->selectMassAction('', $arrayofmassactions);
 
 	$title = digirisk_trans_risk_type('DigiriskElementInherited', $riskType, 'sList');
-	print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'digiriskdolibarr_color.png@digiriskdolibarr', 0, '', '', $limit, 0, 0, 1);
+	// Animation of the three kinds of risks of a work unit: normal, inherited and shared (#6065)
+	require_once __DIR__ . '/../../../../lib/digiriskdolibarr.lib.php';
+	$tutoButton = $riskType == 'risk' ? digiriskdolibarr_tuto_button('risk', 'risk_types') : '';
+	print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, 'digiriskdolibarr_color.png@digiriskdolibarr', 0, $tutoButton, '', $limit, 0, 0, 1);
 
 	include DOL_DOCUMENT_ROOT . '/core/tpl/massactions_pre.tpl.php';
 

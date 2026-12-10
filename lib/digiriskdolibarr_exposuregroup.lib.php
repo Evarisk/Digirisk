@@ -225,6 +225,42 @@ function digiriskdolibarr_exposuregroup_format_number(float $number, int $maxDec
 }
 
 /**
+ * State of the total share of a group, as the grid colours it (js/modules/exposureGroup.js): complete at 100 %,
+ * partial below, over above. With the cap of the setup on (#5962), a grid where a group is over is not saved
+ *
+ * @param  float  $totalShare Sum of the shares of the group, in percent
+ * @return string             'complete', 'partial' or 'over'
+ */
+function digiriskdolibarr_exposuregroup_share_state(float $totalShare): string
+{
+    // Within a hundredth of 100: shares typed with two decimals, such as 3 x 33,33, still complete the group
+    if (abs($totalShare - 100) < 0.01) {
+        return 'complete';
+    }
+
+    return $totalShare > 100 ? 'over' : 'partial';
+}
+
+/**
+ * Total share of each group over the active GP/UT only, as the tab of the groups and the risk assessment document show
+ * it (#5933): a share left on a GP/UT of the bin is not counted, it comes back if the GP/UT is restored
+ *
+ * @param  array<int, stdClass>          $groups           Groups, from digiriskdolibarr_exposuregroup_fetch_all()
+ * @param  array<int, array<int, float>> $shares           Shares, from digiriskdolibarr_exposuregroup_fetch_shares()
+ * @param  array<int, mixed>             $activeElementIds Active GP/UT, by ID
+ * @return array<int, float>                               Total share in percent, by group ID
+ */
+function digiriskdolibarr_exposuregroup_total_shares(array $groups, array $shares, array $activeElementIds): array
+{
+    $totals = [];
+    foreach ($groups as $group) {
+        $totals[$group->rowid] = (float) array_sum(array_intersect_key($shares[$group->rowid] ?? [], $activeElementIds));
+    }
+
+    return $totals;
+}
+
+/**
  * Exposed headcount of a GP/UT and its detail by group, for the documents (#5837)
  *
  * @param  int                           $elementId   GP/UT

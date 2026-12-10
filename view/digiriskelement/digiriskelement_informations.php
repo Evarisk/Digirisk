@@ -59,7 +59,7 @@ $hookmanager->initHooks(['digiriskelementinformations', 'digiriskelementview', '
 require_once DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be included, not include_once
 
 // Security check
-$permissionToRead = $user->rights->digiriskdolibarr->digiriskelement->read;
+$permissionToRead = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
 saturne_check_access($permissionToRead, $object);
 
 /*

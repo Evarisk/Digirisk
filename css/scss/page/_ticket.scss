@@ -87,8 +87,10 @@ $ticket__field-height: 44px;
     }
   }
 
-  // Photos and voice notes : the two parts of the media block share a wrapping row instead of
-  // taking a line each
+  // Photos and voice notes : one field each (#5985), whose buttons stand right under their label.
+  // Saturne spaces each part from what comes above it, the photos by the gap after their empty
+  // settings element, the voice notes by a padding and a margin : side by side in the two columns
+  // of the form, their buttons would sit at two heights
   .ticket-media-block {
     display: flex;
     flex-wrap: wrap;
@@ -98,6 +100,15 @@ $ticket__field-height: 44px;
 
     .linked-medias {
       margin: 0;
+      padding: 0;
+    }
+
+    .fast-upload-options {
+      display: none;
+    }
+
+    .saturne-audio-controls {
+      margin-top: 0;
     }
   }
 
@@ -107,6 +118,18 @@ $ticket__field-height: 44px;
   // only takes the width of its longest option and lands next to full width text inputs.
   .tableforinputfields {
     margin-top: 1em;
+
+    // One spacing between two fields, the gap of the grid, and the label close to its control: the margins
+    // of the controls and of the labels added up to some 40px of blank between two fields, which a phone
+    // showing them one under the other made the declarant scroll through (#5987)
+    > .wpeo-gridlayout {
+      gap: 18px 16px;
+    }
+
+    .form-label,
+    label.form-field-container {
+      margin: 0 0 6px;
+    }
 
     // The theme caps a text input at 30px while a select keeps the 48px its own padding gives
     // it, so the height is stated here too and the fields of a same form line up
@@ -118,14 +141,37 @@ $ticket__field-height: 44px;
       width: 100%;
       max-width: none;
       height: $ticket__field-height;
-      margin-bottom: 1em;
+      margin-bottom: 0;
       box-sizing: border-box;
     }
 
-    // The message keeps the room its rows ask for, that height is only a floor
+    // A phone draws the date and time with its own picker: iOS centres the value and gives the field a
+    // minimum width of its own, wider than a narrow form (#5987). The date fields added from the
+    // configuration of the categories are native too (#5984)
+    input[type="datetime-local"],
+    input[type="date"] {
+      min-width: 0;
+
+      &::-webkit-date-and-time-value {
+        text-align: left;
+      }
+    }
+
+    // The message keeps the room its rows ask for, that height is only a floor. A text field added
+    // from the configuration of the categories comes with the width: 90% the editor of Dolibarr
+    // writes in its style attribute, hence the !important (#5984)
     textarea {
+      width: 100% !important;
       height: auto;
       min-height: $ticket__field-height * 2;
+    }
+
+    // A checkbox field takes the width of its box, on the left under its label: the theme gave it the
+    // width of the column, the box drawn in its middle (#5984)
+    input[type="checkbox"],
+    input[type="radio"] {
+      width: auto;
+      margin-left: 0;
     }
 
     // select2 moves the native select off screen and renders a span whose width it computes
@@ -133,7 +179,13 @@ $ticket__field-height: 44px;
     .select2-container {
       display: block;
       width: 100% !important;
-      margin-bottom: 1em;
+      margin-bottom: 0;
+
+      // select2 copies the classes of the source select onto its box, the maxwidthonsmartphone of a list
+      // field with them: on a phone the box stayed 100px wide, its arrow at the other end of the line (#5987)
+      .select2-selection {
+        max-width: none;
+      }
 
       .select2-selection--single {
         height: $ticket__field-height;
@@ -153,41 +205,6 @@ $ticket__field-height: 44px;
       }
       input {
         display: inline-block;
-      }
-    }
-
-    // Declaration date : the date input and the hour and minute selects are one single field,
-    // they share a wrapping row instead of taking a full line each
-    .ticket-date-input {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.4em;
-      margin-bottom: 1em;
-
-      .inline-block,
-      .nowraponall {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.3em;
-      }
-
-      input,
-      select {
-        display: inline-block;
-        width: auto;
-        max-width: none;
-        margin-bottom: 0;
-      }
-
-      // Room for a whole dd/mm/yyyy : the field used to cut the last digit of the year off
-      input[type="text"] {
-        width: 7.5em;
-        text-align: center;
-      }
-
-      select {
-        min-width: 4.5em;
       }
     }
   }

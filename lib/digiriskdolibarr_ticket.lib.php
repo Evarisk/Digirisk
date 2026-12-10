@@ -227,7 +227,16 @@ function digiriskdolibarr_ticket_extrafield_log_parts(string $key, $value): arra
         return [$label, $timestamp > 0 ? dol_print_date($timestamp, $type === 'date' ? 'day' : 'dayhour', 'tzuser') : ''];
     }
 
-    if (in_array($type, ['sellist', 'chkbxlst', 'link', 'select', 'checkbox', 'radio', 'boolean'], true)) {
+    // Dolibarr prints a boolean as a checkbox and stars as icons: no text once the tags are stripped, the change would
+    // have read « None → None » and been left out (#6008)
+    if ($type === 'boolean') {
+        return [$label, (string) $value === '' ? '' : yn(empty($value) ? 0 : 1)];
+    }
+    if ($type === 'stars') {
+        return [$label, digiriskdolibarr_ticket_stars_text((int) $value, max(1, (int) ($attributes['size'][$key] ?? 5)))];
+    }
+
+    if (in_array($type, ['sellist', 'chkbxlst', 'link', 'select', 'checkbox', 'radio'], true)) {
         return [$label, $extrafields->showOutputField($key, $value, '', 'ticket')];
     }
 
@@ -260,6 +269,55 @@ function digiriskdolibarr_ticket_log_field_change(Ticket $ticket, string $fieldL
     $detail = $fieldLabel . ' : ' . $old . ' → ' . $new;
 
     return digiriskdolibarr_ticket_log_event($ticket, $detail, $detail, $constName, $constDefault);
+}
+
+/**
+ * Log the creation of a curative, corrective or preventive action of a ticket - issue #5998
+ *
+ * The title gives the type, the ref and the start of the label, enough to tell the actions apart in the agenda and in
+ * the timeline of the ticket. The description holds the whole action as entered: label, assignee, budget, dates, tags
+ *
+ * @param  Ticket $ticket    Ticket the action belongs to
+ * @param  Task   $task      Action just created, with its assignee and its tags
+ * @param  int    $type      digirisk_action_type of the action, a key of digiriskdolibarr_ticket_action_sections()
+ * @param  string $constName Constant gating the log; an empty name always logs
+ * @return int               ID of the created event, 0 when not logged, negative if KO
+ * @throws Exception
+ */
+function digiriskdolibarr_ticket_log_action_created(Ticket $ticket, Task $task, int $type, string $constName = ''): int
+{
+    global $conf, $db, $langs;
+
+    require_once __DIR__ . '/digiriskdolibarr_action.lib.php';
+
+    $section = digiriskdolibarr_ticket_action_sections()[$type];
+    $title   = $langs->transnoentities($section['shortKey']) . ' - ' . $task->ref . ' - ' . dol_trunc($task->label, 80);
+
+    $assignees = [];
+    $contacts  = $task->liste_contact(-1, 'internal', 0, 'TASKEXECUTIVE');
+    foreach (is_array($contacts) ? $contacts : [] as $contact) {
+        $assignees[] = dolGetFirstLastname($contact['firstname'], $contact['lastname']);
+    }
+    $tags = digiriskdolibarr_get_actions_tags($db, [(int) $task->id]);
+
+    // Left empty in the form, the budget and the deadline are told as such rather than as zero or as a date of 1970
+    $details = [
+        $langs->transnoentities($section['titleKey']) => $task->label,
+        $langs->transnoentities('DigiriskActionAssignedTo') => $assignees,
+        $langs->transnoentities('Budget') => ($task->budget_amount !== null && $task->budget_amount !== '') ? price($task->budget_amount, 0, $langs, 1, -1, -1, $conf->currency) : '',
+        $langs->transnoentities('DateStart') => isDolTms($task->date_start) ? dol_print_date($task->date_start, 'day') : '',
+        $langs->transnoentities('ActionDeadline') => isDolTms($task->date_end) ? dol_print_date($task->date_end, 'day') : '',
+    ];
+    if (!empty($tags[$task->id])) {
+        $details[$langs->transnoentities('Categories')] = array_column($tags[$task->id], 'label');
+    }
+
+    $lines = [];
+    foreach ($details as $fieldLabel => $value) {
+        $lines[] = $fieldLabel . ' : ' . digiriskdolibarr_ticket_log_value($value);
+    }
+
+    return digiriskdolibarr_ticket_log_event($ticket, $title, implode("\n", $lines), $constName);
 }
 
 /**
@@ -316,20 +374,24 @@ function digiriskdolibarr_ticket_create_parent_task(Ticket $ticket, User $user, 
 }
 
 /**
- * Sections of the actions tab of a ticket, by digirisk_action_type
+ * Sections of the actions tab of a ticket, by digirisk_action_type, in the order the problem is dealt with: the
+ * curative action treats the finding at once (#6050), the corrective one removes its cause, the preventive one keeps
+ * it from happening elsewhere
  *
- * @return array<int, array{titleKey: string, addKey: string, tabKey: string}> Title, add-button and tab keys of each type
+ * @return array<int, array{titleKey: string, addKey: string, tabKey: string, shortKey: string}> Title, add-button, tab
+ *                                                                                                and abbreviation keys
  */
 function digiriskdolibarr_ticket_action_sections(): array
 {
     return [
-        2 => ['titleKey' => 'CorrectiveActions', 'addKey' => 'AddCorrectiveAction', 'tabKey' => 'TicketActionsTabCorrective'],
-        3 => ['titleKey' => 'PreventiveActions', 'addKey' => 'AddPreventiveAction', 'tabKey' => 'TicketActionsTabPreventive'],
+        1 => ['titleKey' => 'CurativeActions',   'addKey' => 'AddCurativeAction',   'tabKey' => 'TicketActionsTabCurative',   'shortKey' => 'CurativeActionShort'],
+        2 => ['titleKey' => 'CorrectiveActions', 'addKey' => 'AddCorrectiveAction', 'tabKey' => 'TicketActionsTabCorrective', 'shortKey' => 'CorrectiveActionShort'],
+        3 => ['titleKey' => 'PreventiveActions', 'addKey' => 'AddPreventiveAction', 'tabKey' => 'TicketActionsTabPreventive', 'shortKey' => 'PreventiveActionShort'],
     ];
 }
 
 /**
- * Return the corrective and preventive actions of a ticket (#5549)
+ * Return the curative, corrective and preventive actions of a ticket (#5549, #6050)
  *
  * They are project tasks typed by digirisk_action_type, under one container task per type, itself a child of the
  * parent task "TKP-<ref>" of the ticket.
@@ -373,8 +435,8 @@ function digiriskdolibarr_ticket_count_actions(array $actionsByType): array
 }
 
 /**
- * Return the tasks of a ticket that are no corrective or preventive action: the tasks added under its parent task
- * "TKP-<ref>" before the actions existed (#4881)
+ * Return the tasks of a ticket that are no curative, corrective or preventive action: the tasks added under its
+ * parent task "TKP-<ref>" before the actions existed (#4881)
  *
  * The rows have the columns of digiriskdolibarr_get_actions_by_type(), so that the ticket card lists both the same way.
  *
@@ -1086,7 +1148,69 @@ function digiriskdolibarr_ticket_default_category_config(): array
         'digiriskdolibarr_ticket_date_required'      => 'on',
         'digiriskdolibarr_ticket_email_visible'      => 'on',
         'photo_visible'                              => 'on',
+        'audio_visible'                              => 'on',
     ];
+}
+
+/**
+ * Give the voice notes of the public interface the visibility the photos have, in every ticket category (#5985)
+ *
+ * Photos and voice notes used to be one field of the configuration, photo: a category showing the photos showed the
+ * voice notes too. Each one now has its own field, the voice notes coming right after the photos in the order of the
+ * fields, so that the public interface stays as it was. The photos keep their required flag alone: a voice note no
+ * longer stands for a photo. A category already holding a setting of the voice notes is left as it is.
+ *
+ * Done once per entity, by the activation of the module or by the category configuration page if it comes first: a
+ * category saved before would lose its voice notes.
+ *
+ * @return int Number of categories updated, 0 when already done, -1 on error
+ */
+function digiriskdolibarr_ticket_split_voice_notes_config(): int
+{
+    global $conf, $db;
+
+    if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_VOICE_NOTES_BACKWARD_COMPATIBILITY')) {
+        return 0;
+    }
+
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+
+    $category   = new Categorie($db);
+    $categories = $category->get_all_categories($category->MAP_ID[Categorie::TYPE_TICKET]);
+    if (!is_array($categories)) {
+        return -1;
+    }
+
+    $updated = 0;
+    foreach ($categories as $ticketCategory) {
+        $config = json_decode($ticketCategory->array_options['options_ticket_category_config'] ?? '', true);
+        if (!is_array($config) || !array_key_exists('photo_visible', $config) || array_key_exists('audio_visible', $config)) {
+            continue;
+        }
+
+        $config['audio_visible']  = $config['photo_visible'];
+        $config['audio_required'] = '';
+
+        $order         = is_array($config['order'] ?? null) ? $config['order'] : [];
+        $photoPosition = array_search('photo', $order, true);
+        if ($photoPosition !== false && !in_array('audio', $order, true)) {
+            array_splice($order, $photoPosition + 1, 0, ['audio']);
+            $config['order'] = $order;
+        }
+
+        $ticketCategory->table_element = 'categorie';
+        $ticketCategory->array_options['options_ticket_category_config'] = json_encode($config);
+        // A failure leaves the constant unset, so the next call tries again
+        if ($ticketCategory->updateExtraField('ticket_category_config') <= 0) {
+            return -1;
+        }
+        $updated++;
+    }
+
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_VOICE_NOTES_BACKWARD_COMPATIBILITY', 1, 'integer', 0, '', $conf->entity);
+
+    return $updated;
 }
 
 /**
@@ -1245,6 +1369,150 @@ function digiriskdolibarr_ticket_public_label(string $value, string $langKey): s
 }
 
 /**
+ * Languages a label of the public ticket interface may be typed in: those of the module, one per directory of its
+ * langs folder (#5921)
+ *
+ * @return string[] Language codes, as en_US, in alphabetical order
+ */
+function digiriskdolibarr_ticket_public_label_languages(): array
+{
+    static $languages = null;
+
+    if ($languages === null) {
+        $languages = array_map('basename', glob(__DIR__ . '/../langs/*_*', GLOB_ONLYDIR) ?: []);
+        sort($languages);
+    }
+
+    return $languages;
+}
+
+/**
+ * Value of a label setting of the public ticket interface (#5921)
+ *
+ * @param  string $constName Name of the setting
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            Value of the setting, '' when not set
+ */
+function digiriskdolibarr_ticket_public_label_read(string $constName, bool $global = false): string
+{
+    global $db;
+
+    return $global ? (string) dolibarr_get_const($db, $constName, 0) : getDolGlobalString($constName);
+}
+
+/**
+ * A label of the public ticket interface as typed for the language of the page (#5921)
+ *
+ * Each label of Configuration → Tickets may be typed language by language, in the setting suffixed by the language
+ * code (DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL_en_US). The page takes its own language, else the language of
+ * the module of the same family: en_GB takes the en_US label, fr_BE the fr_FR one.
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            Label typed for the language of the page, '' when none was typed
+ */
+function digiriskdolibarr_ticket_public_label_of_language(string $constName, bool $global = false): string
+{
+    global $langs;
+
+    $pageLanguage = (string) $langs->defaultlang;
+    $candidates   = [$pageLanguage];
+    foreach (digiriskdolibarr_ticket_public_label_languages() as $moduleLanguage) {
+        if ($moduleLanguage !== $pageLanguage && explode('_', $moduleLanguage)[0] === explode('_', $pageLanguage)[0]) {
+            $candidates[] = $moduleLanguage;
+        }
+    }
+
+    foreach ($candidates as $candidate) {
+        $value = trim(digiriskdolibarr_ticket_public_label_read($constName . '_' . $candidate, $global));
+        if ($value !== '') {
+            return $value;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * A label of the public ticket interface set in Configuration → Tickets, in the language of the page (#5921)
+ *
+ * The label typed for the language of the page comes first (see digiriskdolibarr_ticket_public_label_of_language());
+ * without one, the value common to every language, translated when left to its default (#5909).
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  string $langKey   Translation key of its default, in the language file of Digirisk
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            Label to show, not escaped, like the setting it replaces
+ */
+function digiriskdolibarr_ticket_public_label_setting(string $constName, string $langKey, bool $global = false): string
+{
+    $ofLanguage = digiriskdolibarr_ticket_public_label_of_language($constName, $global);
+
+    return $ofLanguage !== '' ? $ofLanguage : digiriskdolibarr_ticket_public_label(digiriskdolibarr_ticket_public_label_read($constName, $global), $langKey);
+}
+
+/**
+ * Saves the values of a label of the public ticket interface typed language by language on the setup page (#5921)
+ *
+ * One input per language of the module, named after the input of the common value and the language code
+ * (parentCategoryLabel_en_US). An emptied input removes the setting: that language takes the common value again.
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  string $inputName Name of the input of the common value
+ * @param  string $check     Check applied to the posted values (see GETPOST)
+ * @param  int    $entity    Entity of the settings, 0 for every entity
+ * @return void
+ */
+function digiriskdolibarr_ticket_public_label_save_languages(string $constName, string $inputName, string $check, int $entity): void
+{
+    global $db;
+
+    foreach (digiriskdolibarr_ticket_public_label_languages() as $language) {
+        $value = trim((string) GETPOST($inputName . '_' . $language, $check));
+        if ($value === '') {
+            dolibarr_del_const($db, $constName . '_' . $language, $entity);
+        } else {
+            dolibarr_set_const($db, $constName . '_' . $language, $value, 'chaine', 0, '', $entity);
+        }
+    }
+}
+
+/**
+ * Inputs of a label of the public ticket interface, one per language of the module, for the setup page (#5921)
+ *
+ * Folded under the input of the common value, unfolded once a language has its own label.
+ *
+ * @param  string $constName Setting of the label, as DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL
+ * @param  string $inputName Name of the input of the common value
+ * @param  bool   $global    True for a setting saved for every entity (entity 0), false for one of the current entity
+ * @return string            HTML of the inputs
+ */
+function digiriskdolibarr_ticket_public_label_languages_inputs(string $constName, string $inputName, bool $global = false): string
+{
+    global $langs;
+
+    $langs->load('languages');
+
+    $rows   = '';
+    $filled = 0;
+    foreach (digiriskdolibarr_ticket_public_label_languages() as $language) {
+        $value   = digiriskdolibarr_ticket_public_label_read($constName . '_' . $language, $global);
+        $filled += (trim($value) !== '' ? 1 : 0);
+        $inputId = $inputName . '_' . $language;
+        $rows   .= '<tr><td class="nowraponall"><label for="' . $inputId . '">' . $langs->trans('Language_' . $language) . '</label></td>';
+        $rows   .= '<td><input type="text" class="minwidth300" id="' . $inputId . '" name="' . $inputId . '" value="' . dol_escape_htmltag($value) . '"></td></tr>';
+    }
+
+    $out  = '<details class="left"' . ($filled > 0 ? ' open' : '') . '>';
+    $out .= '<summary>' . $langs->trans('TicketPublicLabelPerLanguage', $filled) . '</summary>';
+    $out .= '<table class="nobordernopadding">' . $rows . '</table>';
+    $out .= '<div class="opacitymedium">' . $langs->trans('TicketPublicLabelPerLanguageHelp') . '</div>';
+    $out .= '</details>';
+
+    return $out;
+}
+
+/**
  * Value of the native picker of the ticket card for a date extrafield (#4585)
  *
  * A date is picked by an input of type date, a datetime by an input of type datetime-local whose hour is the one of
@@ -1289,6 +1557,172 @@ function digiriskdolibarr_ticket_card_date_from_input(string $value, string $typ
     }
 
     return is_numeric($timestamp) ? (int) $timestamp : false;
+}
+
+/**
+ * Fields added from the ticket category configuration that the Digirisk card of a ticket shows (#6008)
+ *
+ * The ones offered on all the categories or on one of the ticket, and holding a value, in the order of their position.
+ * The ticket keeps the category and the subcategory picked on the public interface: a field offered on a parent of
+ * them was offered by the form too
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  Ticket      $ticket      Ticket, with its extrafields
+ * @return string[]                 Field keys
+ * @throws Exception
+ */
+function digiriskdolibarr_ticket_card_custom_fields(ExtraFields $extraFields, Ticket $ticket): array
+{
+    global $db;
+
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+
+    $ticketCategoryIds = [];
+    $categoryIds       = (new Categorie($db))->containing($ticket->id, Categorie::TYPE_TICKET, 'id');
+    foreach (is_array($categoryIds) ? $categoryIds : [] as $categoryId) {
+        $ticketCategoryIds[(int) $categoryId] = true;
+
+        $category     = new Categorie($db);
+        $category->id = (int) $categoryId;
+        foreach ($category->get_all_ways() as $way) {
+            foreach ($way as $wayCategory) {
+                $ticketCategoryIds[(int) $wayCategory->id] = true;
+            }
+        }
+    }
+
+    $fields = [];
+    foreach (array_keys($extraFields->attributes['ticket']['label'] ?? []) as $key) {
+        if (!digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $key)) {
+            continue;
+        }
+        $value = $ticket->array_options['options_' . $key] ?? null;
+        if ($value === null || (string) $value === '') {
+            continue;
+        }
+        $fieldCategories = digiriskdolibarr_ticket_extrafield_categories($extraFields->attributes['ticket']['param'][$key] ?? '');
+        if (!empty($fieldCategories) && empty(array_intersect_key(array_flip($fieldCategories), $ticketCategoryIds))) {
+            continue;
+        }
+        $fields[$key] = (int) ($extraFields->attributes['ticket']['pos'][$key] ?? 0);
+    }
+    asort($fields);
+
+    return array_keys($fields);
+}
+
+/**
+ * Value of a field added from the ticket category configuration, as the Digirisk card of a ticket prints it (#6008)
+ *
+ * A list prints the label of the choice, a date its date and hour, a boolean Yes or No. Stars are printed as characters:
+ * the output of Dolibarr would save a click on them by its own request, out of the history of the ticket
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $key         Field key
+ * @param  mixed       $value       Value stored
+ * @return string                   HTML
+ */
+function digiriskdolibarr_ticket_card_custom_field_output(ExtraFields $extraFields, string $key, $value): string
+{
+    $type = $extraFields->attributes['ticket']['type'][$key] ?? '';
+    if ($type == 'stars') {
+        $size = max(1, (int) ($extraFields->attributes['ticket']['size'][$key] ?? 5));
+
+        return dol_escape_htmltag(digiriskdolibarr_ticket_stars_text((int) $value, $size));
+    }
+    // Yes or No, as its editor offers it, rather than the disabled checkbox of Dolibarr
+    if ($type == 'boolean') {
+        return dol_escape_htmltag(yn(empty($value) ? 0 : 1));
+    }
+
+    return $extraFields->showOutputField($key, $value, '', 'ticket');
+}
+
+/**
+ * Stars as characters: the filled ones, then the empty ones
+ *
+ * @param  int    $count Filled stars
+ * @param  int    $size  Stars in all
+ * @return string        Characters
+ */
+function digiriskdolibarr_ticket_stars_text(int $count, int $size): string
+{
+    $count = min(max(0, $count), $size);
+
+    return str_repeat('★', $count) . str_repeat('☆', $size - $count);
+}
+
+/**
+ * How the Digirisk card of a ticket edits in place a field added from the ticket category configuration (#6008)
+ *
+ * With the editor of the other fields of its registers block (js/modules/ticket.js): a text, a number, a date, a
+ * list. A field from a table, a link or several choices is only shown, as that editor has no input for it
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $key         Field key
+ * @param  mixed       $value       Value stored
+ * @return array{type: string, raw: string, options: array<string, string>}|null Editor input, value it starts from and
+ *                                                                               choices of a list ; null when only shown
+ */
+function digiriskdolibarr_ticket_card_custom_field_editor(ExtraFields $extraFields, string $key, $value): ?array
+{
+    global $langs;
+
+    $type    = (string) ($extraFields->attributes['ticket']['type'][$key] ?? '');
+    $raw     = is_array($value) ? '' : (string) $value;
+    $options = [];
+
+    switch ($type) {
+        case 'varchar':
+        case 'phone':
+        case 'mail':
+        case 'url':
+        case 'ip':
+        case 'double':
+        case 'price':
+            $inputType = 'text';
+            break;
+        case 'int':
+            $inputType = 'number';
+            break;
+        case 'text':
+        case 'html':
+            $inputType = 'textarea';
+            break;
+        case 'date':
+        case 'datetime':
+            $inputType = $type == 'datetime' ? 'datetime-local' : 'date';
+            $raw       = digiriskdolibarr_ticket_card_date_input_value($value, $type);
+            break;
+        case 'select':
+        case 'radio':
+            $inputType = 'select';
+            $options   = ['' => ''];
+            $choices   = $extraFields->attributes['ticket']['param'][$key]['options'] ?? [];
+            // The categories a field created before #5986 kept among its values are no choice of it
+            unset($choices['categories']);
+            foreach (is_array($choices) ? $choices : [] as $choiceKey => $choiceLabel) {
+                $options[(string) $choiceKey] = $langs->transnoentities((string) $choiceLabel);
+            }
+            break;
+        case 'boolean':
+            $inputType = 'select';
+            $options   = ['0' => $langs->transnoentities('No'), '1' => $langs->transnoentities('Yes')];
+            $raw       = empty($value) ? '0' : '1';
+            break;
+        case 'stars':
+            $inputType = 'select';
+            $size      = max(1, (int) ($extraFields->attributes['ticket']['size'][$key] ?? 5));
+            for ($i = 0; $i <= $size; $i++) {
+                $options[(string) $i] = digiriskdolibarr_ticket_stars_text($i, $size);
+            }
+            $raw = (string) (int) $value;
+            break;
+        default:
+            return null;
+    }
+
+    return ['type' => $inputType, 'raw' => $raw, 'options' => $options];
 }
 
 /**
@@ -1346,6 +1780,57 @@ function digiriskdolibarr_ticket_public_pin_check(string $pin, int $entity): int
     sleep(1);
 
     return 0;
+}
+
+/**
+ * Fingerprint of a declaration posted by the public ticket interface (#5988)
+ *
+ * The security token and the captcha code are left out: they change from one display of the form to the next,
+ * the declaration staying the same. To be taken before the page completes $_POST for the extrafields (location,
+ * date), which would give another fingerprint to the ticket it creates.
+ *
+ * @param  array  $post Data posted by the declaration form
+ * @return string       SHA-256 of the declaration
+ */
+function digiriskdolibarr_ticket_public_post_fingerprint(array $post): string
+{
+    unset($post['token'], $post['code']);
+    ksort($post);
+
+    return hash('sha256', (string) json_encode($post));
+}
+
+/**
+ * Tracking ID of the ticket the session already created from the same declaration, within the last hour (#5988)
+ *
+ * Clicks on the button while the form is sent, or the form sent again from the history of the browser, post the same
+ * declaration a second time. The requests of a session are processed one after the other (its file stays locked until
+ * the end of the page), so the second one finds the first ticket remembered.
+ *
+ * @param  string $fingerprint Fingerprint of the declaration posted, see digiriskdolibarr_ticket_public_post_fingerprint()
+ * @return string              Tracking ID of the ticket already created, empty when the declaration is a new one
+ */
+function digiriskdolibarr_ticket_public_sent_track_id(string $fingerprint): string
+{
+    $since = dol_now() - 3600;
+    $sent  = array_filter((array) ($_SESSION['digiriskdolibarr_ticket_public_sent'] ?? []), static function ($declaration) use ($since): bool {
+        return is_array($declaration) && (int) ($declaration['date'] ?? 0) > $since;
+    });
+    $_SESSION['digiriskdolibarr_ticket_public_sent'] = $sent;
+
+    return (string) ($sent[$fingerprint]['track_id'] ?? '');
+}
+
+/**
+ * Remember for the session the ticket just created from a declaration of the public interface (#5988)
+ *
+ * @param  string $fingerprint Fingerprint of the declaration posted, see digiriskdolibarr_ticket_public_post_fingerprint()
+ * @param  string $trackId     Tracking ID of the ticket created from it
+ * @return void
+ */
+function digiriskdolibarr_ticket_public_remember_sent(string $fingerprint, string $trackId): void
+{
+    $_SESSION['digiriskdolibarr_ticket_public_sent'][$fingerprint] = ['track_id' => $trackId, 'date' => dol_now()];
 }
 
 /**
@@ -1717,8 +2202,8 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
 
     // The buttons of each level, the one of the path picked: the main category shows its children, none picked
     $levelTitles = [
-        digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel'),
-        digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL'), 'TicketPublicChildCategoryLabel'),
+        digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'TicketPublicParentCategoryLabel'),
+        digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', 'TicketPublicChildCategoryLabel'),
     ];
     for ($level = 1; $level <= min(2, $categoryDepth + 1); $level++) {
         $levelCategories = $categoryPath[$level - 1]->get_filles();
@@ -1767,14 +2252,17 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
 /**
  * Kind of input the preview of the public interface draws for a field of the ticket category configuration (#5711)
  *
- * @param  string $fieldKey       Field, as named by the configuration: an extrafield, or photo
- * @param  string $extraFieldType Type of the extrafield, empty for photo
- * @return string                 media, select, date, textarea, checkbox, stars or text
+ * @param  string $fieldKey       Field, as named by the configuration: an extrafield, photo or audio
+ * @param  string $extraFieldType Type of the extrafield, empty for photo and audio
+ * @return string                 media, audio, select, date, textarea, checkbox, stars or text
  */
 function digiriskdolibarr_ticket_preview_field_type(string $fieldKey, string $extraFieldType): string
 {
     if ($fieldKey == 'photo') {
         return 'media';
+    }
+    if ($fieldKey == 'audio') {
+        return 'audio';
     }
     if ($fieldKey == 'digiriskdolibarr_ticket_service') {
         return 'select';
@@ -1799,6 +2287,235 @@ function digiriskdolibarr_ticket_preview_field_type(string $fieldKey, string $ex
     ];
 
     return $previewTypes[$extraFieldType] ?? 'text';
+}
+
+/**
+ * Fields of the public interface the module creates and renders itself, with the email and the photos that are no
+ * extrafields: the ticket category configuration never edits nor deletes them (#5986)
+ *
+ * @return string[] Field keys
+ */
+function digiriskdolibarr_ticket_native_fields(): array
+{
+    return [
+        'digiriskdolibarr_ticket_lastname',
+        'digiriskdolibarr_ticket_firstname',
+        'digiriskdolibarr_ticket_phone',
+        'digiriskdolibarr_ticket_service',
+        'digiriskdolibarr_ticket_location',
+        'digiriskdolibarr_ticket_date',
+        'digiriskdolibarr_ticket_email',
+        'photo'
+    ];
+}
+
+/**
+ * Whether a ticket field was added from the ticket category configuration, which then edits and deletes it (#5986)
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $fieldKey    Field, as named by the configuration
+ * @return bool                     True for an extrafield of the public interface that is not one of the module
+ */
+function digiriskdolibarr_ticket_is_custom_extrafield(ExtraFields $extraFields, string $fieldKey): bool
+{
+    return strpos($fieldKey, 'digiriskdolibarr_ticket_') === 0
+        && !in_array($fieldKey, digiriskdolibarr_ticket_native_fields())
+        && !empty($extraFields->attributes['ticket']['type'][$fieldKey]);
+}
+
+/**
+ * Name of the extrafield created for a label typed in the ticket category configuration: the prefix the public
+ * interface picks its fields with, then the label without accents, lowercase, only letters, digits and underscores,
+ * short enough for a column name
+ *
+ * @param  string $label Label typed
+ * @return string        Extrafield name, empty when the label has neither a letter nor a digit
+ */
+function digiriskdolibarr_ticket_extrafield_name(string $label): string
+{
+    $name = strtolower(dol_string_unaccent(trim($label)));
+    $name = trim((string) preg_replace('/[^a-z0-9]+/', '_', $name), '_');
+    $name = rtrim(substr($name, 0, 40), '_');
+
+    return $name === '' ? '' : 'digiriskdolibarr_ticket_' . $name;
+}
+
+/**
+ * Categories of the public interface an extrafield is offered on, none meaning all of them
+ *
+ * Kept beside the values of the field since #5986: among them, a select list showed them as one of its choices and
+ * PHP 8 stopped on them. A field created before keeps them among its values until it is saved again.
+ *
+ * @param  mixed $param Param of the extrafield, as ExtraFields::fetch_name_optionals_label() reads it
+ * @return int[]        Category ids
+ */
+function digiriskdolibarr_ticket_extrafield_categories($param): array
+{
+    $categories = $param['categories'] ?? $param['options']['categories'] ?? [];
+
+    return is_array($categories) ? array_values(array_filter(array_map('intval', $categories))) : [];
+}
+
+/**
+ * Whether an extrafield of this type takes values: the choices of a list, or the source of a list from a table or
+ * of a link to an object
+ *
+ * @param  string $type Type of the extrafield
+ * @return bool         True when the type takes values
+ */
+function digiriskdolibarr_ticket_extrafield_has_values(string $type): bool
+{
+    return in_array($type, ['select', 'radio', 'checkbox', 'sellist', 'chkbxlst', 'link']);
+}
+
+/**
+ * Values of an extrafield as the ticket category configuration shows them to be edited, one per line: the label alone
+ * when it is its own key, key,label otherwise, as the extrafields setup of Dolibarr writes them; the source alone for a
+ * list from a table or a link
+ *
+ * @param  string $type  Type of the extrafield
+ * @param  mixed  $param Param of the extrafield, as ExtraFields::fetch_name_optionals_label() reads it
+ * @return string        Values, one per line
+ */
+function digiriskdolibarr_ticket_extrafield_values_text(string $type, $param): string
+{
+    $options = $param['options'] ?? [];
+    if (!is_array($options) || !digiriskdolibarr_ticket_extrafield_has_values($type)) {
+        return '';
+    }
+
+    // The categories of a field created before #5986 are no value of it
+    unset($options['categories']);
+    if (in_array($type, ['sellist', 'chkbxlst', 'link'])) {
+        return (string) array_key_first($options);
+    }
+
+    $lines = [];
+    foreach ($options as $key => $value) {
+        if (is_scalar($value) || $value === null) {
+            $lines[] = (string) $key === (string) $value ? (string) $value : $key . ',' . $value;
+        }
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * Values of an extrafield from what is typed in the ticket category configuration, as ExtraFields stores them
+ *
+ * A line of a list is key,label, or the label alone, then its own key, the value kept in the ticket. A list from a
+ * table or a link keeps its first line, its source.
+ *
+ * @param  string $type    Type of the extrafield
+ * @param  string $text    Values typed, one per line
+ * @param  string $badLine Line refused, set when null is returned
+ * @return array|null      Values keyed as ExtraFields stores them, null when a key is empty, 0, or the word categories
+ */
+function digiriskdolibarr_ticket_extrafield_values_from_text(string $type, string $text, string &$badLine = ''): ?array
+{
+    $lines = array_values(array_filter(array_map('trim', (array) preg_split('/\R/', $text)), function (string $line): bool {
+        return $line !== '';
+    }));
+    if (in_array($type, ['sellist', 'chkbxlst', 'link'])) {
+        return empty($lines) ? [] : [$lines[0] => null];
+    }
+
+    $values = [];
+    foreach ($lines as $line) {
+        $parts = array_map('trim', explode(',', $line, 2));
+        $key   = $parts[0];
+        $label = $parts[1] ?? $parts[0];
+        // 0 is the empty choice of a list, and categories names the categories of a field created before #5986
+        if ($key === '' || $key === '0' || $key === 'categories') {
+            $badLine = $line;
+            return null;
+        }
+        $values[$key] = $label;
+    }
+
+    return $values;
+}
+
+/**
+ * Definition of a ticket extrafield, every attribute ExtraFields::fetch_name_optionals_label() read for it, the entity
+ * it is saved on included: what ExtraFields::update() takes back when only its label, values and categories change
+ *
+ * @param  ExtraFields          $extraFields Extrafields of the ticket, fetched
+ * @param  string               $fieldKey    Extrafield name
+ * @return array<string, mixed>              Attributes of the field, by attribute name
+ */
+function digiriskdolibarr_ticket_extrafield_definition(ExtraFields $extraFields, string $fieldKey): array
+{
+    $definition = [];
+    foreach ($extraFields->attributes['ticket'] ?? [] as $attribute => $valuesByField) {
+        if (is_array($valuesByField)) {
+            $definition[$attribute] = $valuesByField[$fieldKey] ?? '';
+        }
+    }
+
+    return $definition;
+}
+
+/**
+ * Forget a deleted field in the configuration of every ticket category, its place in their order included: a field
+ * added again under the same name then starts hidden, as any new field (#5986)
+ *
+ * @param  string $fieldKey Extrafield name
+ * @return int              Number of categories whose configuration changed, -1 on error
+ */
+function digiriskdolibarr_ticket_forget_field_in_categories(string $fieldKey): int
+{
+    global $db;
+
+    $category   = new Categorie($db);
+    $categories = $category->get_all_categories($category->MAP_ID['ticket']);
+    if (!is_array($categories)) {
+        return -1;
+    }
+
+    $changed = 0;
+    foreach ($categories as $ticketCategory) {
+        $config = json_decode($ticketCategory->array_options['options_ticket_category_config'] ?? '', true);
+        if (!is_array($config)) {
+            continue;
+        }
+
+        $cleanConfig = $config;
+        unset($cleanConfig[$fieldKey . '_visible'], $cleanConfig[$fieldKey . '_required']);
+        if (isset($cleanConfig['order']) && is_array($cleanConfig['order'])) {
+            $cleanConfig['order'] = array_values(array_diff($cleanConfig['order'], [$fieldKey]));
+        }
+        if ($cleanConfig === $config) {
+            continue;
+        }
+
+        $ticketCategory->table_element = 'categorie';
+        $ticketCategory->array_options['options_ticket_category_config'] = json_encode($cleanConfig);
+        if ($ticketCategory->updateExtraField('ticket_category_config') < 0) {
+            return -1;
+        }
+        $changed++;
+    }
+
+    return $changed;
+}
+
+/**
+ * Size of the column of an extrafield: the one it has, else the one the extrafields setup of Dolibarr proposes for
+ * its type. A text field created without any made the column update fail on a varchar of no length (#5984)
+ *
+ * @param  string $type Type of the extrafield
+ * @param  string $size Size it has, empty for a new field
+ * @return string       Size of the column, empty for a type without
+ */
+function digiriskdolibarr_ticket_extrafield_size(string $type, string $size = ''): string
+{
+    $defaultSizes = ['varchar' => '255', 'int' => '10', 'double' => '24,8', 'stars' => '5'];
+    if ($size !== '' || !isset($defaultSizes[$type])) {
+        return $size;
+    }
+
+    return $defaultSizes[$type];
 }
 
 /**

@@ -330,10 +330,35 @@ CREATE TABLE IF NOT EXISTS llx_digiriskdolibarr_rpsanswer(rowid integer AUTO_INC
 DELETE FROM llx_document_model WHERE nom = 'riskassessmentdocumentsynthesis' AND type = 'riskassessmentdocument';
 INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('riskassessmentdocumentpdf', 'riskassessmentdocument', 1, 'DU-A4-PORTRAIT', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
 INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('riskassessmentdocumentguide', 'riskassessmentdocument', 1, 'DU-MODE-EMPLOI-A4', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
-INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('csepresentationdocument', 'riskassessmentdocument', 1, 'CSE-DIAPOSITIVES-16-9', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
+INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('csepresentationdocument', 'riskassessmentdocument', 1, 'DU-PRESENTATION-16-9', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
 
 -- 23.6.x - Share of the company workforce present in each GP/UT, NULL while it is not entered (issue #5541)
 ALTER TABLE llx_digiriskdolibarr_digiriskelement ADD people_percentage double(24,8) NULL AFTER show_in_selector;
 
 -- 23.7.x - Complete risk assessment document in native PDF: the chapters and tables of the ODT template
 INSERT INTO llx_document_model (nom, type, entity, libelle, description) VALUES ('riskassessmentdocumentclassic', 'riskassessmentdocument', 1, 'DU PDF', NULL) ON DUPLICATE KEY UPDATE libelle = VALUES(libelle);
+
+-- 23.12.x - The REST API technical account created by the setup wizard (one per entity in older versions) is not an
+-- employee: counted in the workforce, it raised the frequency rate and the share of each GP/UT (issue #2780)
+UPDATE llx_user SET employee = 0 WHERE login = 'USERAPI' AND lastname = 'API' AND firstname = 'REST' AND employee = 1;
+
+-- 23.12.x - The ODT template of the risk assessment document is withdrawn, the DU PDF takes over. Every entity that had
+-- the ODT model gets the DU PDF before the ODT row goes, so none is left without a model to generate its document,
+-- and a default model still set to the ODT moves to the DU PDF (issue #5968)
+INSERT IGNORE INTO llx_document_model (nom, type, entity, libelle, description) SELECT 'riskassessmentdocumentclassic', 'riskassessmentdocument', dm.entity, 'DU PDF', NULL FROM llx_document_model AS dm WHERE dm.nom = 'riskassessmentdocument_odt' AND dm.type = 'riskassessmentdocument';
+DELETE FROM llx_document_model WHERE nom = 'riskassessmentdocument_odt' AND type = 'riskassessmentdocument';
+UPDATE llx_const SET value = 'riskassessmentdocumentclassic' WHERE name = 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_DEFAULT_MODEL' AND value = 'riskassessmentdocument_odt';
+
+-- 23.12.x - The ticket fields added from the configuration of the categories were created visible on the list and the
+-- card only (5), which the core leaves out when it reads a form: what a declarant typed or picked in them on the public
+-- interface was never saved. Visible everywhere (1), as the fields of the module are (issue #6003)
+UPDATE llx_extrafields SET list = '1' WHERE elementtype = 'ticket' AND list IN ('5', '-5') AND LEFT(name, 24) = 'digiriskdolibarr_ticket_';
+
+-- 23.12.x - RPS questionnaires (issue #6034): number of answers accepted per work unit, proposed from its exposed headcount,
+-- method of the questions of a session (grid: the RPS-DU grid, point: one question per factor)
+ALTER TABLE llx_digiriskdolibarr_rpssession_element ADD max_answers integer NULL AFTER fk_riskassessment;
+ALTER TABLE llx_digiriskdolibarr_rpssession ADD method varchar(16) DEFAULT 'grid' NOT NULL AFTER fk_exposuregroup;
+
+-- 23.13.x - The CSE presentation of the risk assessment document is now its presentation: it is not always meant for a
+-- CSE. The INSERT of 23.5.x only renames the model of the entity 1 (issue #6080)
+UPDATE llx_document_model SET libelle = 'DU-PRESENTATION-16-9' WHERE nom = 'csepresentationdocument' AND type = 'riskassessmentdocument';

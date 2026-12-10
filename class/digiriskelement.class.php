@@ -1010,6 +1010,31 @@ class DigiriskElement extends SaturneObject
     }
 
     /**
+     * People present in the element, for the documents (#5933): "25 % de l'effectif, soit 3 personne(s) sur 12", the
+     * share alone while the workforce of the company is not known
+     *
+     * @param  int       $nbEmployees Workforce of the company
+     * @param  Translate $outputLangs Lang object of the document
+     * @return string                 Empty while the share is not entered: nothing is printed, not "N/A"
+     */
+    public function getPeoplePresentText(int $nbEmployees, Translate $outputLangs): string
+    {
+        $nbPeople = $this->getNbPeople($nbEmployees);
+        if ($nbPeople === null) {
+            return '';
+        }
+
+        $percentage = price((float) $this->people_percentage, 0, $outputLangs, 1, 0) . ' %';
+        if ($nbEmployees > 0) {
+            $nbPeople = (string) $nbPeople;
+
+            return $outputLangs->transnoentities('PeoplePercentageValue', $percentage, $nbPeople, (string) $nbEmployees);
+        }
+
+        return $outputLangs->transnoentities('PeoplePercentageValueNoWorkforce', $percentage);
+    }
+
+    /**
      * Return banner tab content.
      *
      * @return array
@@ -1035,7 +1060,7 @@ class DigiriskElement extends SaturneObject
         // items are not glued together once the markup is dropped.
         $descriptionIcon = '<i class="fas fa-comment-dots" title="' . dol_escape_htmltag($langs->trans("Description")) . '"></i> ';
         $descriptionText = dol_string_nohtmltag(str_replace(['</p>', '</li>'], ' ', $this->description));
-        if (!empty($user->rights->digiriskdolibarr->digiriskelement->write)) {
+        if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
             $descriptionHtml = $descriptionIcon . '<span class="contenteditable" contenteditable="true" role="textbox" aria-label="' . dol_escape_htmltag($langs->trans("Description")) . '" data-field="description" data-id="' . ((int) $this->id) . '" data-element="' . dol_escape_htmltag($this->element . '@' . $this->module) . '" data-table="' . dol_escape_htmltag($this->table_element) . '" data-type="text" data-success="' . dol_escape_htmltag($langs->trans("RecordSaved")) . '" data-error="' . dol_escape_htmltag($langs->trans("Error")) . '">' . dol_escape_htmltag($descriptionText) . '</span>';
         } else {
             $descriptionHtml = $descriptionIcon . dol_escape_htmltag($descriptionText);

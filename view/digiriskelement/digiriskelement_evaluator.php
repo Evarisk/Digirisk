@@ -133,9 +133,9 @@ if ($object->id == 0) {
 }
 
 //Permission for digiriskelement_evaluator
-$permissiontoread   = $user->rights->digiriskdolibarr->evaluator->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->evaluator->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->evaluator->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'evaluator', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'evaluator', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'evaluator', 'delete');
 
 // Security check
 saturne_check_access($permissiontoread, $object);
@@ -328,7 +328,7 @@ if ($object->id > 0 || $fromid > 0) {
 	} else {
 		$linkback = '<a href="' . DOL_URL_ROOT . '/user/list.php?restore_lastsearch_values=1">' . $langs->trans("BackToList") . '</a>';
 
-		dol_banner_tab($userObject, 'fromid', $linkback, $user->rights->user->user->lire || $user->admin);
+		dol_banner_tab($userObject, 'fromid', $linkback, $user->hasRight('user', 'user', 'lire') || $user->admin);
 	}
 
 	if ($fromid) {

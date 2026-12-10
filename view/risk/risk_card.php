@@ -84,9 +84,9 @@ if ($object->type == 'riskenvironmental') {
 $hookmanager->initHooks(['riskcard', 'globalcard']); // Note that conf->hooks_modules contains array
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->risk->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'risk', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
 
 saturne_check_access($permissiontoread, $object);
 

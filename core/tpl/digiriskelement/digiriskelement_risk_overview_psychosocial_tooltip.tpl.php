@@ -39,13 +39,13 @@ $rpsBand    = (int) $overviewRow['rps']['band'];
             <?php echo $langs->trans('RiskOverviewTabPsychosocial'); ?>
             <?php // A groupment has no assessment of its own ?>
             <?php if ($overviewRow['type'] == 'groupment') : ?>
-                · <?php echo $langs->trans('RiskOverviewTooltipGroupmentAverage'); ?>
+                · <?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewTooltipGroupmentAverage')); ?>
             <?php endif; ?>
         </span>
     </div>
     <div class="risk-overview__tooltip-average">
         <span class="krt-cotation" data-scale="<?php echo $rpsBand; ?>"><?php echo digiriskRiskOverviewFormatLevel($rpsAverage); ?></span>
-        <strong><?php echo $langs->trans('RiskOverviewPsychosocialAverage'); ?></strong>
+        <strong><?php echo $langs->trans(Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialAverage')); ?></strong>
         <?php if (isset($rpsScale[$rpsBand])) : ?>
             <span>· <?php echo dol_escape_htmltag($rpsScale[$rpsBand]['label']); ?></span>
         <?php endif; ?>

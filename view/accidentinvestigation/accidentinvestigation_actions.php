@@ -77,9 +77,9 @@ $upload_dir = $conf->digiriskdolibarr->multidir_output[$conf->entity ?? 1];
 require_once DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be included, not include_once.
 
 // Security check - Protection if external user
-$permissiontoread   = $user->rights->digiriskdolibarr->accidentinvestigation->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->accidentinvestigation->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->accidentinvestigation->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'accidentinvestigation', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'accidentinvestigation', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'accidentinvestigation', 'delete');
 
 saturne_check_access($permissiontoread, $object);
 

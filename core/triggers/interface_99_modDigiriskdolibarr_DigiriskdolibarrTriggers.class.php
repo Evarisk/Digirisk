@@ -72,7 +72,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 		$this->name        = preg_replace('/^Interface/i', '', get_class($this));
 		$this->family      = "demo";
 		$this->description = "Digiriskdolibarr triggers.";
-		$this->version     = '23.12.0';
+		$this->version     = '23.13.0';
 		$this->picto       = 'digiriskdolibarr_color@digiriskdolibarr';
 	}
 
@@ -686,6 +686,11 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
 				$actioncomm->label      = $langs->trans('ObjectCreateTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				// A confirmation names the assessment it confirms, still relevant (#6063)
+				if (!empty($object->context['stillrelevant'])) {
+					$langs->load('digiriskdolibarr@digiriskdolibarr');
+					$actioncomm->label =$langs->transnoentities('RiskAssessmentStillRelevantTrigger', $object->ref, $object->context['stillrelevant'], $risk->ref);
+				}
 				$actioncomm->fk_element = $risk->fk_element;
 
 				$result = $actioncomm->create($user);
@@ -716,6 +721,22 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 
 				$result = $actioncomm->create($user);
 				break;
+
+            // Psychosocial qualification of a work unit: the event of the work unit keeps the previous state, the new
+            // one and the reason, with its author, so that a non exposure stays justified in the history (#5882)
+            case 'RPSSCOPE_CREATE' :
+            case 'RPSSCOPE_MODIFY' :
+                require_once __DIR__ . '/../../class/riskanalysis/rpsscope.class.php';
+
+                $previousState = isset($object->oldcopy) ? (int) $object->oldcopy->concerned : RpsScope::STATE_TO_QUALIFY;
+
+                $actioncomm->elementtype  = 'digiriskelement@digiriskdolibarr';
+                $actioncomm->fk_element   = $object->fk_element;
+                $actioncomm->label        = $langs->transnoentities('RpsScopeQualificationTrigger', RpsScope::getStateLabel((int) $object->concerned, $langs), RpsScope::getStateLabel($previousState, $langs));
+                $actioncomm->note_private = (int) $object->concerned === RpsScope::STATE_NOT_CONCERNED ? $langs->transnoentities('RpsScopeQualificationReason', (string) $object->reason) : '';
+
+                $result = $actioncomm->create($user);
+                break;
 
 			case 'EVALUATOR_CREATE' :
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';

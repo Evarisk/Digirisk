@@ -36,26 +36,36 @@ function digirisk_organization_actions()
     global $conf, $db, $langs, $user;
 
     $action = GETPOST('action', 'aZ09');
-    if (!in_array($action, ['saveOrganization', 'quickCreateElement', 'deleteElement'])) {
+    if (!in_array($action, ['saveOrganization', 'quickCreateElement', 'deleteElement', 'loadTreeBranches'])) {
         return;
     }
 
     require_once __DIR__ . '/../class/digiriskelement.class.php';
 
-    if ($action == 'saveOrganization' && $user->rights->digiriskdolibarr->digiriskelement->write) {
+    // Branches of the navigation panel left out of the page, rendered on demand (#5063)
+    if ($action == 'loadTreeBranches') {
+        digirisk_tree_branches_response();
+    }
+
+    if ($action == 'saveOrganization' && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
         $arrayIds       = preg_split('/,/', GETPOST('ids'));
         $arrayParentIds = preg_split('/,/', GETPOST('parent_ids'));
 
         if (!empty($arrayIds)) {
             $trashElement = new DigiriskElement($db);
             $trashID      = $trashElement->getTrashID();
+            // Ranks count among the siblings of a parent, not along the whole list sent: the navigation panel
+            // only renders its open branches, the elements of the others are not sent and keep their ranks.
+            // A branch is rendered in one piece, so the siblings sent are always all the siblings (#5063)
+            $rankByParent = [];
             foreach ($arrayIds as $position => $elementId) {
                 $digiriskelement = new DigiriskElement($db);
                 if ($digiriskelement->fetch((int) $elementId) <= 0) {
                     continue;
                 }
                 $parentID                   = (int) $arrayParentIds[$position];
-                $digiriskelement->ranks     = $position + 1;
+                $rankByParent[$parentID]    = ($rankByParent[$parentID] ?? 0) + 1;
+                $digiriskelement->ranks     = $rankByParent[$parentID];
                 $digiriskelement->fk_parent = $parentID;
                 // Dropping an element in or out of the bin is what deletes or restores it: leaving the
                 // status behind would keep a restored element out of every list, or a binned one in them
@@ -82,7 +92,7 @@ function digirisk_organization_actions()
         $description  = trim(GETPOST('description', 'restricthtml'));
         $showInSelect = GETPOSTINT('show_in_selector');
 
-        if (!empty($label) && $fkParent > 0 && in_array($elementType, ['groupment', 'workunit']) && $user->rights->digiriskdolibarr->digiriskelement->write) {
+        if (!empty($label) && $fkParent > 0 && in_array($elementType, ['groupment', 'workunit']) && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
             $digiriskelement                   = new DigiriskElement($db);
             $digiriskelement->element_type     = $elementType;
             $digiriskelement->label            = $label;
@@ -103,14 +113,14 @@ function digirisk_organization_actions()
             setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('Label')), null, 'errors');
         }
 
-        header('Location: ' . $_SERVER['PHP_SELF'] . '?mainmenu=' . GETPOST('mainmenu', 'alpha') . '&leftmenu=' . GETPOST('leftmenu', 'alpha'));
+        header('Location: ' . digirisk_organization_return_url());
         exit;
     }
 
     if ($action == 'deleteElement') {
         $deleteId = GETPOSTINT('deleteid');
 
-        if ($deleteId > 0 && $user->rights->digiriskdolibarr->digiriskelement->delete) {
+        if ($deleteId > 0 && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete')) {
             $digiriskelement = new DigiriskElement($db);
             $result          = $digiriskelement->fetch($deleteId);
 
@@ -127,9 +137,40 @@ function digirisk_organization_actions()
             setEventMessages($langs->trans('NotEnoughPermissions'), null, 'errors');
         }
 
-        header('Location: ' . $_SERVER['PHP_SELF'] . '?mainmenu=' . GETPOST('mainmenu', 'alpha') . '&leftmenu=' . GETPOST('leftmenu', 'alpha'));
+        header('Location: ' . digirisk_organization_return_url($deleteId));
         exit;
     }
+}
+
+/**
+ * URL to come back to after a form action of the GP/UT organization panel (quick create, delete).
+ *
+ * The page keeps its own parameters: on a tab served by Saturne (agenda, documents, notes...), module_name and
+ * object_type tell it which object to load, and without them it stopped on an error before the action ran
+ * (Digirisk#5957). Only the parameters of the action itself are dropped. When the deleted element is the one
+ * the page shows, the page would show it in the bin: back to the organization page instead.
+ *
+ * @param  int    $deletedId Id of the element just deleted, 0 after a creation
+ * @return string            URL of the page to redirect to
+ */
+function digirisk_organization_return_url(int $deletedId = 0): string
+{
+    $menuParameters = ['mainmenu' => GETPOST('mainmenu', 'alpha'), 'leftmenu' => GETPOST('leftmenu', 'alpha')];
+
+    // "id" names a GP/UT on the element pages of Digirisk and on the tabs Saturne serves for them only
+    $showsElement = strpos($_SERVER['PHP_SELF'], '/digiriskelement/') !== false || GETPOST('object_type', 'aZ09') == 'digiriskelement';
+    if ($deletedId > 0 && $showsElement && GETPOSTINT('id') == $deletedId) {
+        return dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_organization.php', 1) . '?' . http_build_query($menuParameters);
+    }
+
+    $parameters = [];
+    foreach (array_keys($_GET) as $name) {
+        if (!in_array($name, ['action', 'token', 'deleteid'], true) && !is_array($_GET[$name])) {
+            $parameters[$name] = GETPOST($name, 'alphanohtml');
+        }
+    }
+
+    return $_SERVER['PHP_SELF'] . '?' . http_build_query($parameters + $menuParameters);
 }
 
 /**
@@ -149,10 +190,35 @@ function digirisk_organization_actions()
 */
 function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcss =  [], $morequerystring = '', $morecssonbody = '', $replacemainareaby = '')
 {
-	global $conf, $langs, $db, $user, $moduleNameLowerCase;
-
 	// Process GP/UT organization actions (drag & drop save, quick add, delete) before any HTML output
 	digirisk_organization_actions();
+
+	// The body says it hosts the GP/UT layout below: a body:has(.page-ut-gp-list) made the browser
+	// search the whole page again at each node inserted in it (seconds of select2 at load)
+	saturne_header(1, '', $title, $helpUrl, '', 0, 0, $arrayofjs, $arrayofcss, $morequerystring, trim('digirisk-ut-gp-page ' . $morecssonbody));
+
+	digirisk_navigation_panel();
+
+	// main area
+	if ($replacemainareaby) {
+		print $replacemainareaby;
+		return;
+	}
+	main_area($title);
+}
+
+/**
+ * Print the GP/UT navigation panel, opened before the main area of the page
+ *
+ * Printed by digirisk_header() on the Digirisk pages, and by the llxHeader hook on the tabs other modules add on the
+ * risk assessment document and on the GP/UT (DoliLetter spread, DigiQuali controls and surveys, #5970)
+ *
+ * @return void
+ * @throws Exception
+ */
+function digirisk_navigation_panel(): void
+{
+	global $conf, $langs, $db, $user;
 
 	require_once __DIR__ . '/../class/digiriskelement/groupment.class.php';
 	require_once __DIR__ . '/../class/digiriskelement/workunit.class.php';
@@ -162,26 +228,12 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 		'digiriskelement/workunit' => $conf->global->DIGIRISKDOLIBARR_WORKUNIT_ADDON,
 	];
 
-	list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, $moduleNameLowerCase);
-
-	// The body says it hosts the GP/UT layout below: a body:has(.page-ut-gp-list) made the browser
-	// search the whole page again at each node inserted in it (seconds of select2 at load)
-	saturne_header(1, '', $title, $helpUrl, '', 0, 0, $arrayofjs, $arrayofcss, $morequerystring, trim('digirisk-ut-gp-page ' . $morecssonbody));
+	// The numbering modules of Digirisk, whatever module draws the page: $moduleNameLowerCase is doliletter on its spread tab
+	list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, 'digiriskdolibarr');
 
 	//Body navigation digirisk
-	$object = new DigiriskElement($db);
-	// The archived elements are never listed here, they live in the archive tab of their parent element.
-	// The bin and the elements inside it are out of the active tree as well, and only come back when
-	// DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT is on -- without that branch the config does nothing
-	// and a deleted GP/WU cannot be reached from anywhere anymore
-	$statusFilter = 't.status > 0 AND t.status <> ' . DigiriskElement::STATUS_ARCHIVED;
-	if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT') > 0) {
-		$trashID = $object->getTrashID();
-		if ($trashID > 0) {
-			$statusFilter = '(' . $statusFilter . ' OR t.rowid = ' . $trashID . ' OR t.status = ' . DigiriskElement::STATUS_TRASHED . ')';
-		}
-	}
-	$objects = $object->fetchAll('',  'ranks',  0,  0, array('customsql' => $statusFilter . ' AND t.entity IN ('. $conf->entity .')'));
+	$object  = new DigiriskElement($db);
+	$objects = digirisk_navigation_elements($object);
 
 	$digiriskElementTree = array();
 	if (!is_array($objects) && $objects<0) {
@@ -189,6 +241,19 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	} elseif (is_array($objects) && count($objects)>0) {
 		$digiriskElementTree = recurse_tree(0, 0, $objects);
 	}
+
+	// "id" only maps to a digiriskelement on the element/accident pages; on other
+	// pages (e.g. the standard card) it refers to a different object, so don't use it
+	// to expand the tree branch of the element that happens to share that id.
+	// The tab of another module on a GP/UT names it by fromid.
+	$isElementPage = strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false || GETPOST('fromtype', 'alpha') === 'digiriskdolibarr_digiriskelement';
+	$idToFetch     = $isElementPage ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
+
+	// Only the open branches are rendered (#5063): every GP/UT used to be rendered on every page of the module and
+	// folded in CSS, about 3 kB of HTML each. The page renders the first level, the branches down to its element and
+	// the ones the user left open (cookie written by navigation.js, #5971); any other open branch comes by AJAX, see
+	// digirisk_tree_branches_response()
+	$openIds = digirisk_navigation_open_ids(is_array($objects) ? $objects : [], $idToFetch, digirisk_navigation_cookie_ids());
 	?>
 
 	<div id="id-container" class="id-container page-ut-gp-list">
@@ -197,13 +262,13 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 			<div class="side-nav-responsive"><i class="fas fa-bars"></i> <?php echo "Navigation UT/GP"; ?></div>
 			<div id="id-left">
 				<div class="digirisk-wrap wpeo-wrap">
-					<div class="navigation-container organization-tree">
+					<div class="navigation-container organization-tree" data-cookie-path="<?php echo dol_escape_htmltag(dol_buildpath('/digiriskdolibarr/', 1)); ?>">
 						<div class="society-header">
 							<a class="linkElement" href="<?php echo dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_card.php?id=' . $conf->global->DIGIRISKDOLIBARR_ACTIVE_STANDARD, 1);?>">
 								<span class="icon fas fa-building fa-fw"></span>
 								<div class="title"><?php echo getDolGlobalString('MAIN_INFO_SOCIETE_NOM') ?></div>
 							</a>
-                            <?php if ($user->rights->digiriskdolibarr->digiriskelement->write) : ?>
+                            <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) : ?>
                                 <div class="add-container">
                                     <a id="newGroupment" href="<?php echo dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php?action=create&element_type=groupment&fk_parent=0', 1);?>">
                                         <div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewGroupment'); ?>"><strong><?php echo $modGroupment->prefix; ?></strong><span class="button-add animated fas fa-plus-circle"></span></div>
@@ -231,12 +296,7 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 						<?php endif; ?>
 
 						<ul class="workunit-list space space-0 first-space" id="space0" value="0">
-							<script>
-								if (localStorage.maximized == 'false') {
-									$('#id-left').attr('style', 'display:none !important')
-								}
-							</script>
-							<?php display_recurse_tree($digiriskElementTree); ?>
+							<?php display_recurse_tree($digiriskElementTree, 1, $openIds); ?>
 							<script>
 								// Get previous menu to display it
 								var MENU = localStorage.menu;
@@ -253,10 +313,6 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 								});
 
 								<?php
-								// "id" only maps to a digiriskelement on the element/accident pages; on other
-								// pages (e.g. the standard card) it refers to a different object, so don't use it
-								// to expand the tree branch of the element that happens to share that id.
-								$idToFetch = (strpos($_SERVER['PHP_SELF'], 'digiriskelement') !== false || strpos($_SERVER['PHP_SELF'], 'accident') !== false) ? (GETPOSTINT('id') ?: GETPOSTINT('fromid')) : 0;
 								if ($idToFetch > 0) {
 									$object->fetch($idToFetch);
 								}
@@ -301,13 +357,6 @@ function digirisk_header($title = '', $helpUrl = '', $arrayofjs = [], $arrayofcs
 	<?php
 	// Organization tree dialogs + JS config (shared with the standalone organization page)
 	require __DIR__ . '/../core/tpl/digiriskelement/digiriskelement_organization_tree.tpl.php';
-
-	// main area
-	if ($replacemainareaby) {
-		print $replacemainareaby;
-		return;
-	}
-	main_area($title);
 }
 
 /**
@@ -335,6 +384,139 @@ function recurse_tree(int $parentID, int $depth, array $digiriskElements, bool $
     }
 
     return $tree;
+}
+
+/**
+ * Elements of the GP/UT navigation panel, in rank order
+ *
+ * Shared by the page and by the branches loaded on demand (#5063). The archived elements are never listed here,
+ * they live in the archive tab of their parent element. The bin and the elements inside it are out of the active
+ * tree as well, and only come back when DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT is on -- without that branch
+ * the config does nothing and a deleted GP/WU cannot be reached from anywhere anymore
+ *
+ * @param  DigiriskElement $object Element object the fetch runs on (holds the error when it fails)
+ * @return array|int               Elements indexed by id, int < 0 if KO
+ * @throws Exception
+ */
+function digirisk_navigation_elements(DigiriskElement $object)
+{
+    global $conf;
+
+    $statusFilter = 't.status > 0 AND t.status <> ' . DigiriskElement::STATUS_ARCHIVED;
+    if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_HIDDEN_DIGIRISKELEMENT') > 0) {
+        $trashID = $object->getTrashID();
+        if ($trashID > 0) {
+            $statusFilter = '(' . $statusFilter . ' OR t.rowid = ' . $trashID . ' OR t.status = ' . DigiriskElement::STATUS_TRASHED . ')';
+        }
+    }
+
+    return $object->fetchAll('', 'ranks', 0, 0, ['customsql' => $statusFilter . ' AND t.entity IN (' . $conf->entity . ')']);
+}
+
+/**
+ * Groupments rendered unfolded in the navigation panel of a page (#5063)
+ *
+ * The element of the page and its ancestors: the page shows the branch it is about. Then the groupments the user
+ * left open (#5971): rendered with the page, they no longer wait for the whole page to be read before coming by
+ * AJAX. Any other branch is left out of the page, and comes by AJAX when the user unfolds it.
+ *
+ * @param  array           $elements    Elements of the panel, indexed by id
+ * @param  int             $currentId   Element of the page, 0 when the page is about none
+ * @param  array<int, int> $userOpenIds Groupments the user left open, see digirisk_navigation_cookie_ids()
+ * @return array<int, int>              Ids indexed by id
+ */
+function digirisk_navigation_open_ids(array $elements, int $currentId, array $userOpenIds = []): array
+{
+    $openIds = [];
+    // The guard stops on a loop of parents in corrupted data
+    for ($id = $currentId, $guard = 0; $id > 0 && isset($elements[$id]) && !isset($openIds[$id]) && $guard < 100; $guard++) {
+        $openIds[$id] = $id;
+        $id           = (int) $elements[$id]->fk_parent;
+    }
+
+    foreach ($userOpenIds as $id) {
+        if (isset($elements[$id])) {
+            $openIds[$id] = $id;
+        }
+    }
+
+    return $openIds;
+}
+
+/**
+ * Groupments the user left open in the navigation panel (#5971)
+ *
+ * navigation.js copies the ids kept in localStorage into a cookie at each change, so the page can render their
+ * branches unfolded instead of loading them by AJAX once the whole page is read.
+ *
+ * @return array<int, int> Ids indexed by id
+ */
+function digirisk_navigation_cookie_ids(): array
+{
+    $cookie = $_COOKIE['DOLUSERCOOKIE_digirisk_tree_open'] ?? '';
+
+    $ids = [];
+    foreach (explode('-', is_string($cookie) ? $cookie : '') as $id) {
+        if ((int) $id > 0) {
+            $ids[(int) $id] = (int) $id;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * Answers the navigation panel asking for branches left out of the page, then stops the page (#5063)
+ *
+ * GET parent_ids: groupments whose children are wanted. GET open_ids: groupments to render unfolded inside them,
+ * the branches the user left open, or "all" for "Unwrap all". JSON {parent id: HTML of its children}, rendered
+ * by display_recurse_tree() at the depth of the parent, like the page would have.
+ *
+ * @return void
+ * @throws Exception
+ */
+function digirisk_tree_branches_response(): void
+{
+    global $db, $user;
+
+    header('Content-Type: application/json');
+
+    $object   = new DigiriskElement($db);
+    $elements = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read') ? digirisk_navigation_elements($object) : -1;
+    if (!is_array($elements)) {
+        echo json_encode([]);
+        exit;
+    }
+
+    $toIds = static function (string $list): array {
+        $ids = [];
+        foreach (explode(',', $list) as $id) {
+            if ((int) $id > 0) {
+                $ids[(int) $id] = (int) $id;
+            }
+        }
+        return $ids;
+    };
+    $parentIds = $toIds(GETPOST('parent_ids', 'alphanohtml'));
+    $openIds   = GETPOST('open_ids', 'alphanohtml') === 'all' ? true : $toIds(GETPOST('open_ids', 'alphanohtml'));
+
+    $branches = [];
+    foreach ($parentIds as $parentId) {
+        if (!isset($elements[$parentId])) {
+            continue;
+        }
+        // Depth of the parent in the panel: its children are rendered one level below, as on the page
+        $level = 1;
+        for ($id = (int) $elements[$parentId]->fk_parent, $guard = 0; $id > 0 && isset($elements[$id]) && $guard < 100; $id = (int) $elements[$id]->fk_parent, $guard++) {
+            $level++;
+        }
+        ob_start();
+        display_recurse_tree(recurse_tree($parentId, $level, $elements), $level + 1, $openIds);
+        $branches[$parentId] = ob_get_clean();
+    }
+
+    echo json_encode($branches);
+    exit;
 }
 
 function flatten_tree($tree)
@@ -401,7 +583,7 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
     $class = trim('title element-label ' . $moreClass);
     $label = dol_escape_htmltag($object->label);
 
-    if (empty($user->rights->digiriskdolibarr->digiriskelement->write)) {
+    if (!$user->hasRight('digiriskdolibarr', 'digiriskelement', 'write')) {
         return '<h3 class="' . $class . '">' . $label . '</h3>';
     }
 
@@ -420,25 +602,30 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
  *  used by saturneElement.js and adds the organization interactions: drag & drop reorder,
  *  inline rename, quick add, delete and risk cotation badges.
  *
- * @param	array $digiriskElementTree Global Digirisk Element list after recursive process
- * @param	array $riskInfos           Risk cotations indexed by element id (Risk::loadRiskInfos)
- * @param	int   $i                   Current depth
+ *  A groupment left folded is rendered without its children (#5063): its list stays empty with data-lazy, the
+ *  chevron still tells it has some, and navigation.js loads them when it is unfolded. A groupment of $openIds is
+ *  rendered with its children and already unfolded (#5971).
+ *
+ * @param	array      $digiriskElementTree Global Digirisk Element list after recursive process
+ * @param	int        $i                   Current depth
+ * @param	array|bool $openIds             Groupments rendered with their children, indexed by id; true for all
  * @return	void
  */
-function display_recurse_tree($digiriskElementTree, $i = 1)
+function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
 {
     include_once DOL_DOCUMENT_ROOT . '/core/lib/images.lib.php';
 
-    global $conf, $langs, $user, $moduleNameLowerCase;
+    global $conf, $langs, $user;
 
     $numberingModules = [
         'digiriskelement/groupment' => $conf->global->DIGIRISKDOLIBARR_GROUPMENT_ADDON,
         'digiriskelement/workunit'  => $conf->global->DIGIRISKDOLIBARR_WORKUNIT_ADDON,
     ];
 
-    list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, $moduleNameLowerCase);
+    // Same tree on the tabs other modules add on the GP/UT (#5970), where $moduleNameLowerCase is not Digirisk
+    list($modGroupment, $modWorkUnit) = saturne_require_objects_mod($numberingModules, 'digiriskdolibarr');
 
-    if (!$user->rights->digiriskdolibarr->digiriskelement->read) {
+    if (!$user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
         print $langs->trans('YouDontHaveTheRightToSeeThis');
         return;
     }
@@ -453,26 +640,29 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
         $obj         = $element['object'];
         $type        = $obj->element_type;
         $hasChildren = ($type == 'groupment' && count($element['children']) > 0);
+        $isRendered  = ($openIds === true || isset($openIds[$obj->id]));
+        // A branch rendered is a branch shown unfolded: it no longer waits for the scripts of the end of the page (#5971)
+        $isUnfolded  = ($hasChildren && $isRendered);
         $isTrash     = ((int) $obj->id === getDolGlobalInt('DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH'));
         // An element sitting in the bin is already deleted: it can only be dragged back out
         $isTrashed   = ((int) $obj->status === DigiriskElement::STATUS_TRASHED);
 
-        $navLink = $user->rights->digiriskdolibarr->risk->read
+        $navLink = $user->hasRight('digiriskdolibarr', 'risk', 'read')
             ? dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_risk.php?id=' . $obj->id . '&risk_type=' . $riskType, 1)
             : dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php?id=' . $obj->id, 1);
         ?>
         <?php if ($isTrash) : ?>
         <hr>
         <?php endif; ?>
-        <li class="unit route ui-sortable-handle type-<?php echo $type; ?> level-<?php echo $i; ?>" id="unit<?php echo $obj->id; ?>" data-object-id="<?php echo $obj->id; ?>" data-route-id="<?php echo $obj->id; ?>" value="<?php echo $i; ?>">
+        <li class="unit route ui-sortable-handle type-<?php echo $type; ?> level-<?php echo $i; ?><?php echo $isUnfolded ? ' toggled' : ''; ?>" id="unit<?php echo $obj->id; ?>" data-object-id="<?php echo $obj->id; ?>" data-route-id="<?php echo $obj->id; ?>" value="<?php echo $i; ?>">
             <div class="unit-container row-container <?php echo $type; ?>">
-                <?php if ($user->rights->digiriskdolibarr->digiriskelement->write && !$isTrash) : ?>
+                <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && !$isTrash) : ?>
                 <div class="drag-handle"><i class="fas fa-grip-vertical"></i></div>
                 <?php endif; ?>
 
                 <?php if ($type == 'groupment' && $hasChildren) : ?>
                 <div class="toggle-unit chevron">
-                    <i class="toggle-icon fas fa-chevron-right" id="menu<?php echo $obj->id; ?>"></i>
+                    <i class="toggle-icon fas <?php echo $isUnfolded ? 'fa-chevron-down' : 'fa-chevron-right'; ?>" id="menu<?php echo $obj->id; ?>"></i>
                 </div>
                 <?php elseif ($type == 'groupment') : ?>
                 <div class="chevron"><i class="fas fa-chevron-right chevron-empty"></i></div>
@@ -499,16 +689,16 @@ function display_recurse_tree($digiriskElementTree, $i = 1)
                 <?php echo digirisk_element_label($obj, 'name'); ?>
 
                 <div class="actions">
-                    <?php if ($user->rights->digiriskdolibarr->digiriskelement->write && $type == 'groupment' && !$isTrash && !$isTrashed) : ?>
+                    <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $type == 'groupment' && !$isTrash && !$isTrashed) : ?>
                     <div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewGroupment'); ?>" data-parent-id="<?php echo $obj->id; ?>" data-parent-ref="<?php echo $obj->ref; ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label); ?>" data-type="groupment"><strong><?php echo $modGroupment->prefix; ?></strong><span class="button-add animated fas fa-plus-circle"></span></div>
                     <div class="wpeo-button button-square-40 wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewWorkUnit'); ?>" data-parent-id="<?php echo $obj->id; ?>" data-parent-ref="<?php echo $obj->ref; ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label); ?>" data-type="workunit"><strong><?php echo $modWorkUnit->prefix; ?></strong><span class="button-add animated fas fa-plus-circle"></span></div>
                     <?php endif; ?>
-                    <?php if ($user->rights->digiriskdolibarr->digiriskelement->delete && !$isTrash && !$isTrashed) : ?>
+                    <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete') && !$isTrash && !$isTrashed) : ?>
                     <div class="wpeo-button button-square-40 button-red wpeo-tooltip-event delete-element-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('Delete'); ?>" data-id="<?php echo $obj->id; ?>" data-ref="<?php echo $obj->ref; ?>"><i class="fas fa-trash"></i></div>
                     <?php endif; ?>
                 </div>
             </div>
-            <ul class="sub-list space space-<?php echo $i; ?> ui-sortable <?php echo $type; ?>" id="space<?php echo $obj->id; ?>" value="<?php echo $i; ?>"><?php display_recurse_tree($element['children'], $i + 1); ?></ul>
+            <ul class="sub-list space space-<?php echo $i; ?> ui-sortable <?php echo $type; ?>" id="space<?php echo $obj->id; ?>" value="<?php echo $i; ?>"<?php echo ($hasChildren && !$isRendered) ? ' data-lazy="1"' : ''; ?>><?php if ($isRendered) { display_recurse_tree($element['children'], $i + 1, $openIds); } ?></ul>
         </li>
         <?php if ($isTrash) : ?>
         <hr>
@@ -528,7 +718,7 @@ function display_recurse_tree_organization($digiriskElementTree, $i = 1, $riskIn
 {
 	global $langs, $user, $conf;
 
-	if ($user->rights->digiriskdolibarr->digiriskelement->read) {
+	if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
 		if ( ! empty($digiriskElementTree)) {
 			foreach ($digiriskElementTree as $element) {
                 $obj = $element['object'];
@@ -579,11 +769,11 @@ function display_recurse_tree_organization($digiriskElementTree, $i = 1, $riskIn
                         </div>
 
                         <div class="actions">
-                            <?php if ($user->rights->digiriskdolibarr->digiriskelement->write && $type == 'groupment') { ?>
+                            <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $type == 'groupment') { ?>
                             <div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewGroupment'); ?>" data-parent-id="<?php echo $obj->id ?>" data-parent-ref="<?php echo $obj->ref ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label) ?>" data-type="groupment"><strong>GP</strong><span class="button-add animated fas fa-plus-circle"></span></div>
                             <div class="wpeo-button button-square-40 wpeo-tooltip-event quick-add-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('NewWorkUnit'); ?>" data-parent-id="<?php echo $obj->id ?>" data-parent-ref="<?php echo $obj->ref ?>" data-parent-label="<?php echo dol_escape_htmltag($obj->label) ?>" data-type="workunit"><strong>UT</strong><span class="button-add animated fas fa-plus-circle"></span></div>
                             <?php } ?>
-                            <?php if ($user->rights->digiriskdolibarr->digiriskelement->delete) { ?>
+                            <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete')) { ?>
                             <div class="wpeo-button button-square-40 button-red wpeo-tooltip-event delete-element-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('Delete'); ?>" data-id="<?php echo $obj->id ?>" data-ref="<?php echo $obj->ref ?>"><i class="fas fa-trash"></i></div>
                             <?php } ?>
                         </div>
@@ -1447,7 +1637,7 @@ function getNomUrlProject($project, $withpicto = 0, $option = '', $addlabel = 0,
 	if ($option == 'blank') {
 		$linkclose .= ' target=_blank';
 	}
-	if (empty($notooltip) && $user->rights->projet->lire) {
+	if (empty($notooltip) && $user->hasRight('projet', 'lire')) {
 		if ( ! empty($conf->global->MAIN_OPTIMIZEFORTEXTBROWSER)) {
 			$label      = $langs->trans("ShowProject");
 			$linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';
@@ -1509,14 +1699,42 @@ function digirisk_select_dictionary($htmlname, $dictionarytable, $keyfield = 'co
 		$num = $db->num_rows($result);
 		$i   = 0;
 		if ($num) {
+			$rows = [];
+			while ($i < $num) {
+				$rows[] = $db->fetch_object($result);
+				$i++;
+			}
+
+			// A single selected option, matched on the exact key: a loose match on the rowid also selected
+			// another line ('0413' == 413), which the browser kept and the next save recorded instead
+			$selectedKey = null;
+			foreach ($rows as $obj) {
+				if ((string) $selected === (string) $langs->transnoentities($obj->$keyfield)) {
+					$selectedKey = (string) $langs->transnoentities($obj->$keyfield);
+					break;
+				}
+			}
+			// The rowid only stands for the value when no key matches it
+			if ($selectedKey === null) {
+				foreach ($rows as $obj) {
+					if ((string) $selected === (string) $obj->rowid) {
+						$selectedKey = (string) $langs->transnoentities($obj->$keyfield);
+						break;
+					}
+				}
+			}
+
 			$out .= '<select id="select' . $htmlname . '" class="flat selectdictionary' . ($morecss ? ' ' . $morecss : '') . '" name="' . $htmlname . '"' . ($moreattrib ? ' ' . $moreattrib : '') . '>';
 			if ($useempty == 1 || ($useempty == 2 && $num > 1)) {
 				$out .= '<option value="-1">'. (dol_strlen($placeholder) > 0 ? $langs->transnoentities($placeholder) : '') .'&nbsp;</option>';
 			}
 
+			$i = 0;
 			while ($i < $num) {
-				$obj = $db->fetch_object($result);
-				if ($selected == $obj->rowid || $selected == $langs->transnoentities($obj->$keyfield)) {
+				$obj = $rows[$i];
+				if ($selectedKey !== null && (string) $langs->transnoentities($obj->$keyfield) === $selectedKey) {
+					// Marked once: a duplicated key in the dictionary does not select two lines
+					$selectedKey = null;
 					$out .= '<option value="' . $langs->transnoentities($obj->$keyfield) . '" selected>';
 				} else {
 					$out .= '<option value="' . $langs->transnoentities($obj->$keyfield) . '">';
@@ -1718,7 +1936,7 @@ function getNomUrlSociety($thirdparty, $withpicto = 0, $option = '', $maxlen = 0
 	$linkend    = '</a>';
 
 	global $user;
-	if ( ! $user->rights->societe->client->voir && $user->socid > 0 && $thirdparty->id != $user->socid) {
+	if ( ! $user->hasRight('societe', 'client', 'voir') && $user->socid > 0 && $thirdparty->id != $user->socid) {
 		$linkstart = '';
 		$linkend   = '';
 	}
@@ -1796,7 +2014,7 @@ function getNomUrlEntity($object, $withpicto = 0, $option = '', $addlabel = 0, $
 		$linkclose .= ' target=_blank';
 	}
 
-	if (empty($notooltip) && $user->rights->digiriskdolibarr->digiriskelement->read) {
+	if (empty($notooltip) && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
 		if ( ! empty($conf->global->MAIN_OPTIMIZEFORTEXTBROWSER)) {
 			$label      = $langs->trans("ShowEntity");
 			$linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';

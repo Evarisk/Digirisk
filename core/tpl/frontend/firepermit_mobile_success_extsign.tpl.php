@@ -19,7 +19,7 @@
  *          Cet ecran dit si le mail est parti et a qui, permet de le renvoyer, et surtout de faire
  *          signer la personne sur le telephone quand elle est la.
  *          Expects: $db, $langs, $object, $thirdparty, $fpExtSignatory, $fpExtSigned,
- *                   $fpExtEmailSent, $fpExtSignatureUrl.
+ *                   $fpExtEmailSent, $fpExtSignatureUrl, $fpEuSigned.
  */
 
 global $db, $langs;
@@ -92,7 +92,7 @@ $fpExtName = trim($fpExtSignatory->firstname . ' ' . $fpExtSignatory->lastname);
         <?php } ?>
 
         <?php if ($object->status < FirePermit::STATUS_LOCKED) { ?>
-            <?php if ($fpExtSigned) { ?>
+            <?php if ($fpExtSigned && $fpEuSigned) { ?>
                 <a href="<?php print $_SERVER['PHP_SELF']; ?>?created=<?php print $object->id; ?>&action=lock_mobile&plan_id=<?php print $object->id; ?>&token=<?php print newToken(); ?>" class="digirisk-mobile-success__button digirisk-mobile-success__button--primary">
                     <i class="fas fa-lock"></i> <?php print $langs->trans('MobileLock'); ?>
                 </a>
