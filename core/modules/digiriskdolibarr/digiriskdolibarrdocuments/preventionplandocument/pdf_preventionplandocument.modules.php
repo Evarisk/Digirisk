@@ -64,6 +64,11 @@ class pdf_preventionplandocument extends SaturneDocumentModel
     public string $document_type = 'preventionplandocument';
 
     /**
+     * @var string Page orientation, P (portrait) or L (landscape)
+     */
+    protected string $orientation = 'P';
+
+    /**
      * @var array Bleu Digirisk #0067A6, couleur principale du document
      */
     protected array $accent = [0, 103, 166];

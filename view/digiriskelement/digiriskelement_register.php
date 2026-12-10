@@ -86,9 +86,9 @@ include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be incl
 if ($id > 0 || ! empty($ref)) $upload_dir = $conf->digiriskdolibarr->multidir_output[$object->entity] . "/" . $object->id;
 
 //Security check
-$permissiontoread   = $user->rights->digiriskdolibarr->digiriskelement->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->digiriskelement->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->digiriskelement->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete');
 $upload_dir = $conf->categorie->multidir_output[$conf->entity];
 
 saturne_check_access($permissiontoread, $object);

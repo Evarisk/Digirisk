@@ -18,7 +18,8 @@
  * \brief   Signature de l'entreprise exterieure sur l'ecran de succes mobile.
  *          Le mail part tout seul a la creation : cet ecran dit s'il est parti et a qui, permet de
  *          le renvoyer, et surtout de faire signer la personne sur le telephone quand elle est la.
- *          Expects: $langs, $object, $ppExtSignatory, $ppExtSigned, $ppExtEmailSent, $ppExtSignatureUrl.
+ *          Expects: $langs, $object, $ppExtSignatory, $ppExtSigned, $ppExtEmailSent, $ppExtSignatureUrl,
+ *                   $ppEuSigned.
  */
 
 global $db, $langs;
@@ -90,7 +91,7 @@ $ppExtName = trim($ppExtSignatory->firstname . ' ' . $ppExtSignatory->lastname);
         <?php } ?>
 
         <?php if ($object->status < PreventionPlan::STATUS_LOCKED) { ?>
-            <?php if ($ppExtSigned) { ?>
+            <?php if ($ppExtSigned && $ppEuSigned) { ?>
                 <a href="<?php print $_SERVER['PHP_SELF']; ?>?created=<?php print $object->id; ?>&action=lock_mobile&plan_id=<?php print $object->id; ?>&token=<?php print newToken(); ?>" class="digirisk-mobile-success__button digirisk-mobile-success__button--primary">
                     <i class="fas fa-lock"></i> <?php print $langs->trans('MobileLock'); ?>
                 </a>
@@ -102,6 +103,7 @@ $ppExtName = trim($ppExtSignatory->firstname . ' ' . $ppExtSignatory->lastname);
         <?php } ?>
     </div>
 
+    <?php if (!$ppExtSigned || !$ppEuSigned) { ?>
     <?php if (!$ppExtSigned) { ?>
     <div class="digirisk-mobile-extsign__link copy-signatureurl-container">
         <div class="digirisk-mobile-share__link">
@@ -110,7 +112,9 @@ $ppExtName = trim($ppExtSignatory->firstname . ' ' . $ppExtSignatory->lastname);
         </div>
         <span class="copied-to-clipboard" style="display: none;"><?php print $langs->trans('CopiedToClipboard'); ?></span>
     </div>
-    
+    <?php } ?>
+
+    <!-- Watched while either responsible still has to sign: the interior one may sign last -->
     <script>
     /*
      * La signature se donne le plus souvent ailleurs que sur cet ecran : telephone qui a scanne le
@@ -162,7 +166,7 @@ $ppExtName = trim($ppExtSignatory->firstname . ' ' . $ppExtSignatory->lastname);
     }());
     </script>
 
-    <?php if ($ppExtEmailSent) {
+    <?php if (!$ppExtSigned && $ppExtEmailSent) {
         $sql = "SELECT label, note_private FROM " . MAIN_DB_PREFIX . "actioncomm WHERE elementtype = 'preventionplan' AND fk_element = " . (int)$object->id . " AND type_code = 'AC_EMAIL' ORDER BY datep DESC LIMIT 1";
         $resql = $db->query($sql);
         if ($resql && $db->num_rows($resql) > 0) {

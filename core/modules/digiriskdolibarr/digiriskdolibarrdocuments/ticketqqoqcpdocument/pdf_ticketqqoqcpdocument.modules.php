@@ -19,8 +19,9 @@
 /**
  * \file    core/modules/digiriskdolibarr/digiriskdolibarrdocuments/ticketqqoqcpdocument/pdf_ticketqqoqcpdocument.modules.php
  * \ingroup digiriskdolibarr
- * \brief   File of class to generate the QQOQCCP document of a ticket (#5549), with its corrective and preventive
- *          actions, in the style of the PDF documents of the DU: a title band, cards, round badges and status pills.
+ * \brief   File of class to generate the QQOQCCP document of a ticket (#5549), with its curative, corrective and
+ *          preventive actions, in the style of the PDF documents of the DU: a title band, cards, round badges and
+ *          status pills.
  */
 
 // Load Dolibarr libraries
@@ -33,7 +34,7 @@ require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_action.lib.php';
 
 /**
  * Class to build the QQOQCCP document of a ticket: What, Who, Where, When, How, How much and Why of the problem, then
- * the corrective and preventive actions decided to solve it
+ * the curative, corrective and preventive actions decided to solve it
  */
 class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
 {
@@ -51,6 +52,11 @@ class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
      * Diameter, in mm, of the round badge carrying the letter of a question
      */
     const BADGE = 8;
+
+    /**
+     * @var array Color of the curative actions
+     */
+    protected array $curativeColor = [124, 77, 180];
 
     /**
      * @var array Color of the corrective actions
@@ -243,6 +249,17 @@ class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
+     * Title of the document, printed in its band
+     *
+     * @param  Translate $outputLangs Lang object for output
+     * @return string                 Title
+     */
+    protected function documentTitle(Translate $outputLangs): string
+    {
+        return $outputLangs->transnoentities('QQOQCPTitle');
+    }
+
+    /**
      * Title band of the first page: the ticket, the title of the analysis, the subject and the project of the ticket
      *
      * @param  TCPDF     $pdf         PDF handler
@@ -295,7 +312,7 @@ class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
         $pdf->SetFont('', 'B', $size + 14);
         $pdf->SetTextColor($white[0], $white[1], $white[2]);
         $pdf->SetXY($this->marge_gauche, 17);
-        $pdf->Cell($textWidth, 11, $outputLangs->transnoentities('QQOQCPTitle'), 0, 1, 'L');
+        $pdf->Cell($textWidth, 11, $this->documentTitle($outputLangs), 0, 1, 'L');
 
         $pdf->SetFillColor($white[0], $white[1], $white[2]);
         $pdf->RoundedRect($this->marge_gauche, 30.5, 22, 1.4, 0.7, '1111', 'F');
@@ -756,11 +773,15 @@ class pdf_ticketqqoqcpdocument extends ModelePDFDigiriskDolibarrDocument
     /**
      * Color of a type of action
      *
-     * @param  int   $type digirisk_action_type: 2 = corrective, 3 = preventive
+     * @param  int   $type digirisk_action_type: 1 = curative, 2 = corrective, 3 = preventive
      * @return array       Color
      */
     protected function actionTypeColor(int $type): array
     {
+        if ($type === 1) {
+            return $this->curativeColor;
+        }
+
         return $type === 2 ? $this->correctiveColor : $this->accentAlt;
     }
 

@@ -601,25 +601,29 @@
  * ============================================= */
 
 .actionplan-global-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
     background: #fff;
     border: 1px solid #e0e0e0;
     border-radius: 10px;
-    padding: 14px 18px;
+    padding: 6px 8px 6px 14px;
     margin-bottom: 8px;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-}
 
-.apgp-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
+    // The settings button sits at the end of the line instead of on a line of its own
+    .kanban-settings-wrapper {
+        margin-bottom: 0;
+        margin-left: auto;
+    }
 }
 
 .apgp-title {
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
     color: #333;
+    white-space: nowrap;
 
     i {
         margin-right: 6px;
@@ -628,28 +632,23 @@
 }
 
 .apgp-percent {
-    font-size: 20px;
+    font-size: 15px;
     font-weight: 800;
     color: #333;
 }
 
 .apgp-bar {
-    height: 14px;
+    flex: 1 1 160px;
+    height: 8px;
     background: #e9ecef;
-    border-radius: 7px;
+    border-radius: 4px;
     overflow: hidden;
 }
 
 .apgp-fill {
     height: 100%;
-    border-radius: 7px;
+    border-radius: 4px;
     transition: width 0.4s ease;
-}
-
-.apgp-subtitle {
-    margin-top: 6px;
-    font-size: 11px;
-    color: #888;
 }
 
 /* =============================================

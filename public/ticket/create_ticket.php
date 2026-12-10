@@ -150,6 +150,16 @@ if (empty($resHook) && $publicInterfaceUsable) {
     }
     digiriskTicketPublicMediaActions($action, $ticketUploadSubDir);
 
+    // The same declaration sent again, by clicks on its button while it is sent or by the history of the browser, shows
+    // the confirmation of the ticket it already created instead of creating another one (#5988). Its fingerprint is
+    // taken here, before the checks below complete $_POST for the extrafields
+    $postFingerprint = $action == 'add' ? digiriskdolibarr_ticket_public_post_fingerprint($_POST) : '';
+    $sentTrackId     = $postFingerprint !== '' ? digiriskdolibarr_ticket_public_sent_track_id($postFingerprint) : '';
+    if ($sentTrackId !== '') {
+        header('Location: ' . $_SERVER['PHP_SELF'] . '/../ticket_success.php?track_id=' . urlencode($sentTrackId));
+        exit;
+    }
+
     if ($action == 'add') {
         $error = 0;
 
@@ -191,7 +201,7 @@ if (empty($resHook) && $publicInterfaceUsable) {
 
         // Check parameters
         if (empty($parentCategoryId)) {
-            setEventMessages($langs->trans('ErrorFieldNotEmpty', digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel')), array(), 'errors');
+            setEventMessages($langs->trans('ErrorFieldNotEmpty', digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'TicketPublicParentCategoryLabel')), array(), 'errors');
             $error++;
         }
 
@@ -284,19 +294,47 @@ if (empty($resHook) && $publicInterfaceUsable) {
             }
         }
 
-        $date = GETPOST('options_digiriskdolibarr_ticket_date', 'alpha');
+        // The declaration date comes from one datetime-local field, AAAA-MM-JJTHH:MM (#5982)
+        $date      = GETPOST('options_digiriskdolibarr_ticket_date', 'alpha');
+        $dateParts = [];
+        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(:\d{2}(\.\d+)?)?$/', $date, $dateParts)) {
+            $dateParts = [];
+        }
         if (!empty($config['digiriskdolibarr_ticket_date_visible']) && !empty($config['digiriskdolibarr_ticket_date_required'])) {
-            if (empty($date)) {
+            if (empty($dateParts)) {
                 setEventMessages($langs->trans('ErrorFieldNotEmpty', $langs->transnoentitiesnoconv('Date')), array(), 'errors');
                 $error++;
             }
         }
+        // setOptionalsFromPost() reads a datetime extrafield from its day, month, year, hour and minute, as the Dolibarr date
+        // selector posts them: the date keeps the time zone it was stored in before
+        if (!empty($dateParts)) {
+            foreach (['year' => 1, 'month' => 2, 'day' => 3, 'hour' => 4, 'min' => 5] as $datePart => $partIndex) {
+                $_POST['options_digiriskdolibarr_ticket_date' . $datePart] = $dateParts[$partIndex];
+            }
+        }
+        // The date fields added from the configuration of the categories come from a native field too, AAAA-MM-JJ or
+        // AAAA-MM-JJTHH:MM, cut the same way (#5984)
+        foreach ($extrafields->attributes[$object->table_element]['type'] ?? [] as $fieldKey => $fieldType) {
+            if (!in_array($fieldType, ['date', 'datetime'], true) || !digiriskdolibarr_ticket_is_custom_extrafield($extrafields, $fieldKey)) {
+                continue;
+            }
+            $fieldDateParts = [];
+            if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/', GETPOST('options_' . $fieldKey, 'alpha'), $fieldDateParts)) {
+                continue;
+            }
+            $partIndexes = ['year' => 1, 'month' => 2, 'day' => 3] + ($fieldType == 'datetime' ? ['hour' => 4, 'min' => 5] : []);
+            foreach ($partIndexes as $datePart => $partIndex) {
+                $_POST['options_' . $fieldKey . $datePart] = $fieldDateParts[$partIndex] ?? '00';
+            }
+        }
 
-        // The media block sends the photos and voice notes as soon as they are picked: they wait in the
-        // temporary folder of the session, which a refused declaration keeps for the next try (#5709)
-        if (!empty($config['photo_visible']) && !empty($config['photo_required'])) {
-            if (empty(dol_dir_list($conf->digiriskdolibarr->dir_output . '/' . $ticketUploadSubDir, 'files'))) {
-                setEventMessages($langs->trans('ErrorFieldNotEmpty', $langs->transnoentitiesnoconv('FilesLinked')), array(), 'errors');
+        // The media blocks send the photos and voice notes as soon as they are picked: they wait in the
+        // temporary folder of the session, which a refused declaration keeps for the next try (#5709). Each
+        // one is a field of its own, a voice note no longer fills the photos (#5985)
+        foreach (['photo' => 'FilesLinked', 'audio' => 'TicketPublicVoiceNotes'] as $mediaKind => $mediaLabel) {
+            if (!empty($config[$mediaKind . '_visible']) && !empty($config[$mediaKind . '_required']) && !digiriskTicketPublicHasMedia($ticketUploadSubDir, $mediaKind)) {
+                setEventMessages($langs->trans('ErrorFieldNotEmpty', $langs->transnoentitiesnoconv($mediaLabel)), [], 'errors');
                 $error++;
             }
         }
@@ -380,6 +418,8 @@ if (empty($resHook) && $publicInterfaceUsable) {
             $track_id = $object->track_id;
 
             if ($result > 0) {
+                digiriskdolibarr_ticket_public_remember_sent($postFingerprint, $track_id);
+
                 //Add categories linked
                 $parentCategoryCat = $category;
                 $parentCategoryCat->fetch($parentCategoryId);
@@ -536,8 +576,9 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 		</div>
 	<?php endif;
 
-	// Set once for every language: left to its default, translated like the rest of the page (#5909)
-	print '<p><strong>' . digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL'), 'TicketPublicParentCategoryLabel') . '</strong><span style="color:red"> *</span></p>';
+	// The label typed for the language of the page (#5921), else the common one: left to its default, translated like
+	// the rest of the page (#5909)
+	print '<p><strong>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_PARENT_CATEGORY_LABEL', 'TicketPublicParentCategoryLabel') . '</strong><span style="color:red"> *</span></p>';
 
 	$mainCategoryObject              = $category->rechercher($conf->global->DIGIRISKDOLIBARR_TICKET_MAIN_CATEGORY, '', 'ticket', true);
     // json_decode() returns null when the category has no config saved yet, fall back on an empty object to keep property access safe
@@ -589,7 +630,7 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 				$selectedParentCategoryChildren = $category->get_filles();
 				if ( ! empty($selectedParentCategoryChildren)) {
 					print '<div class="subCategories children'. $cat->id .'">';
-					print '<p><strong>' . digiriskdolibarr_ticket_public_label(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL'), 'TicketPublicChildCategoryLabel') . '</strong></p>';
+					print '<p><strong>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_CHILD_CATEGORY_LABEL', 'TicketPublicChildCategoryLabel') . '</strong></p>';
 					print '<div class="wpeo-gridlayout grid-5">';
 
 					foreach ($selectedParentCategoryChildren as $subCategory) {
@@ -625,22 +666,20 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
             <div class="wpeo-gridlayout grid-2">
                 <?php
 				$visible = ($mainCategoryExtrafields->show_description ?? false) || ($mainCategoryChildrenExtrafields->show_description ?? false) || ($subCategoryExtrafields->show_description ?? false);
+                // What the declarant should know about the category, in a notice the width of the form: the box of a
+                // field it used to be drawn in only took the width of its text (#5987)
                 if ($visible && dol_strlen($categoryDescription) > 0) : ?>
-                    <div class="form-element gridw-2">
-                        <span class="form-label"><?php print $langs->trans('Description'); ?>
-                        <br>
-                        <div class="form-field-container">
-                            <label class="form-field-text">
-                                <?php
-                                    echo $categoryDescription;
-                                ?>
-                            </label>
+                    <div class="form-element gridw-2 wpeo-notice notice-info ticket-category-description">
+                        <div class="notice-content">
+                            <?php echo $categoryDescription; ?>
                         </div>
                     </div>
                 <?php endif;
 
+				// Named as the configuration of the categories names them, their order with it (#5985)
 				$fieldList = [
-					'digiriskdolibarr_ticket_photo' => $langs->transnoentities('Photo'),
+					'photo' => $langs->transnoentities('FilesLinked'),
+					'audio' => $langs->transnoentities('TicketPublicVoiceNotes'),
 				];
 
 				if (dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_EXTRAFIELDS', 0)) {
@@ -648,7 +687,9 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 					$fieldList = array_merge($fieldList, $extrafields->attributes[$object->table_element]['label']);
 				}
 
-				$order = $subCategoryExtrafields->order ?? $mainCategoryExtrafields->order ?? $mainCategoryChildrenExtrafields->order ?? [];
+				// The order of the most precise category: the subcategory, then the category picked, then the main one. The
+				// main one came before the category picked, whose order was never used (#5984)
+				$order = $subCategoryExtrafields->order ?? $mainCategoryChildrenExtrafields->order ?? $mainCategoryExtrafields->order ?? [];
 				uksort($fieldList, function($a, $b) use ($order) {
 					$indexA = array_search($a, $order);
 					$indexB = array_search($b, $order);
@@ -665,8 +706,6 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                     'digiriskdolibarr_ticket_date'  => ['type' => 'datetime-local']
                 ];
 
-                $_POST['options_digiriskdolibarr_ticket_date'] = $now->getTimestamp();
-
 				$activeCategoryIds = array_values(array_filter([
 					!empty($mainCategoryObject[0]->id) ? (int) $mainCategoryObject[0]->id : null,
 					GETPOSTINT('parentCategory') ?: null,
@@ -674,12 +713,16 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 				]));
 
 				foreach ($fieldList as $key => $label) {
-					if (strpos($key, 'digiriskdolibarr_ticket') === false && !in_array($key, ['message'])) {
+					if (strpos($key, 'digiriskdolibarr_ticket') === false && !in_array($key, ['message', 'photo', 'audio'])) {
 						continue;
 					}
 
 					// Skip if the extrafield is restricted to categories that don't include the current category path
-					$fieldCategories = $extrafields->attributes[$object->table_element]['param'][$key]['options']['categories'] ?? [];
+					$fieldCategories = digiriskdolibarr_ticket_extrafield_categories($extrafields->attributes[$object->table_element]['param'][$key] ?? '');
+					// The categories a field created before #5986 kept among its values are no choice of it
+					if (isset($extrafields->attributes[$object->table_element]['param'][$key]['options']['categories'])) {
+						unset($extrafields->attributes[$object->table_element]['param'][$key]['options']['categories']);
+					}
 					if (!empty($fieldCategories)) {
 						$categoryInList = false;
 						foreach ($activeCategoryIds as $catId) {
@@ -693,16 +736,18 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 						}
 					}
 
-					if ($key == 'digiriskdolibarr_ticket_photo') {
-						$key = 'photo';
-					}
 					$visible = ($mainCategoryExtrafields->{$key . '_visible'} ?? false) || ($mainCategoryChildrenExtrafields->{$key . '_visible'} ?? false) || ($subCategoryExtrafields->{$key . '_visible'} ?? false);
 					$required = ($mainCategoryExtrafields->{$key . '_required'} ?? false) || ($mainCategoryChildrenExtrafields->{$key . '_required'} ?? false) || ($subCategoryExtrafields->{$key . '_required'} ?? false);
+					// Photos and voice notes were one field until #5985: the categories the module did not split yet, until
+					// its next activation, show the voice notes with the photos
+					if ($key == 'audio' && !isset($mainCategoryExtrafields->audio_visible) && !isset($mainCategoryChildrenExtrafields->audio_visible) && !isset($subCategoryExtrafields->audio_visible)) {
+						$visible = ($mainCategoryExtrafields->photo_visible ?? false) || ($mainCategoryChildrenExtrafields->photo_visible ?? false) || ($subCategoryExtrafields->photo_visible ?? false);
+					}
 					if (!$visible && $key != 'message') {
 						continue;
 					}
 					$out  = '<div class="form-element form-field-container ' . ($key == 'message' ? 'gridw-2' : '') . '">';
-					if ($key != 'photo' && $key != 'message') {
+					if (!in_array($key, ['photo', 'audio', 'message'])) {
 						$out .= '<label><span class="form-label"' . ($required ? '' : 'style="font-weight:300"') . '>' . $langs->transnoentities($label) . ($required ? '<span style="color:red"> *</span>' : '') . '</span>';
 					}
 
@@ -712,9 +757,10 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                             $out .= '<textarea name="message" id="message" required>' . GETPOST('message') . '</textarea>';
 							break;
 						case 'photo':
-							// Photos and voice notes, sent as soon as they are picked or recorded
-							$out .= '<span class="form-label">' . $langs->trans('FilesLinked') . ($required ? '<span style="color:red"> *</span>' : '') . '</span>';
-							$out .= '<div class="ticket-media-block">' . digiriskTicketPublicMediaBlock($ticketUploadSubDir) . '</div>';
+						case 'audio':
+							// Photos or voice notes, sent as soon as they are picked or recorded: one field each (#5985)
+							$out .= '<span class="form-label">' . dol_escape_htmltag($label) . ($required ? '<span style="color:red"> *</span>' : '') . '</span>';
+							$out .= '<div class="ticket-media-block">' . digiriskTicketPublicMediaBlock($ticketUploadSubDir, $key == 'photo', $key == 'audio') . '</div>';
 							break;
 						case 'digiriskdolibarr_ticket_email':
 							$out .= '<input type="' . $fields[$key]['type'] . '" name="' . ($fields[$key]['name'] ?? 'options_' . $key) . '" id="' . ($fields[$key]['name'] ?? 'options_' . $key) . '" value="' . GETPOST($fields[$key]['name'] ?? 'options_' . $key) . '"' . ($required ? 'required' : '') . '/>';
@@ -769,15 +815,24 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
                             }
                             break;
                         case 'digiriskdolibarr_ticket_date':
-                            // The date input and the hour and minute selects are one single field :
-                            // they are wrapped so the stylesheet keeps them on the same row instead
-                            // of letting each one take a full line of the phone screen (issue #4714)
-                            $out .= '<div class="ticket-date-input">';
-                            $out .= $extrafields->showInputField($key, GETPOST('options_' . $key), ($required ? 'required' : ''), '', '', '', $object, $object->table_element);
-                            $out .= '</div>';
+                            // One native date and time field, as the preview of the public interface draws it, the phone
+                            // opening its own picker; filled with now, or with what a refused declaration sent (#5982)
+                            $postedDate = GETPOST('options_' . $key, 'alpha');
+                            $dateValue  = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/', $postedDate) ? substr($postedDate, 0, 16) : $now->format('Y-m-d\TH:i');
+                            $out .= '<input type="' . $fields[$key]['type'] . '" name="options_' . $key . '" id="options_' . $key . '" value="' . dol_escape_htmltag($dateValue) . '"' . ($required ? ' required' : '') . '>';
                             break;
 						default:
-							$out .= $extrafields->showInputField($key, GETPOST($fields[$key]['name'] ?? 'options_' . $key), ($required ? 'required' : ''), '', '', 0, $object, $object->table_element);
+							$fieldType = $extrafields->attributes[$object->table_element]['type'][$key] ?? '';
+							if (in_array($fieldType, ['date', 'datetime'], true)) {
+								// A native date field, as the declaration date: the date selector of Dolibarr, drawn for the
+								// back office, spread its day, hours, minutes and « Now » link on four lines of the form (#5984)
+								$isDateTime = $fieldType == 'datetime';
+								$postedDate = GETPOST('options_' . $key, 'alpha');
+								$dateValue  = preg_match($isDateTime ? '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/' : '/^\d{4}-\d{2}-\d{2}/', $postedDate) ? substr($postedDate, 0, $isDateTime ? 16 : 10) : '';
+								$out       .= '<input type="' . ($isDateTime ? 'datetime-local' : 'date') . '" name="options_' . $key . '" id="options_' . $key . '" value="' . dol_escape_htmltag($dateValue) . '"' . ($required ? ' required' : '') . '>';
+							} else {
+								$out .= $extrafields->showInputField($key, GETPOST($fields[$key]['name'] ?? 'options_' . $key), ($required ? 'required' : ''), '', '', 0, $object, $object->table_element);
+							}
 							break;
 					}
 
@@ -849,14 +904,15 @@ saturne_header(0,'', $title, '', '', 0, 0, $moreJS, [], '', 'page-public-card pa
 	print '<input type="hidden" name="token" value="' . newToken() . '">';
 
 	$hideEntities   = dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_PUBLIC_INTERFACE_HIDE_ENTITIES', 0);
-	$publicTitle    = (string) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 0);
 	$publicSubtitle = (string) dolibarr_get_const($db, 'DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 0);
 	// The default title and subtitle used to be lost to the precedence of ?: below the concatenation, which printed an
 	// empty title left open; with the entities hidden (#4489), the subtitle no longer asks to pick one of them. Left to
-	// their default, saved or not, they are translated like the rest of the page (#5909)
-	print '<h1>' . digiriskdolibarr_ticket_public_label($publicTitle, 'WelcomeToPublicTicketInterface') . '</h1>';
-	if (!digiriskdolibarr_ticket_public_label_is_default($publicSubtitle, 'PleaseSelectAnEntity') || !$hideEntities) {
-		print '<h2>' . digiriskdolibarr_ticket_public_label($publicSubtitle, 'PleaseSelectAnEntity') . '</h2>';
+	// their default, saved or not, they are translated like the rest of the page (#5909). Typed for the language of the
+	// page, they come first (#5921): a subtitle of its own is then shown even with the entities hidden
+	print '<h1>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_TITLE', 'WelcomeToPublicTicketInterface', true) . '</h1>';
+	$publicSubtitleOfLanguage = digiriskdolibarr_ticket_public_label_of_language('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', true);
+	if ($publicSubtitleOfLanguage !== '' || !digiriskdolibarr_ticket_public_label_is_default($publicSubtitle, 'PleaseSelectAnEntity') || !$hideEntities) {
+		print '<h2>' . digiriskdolibarr_ticket_public_label_setting('DIGIRISKDOLIBARR_TICKET_MULTI_COMPANY_PUBLIC_INTERFACE_SUBTITLE', 'PleaseSelectAnEntity', true) . '</h2>';
 	}
 
 	$multi_entity_selector = dolibarr_get_const($db, 'DIGIRISKDOLIBARR_SHOW_MULTI_ENTITY_SELECTOR_ON_TICKET_PUBLIC_INTERFACE', 0);

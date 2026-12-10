@@ -72,6 +72,8 @@ $sortorder   = GETPOST('sortorder', 'alpha');
 $riskType    = GETPOSTISSET('risk_type') ? GETPOST('risk_type') : 'risk';
 // Level of the cotation scale the last assessment of the risk must fall in, 0 for all of them
 $searchCotation = GETPOSTINT('search_cotation');
+// Review the last assessment of the risk is due for (Risk::REVIEW_*), empty for none
+$searchReview = GETPOST('search_review', 'aZ09');
 $page        = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST("page", 'int');
 $page        = is_numeric($page) ? $page : 0;
 $page        = $page == -1 ? 0 : $page;
@@ -185,13 +187,13 @@ include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be incl
 //Permission for digiriskelement_risk
 
 if ($riskType == 'risk') {
-    $permissiontoread   = $user->rights->digiriskdolibarr->risk->read;
-    $permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-    $permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
+    $permissiontoread   = $user->hasRight('digiriskdolibarr', 'risk', 'read');
+    $permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+    $permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
 } elseif ($riskType == 'riskenvironmental') {
-    $permissiontoread   = $user->rights->digiriskdolibarr->riskenvironmental->read;
-    $permissiontoadd    = $user->rights->digiriskdolibarr->riskenvironmental->write;
-    $permissiontodelete = $user->rights->digiriskdolibarr->riskenvironmental->delete;
+    $permissiontoread   = $user->hasRight('digiriskdolibarr', 'riskenvironmental', 'read');
+    $permissiontoadd    = $user->hasRight('digiriskdolibarr', 'riskenvironmental', 'write');
+    $permissiontodelete = $user->hasRight('digiriskdolibarr', 'riskenvironmental', 'delete');
 }
 
 // Security check
@@ -213,16 +215,15 @@ if (empty($reshook)) {
 
 	// Purge search criteria
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) { // All tests are required to be compatible with all browsers
+		// $search only holds the fields of the risk: the list reads each of its keys as one of them
 		foreach ($risk->fields as $key => $val) {
-			$search[$key] = '';
-		}
-		foreach ($evaluation->fields as $key => $val) {
 			$search[$key] = '';
 		}
 		$toselect              = '';
 		$search_array_options  = [];
         $search_category_array = [];
         $searchCotation        = 0;
+        $searchReview          = '';
 	}
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')
 		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')) {
@@ -254,6 +255,7 @@ if (!empty($conf->global->DIGIRISKDOLIBARR_SHOW_RISKS)) {
     // A dashboard full of zeros teaches nothing on a document unique without any risk of that type yet
     $riskCountsByCotationLevel = $risk->getRiskCountsByCotationLevel($riskType);
     if ($riskCountsByCotationLevel['total'] > 0) {
+        $riskReviewCounts = $risk->getRiskReviewCounts($riskType);
         require_once './../../core/tpl/riskanalysis/risk/digiriskdolibarr_riskdashboard_view.tpl.php';
     }
 

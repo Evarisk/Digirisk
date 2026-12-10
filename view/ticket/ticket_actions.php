@@ -18,9 +18,9 @@
 /**
  * \file    view/ticket/ticket_actions.php
  * \ingroup digiriskdolibarr
- * \brief   Tab of the corrective and preventive actions of a ticket (#5549). The actions are project tasks typed by
- *          digirisk_action_type, under one container task per type, itself a child of the parent task "TKP-<ref>" of
- *          the ticket. Same tab as the actions of the accident investigation (core/tpl/actions/).
+ * \brief   Tab of the curative, corrective and preventive actions of a ticket (#5549, #6050). The actions are project
+ *          tasks typed by digirisk_action_type, under one container task per type, itself a child of the parent task
+ *          "TKP-<ref>" of the ticket. Same tab as the actions of the accident investigation (core/tpl/actions/).
  */
 
 // Load DigiriskDolibarr environment
@@ -142,7 +142,7 @@ if ($action === 'addAction' && $permissiontoadd && isset($sectionConfig[$actionT
 
     $result = digiriskdolibarr_create_action($newTask, $actionType, $user);
     if ($result > 0) {
-        digiriskdolibarr_ticket_log_event($object, $langs->transnoentities('TicketActionCreated', $newTask->ref), $langs->transnoentities($sectionConfig[$actionType]['titleKey']) . ' : ' . $newTask->label, $ticketLogConst);
+        digiriskdolibarr_ticket_log_action_created($object, $newTask, $actionType, $ticketLogConst);
         setEventMessages($langs->trans('ActionAdded'), []);
     } else {
         setEventMessages($newTask->error, $newTask->errors, 'errors');

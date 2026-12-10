@@ -63,7 +63,7 @@ $extrafields->fetch_name_optionals_label($object->table_element);
 $hookmanager->initHooks(array('digiriskelementcard', 'globalcard')); // Note that conf->hooks_modules contains array
 
 //Security check
-$permissiontoread = $user->rights->digiriskdolibarr->digiriskelement->read;
+$permissiontoread = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
 
 saturne_check_access($permissiontoread, $object);
 

@@ -46,8 +46,9 @@ if (empty($conf) || ! is_object($conf)) {
       data-token="<?php echo newToken(); ?>"></span>
 
 <!-- Dialog natif d'ajout rapide GP/UT via form POST standard -->
+<!-- Posté à la page avec ses paramètres : un onglet servi par Saturne en a besoin pour charger son objet (Digirisk#5957) -->
 <dialog id="quick-add-dialog">
-    <form method="POST" action="<?php echo $_SERVER['PHP_SELF'] . '?action=quickCreateElement&token=' . newToken(); ?>">
+    <form method="POST" action="<?php echo dol_escape_htmltag(digirisk_organization_return_url() . '&action=quickCreateElement&token=' . newToken()); ?>">
         <h3 id="quick-add-dialog-title" class="modal-title"></h3>
         <input type="hidden" name="element_type" id="quick-add-type-input" />
         <input type="hidden" name="fk_parent" id="quick-add-fk-parent-input" />

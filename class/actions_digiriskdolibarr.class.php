@@ -254,17 +254,50 @@ class ActionsDigiriskdolibarr
      * The other tabs of the Digirisk ticket and task cards are the native pages of the object (contacts, notes, files,
      * agenda, time spent) or pages of other modules: browsed from the Digirisk menu, they keep the look of the card.
      * Its modern theme is scoped to the saturne-theme class saturne_header() puts on the body, which llxHeader() alone
-     * does not.
+     * does not. So are the native pages the Digirisk menu opens, its left menu beside them: the tags, the project of the
+     * environmental action plan and the company setup, with their tabs.
+     *
+     * The tabs other modules add on the risk assessment document and on the GP/UT open their main area after the GP/UT
+     * tree, as the Digirisk tabs of the same object do (#5970).
      *
      * @param  array $parameters Hook metadata (context, etc...)
      * @return int               0 < on error, 0 on success, 1 to replace standard code
      */
     public function llxHeader(array $parameters): int
     {
-        global $conf, $user;
+        global $conf, $langs, $user;
 
-        $isTicketList = $this->isDigiriskTicketList($parameters['context']);
-        if (!$isTicketList && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context'])) {
+        if ($this->isDigiriskTreeTab() && empty($parameters['replacemainareaby'])) {
+            dol_include_once('/saturne/lib/asset.lib.php');
+            require_once __DIR__ . '/../lib/digiriskdolibarr_function.lib.php';
+
+            // The tree loads its branches and saves its drag and drop on the page itself: answered here, before any output
+            digirisk_organization_actions();
+
+            $langs->load('digiriskdolibarr@digiriskdolibarr');
+
+            // Layout of the tree beside the main area (css/scss/page/_page-ut-gp-list.scss) and its behaviour
+            // (js/modules/navigation.js); the stylesheet of Digirisk comes from addHtmlHeader(). These tabs are lists:
+            // a wide one (DigiQuali controls) scrolls in the main area, as the Digirisk lists do, instead of stretching the page
+            $parameters['morecssonbody'] = trim('digirisk-ut-gp-page digirisk-horizontal-scroll ' . $parameters['morecssonbody']);
+            $treeJs                      = array_map('saturne_htmlhead_asset_url', ['/digiriskdolibarr/js/digiriskdolibarr.min.js']);
+            $parameters['arrayofjs']     = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $treeJs)));
+
+            // llxHeader() prints it in place of main_area(): the nesting of digirisk_header(), which opens the main area of
+            // llxHeader(), then the tree and the main area of the page beside it, the one its layout rules expect
+            ob_start();
+            main_area($parameters['title']);
+            digirisk_navigation_panel();
+            main_area($parameters['title']);
+            $parameters['replacemainareaby'] = ob_get_clean();
+
+            return 0;
+        }
+
+        $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
+        $isCategoryPage = $this->isDigiriskCategoryPage();
+        $isCompanySetup = $this->isDigiriskCompanySetupTab();
+        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
             return 0;
         }
 
@@ -275,26 +308,28 @@ class ActionsDigiriskdolibarr
             $parameters['morecssonbody'] = trim('saturne-theme ' . $parameters['morecssonbody']);
         }
         if ($isTicketList) {
-            // The list of the registers has many columns: the left menu only takes their room, the top menu leads back.
-            // Read by llxHeader() right after this hook, for this page only (the dol_hide_leftmenu parameter would keep
-            // it hidden on every page of the session). Without the left menu, there is no table-cell to bound.
-            $conf->dol_hide_leftmenu = 1;
-            $parameters['morecssonbody'] .= ' digirisk-ticket-list';
+            // The list of the registers has many columns and keeps the left menu (#5980): #id-right is a table-cell, so
+            // the list would stretch the whole page. digirisk-horizontal-scroll (css/scss/page/_page-ut-gp-list.scss)
+            // hands #id-right what the left menu leaves, be it displayed, minimized or hidden, and the list scrolls in
+            // its own box
+            $parameters['morecssonbody'] .= ' digirisk-ticket-list digirisk-horizontal-scroll';
 
             // The state of an open ticket opens the quick close modal printed by printCommonFooter()
             if ($user->hasRight('ticket', 'write')) {
                 $quickCloseJs            = array_map('saturne_htmlhead_asset_url', ['/saturne/js/saturne.min.js', '/digiriskdolibarr/js/digiriskdolibarr.min.js']);
                 $parameters['arrayofjs'] = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $quickCloseJs)));
             }
+        } elseif ($isCategoryPage || $isCompanySetup) {
+            // The tag pages and the company setup only need the theme: their lists are narrow and the core already
+            // bounds them (bodyforlist)
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
-            // classforhorizontalscrolloftabs bounds it, digirisk-object-tab fits the height of the list that scrolls
-            // (css/scss/page/_page-object-tabs.scss). The pages of the other modules (fromtype) handle their own lists.
-            $parameters['morecssonbody'] .= ' digirisk-object-tab';
-            if (!preg_match('/(^|\s)classforhorizontalscrolloftabs(\s|$)/', $parameters['morecssonbody'])) {
-                $parameters['morecssonbody'] .= ' classforhorizontalscrolloftabs';
-            }
+            // digirisk-horizontal-scroll bounds it as on the list of the registers, digirisk-object-tab fits the height
+            // of the list that scrolls (css/scss/page/_page-object-tabs.scss). Not classforhorizontalscrolloftabs: it
+            // floats the left menu, whose background then stops at its last entry on a long page. The pages of the
+            // other modules (fromtype) handle their own lists.
+            $parameters['morecssonbody'] .= ' digirisk-object-tab digirisk-horizontal-scroll';
         }
         $themeCss                 = array_map('saturne_htmlhead_asset_url', ['/saturne/css/saturne.min.css', '/digiriskdolibarr/css/digiriskdolibarr.min.css']);
         $parameters['arrayofcss'] = array_values(array_unique(array_merge(is_array($parameters['arrayofcss']) ? $parameters['arrayofcss'] : [], $themeCss)));
@@ -303,14 +338,79 @@ class ActionsDigiriskdolibarr
     }
 
     /**
-     * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers)
+     * Tell whether the current page is a tab another module adds on the risk assessment document or on a GP/UT
+     * (DoliLetter spread, DigiQuali controls and surveys): the Digirisk tabs of these objects show the GP/UT tree.
+     * The other Digirisk objects (accident, prevention plan...) show none on their own tabs either.
+     *
+     * @return bool
+     */
+    private function isDigiriskTreeTab(): bool
+    {
+        global $conf, $user;
+
+        // Without the left menu (PWA mode of the spread, popup), the page has no room for the tree
+        if (!empty($conf->dol_hide_leftmenu) || GETPOST('dol_openinpopup', 'aZ09') || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+            return false;
+        }
+
+        return in_array(GETPOST('fromtype', 'alpha'), ['digiriskdolibarr_digiriskstandard', 'digiriskdolibarr_digiriskelement'], true) && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+    }
+
+    /**
+     * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers),
+     * or from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
+     * by the menu manager while the list is sorted, filtered or paged)
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketList(string $context): bool
     {
-        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+        $mainMenu         = $_SESSION['mainmenu'] ?? '';
+        $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
+
+        return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+    }
+
+    /**
+     * Tell whether the current page is a page of the tags (list, card, creation, edition, photos, translation, types)
+     * browsed from the Digirisk menu: the entries "Categories" of the risks, prevention plans, fire permits, accidents and
+     * registers open the native list of the tags, and the left menu of Digirisk stays beside them
+     *
+     * @return bool
+     */
+    private function isDigiriskCategoryPage(): bool
+    {
+        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF']);
+    }
+
+    /**
+     * Tell whether the current page is a tab of the company setup browsed from the Digirisk menu (entry "Company
+     * configuration"): the organization, social networks, opening hours and subcontractors. The security and social tabs
+     * are Digirisk pages
+     *
+     * @return bool
+     */
+    private function isDigiriskCompanySetupTab(): bool
+    {
+        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/admin\/(company|company_socialnetworks|openinghours|subcontractors)\.php$/', $_SERVER['PHP_SELF']);
+    }
+
+    /**
+     * Tell whether the current page is a tab of a project browsed from the Digirisk menu (entry "Action plan" of the
+     * environment, which opens the tasks of its project): the card, contacts, tasks, overview, tickets, notes, files and
+     * events, or a tab of another module. The time spent is a tab of the tasks (isDigiriskTaskTab())
+     *
+     * @param  string $context Hook contexts of the page
+     * @return bool
+     */
+    private function isDigiriskProjectTab(string $context): bool
+    {
+        if (($_SESSION['mainmenu'] ?? '') !== 'digiriskdolibarr' || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+            return false;
+        }
+
+        return preg_match('/\b(projectcard|projectcontactcard|projecttaskscard|projectOverview|projetnote|projectcarddocument|projectcardinfo|projectticket)\b/', $context) || GETPOST('fromtype', 'alpha') === 'project';
     }
 
     /**
@@ -561,7 +661,8 @@ class ActionsDigiriskdolibarr
 				$form      = new Form($db);
                 $pictopath = dol_buildpath('/digiriskdolibarr/img/digiriskdolibarr_color.png', 1);
                 $pictoDigirisk = img_picto('', $pictopath, '', 1, 0, 0, '', 'pictoModule');
-				$idcc_form = digirisk_select_dictionary('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'c_conventions_collectives', 'code', 'libelle', getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'), 1, '', '', 'minwidth100');
+				// Bounded: select2 takes the width of the longest agreement (over 300 characters), which stretched the page to 2700px
+				$idcc_form = digirisk_select_dictionary('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'c_conventions_collectives', 'code', 'libelle', getDolGlobalString('DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE'), 1, '', '', 'minwidth100 maxwidth500 widthcentpercentminusx');
 				$pee_input = '<input type="checkbox" name="DIGIRISKDOLIBARR_PEE_ENABLED" '. (getDolGlobalInt('DIGIRISKDOLIBARR_PEE_ENABLED') ? 'checked' : '') .'>';
 				$perco_input = '<input type="checkbox" name="DIGIRISKDOLIBARR_PERCO_ENABLED" '. (getDolGlobalInt('DIGIRISKDOLIBARR_PERCO_ENABLED') ? 'checked' : '') .'>';
 				$nbemployees_input = '<input type="number" name="DIGIRISKDOLIBARR_NB_EMPLOYEES" class="minwidth200" value="' . getDolGlobalString('DIGIRISKDOLIBARR_NB_EMPLOYEES') . '"' . (getDolGlobalInt('DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES') ? '' : 'disabled') . '>';
@@ -705,12 +806,13 @@ class ActionsDigiriskdolibarr
                 $ticketCategoryIds = array_column((array) (new Categorie($db))->getListForItem($object->id, 'ticket'), 'id');
 
                 // Hide extrafields not available for the ticket's categories
+                require_once __DIR__ . '/../lib/digiriskdolibarr_ticket.lib.php';
                 $extraFieldsTmp = new ExtraFields($db);
                 $extraFieldsTmp->fetch_name_optionals_label($object->table_element);
                 $fieldsToHide = array_keys(array_filter(
                     $extraFieldsTmp->attributes[$object->table_element]['label'] ?? [],
                     function ($_, $key) use ($extraFieldsTmp, $object, $ticketCategoryIds) {
-                        $fieldCats = $extraFieldsTmp->attributes[$object->table_element]['param'][$key]['options']['categories'] ?? [];
+                        $fieldCats = digiriskdolibarr_ticket_extrafield_categories($extraFieldsTmp->attributes[$object->table_element]['param'][$key] ?? '');
                         return !empty($fieldCats) && empty(array_intersect($ticketCategoryIds, $fieldCats));
                     },
                     ARRAY_FILTER_USE_BOTH
@@ -1137,7 +1239,9 @@ class ActionsDigiriskdolibarr
 		/* print_r($parameters); print_r($object); echo "action: " . $action; */
 		if (strpos($parameters['context'], 'admincompany') !== false) {	    // do something only for the context 'somecontext1' or 'somecontext2'
 			if ($action == 'update') {
-				dolibarr_set_const($db, "DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE", GETPOST("DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE", 'nohtml'), 'chaine', 0, '', $conf->entity);
+				// The empty choice of the agreement list is posted as -1: no agreement chosen
+				$collectiveAgreementCode = GETPOST("DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE", 'nohtml');
+				dolibarr_set_const($db, "DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE", $collectiveAgreementCode == '-1' ? '' : $collectiveAgreementCode, 'chaine', 0, '', $conf->entity);
 				dolibarr_set_const($db, "DIGIRISKDOLIBARR_PEE_ENABLED", GETPOST("DIGIRISKDOLIBARR_PEE_ENABLED") == 'on' ? 1 : 0, 'integer', 0, '', $conf->entity);
 				dolibarr_set_const($db, "DIGIRISKDOLIBARR_PERCO_ENABLED", GETPOST("DIGIRISKDOLIBARR_PERCO_ENABLED") == 'on' ? 1 : 0, 'integer', 0, '', $conf->entity);
 				if ($conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES) {
@@ -1164,7 +1268,7 @@ class ActionsDigiriskdolibarr
                 $document = new TicketDocument($this->db);
 
                 $moduleNameLowerCase = 'digiriskdolibarr';
-                $permissiontoadd     = $user->rights->ticket->write;
+                $permissiontoadd     = $user->hasRight('ticket', 'write');
 
                 // The ticket belongs to the Dolibarr core and carries no module : without this,
                 // documents_action.tpl.php builds its download link on an empty modulepart
@@ -1173,7 +1277,7 @@ class ActionsDigiriskdolibarr
 
             if ($action == 'remove_file' && preg_match('/\/(ticketdocument)\/|\/(digiriskdolibarr)\//', GETPOST('file'))) {
                 $upload_dir         = $conf->digiriskdolibarr->multidir_output[$conf->entity ?? 1];
-                $permissiontodelete = $user->rights->ticket->delete;
+                $permissiontodelete = $user->hasRight('ticket', 'delete');
             }
 
             // Only its own documents: the action then exits, the documents of the other modules of the card (GMAO) were never converted
@@ -1203,7 +1307,7 @@ class ActionsDigiriskdolibarr
                 $document = new ProjectDocument($this->db);
 
                 $moduleNameLowerCase      = 'digiriskdolibarr';
-                $permissiontoadd          = $user->rights->projet->creer;
+                $permissiontoadd          = $user->hasRight('projet', 'creer');
                 $moreParams['modulePart'] = 'project';
 
                 require dol_buildpath('/saturne/core/tpl/documents/documents_action.tpl.php');
@@ -1975,7 +2079,7 @@ class ActionsDigiriskdolibarr
 
 			// Filter on categories
 			$moreforfilter = '';
-			if (!empty($conf->categorie->enabled) && $user->rights->categorie->lire) {
+			if (!empty($conf->categorie->enabled) && $user->hasRight('categorie', 'lire')) {
 				$moreforfilter .= '<div class="divsearchfield">';
 				$moreforfilter .= img_picto($langs->trans('Categories'), 'category', 'class="pictofixedwidth"');
 				$categoriesTicketArr = $form->select_all_categories(Categorie::TYPE_TICKET, '', '', 64, 0, 1);

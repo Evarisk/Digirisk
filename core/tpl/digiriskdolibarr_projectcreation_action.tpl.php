@@ -360,6 +360,9 @@ if (!dolibarr_get_const($db, 'DIGIRISKDOLIBARR_USERAPI_SET', 0)) {
 	$usertmp->login     = 'USERAPI';
 	$usertmp->email     = '';
 	$usertmp->entity    = 0;
+	// A technical account, not an employee: Evaluator::getNbEmployees() counts the active employees, the account
+	// raised the workforce behind the frequency rate and the share of each GP/UT (issue #2780)
+	$usertmp->employee  = 0;
 	$usertmp->setPassword($user);
 	$usertmp->api_key = getRandomPassword(true);
 
@@ -374,17 +377,25 @@ if (!dolibarr_get_const($db, 'DIGIRISKDOLIBARR_USERAPI_SET', 0)) {
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_USERAPI_SET', $user_id, 'integer', 0, '', 0);
 }
 
+// Digirisk groups are named "<company> - Digirisk - Readers"; without a company name yet, no prefix rather
+// than a group named " - Digirisk - Readers"
+$userGroupPrefix = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') !== '' ? getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' : '';
+
+// Each group is created from a new object, and its description set through note_private: once fetched, an object
+// keeps the stored description in note_private, and UserGroup::create() and update() write it in place of the
+// note. Reusing one object gave the three groups the description of the readers (issue #6068)
 if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_SET') == 0) {
-    $userGroup->entity = $conf->entity;
-    $userGroup->name   = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskReaderGroup');
-    $userGroup->note   = $langs->trans('DigiriskReaderGroupDescription');
+    $userGroup               = new UserGroup($db);
+    $userGroup->entity       = $conf->entity;
+    $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskReaderGroup');
+    $userGroup->note_private = $langs->trans('DigiriskReaderGroupDescription');
 
     $userGroupID = $userGroup->create($user);
 
     dolibarr_set_const($db, 'DIGIRISKDOLIBARR_READERGROUP_SET', $userGroupID, 'integer', 0, '', $conf->entity);
 }
 
-if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') < 3) {
+if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') < 5) {
     $userGroupID = getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_SET');
     if ($userGroupID > 0) {
         $userGroup->fetch($userGroupID);
@@ -398,21 +409,22 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobal
                 $userGroup->addrights(43630203, 'digiriskdolibarr');  // DigiriskStandard read
                 $userGroup->addrights(43630204, 'digiriskdolibarr');  // RiskAssessmentDocument read
                 $userGroup->addrights(43630207, 'digiriskdolibarr');  // AuditReportDocument read
-                $userGroup->addrights(436302010, 'digiriskdolibarr'); // LegalDisplay read
+                $userGroup->addrights(43630210, 'digiriskdolibarr');  // LegalDisplay read
                 $userGroup->addrights(43630213, 'digiriskdolibarr');  // InformationsSharing read
                 $userGroup->addrights(43630216, 'digiriskdolibarr');  // RegisterDocument read
                 $userGroup->addrights(43630219, 'digiriskdolibarr');  // FirePermit read
                 $userGroup->addrights(43630222, 'digiriskdolibarr');  // Prevention plan read
                 $userGroup->addrights(43630225, 'digiriskdolibarr');  // DigiriskElement read
                 $userGroup->addrights(43630228, 'digiriskdolibarr');  // Risk read
-                $userGroup->addrights(43630231, 'digiriskdolibarr');  // ListingRisksDocument read
-                $userGroup->addrights(43630234, 'digiriskdolibarr');  // ListingRisksAction read
-                $userGroup->addrights(43630237, 'digiriskdolibarr');  // ListingRisksPhoto read
+                $userGroup->addrights(43630231, 'digiriskdolibarr');  // RiskEnvironmental read
+                $userGroup->addrights(43630234, 'digiriskdolibarr');  // ListingRisksDocument read
+                $userGroup->addrights(43630237, 'digiriskdolibarr');  // ListingRisksAction read
                 $userGroup->addrights(43630240, 'digiriskdolibarr');  // ListingRisksEnvironmentalAction read
-                $userGroup->addrights(43630243, 'digiriskdolibarr');  // RiskSign read
-                $userGroup->addrights(43630246, 'digiriskdolibarr');  // Evaluator read
-                $userGroup->addrights(43630249, 'digiriskdolibarr');  // Accident read
-                $userGroup->addrights(43630252, 'digiriskdolibarr');  // AccidentInvestigation read
+                $userGroup->addrights(43630243, 'digiriskdolibarr');  // ListingRisksPhoto read
+                $userGroup->addrights(43630246, 'digiriskdolibarr');  // RiskSign read
+                $userGroup->addrights(43630249, 'digiriskdolibarr');  // Evaluator read
+                $userGroup->addrights(43630252, 'digiriskdolibarr');  // Accident read
+                $userGroup->addrights(43630255, 'digiriskdolibarr');  // AccidentInvestigation read
 
                 $userGroup->addrights('', 'saturne', 'lire');
                 $userGroup->addrights('', 'saturne', 'read');
@@ -426,11 +438,18 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobal
                 $userGroup->addrights(281, 'societe');                   // Societe contact lire
                 $userGroup->addrights('', 'ticket', 'read');
 
-                $readerGroupConf = 4;
+                $readerGroupConf = 5;
+                break;
+            case 4 :
+                // Only the rights this group never had (#6076): one removed by hand since is not given back
+                $userGroup->addrights(43630210, 'digiriskdolibarr'); // LegalDisplay read
+                $userGroup->addrights(43630255, 'digiriskdolibarr'); // AccidentInvestigation read
+
+                $readerGroupConf = 5;
                 break;
             case 1 :
-                $userGroup->name = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskReaderGroup');
-                $userGroup->note = $langs->trans('DigiriskReaderGroupDescription');
+                $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskReaderGroup');
+                $userGroup->note_private = $langs->trans('DigiriskReaderGroupDescription');
                 $userGroup->update($user);
 
                 $readerGroupConf = 2;
@@ -441,16 +460,17 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_READERGROUP_UPDATED') >= 0 && getDolGlobal
 }
 
 if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_SET') == 0) {
-    $userGroup->entity = $conf->entity;
-    $userGroup->name   = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskUserGroup');
-    $userGroup->note   = $langs->trans('DigiriskUserGroupDescription');
+    $userGroup               = new UserGroup($db);
+    $userGroup->entity       = $conf->entity;
+    $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskUserGroup');
+    $userGroup->note_private = $langs->trans('DigiriskUserGroupDescription');
 
     $userGroupID = $userGroup->create($user);
 
     dolibarr_set_const($db, 'DIGIRISKDOLIBARR_USERGROUP_SET', $userGroupID, 'integer', 0, '', $conf->entity);
 }
 
-if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') < 4) {
+if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') < 6) {
     $userGroupID = getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_SET');
     if ($userGroupID > 0) {
         $userGroup->fetch($userGroupID);
@@ -467,8 +487,8 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalIn
                 $userGroup->addrights(43630205, 'digiriskdolibarr');  // RiskAssessmentDocument create
                 $userGroup->addrights(43630207, 'digiriskdolibarr');  // AuditReportDocument read
                 $userGroup->addrights(43630208, 'digiriskdolibarr');  // AuditReportDocument create
-                $userGroup->addrights(436302010, 'digiriskdolibarr'); // LegalDisplay read
-                $userGroup->addrights(436302011, 'digiriskdolibarr'); // LegalDisplay create
+                $userGroup->addrights(43630210, 'digiriskdolibarr');  // LegalDisplay read
+                $userGroup->addrights(43630211, 'digiriskdolibarr');  // LegalDisplay create
                 $userGroup->addrights(43630213, 'digiriskdolibarr');  // InformationsSharing read
                 $userGroup->addrights(43630214, 'digiriskdolibarr');  // InformationsSharing create
                 $userGroup->addrights(43630216, 'digiriskdolibarr');  // RegisterDocument read
@@ -481,22 +501,24 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalIn
                 $userGroup->addrights(43630226, 'digiriskdolibarr');  // DigiriskElement create
                 $userGroup->addrights(43630228, 'digiriskdolibarr');  // Risk read
                 $userGroup->addrights(43630229, 'digiriskdolibarr');  // Risk create
-                $userGroup->addrights(43630231, 'digiriskdolibarr');  // ListingRisksDocument read
-                $userGroup->addrights(43630232, 'digiriskdolibarr');  // ListingRisksDocument create
-                $userGroup->addrights(43630234, 'digiriskdolibarr');  // ListingRisksAction read
-                $userGroup->addrights(43630235, 'digiriskdolibarr');  // ListingRisksAction create
-                $userGroup->addrights(43630237, 'digiriskdolibarr');  // ListingRisksPhoto read
-                $userGroup->addrights(43630238, 'digiriskdolibarr');  // ListingRisksPhoto create
+                $userGroup->addrights(43630231, 'digiriskdolibarr');  // RiskEnvironmental read
+                $userGroup->addrights(43630232, 'digiriskdolibarr');  // RiskEnvironmental create
+                $userGroup->addrights(43630234, 'digiriskdolibarr');  // ListingRisksDocument read
+                $userGroup->addrights(43630235, 'digiriskdolibarr');  // ListingRisksDocument create
+                $userGroup->addrights(43630237, 'digiriskdolibarr');  // ListingRisksAction read
+                $userGroup->addrights(43630238, 'digiriskdolibarr');  // ListingRisksAction create
                 $userGroup->addrights(43630240, 'digiriskdolibarr');  // ListingRisksEnvironmentalAction read
                 $userGroup->addrights(43630241, 'digiriskdolibarr');  // ListingRisksEnvironmentalAction create
-                $userGroup->addrights(43630243, 'digiriskdolibarr');  // RiskSign read
-                $userGroup->addrights(43630244, 'digiriskdolibarr');  // RiskSign create
-                $userGroup->addrights(43630246, 'digiriskdolibarr');  // Evaluator read
-                $userGroup->addrights(43630247, 'digiriskdolibarr');  // Evaluator create
-                $userGroup->addrights(43630249, 'digiriskdolibarr');  // Accident read
-                $userGroup->addrights(43630250, 'digiriskdolibarr');  // Accident create
-                $userGroup->addrights(43630252, 'digiriskdolibarr');  // AccidentInvestigation read
-                $userGroup->addrights(43630253, 'digiriskdolibarr');  // AccidentInvestigation create
+                $userGroup->addrights(43630243, 'digiriskdolibarr');  // ListingRisksPhoto read
+                $userGroup->addrights(43630244, 'digiriskdolibarr');  // ListingRisksPhoto create
+                $userGroup->addrights(43630246, 'digiriskdolibarr');  // RiskSign read
+                $userGroup->addrights(43630247, 'digiriskdolibarr');  // RiskSign create
+                $userGroup->addrights(43630249, 'digiriskdolibarr');  // Evaluator read
+                $userGroup->addrights(43630250, 'digiriskdolibarr');  // Evaluator create
+                $userGroup->addrights(43630252, 'digiriskdolibarr');  // Accident read
+                $userGroup->addrights(43630253, 'digiriskdolibarr');  // Accident create
+                $userGroup->addrights(43630255, 'digiriskdolibarr');  // AccidentInvestigation read
+                $userGroup->addrights(43630256, 'digiriskdolibarr');  // AccidentInvestigation create
                 $userGroup->addrights(0, 'digiriskdolibarr', 'api');  // API read and write
 
                 $userGroup->addrights('', 'saturne', 'lire');
@@ -519,11 +541,20 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalIn
                 $userGroup->addrights(342, 'user');                      // User self creer
                 $userGroup->addrights(343, 'user');                      // User self password
 
-                $userGroupConf = 5;
+                $userGroupConf = 6;
+                break;
+            case 5 :
+                // Only the rights this group never had (#6076): one removed by hand since is not given back
+                $userGroup->addrights(43630210, 'digiriskdolibarr'); // LegalDisplay read
+                $userGroup->addrights(43630211, 'digiriskdolibarr'); // LegalDisplay create
+                $userGroup->addrights(43630255, 'digiriskdolibarr'); // AccidentInvestigation read
+                $userGroup->addrights(43630256, 'digiriskdolibarr'); // AccidentInvestigation create
+
+                $userGroupConf = 6;
                 break;
             case 1 :
-                $userGroup->name = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskUserGroup');
-                $userGroup->note = $langs->trans('DigiriskUserGroupDescription');
+                $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskUserGroup');
+                $userGroup->note_private = $langs->trans('DigiriskUserGroupDescription');
                 $userGroup->update($user);
 
                 $userGroupConf = 2;
@@ -534,9 +565,10 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUP_UPDATED') >= 0 && getDolGlobalIn
 }
 
 if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_SET') == 0) {
-    $userGroup->entity = $conf->entity;
-    $userGroup->name   = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskAdminUserGroup');
-    $userGroup->note   = $langs->trans('DigiriskAdminUserGroupDescription');
+    $userGroup               = new UserGroup($db);
+    $userGroup->entity       = $conf->entity;
+    $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskAdminUserGroup');
+    $userGroup->note_private = $langs->trans('DigiriskAdminUserGroupDescription');
 
     $userGroupID = $userGroup->create($user);
 
@@ -553,13 +585,17 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED') >= 0 && getDolGlo
             case 3 :
             case 4 :
 			case 5 :
-                $userGroup->addrights('', 'allmodules');
+                // Every right on Digirisk and on the modules it works with, not on every module of the instance: managing
+                // the risk assessment gives no access to the accounting or the wages (#6082)
+                foreach (['digiriskdolibarr', 'saturne', 'agenda', 'categorie', 'ecm', 'export', 'projet', 'societe', 'ticket', 'user'] as $adminGroupModule) {
+                    $userGroup->addrights('', $adminGroupModule);
+                }
 
                 $adminUserGroupConf = 6;
                 break;
             case 1:
-                $userGroup->name = getDolGlobalString('MAIN_INFO_SOCIETE_NOM') . ' - ' . $langs->trans('DigiriskAdminUserGroup');
-                $userGroup->note = $langs->trans('DigiriskAdminUserGroupDescription');
+                $userGroup->name         = $userGroupPrefix . $langs->trans('DigiriskAdminUserGroup');
+                $userGroup->note_private = $langs->trans('DigiriskAdminUserGroupDescription');
                 $userGroup->update($user);
 
                 $adminUserGroupConf = 2;
@@ -567,6 +603,36 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED') >= 0 && getDolGlo
         }
         dolibarr_set_const($db, 'DIGIRISKDOLIBARR_ADMINUSERGROUP_UPDATED', $adminUserGroupConf ?? 0, 'integer', 0, '', $conf->entity);
     }
+}
+
+// Groups created before issue #6068 kept the description of the readers: the users and administrators groups get
+// their own back, in the language the description was written in. A description changed by hand is left as is
+if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUPS_DESCRIPTION_UPDATED') == 0) {
+    $groupDescriptions = [
+        'DIGIRISKDOLIBARR_USERGROUP_SET'      => 'DigiriskUserGroupDescription',
+        'DIGIRISKDOLIBARR_ADMINUSERGROUP_SET' => 'DigiriskAdminUserGroupDescription',
+    ];
+    foreach ($groupDescriptions as $groupConst => $descriptionKey) {
+        $userGroup = new UserGroup($db);
+        if (getDolGlobalInt($groupConst) <= 0 || $userGroup->fetch(getDolGlobalInt($groupConst)) <= 0) {
+            continue;
+        }
+
+        $storedDescription = trim(dol_html_entity_decode((string) $userGroup->note, ENT_QUOTES | ENT_HTML5));
+        foreach (array_unique([$langs->defaultlang, 'fr_FR', 'en_US']) as $langCode) {
+            $groupLangs = new Translate('', $conf);
+            $groupLangs->setDefaultLang($langCode);
+            $groupLangs->load('digiriskdolibarr@digiriskdolibarr');
+            // Not case-sensitive: these texts were written with "DigiRisk" before issue #6074
+            if (dol_strtolower($storedDescription) === dol_strtolower($groupLangs->transnoentities('DigiriskReaderGroupDescription'))) {
+                $userGroup->note_private = $groupLangs->transnoentities($descriptionKey);
+                $userGroup->update($user);
+                break;
+            }
+        }
+    }
+
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_USERGROUPS_DESCRIPTION_UPDATED', 1, 'integer', 0, '', $conf->entity);
 }
 
 if ($conf->global->DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH_UPDATED == 0) {
@@ -638,9 +704,7 @@ if ($conf->global->DIGIRISKDOLIBARR_CONF_BACKWARD_COMPATIBILITY == 0) {
 
 	dolibarr_set_const($db, 'MAIN_AGENDA_ACTIONAUTO_RISKASSESSMENTDOCUMENT_CREATE', 1, 'integer', 0, '', $conf->entity);
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_ADDON', 'mod_riskassessmentdocument_standard', 'chaine', 0, '', $conf->entity);
-	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_ADDON_ODT_PATH', $docTemplatesDir . 'riskassessmentdocument/', 'chaine', 0, '', $conf->entity);
-	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_CUSTOM_ADDON_ODT_PATH', 'DOL_DATA_ROOT/ecm/digiriskdolibarr/riskassessmentdocument/', 'chaine', 0, '', $conf->entity);
-	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_DEFAULT_MODEL', 'riskassessmentdocument_odt', 'chaine', 0, '', $conf->entity);
+	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_DEFAULT_MODEL', 'riskassessmentdocumentclassic', 'chaine', 0, '', $conf->entity);
 
 	// CONST LEGAL DISPLAY
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_LOCATION_OF_DETAILED_INSTRUCTION', dolibarr_get_const($db,'DIGIRISK_LOCATION_OF_DETAILED_INSTRUCTION'), 'chaine', 0, 'Location of detailed instruction', $conf->entity);
@@ -941,24 +1005,25 @@ if ($conf->global->DIGIRISKDOLIBARR_ENCODE_BACKWARD_COMPATIBILITY == 0) {
 
 	$usergroup = new UserGroup($db);
 
+	// note_private, not note: fetch() copies the stored description into note_private, which update() writes back
 	$usergroup_id = $conf->global->DIGIRISKDOLIBARR_ADMINUSERGROUP_SET;
 	if ($usergroup_id > 0) {
 		$usergroup->fetch($usergroup_id);
-		$usergroup->note = $langs->transnoentities('DigiriskAdminUserGroupDescription');
+		$usergroup->note_private = $langs->transnoentities('DigiriskAdminUserGroupDescription');
 		$usergroup->update($user);
 	}
 
 	$usergroup_id = $conf->global->DIGIRISKDOLIBARR_USERGROUP_SET;
 	if ($usergroup_id > 0) {
 		$usergroup->fetch($usergroup_id);
-		$usergroup->note = $langs->transnoentities('DigiriskUserGroupDescription');
+		$usergroup->note_private = $langs->transnoentities('DigiriskUserGroupDescription');
 		$usergroup->update($user);
 	}
 
 	$usergroup_id = $conf->global->DIGIRISKDOLIBARR_READERGROUP_SET;
 	if ($usergroup_id > 0) {
 		$usergroup->fetch($usergroup_id);
-		$usergroup->note = $langs->transnoentities('DigiriskReaderGroupDescription');
+		$usergroup->note_private = $langs->transnoentities('DigiriskReaderGroupDescription');
 		$usergroup->update($user);
 	}
 

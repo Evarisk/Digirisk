@@ -75,6 +75,8 @@ $inheritedrisks = GETPOST('inheritedrisks', 'int') ? GETPOST('inheritedrisks', '
 $riskType       = GETPOSTISSET('risk_type') ? GETPOST('risk_type') : 'risk';
 // Level of the cotation scale the last assessment of the risk must fall in, 0 for all of them
 $searchCotation = GETPOSTINT('search_cotation');
+// Review the last assessment of the risk is due for (Risk::REVIEW_*), empty for none
+$searchReview = GETPOST('search_review', 'aZ09');
 $page           = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : GETPOST("page", 'int');
 $page           = is_numeric($page) ? $page : 0;
 $page           = $page == -1 ? 0 : $page;
@@ -184,9 +186,9 @@ $arrayfields = dol_sort_array($arrayfields, 'position');
 include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
 //Permission for digiriskelement_risk
-$permissiontoread   = $user->rights->digiriskdolibarr->risk->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->risk->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->risk->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'risk', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'risk', 'delete');
 
 // Security check
 saturne_check_access($permissiontoread, $object);
@@ -205,15 +207,14 @@ if (empty($reshook)) {
 
 	// Purge search criteria
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) { // All tests are required to be compatible with all browsers
+		// $search only holds the fields of the risk: the list reads each of its keys as one of them
 		foreach ($risk->fields as $key => $val) {
-			$search[$key] = '';
-		}
-		foreach ($evaluation->fields as $key => $val) {
 			$search[$key] = '';
 		}
 		$toselect             = '';
 		$search_array_options = array();
 		$searchCotation       = 0;
+		$searchReview         = '';
 	}
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')
 		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')) {
@@ -439,14 +440,17 @@ if ($object->id > 0) {
 		require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_sharedrisklist_view.tpl.php';
 	}
 
-	// Chaque méthode d'évaluation des risques psychosociaux s'active depuis la configuration des
-	// risques, la grille RPS-DU n'étant de surcroît proposée que sur les risques professionnels
-	if (getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 1)) {
-		require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_modal.tpl.php';
-	}
+	// Ancien parcours d'ajout des risques psychosociaux, un risque par facteur : ses deux fenêtres ne sont
+	// incluses que si la configuration des risques le propose encore, comme leurs boutons de la liste (#5885).
+	// Chaque méthode s'active à part, la grille RPS-DU n'étant de surcroît proposée que sur les risques professionnels
+	if (!getDolGlobalInt('DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 1)) {
+		if (getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_METHOD', 1)) {
+			require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_modal.tpl.php';
+		}
 
-	if ($riskType == 'risk' && getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 1)) {
-		require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_grid_modal.tpl.php';
+		if ($riskType == 'risk' && getDolGlobalInt('DIGIRISKDOLIBARR_PSYCHOSOCIAL_RISK_GRID_METHOD', 1)) {
+			require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_psychosocial_risk_grid_modal.tpl.php';
+		}
 	}
 }
 

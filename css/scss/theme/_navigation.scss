@@ -142,6 +142,17 @@
 
         .actions {
           background: $dr-surface-soft;
+
+          /* The panel shrinks these button-square-40 to 26px, but the line-height of the theme of Saturne
+             (38px, body#mainbody) beat its own: the content sat 6.5px low (#5972). 24px = 26 minus the 1px borders */
+          .wpeo-button {
+            line-height: 24px;
+          }
+
+          /* Same ratio as the "+" of 14px on the 40px buttons of the organization page: at 14px it covered GP / UT */
+          .wpeo-button .button-add {
+            font-size: 9px;
+          }
         }
       }
 

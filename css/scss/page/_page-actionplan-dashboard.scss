@@ -1,6 +1,6 @@
 /* =============================================
  * Action plan — dashboard view (PAPRIPACT)
- * Same look as the ReedCRM home page: key figure tiles, then cards on a twelve column grid.
+ * Same look as the ReedCRM home page: key figure tiles and cards, widgets each user places on a twelve column grid.
  * ============================================= */
 
 $apd-ink:       #1d2433;
@@ -43,20 +43,6 @@ $apd-tones: (
 }
 
 /* Key figures: one tile per question, the whole tile opens the board behind the figure */
-.apd-kpis {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px;
-
-  @media (max-width: 1200px) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  @media (max-width: 600px) {
-    gap: 10px;
-  }
-}
-
 .apd-kpi {
   --apd-tone: #{$apd-todo};
   display: flex;
@@ -151,15 +137,8 @@ $apd-tones: (
   }
 }
 
-/* Cards: twelve columns, the chart and the statuses side by side, then the lists three by three and two by two */
-.apd-grid {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: 16px;
-}
-
+/* Cards: a title, then the chart, the bars, the list or the table of the widget */
 .apd-card {
-  grid-column: span 12;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -168,37 +147,6 @@ $apd-tones: (
   border: 1px solid $apd-line;
   border-radius: 10px;
   background: $apd-surface;
-
-  &.apd-card--wide {
-    grid-column: span 8;
-  }
-
-  &.apd-card--narrow,
-  &.apd-card--third {
-    grid-column: span 4;
-  }
-
-  &.apd-card--half {
-    grid-column: span 6;
-  }
-
-  @media (max-width: 1200px) {
-    &.apd-card--wide,
-    &.apd-card--narrow,
-    &.apd-card--half {
-      grid-column: span 12;
-    }
-
-    &.apd-card--third {
-      grid-column: span 6;
-    }
-  }
-
-  @media (max-width: 767px) {
-    &.apd-card--third {
-      grid-column: span 12;
-    }
-  }
 
   .apd-card__header {
     display: flex;
@@ -867,5 +815,518 @@ $apd-tones: (
     td:last-child {
       display: none;
     }
+  }
+}
+
+/* Board of widgets: twelve columns and rows of 40 px, as the page script counts them. The script places each widget
+   on its cells; the board stays hidden until then, so the widgets do not jump while the page loads. */
+.apd-board {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  grid-auto-rows: 40px;
+  gap: 16px;
+  visibility: hidden;
+
+  .actionplan-dashboard--ready & {
+    visibility: visible;
+  }
+
+  // The script measures the content of each widget at its default width to build the original layout
+  &.apd-board--measuring {
+    grid-auto-rows: auto;
+    align-items: start;
+
+    .apd-widget__body > * {
+      height: auto;
+    }
+  }
+
+  // The chart keeps its height while measured, and shrinks with a widget made lower
+  &:not(.apd-board--measuring) .apd-chart {
+    grid-template-rows: minmax(120px, 1fr) auto;
+  }
+}
+
+.apd-widget {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+
+  &[hidden] {
+    display: none;
+  }
+
+  .apd-widget__body {
+    height: 100%;
+
+    > * {
+      box-sizing: border-box;
+      height: 100%;
+    }
+  }
+
+  .apd-card {
+    overflow: auto;
+  }
+
+  // The content spreads over the room the widget got
+  .apd-kpi {
+    justify-content: center;
+  }
+
+  .apd-bars,
+  .apd-list,
+  .apd-feed,
+  .apd-upcoming__list {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+}
+
+.apd-widget__remove,
+.apd-widget__resize,
+.apd-editbar,
+.apd-all-removed {
+  display: none;
+}
+
+.apd-widget__remove {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 6;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid $apd-line;
+  border-radius: 8px;
+  background: $apd-surface;
+  color: $apd-muted;
+  box-shadow: 0 2px 8px rgba(29, 36, 51, .12);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity .12s;
+
+  &:hover {
+    color: $apd-alert;
+  }
+}
+
+// Handles: the right edge for the width, the bottom edge for the height, the corner for both
+.apd-widget__resize {
+  position: absolute;
+  z-index: 5;
+
+  &:after {
+    content: "";
+    position: absolute;
+    border-radius: 3px;
+    background: rgba($apd-todo, .6);
+    opacity: 0;
+    transition: opacity .12s;
+  }
+
+  &:hover:after {
+    opacity: 1;
+  }
+
+  &.apd-widget__resize--e {
+    top: 10px;
+    right: -8px;
+    bottom: 10px;
+    width: 16px;
+    cursor: ew-resize;
+
+    &:after {
+      top: 50%;
+      left: 6px;
+      width: 4px;
+      height: 36px;
+      transform: translateY(-50%);
+    }
+  }
+
+  &.apd-widget__resize--s {
+    right: 10px;
+    bottom: -8px;
+    left: 10px;
+    height: 16px;
+    cursor: ns-resize;
+
+    &:after {
+      top: 6px;
+      left: 50%;
+      width: 36px;
+      height: 4px;
+      transform: translateX(-50%);
+    }
+  }
+
+  &.apd-widget__resize--se {
+    right: -6px;
+    bottom: -6px;
+    width: 22px;
+    height: 22px;
+    cursor: nwse-resize;
+
+    &:after {
+      right: 8px;
+      bottom: 8px;
+      width: 10px;
+      height: 10px;
+      border-right: 3px solid rgba($apd-todo, .6);
+      border-bottom: 3px solid rgba($apd-todo, .6);
+      border-radius: 0 0 4px 0;
+      background: none;
+    }
+  }
+}
+
+/* Edit mode: a widget is caught anywhere to be moved, by an edge or its corner to be resized; its links wait for the
+   end of the mode */
+.actionplan-dashboard--editing {
+  .apd-editbar {
+    display: flex;
+  }
+
+  .apd-board {
+    background-image: repeating-linear-gradient(to right, rgba($apd-todo, .05) 0 calc((100% - 11 * 16px) / 12), transparent calc((100% - 11 * 16px) / 12) calc((100% - 11 * 16px) / 12 + 16px));
+  }
+
+  .apd-widget {
+    cursor: move;
+    touch-action: none;
+
+    &:hover {
+      box-shadow: 0 0 0 2px rgba($apd-todo, .45);
+
+      .apd-widget__remove,
+      .apd-widget__resize--se:after {
+        opacity: 1;
+      }
+    }
+  }
+
+  .apd-widget__body {
+    pointer-events: none;
+    user-select: none;
+  }
+
+  .apd-widget__remove {
+    display: inline-flex;
+  }
+
+  .apd-widget__resize {
+    display: block;
+  }
+
+  // The place the carried widget falls in, and the widget being resized
+  .apd-widget--placeholder {
+    outline: 2px dashed rgba($apd-todo, .6);
+    outline-offset: -2px;
+    background: rgba($apd-todo, .07);
+    box-shadow: none !important;
+
+    > * {
+      visibility: hidden;
+    }
+  }
+
+  .apd-widget--resizing {
+    z-index: 4;
+    box-shadow: 0 0 0 2px $apd-todo !important;
+  }
+}
+
+.actionplan-dashboard--empty .apd-all-removed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px dashed rgba($apd-muted, .4);
+  border-radius: 10px;
+  background: $apd-soft;
+  color: $apd-muted;
+  font-size: 13px;
+}
+
+// Copy of the carried widget, it follows the pointer
+.apd-ghost {
+  position: fixed;
+  z-index: 100;
+  border-radius: 10px;
+  box-shadow: 0 18px 40px rgba(29, 36, 51, .25);
+  opacity: .9;
+  overflow: hidden;
+  pointer-events: none;
+
+  .apd-widget__remove,
+  .apd-widget__resize {
+    display: none !important;
+  }
+}
+
+.apd-size-tip {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 7;
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: rgba($apd-ink, .88);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+body.apd-dragging,
+body.apd-dragging * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+
+body.apd-resizing * {
+  user-select: none;
+}
+
+body.apd-resizing--e * {
+  cursor: ew-resize !important;
+}
+
+body.apd-resizing--s * {
+  cursor: ns-resize !important;
+}
+
+body.apd-resizing--se * {
+  cursor: nwse-resize !important;
+}
+
+.apd-widget--flash {
+  animation: apd-flash 1.2s ease;
+}
+
+@keyframes apd-flash {
+  0%,
+  40% {
+    box-shadow: 0 0 0 3px $apd-todo;
+  }
+
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+
+// Bar of the edit mode, kept in sight while the page scrolls
+.apd-editbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 12px;
+  padding: 10px 14px;
+  border: 1px solid rgba($apd-todo, .25);
+  border-radius: 10px;
+  background: $apd-surface;
+  box-shadow: 0 4px 14px rgba(29, 36, 51, .08);
+
+  .apd-editbar__hint {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    font-size: 13px;
+    color: $apd-muted;
+
+    strong {
+      color: $apd-ink;
+    }
+  }
+
+  .apd-editbar__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .apd-edit-add__count:not(:empty) {
+    min-width: 18px;
+    padding: 2px 5px;
+    border-radius: 9px;
+    background: rgba($apd-todo, .12);
+    color: $apd-todo;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .apd-edit-save--main,
+  .apd-edit-save--main:hover {
+    border-color: $apd-todo;
+    background: $apd-todo;
+    color: #fff;
+  }
+
+  .apd-edit-save--main:hover {
+    filter: brightness(.92);
+  }
+
+  .ap-export-btn:disabled {
+    opacity: .6;
+    cursor: wait;
+  }
+}
+
+.ap-export-btn[hidden] {
+  display: none;
+}
+
+/* Widgets to add: a drawer on the right of the window */
+.apd-drawer-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1050;
+  background: rgba($apd-ink, .25);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .2s;
+}
+
+.apd-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1051;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-width: 92vw;
+  background: $apd-surface;
+  box-shadow: -10px 0 30px rgba(29, 36, 51, .18);
+  transform: translateX(100%);
+  transition: transform .22s;
+
+  .apd-drawer__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 18px;
+    border-bottom: 1px solid $apd-line;
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+  }
+
+  .apd-drawer__close {
+    border: 0;
+    background: none;
+    color: $apd-muted;
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  .apd-drawer__list {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 18px;
+    overflow: auto;
+  }
+
+  .apd-drawer__item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border: 1px solid $apd-line;
+    border-radius: 10px;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  .apd-drawer__icon {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    background: rgba($apd-todo, .1);
+    color: $apd-todo;
+  }
+
+  .apd-drawer__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .apd-drawer__title {
+    font-weight: 600;
+  }
+
+  .apd-drawer__help {
+    font-size: 12.5px;
+    color: $apd-muted;
+  }
+
+  .apd-drawer__empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 30px 10px;
+    color: $apd-muted;
+    text-align: center;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+}
+
+.actionplan-dashboard--drawer {
+  .apd-drawer-veil {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .apd-drawer {
+    transform: none;
+  }
+}
+
+// Narrow screen: the widgets stack in reading order, at the height of their content, and the board is arranged on a
+// wider screen
+@media (max-width: 900px) {
+  .apd-board {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-rows: auto;
+  }
+
+  .apd-widget {
+    grid-column: 1 / -1 !important;
+    grid-row: auto !important;
+  }
+
+  .apd-edit-start,
+  .actionplan-dashboard--editing .apd-widget__resize {
+    display: none !important;
   }
 }

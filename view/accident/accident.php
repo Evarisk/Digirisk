@@ -66,9 +66,9 @@ $object = new Accident($db);
 include DOL_DOCUMENT_ROOT . '/core/actions_fetchobject.inc.php'; // Must be include, not include_once.
 
 //Permission for accident
-$permissiontoread   = $user->rights->digiriskdolibarr->accident->read;
-$permissiontoadd    = $user->rights->digiriskdolibarr->accident->write;
-$permissiontodelete = $user->rights->digiriskdolibarr->accident->delete;
+$permissiontoread   = $user->hasRight('digiriskdolibarr', 'accident', 'read');
+$permissiontoadd    = $user->hasRight('digiriskdolibarr', 'accident', 'write');
+$permissiontodelete = $user->hasRight('digiriskdolibarr', 'accident', 'delete');
 
 // Security check
 saturne_check_access($permissiontoread);

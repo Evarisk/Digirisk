@@ -105,7 +105,8 @@ if ($action == 'update_people_percentage' && $permissionToEditElements) {
 
         $peoplePercentage = price2num($postedPeoplePercentages[$elementId]);
         if (!DigiriskElement::isValidPeoplePercentage($peoplePercentage)) {
-            $errors[] = $langs->trans('ErrorPeoplePercentageOf', dol_escape_htmltag($visibleElement->ref . ' - ' . $visibleElement->label));
+            // trans() would encode the label escaped here a second time: "Si&egrave;ge" on screen
+            $errors[] = $langs->transnoentities('ErrorPeoplePercentageOf', dol_escape_htmltag($visibleElement->ref . ' - ' . $visibleElement->label));
             continue;
         }
 
@@ -155,7 +156,7 @@ print load_fiche_titre($title, $linkback, 'title_setup');
 
 // Configuration header
 $head = digiriskdolibarr_admin_prepare_head();
-print dol_get_fiche_head($head, 'digiriskelement', $title, -1, "digiriskdolibarr_color@digiriskdolibarr");
+print saturne_get_tabs_head($head, 'digiriskelement', $title, "digiriskdolibarr_color@digiriskdolibarr");
 
 require_once dol_buildpath('/saturne/core/tpl/admin/admin_write_access_notice.tpl.php');
 
@@ -222,6 +223,12 @@ print '<td><button type="button" class="button modal-open">';
 print '<input type="hidden" class="modal-options" data-modal-to-open="people_percentage_modal">';
 print $langs->trans($permissionToEditElements ? 'Modify' : 'Show');
 print '</button></td></tr>';
+
+// Spread of the exposure groups over the GP/UT, entered on the Exposure groups tab of the company (#5962)
+print '<tr class="oddeven"><td>' . $langs->trans('ExposureGroupCapTotalShare') . '</td>';
+print '<td>' . $langs->trans('ExposureGroupCapTotalShareDescription') . '</td>';
+print '<td>' . saturne_constant_onoff('DIGIRISKDOLIBARR_EXPOSUREGROUP_CAP_TOTAL_SHARE', $permissiontowrite) . '</td>';
+print '<td></td></tr>';
 
 print '</table>';
 print '</form>';

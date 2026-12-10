@@ -214,12 +214,14 @@ class doc_ticketdocument_odt extends SaturneDocumentModel
         $signatory   = new SaturneSignature($this->db);
         $signatories = $signatory->fetchSignatory('Attendant', $object->id, $object->element);
 
-        if (!empty($signatories) && is_array($signatories)) {
+        $signature = (!empty($signatories) && is_array($signatories)) ? current($signatories) : null;
+
+        // A signatory who has not signed yet is printed as no signature: explode() gave no second part, then
+        // base64_decode() got null (Digirisk#5956)
+        if (is_object($signature) && SaturneSignature::isValidSignatureData((string) $signature->signature)) {
             $tempDir = $conf->digiriskdolibarr->multidir_output[$object->entity ?? 1] . '/temp/';
 
-            $signature = current($signatories);
-
-             $encodedImage = explode(',', $signature->signature)[1];
+            $encodedImage = explode(',', $signature->signature)[1];
             $decodedImage = base64_decode($encodedImage);
             // A name of its own, deleted when the generation ends: signature.png was shared by every generation
             $signaturePath = $this->getTempFilePath($tempDir, 'signature', 'png');
@@ -227,7 +229,9 @@ class doc_ticketdocument_odt extends SaturneDocumentModel
 
             $tmpArray['signature'] = $signaturePath;
         } else {
-            $tmpArray['signature'] = $langs->trans('NoSignature');
+            // NoSignature lives in the commercial file, loaded only for the templates with events
+            $outputLangs->load('commercial');
+            $tmpArray['signature'] = $outputLangs->transnoentities('NoSignature');
         }
 
         $moreParam['tmparray']         = $tmpArray;

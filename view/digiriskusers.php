@@ -77,7 +77,7 @@ $usergroupstatic = new UserGroup($db);
 $hookmanager->initHooks(array('digiriskuserlist', 'globalcard')); // Note that conf->hooks_modules contains array
 
 // Define value to know what current user can do on users
-$permissiontoadd  = ( ! empty($user->admin) || $user->rights->user->user->creer);
+$permissiontoadd  = ( ! empty($user->admin) || $user->hasRight('user', 'user', 'creer'));
 $permissiontoread = $user->hasRight('digiriskdolibarr', 'adminpage', 'read');
 
 // Security check - Protection if external user
@@ -96,7 +96,7 @@ $fieldstosearchall = array(
 	'u.email' => "EMail",
 	'u.note' => "Note",
 );
-if ( ! empty($conf->api->enabled)) {
+if (isModEnabled('api')) {
 	$fieldstosearchall['u.api_key'] = "ApiKey";
 }
 
@@ -110,7 +110,7 @@ $arrayfields = array(
 	'u.accountancy_code' => array('label' => $langs->trans("AccountancyCode"), 'checked' => 0),
 	'u.email' => array('label' => $langs->trans("EMail"), 'checked' => 1),
 	'u.job' => array('label' => $langs->trans("PostOrFunction"), 'checked' => 1),
-	'u.api_key' => array('label' => $langs->trans("ApiKey"), 'checked' => 0, "enabled" => ($conf->api->enabled && $user->admin)),
+	'u.api_key' => array('label' => $langs->trans("ApiKey"), 'checked' => 0, "enabled" => (isModEnabled('api') && $user->admin)),
 	'u.fk_soc' => array('label' => $langs->trans("Company"), 'checked' => 1),
 	'u.entity' => array('label' => $langs->trans("Entity"), 'checked' => 1, 'enabled' => ( ! empty($conf->multicompany->enabled) && empty($conf->global->MULTICOMPANY_TRANSVERSE_MODE))),
 	'g.fk_usergroup' => array('label' => $langs->trans("UserGroup"), 'checked' => 1),
@@ -441,7 +441,8 @@ if ($num == 1 && !headers_sent() && ! empty($conf->global->MAIN_SEARCH_DIRECT_OP
 
 $title    = $langs->trans("ListOfUsers");
 $help_url = 'FR:Module_Digirisk';
-$morejs   = array("/digiriskdolibarr/js/digiriskdolibarr.min.js");
+// Saturne's script plays the tutorial animations of the creation form (js/modules/tuto.js)
+$morejs   = array("/saturne/js/saturne.min.js", "/digiriskdolibarr/js/digiriskdolibarr.min.js");
 $morecss  = array("/saturne/css/saturne.min.css", "/digiriskdolibarr/css/digiriskdolibarr.css", "/digiriskdolibarr/css/digiriskdolibarr.min.css");
 
 // digirisk-horizontal-scroll bounds #id-right to the viewport so the wide user list table

@@ -18,11 +18,11 @@
 /**
  * \file    core/modules/digiriskdolibarr/digiriskdolibarrdocuments/riskassessmentdocument/pdf_riskassessmentdocumentclassic.modules.php
  * \ingroup digiriskdolibarr
- * \brief   Document unique complet en PDF natif : les chapitres et les tableaux du gabarit ODT.
+ * \brief   Document unique complet en PDF natif : les chapitres et les tableaux de l'ancien gabarit ODT.
  *
- *          Memes chapitres, memes tableaux et memes donnees que template_riskassessmentdocument.odt :
- *          les donnees sont lues par les memes chargeurs que le generateur ODT, seule la mise en
- *          page change. Le PDF est ecrit directement par TCPDF, sans passer par LibreOffice.
+ *          Memes chapitres, memes tableaux et memes donnees que l'ancien gabarit ODT du document
+ *          unique, qu'il remplace : les donnees sont lues par les chargeurs des risques et des
+ *          elements. Le PDF est ecrit directement par TCPDF, sans passer par LibreOffice.
  *
  *          Il suit la charte des autres PDF du document unique (DU-A4-PORTRAIT, mode d'emploi,
  *          presentation CSE) : couverture a bandeau, grands numeros de chapitre, tableaux sans
@@ -225,7 +225,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
     }
 
     /**
-     * Donnees du document, lues par les chargeurs du generateur ODT.
+     * Donnees du document, lues par les chargeurs des risques et des elements.
      *
      * @param  array $moreParam More param (object/user/etc)
      * @return array            Risques, elements et registres, par perimetre (current/shared)
@@ -643,6 +643,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $this->heading($pdf, 1, $outputLangs->transnoentities('DigiriskDuClassicOrganisationCharts'), $outputLangs, $size, 50);
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicOrganisationChartCompany', $mysoc->name), $outputLangs, $size);
         $this->organisationTree($pdf, $outputLangs, $size, $data, 'current');
+        $this->exposureGroupSpreadTable($pdf, $outputLangs, $size);
 
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicOrganisationChartShared'), $outputLangs, $size);
         if (!empty($data['shared']['elements'])) {
@@ -680,7 +681,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
         // Risques psychosociaux
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicRpsCotation'), $outputLangs, $size, 50);
-        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsCotationIntro'), $size - 1);
+        $this->text($pdf, $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicRpsCotationIntro')), $size - 1);
         $this->psychosocialCotationTable($pdf, $outputLangs, $size);
 
         // Questionnaires RPS des salaries (#5324) : la methode, puis les unites evaluees par leurs reponses
@@ -731,8 +732,9 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             $pdf->SetFont('', 'B', $size - 2.5);
             $refWidth = max(12, $pdf->GetStringWidth($ref) + 5);
 
-            // Effectif expose sous le nom, aligne sur lui : les groupes d'exposition sont ceux de l'entite (#5837)
-            $exposureLine = $scope == 'current' ? $this->exposureLine((int) $element['object']->id, $outputLangs) : '';
+            // Personnes presentes (#5933) et effectif expose (#5837) sous le nom, alignes sur lui : les groupes
+            // d'exposition et l'effectif de l'entreprise sont ceux de l'entite
+            $exposureLine = $scope == 'current' ? $this->headcountLines($element['object'], $outputLangs) : '';
             $exposureX    = $x + $refWidth + 2.5;
             $exposureW    = $width - ($exposureX - $this->marge_gauche);
             $exposureH    = 0.0;
@@ -785,6 +787,48 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
         $pdf->SetTextColor(0, 0, 0);
         $pdf->SetY($pdf->GetY() + 3);
+    }
+
+    /**
+     * Repartition des groupes d'exposition sous l'organigramme de l'entite (#5933) : effectif de chaque groupe et
+     * part de son temps de travail repartie sur les GP/UT, pour voir ceux qui ne sont pas repartis a 100 %.
+     * Rien sans groupe.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     * @throws Exception
+     */
+    protected function exposureGroupSpreadTable($pdf, Translate $outputLangs, float $size)
+    {
+        $spread = $this->exposureGroupSpread();
+        if (empty($spread)) {
+            return;
+        }
+
+        $rows = [];
+        foreach ($spread as $group) {
+            $colors = $this->exposureShareColors($group['state']);
+            $people = $outputLangs->transnoentities('ExposureGroupNbPeopleShort', (string) $group['nbPeople']);
+            $share  = digiriskdolibarr_exposuregroup_format_number($group['totalShare'], 2) . ' %';
+            $rows[] = [
+                ['text' => $group['label'], 'style' => 'B'],
+                ['text' => $people, 'align' => 'R'],
+                ['chip' => true, 'text' => $share, 'style' => 'B', 'chipFill' => $colors['fill'], 'color' => $colors['color']]
+            ];
+        }
+
+        $width = $this->contentWidth($pdf);
+        $help  = $outputLangs->transnoentities('ExposureGroupTotalShareHelp');
+
+        $this->heading($pdf, 3, $outputLangs->transnoentities('ExposureGroupGrid'), $outputLangs, $size, 30);
+        $this->text($pdf, $help, $size - 1.5, 'I', $this->inkMuted);
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.6, 'header' => $outputLangs->transnoentities('ExposureGroup')],
+            ['width' => $width * 0.18, 'align' => 'R', 'header' => $outputLangs->transnoentities('ExposureGroupNbPeople')],
+            ['width' => $width * 0.22, 'align' => 'C', 'header' => $outputLangs->transnoentities('ExposureGroupTotalShare')]
+        ], $rows, 7.5);
     }
 
     /**
@@ -1012,7 +1056,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         foreach ($factorColumns as $factorColumn) {
             $columns[] = ['width' => $factorWidth, 'header' => ['text' => $factorColumn['factor'] . "\n" . $factorColumn['name'], 'align' => 'C', 'size' => 5.6, 'upper' => false], 'align' => 'C'];
         }
-        $columns[] = ['width' => 18, 'header' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'];
+        $columns[] = ['width' => 18, 'header' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C'];
 
         $this->gridTable($pdf, $columns, $rows, 7);
         $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsLegend'), $size - 2.5, 'I', $this->inkMuted);
@@ -1032,7 +1076,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_riskoverview.lib.php';
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_rpsquestionnaire.lib.php';
 
-        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireMethod'), $size - 1);
+        $this->text($pdf, $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuRpsQuestionnaireMethod')), $size - 1);
 
         $questionnaireRows = digiriskRpsQuestionnaireDocumentRows($this->db, $outputLangs);
         if (empty($questionnaireRows)) {
@@ -1066,7 +1110,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             ['width' => 34, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireSession')],
             ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireAnswers'), 'align' => 'C'],
             ['width' => 26, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnairePeriod'), 'align' => 'C'],
-            ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskDuClassicAverage'), 'align' => 'C'],
+            ['width' => 16, 'header' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C'],
             ['width' => 14, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQuestionnaireStatus'), 'align' => 'C'],
         ];
 

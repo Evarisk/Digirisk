@@ -75,7 +75,7 @@ $upload_dir = $conf->digiriskdolibarr->multidir_output[$conf->entity ?? 1];
 $hookmanager->initHooks(['ticketstats', 'globalcard']); // Note that conf->hooks_modules contains array
 
 // Security check
-$permissionToRead = $user->rights->ticket->read;
+$permissionToRead = $user->hasRight('ticket', 'read');
 saturne_check_access($permissionToRead);
 
 /*

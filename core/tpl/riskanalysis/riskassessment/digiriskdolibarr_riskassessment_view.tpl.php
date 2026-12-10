@@ -12,7 +12,8 @@ $defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
 
 if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 	usort($allRiskAssessment, function ($riskAssessmentComparer, $riskAssessmentCompared) {
-	return $riskAssessmentComparer->date_creation < $riskAssessmentCompared->date_creation;
+	// Newest first: a comparison function returning a boolean is deprecated since PHP 8.0
+	return $riskAssessmentCompared->date_creation <=> $riskAssessmentComparer->date_creation;
 	}); ?>
 	<div class="table-cell-header">
 		<div class="table-cell-header-label"><strong><?php echo $langs->trans('ListingHeaderEvaluation'); ?> (<?php echo count($allRiskAssessment); ?>)</strong></div>
@@ -42,6 +43,16 @@ if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 		</div>
 	</div>
 	<?php
+	// An action done since the last assessment: the row of an active risk asks to assess it again (#6017). Else an
+	// assessment older than the review delay asks to confirm it still holds, or to assess it again (#6063). Where the
+	// add button is shown only
+	if (empty($archivedRiskList) && $permissiontoadd && $contextpage != 'sharedrisk' && $contextpage != 'inheritedrisk') {
+		$reassessReview = isset($risksWithActionDone[$risk->id]) ? Risk::REVIEW_ACTION_DONE : (isset($risksOutdated[$risk->id]) ? Risk::REVIEW_OUTDATED : '');
+		if ($reassessReview !== '') {
+			$reassessRiskId = (int) $risk->id;
+			require __DIR__ . '/../risk/digiriskdolibarr_riskreassessproposal_view.tpl.php';
+		}
+	}
 	print '<div class="risk-evaluation-list-content risk-evaluation-list-content-'. $risk->id .'">';
 	$riskAssessmentShown = 0;
 	foreach ($allRiskAssessment as $lastEvaluation) {
@@ -122,7 +133,7 @@ if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 								<div class="risk-evaluation-container risk-evaluation-ref-<?php echo $lastEvaluation->id ?>" value="<?php echo $lastEvaluation->ref ?>">
 									<div class="risk-evaluation-single">
 										<div class="risk-evaluation-cotation" data-scale="<?php echo $lastEvaluation->getEvaluationScale() ?>">
-											<span><?php echo ($lastEvaluation->method == 'standard' ? $defaultCotation[$lastEvaluation->cotation] ?? 0 : $lastEvaluation->cotation); ?></span>
+											<span><?php echo ($lastEvaluation->method == 'standard' ? $defaultCotation[$lastEvaluation->cotation ?? ''] ?? 0 : $lastEvaluation->cotation); ?></span>
 										</div>
 										<div class="photo riskassessment-photo-<?php echo $lastEvaluation->id; ?>" style="margin:auto">
 											<?php
@@ -360,7 +371,7 @@ $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
 						<div class="risk-evaluation-single-content risk-evaluation-single-content-<?php echo $risk->id ?>">
 							<div class="risk-evaluation-single">
 								<div class="risk-evaluation-cotation risk-evaluation-list" value="<?php echo $risk->id ?>" data-scale="<?php echo $lastRiskAssessment->getEvaluationScale() ?>">
-									<span><?php echo ($lastRiskAssessment->method == 'standard' ? $defaultCotation[$lastRiskAssessment->cotation] ?? 0 : $lastRiskAssessment->cotation); ?></span>
+									<span><?php echo ($lastRiskAssessment->method == 'standard' ? $defaultCotation[$lastRiskAssessment->cotation ?? ''] ?? 0 : $lastRiskAssessment->cotation); ?></span>
 								</div>
 								<div class="photo riskassessment-photo-<?php echo $lastRiskAssessment->id > 0 ? $lastRiskAssessment->id : 0 ; echo $risk->id > 0 ? ' risk-' . $risk->id : ' risk-new' ?>">
                                     <?php

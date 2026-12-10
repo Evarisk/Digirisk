@@ -298,7 +298,7 @@ if ($origins['risk'] !== null) {
     if ($riskAssessed !== null) {
         // Same figure as the card of the risk: the standard method shows its scale rather than its raw cotation
         $defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
-        $riskValue      .= ' <span class="risk-evaluation-cotation dtc-origin-cotation" data-scale="' . (int) $riskAssessed->getEvaluationScale() . '">' . dol_escape_htmltag((string) ($riskAssessed->method == 'standard' ? ($defaultCotation[$riskAssessed->cotation] ?? 0) : $riskAssessed->cotation)) . '</span>';
+        $riskValue      .= ' <span class="risk-evaluation-cotation dtc-origin-cotation" data-scale="' . (int) $riskAssessed->getEvaluationScale() . '">' . dol_escape_htmltag((string) ($riskAssessed->method == 'standard' ? ($defaultCotation[$riskAssessed->cotation ?? ''] ?? 0) : $riskAssessed->cotation)) . '</span>';
     }
     $dangerCategoryName = $risk->getDangerCategoryName($risk, $risk->type ?: 'risk');
     if ($dangerCategoryName != -1 && $dangerCategoryName !== '') {

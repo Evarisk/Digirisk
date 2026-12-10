@@ -8,7 +8,7 @@
 				<?php // The level of the scale spelled out before the cotation, "Risque à traiter (65)", in full on hover when a narrow cell cuts it
 				$cotationLevelLabel = dol_escape_htmltag($risk->getCotations()[$lastEvaluation->getEvaluationScale()]['label'] ?? ''); ?>
 				<span class="risk-evaluation-cotation-level" title="<?php echo $cotationLevelLabel; ?>"><?php echo $cotationLevelLabel; ?></span>
-				<span class="risk-evaluation-cotation-value"><?php echo ($lastEvaluation->method == 'standard' ? $defaultCotation[$lastEvaluation->cotation] ?? 0 : $lastEvaluation->cotation); ?></span>
+				<span class="risk-evaluation-cotation-value"><?php echo ($lastEvaluation->method == 'standard' ? $defaultCotation[$lastEvaluation->cotation ?? ''] ?? 0 : $lastEvaluation->cotation); ?></span>
 			</div>
 			<div class="photo riskassessment-photo-<?php echo $lastEvaluation->id; ?>" style="margin:auto">
 				<?php

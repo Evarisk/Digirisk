@@ -63,6 +63,11 @@ class pdf_accidentinvestigationdocument extends SaturneDocumentModel
     public string $document_type = 'accidentinvestigationdocument';
 
     /**
+     * @var string Page orientation, P (portrait) or L (landscape)
+     */
+    protected string $orientation = 'P';
+
+    /**
      * Constructor.
      *
      * @param DoliDB $db Database handler

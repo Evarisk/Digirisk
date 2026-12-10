@@ -150,8 +150,8 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(403, 'Access not allowed in current entity');
 		}
 
-		$hasApiRead  = !empty($user->rights->digiriskdolibarr->api->read);
-		$hasApiWrite = !empty($user->rights->digiriskdolibarr->api->write);
+		$hasApiRead  = $user->hasRight('digiriskdolibarr', 'api', 'read');
+		$hasApiWrite = $user->hasRight('digiriskdolibarr', 'api', 'write');
 		if ($action === 'read' && !$hasApiRead) {
 			throw new RestException(403, 'Missing right digiriskdolibarr->api->read');
 		}
@@ -1055,7 +1055,7 @@ class DigiriskDolibarr extends SaturneApi
 		global $conf;
 
 		$user = DolibarrApiAccess::$user;
-		if (!empty($user->rights->digiriskdolibarr->risk->read)) {
+		if ($user->hasRight('digiriskdolibarr', 'risk', 'read')) {
 			$this->_checkPermission('risks', 'read');
 		} else {
 			$this->_checkPermission('risks', 'write');
@@ -1181,7 +1181,7 @@ class DigiriskDolibarr extends SaturneApi
 	public function listTempRiskPhotos($risk_ref = '')
 	{
 		$user = DolibarrApiAccess::$user;
-		if (!empty($user->rights->digiriskdolibarr->risk->read)) {
+		if ($user->hasRight('digiriskdolibarr', 'risk', 'read')) {
 			$this->_checkPermission('risks', 'read');
 		} else {
 			$this->_checkPermission('risks', 'write');
@@ -2077,7 +2077,7 @@ class DigiriskDolibarr extends SaturneApi
 	 */
 	public function disableModule()
 	{
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->adminpage->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'adminpage', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2096,7 +2096,7 @@ class DigiriskDolibarr extends SaturneApi
 	 */
 	public function getFilesVersion()
 	{
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->adminpage->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'adminpage', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2115,7 +2115,7 @@ class DigiriskDolibarr extends SaturneApi
 	 */
 	public function getActiveVersion()
 	{
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->adminpage->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'adminpage', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2136,7 +2136,7 @@ class DigiriskDolibarr extends SaturneApi
 	 */
 	public function getLatestVersion()
 	{
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->adminpage->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'adminpage', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2157,7 +2157,7 @@ class DigiriskDolibarr extends SaturneApi
 	 */
 	public function uploadNewModule()
 	{
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->adminpage->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'adminpage', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2184,7 +2184,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->risk->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'risk', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2212,7 +2212,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->projet->lire || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('projet', 'lire') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2240,7 +2240,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->riskassessmentdocument->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'riskassessmentdocument', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2268,7 +2268,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2296,7 +2296,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2324,7 +2324,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->evaluator->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'evaluator', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2358,7 +2358,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->risk->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'risk', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2392,7 +2392,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->projet->lire || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('projet', 'lire') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2422,7 +2422,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->riskassessmentdocument->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'riskassessmentdocument', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2450,7 +2450,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->riskassessmentdocument->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'riskassessmentdocument', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2478,7 +2478,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->riskassessmentdocument->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'riskassessmentdocument', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2506,7 +2506,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->riskassessmentdocument->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'riskassessmentdocument', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2536,7 +2536,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2565,7 +2565,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2594,7 +2594,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2623,7 +2623,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2653,7 +2653,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2681,7 +2681,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2709,7 +2709,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2739,7 +2739,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2768,7 +2768,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2799,7 +2799,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->accident->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'accident', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2829,7 +2829,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->evaluator->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'evaluator', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
@@ -2857,7 +2857,7 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(401 , 'User not allowed in this entity');
 		}
 
-		if (!DolibarrApiAccess::$user->rights->digiriskdolibarr->evaluator->read || !DolibarrApiAccess::$user->rights->digiriskdolibarr->api->read) {
+		if (!DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'evaluator', 'read') || !DolibarrApiAccess::$user->hasRight('digiriskdolibarr', 'api', 'read')) {
 			throw new RestException(401);
 		}
 
