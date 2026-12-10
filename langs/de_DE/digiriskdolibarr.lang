@@ -142,10 +142,10 @@ HasNotBeenDeletedM = wurde nicht gelöscht
 
 DigiriskUserGroup                 = Digirisk - Benutzer
 DigiriskUserGroupDescription      = Die Digirisk-Benutzergruppe hat die Berechtigung, die Digirisk-Objekte einzusehen und zu bearbeiten
-DigiriskAdminUserGroup            = DigiRisk - Administratoren
-DigiriskAdminUserGroupDescription = Die Administratorgruppe hat alle Berechtigungen für DigiRisk und die erforderlichen Module
-DigiriskReaderGroup               = DigiRisk - Leser
-DigiriskReaderGroupDescription    = Die Lesergruppe hat alle Leseberechtigungen für DigiRisk und die erforderlichen Module
+DigiriskAdminUserGroup            = Digirisk - Administratoren
+DigiriskAdminUserGroupDescription = Die Administratorgruppe hat alle Berechtigungen für Digirisk und die erforderlichen Module
+DigiriskReaderGroup               = Digirisk - Leser
+DigiriskReaderGroupDescription    = Die Lesergruppe hat alle Leseberechtigungen für Digirisk und die erforderlichen Module
 
 ContractType              = Vertragsart
 Apprentice/Student        = Auszubildender/Schüler

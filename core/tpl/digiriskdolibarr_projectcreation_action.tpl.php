@@ -600,7 +600,8 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_USERGROUPS_DESCRIPTION_UPDATED') == 0) {
             $groupLangs = new Translate('', $conf);
             $groupLangs->setDefaultLang($langCode);
             $groupLangs->load('digiriskdolibarr@digiriskdolibarr');
-            if ($storedDescription === $groupLangs->transnoentities('DigiriskReaderGroupDescription')) {
+            // Not case-sensitive: these texts were written with "DigiRisk" before issue #6074
+            if (dol_strtolower($storedDescription) === dol_strtolower($groupLangs->transnoentities('DigiriskReaderGroupDescription'))) {
                 $userGroup->note_private = $groupLangs->transnoentities($descriptionKey);
                 $userGroup->update($user);
                 break;
