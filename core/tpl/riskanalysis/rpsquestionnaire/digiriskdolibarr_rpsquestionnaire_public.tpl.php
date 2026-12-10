@@ -20,13 +20,14 @@
  * \ingroup digiriskdolibarr
  * \brief   View of the public questionnaire on the psychosocial risks (#5324): the work unit, the job category
  *          when the session does not fix it, the questions of the method of the session (the 26 criteria of the
- *          RPS-DU grid grouped by family, or one question per factor for "Faire le point"), a comment.
+ *          RPS-DU grid grouped by family, or one question per factor for "Faire le point"), each with the comment
+ *          the employee may leave on it, then a general comment.
  *          The form works without JavaScript; js/modules/rpsQuestionnaire.js counts the answers and points to
  *          the first one missing.
  *
  * Variables : $questionnaireState, $questionnaireMethod, $questionnaireCustom (additional questions asked), $questionnaireUnits, $questionnaireUnitFixed, $questionnaireGroupFixed, $questionnaireCompany,
  *             $questionnaireFrequencies, $questionnairePicked, $session, $grid, $groups, $key, $postedUnit,
- *             $postedGroup, $postedComment, $answerErrors, $conf, $langs (public/rps/rps_questionnaire.php)
+ *             $postedGroup, $postedComment, $postedQuestionComments, $answerErrors, $conf, $langs (public/rps/rps_questionnaire.php)
  */
 
 // Message of a page that does not show the questionnaire
@@ -156,13 +157,21 @@ $questionnaireFamily = '';
                                 </label>
                             <?php endforeach; ?>
                         </div>
+                        <?php // Open after a refused sending when it has a text, for the employee to find it again
+                        $questionCommented = trim($postedQuestionComments[$position]) !== ''; ?>
+                        <details class="rps-questionnaire__question-comment<?php echo $questionCommented ? ' is-filled' : ''; ?>"<?php echo $questionCommented ? ' open' : ''; ?>>
+                            <summary><i class="fas fa-comment"></i> <?php echo $langs->trans('PsychosocialQuestionnaireQuestionComment'); ?></summary>
+                            <textarea name="question_comment_<?php echo (int) $position; ?>" rows="2" maxlength="<?php echo DIGIRISK_RPS_QUESTION_COMMENT_MAX; ?>"
+                                      aria-label="<?php echo dol_escape_htmltag($langs->trans('PsychosocialQuestionnaireQuestionCommentLabel', $questionnaireNumber)); ?>"
+                                      placeholder="<?php echo dol_escape_htmltag($langs->trans('PsychosocialQuestionnaireCommentPlaceholder')); ?>"><?php echo dol_escape_htmltag($postedQuestionComments[$position], 0, 1); ?></textarea>
+                        </details>
                     </div>
                 <?php endforeach; ?>
             </fieldset>
 
             <fieldset class="rps-questionnaire__step rps-questionnaire__step--comment">
                 <legend><span class="rps-questionnaire__step-number">4</span> <?php echo $langs->trans('PsychosocialQuestionnaireComment'); ?></legend>
-                <textarea name="comment" rows="3" maxlength="2000" placeholder="<?php echo dol_escape_htmltag($langs->trans('PsychosocialQuestionnaireCommentPlaceholder')); ?>"><?php echo dol_escape_htmltag((string) $postedComment); ?></textarea>
+                <textarea name="comment" rows="3" maxlength="2000" placeholder="<?php echo dol_escape_htmltag($langs->trans('PsychosocialQuestionnaireCommentPlaceholder')); ?>"><?php echo dol_escape_htmltag((string) $postedComment, 0, 1); ?></textarea>
             </fieldset>
 
             <div class="rps-questionnaire__footer">

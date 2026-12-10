@@ -11,7 +11,7 @@
  * \ingroup digiriskdolibarr
  * \brief   Questionnaires RPS (#5324).
  *          Page publique : compte les réponses données et, à l'envoi, pointe la première question sans réponse
- *          (le serveur refuse aussi une réponse incomplète, la page marche sans JavaScript).
+ *          (le serveur refuse aussi une réponse incomplète, la page marche sans JavaScript) ; commentaire de chaque question.
  *          Onglet de gestion : copie du lien public, unités et nombre de réponses de chaque unité proposés d'après la
  *          catégorie de poste choisie, détail, lien et QR code d'une unité, détail rouvert d'après l'ancre de l'adresse.
  *          Balisage : core/tpl/riskanalysis/rpsquestionnaire/*.tpl.php
@@ -82,6 +82,8 @@ window.digiriskdolibarr.rpsQuestionnaire.openFromHash = function() {
 window.digiriskdolibarr.rpsQuestionnaire.event = function() {
   $(document).on('change', '.rps-questionnaire__form input[type="radio"]', window.digiriskdolibarr.rpsQuestionnaire.pickAnswer);
   $(document).on('submit', '.rps-questionnaire__form', window.digiriskdolibarr.rpsQuestionnaire.checkBeforeSend);
+  $(document).on('click', '.rps-questionnaire__question-comment > summary', window.digiriskdolibarr.rpsQuestionnaire.focusQuestionComment);
+  $(document).on('input', '.rps-questionnaire__question-comment textarea', window.digiriskdolibarr.rpsQuestionnaire.markQuestionComment);
   $(document).on('click', '.rps-session-copy', window.digiriskdolibarr.rpsQuestionnaire.copyLink);
   $(document).on('change', '.rps-session-form select[name="fk_exposuregroup"]', window.digiriskdolibarr.rpsQuestionnaire.proposeUnits);
   $(document).on('change', '.rps-session-form select.rps-session-units', window.digiriskdolibarr.rpsQuestionnaire.refreshLimits);
@@ -99,6 +101,37 @@ window.digiriskdolibarr.rpsQuestionnaire.event = function() {
 window.digiriskdolibarr.rpsQuestionnaire.pickAnswer = function() {
   $(this).closest('.rps-questionnaire__question').removeClass('is-missing');
   window.digiriskdolibarr.rpsQuestionnaire.refreshProgress.call($(this).closest('.rps-questionnaire__form')[0]);
+};
+
+/**
+ * Commentaire d'une question déplié : on peut écrire tout de suite.
+ *
+ * @since   23.14.0
+ * @version 23.14.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.rpsQuestionnaire.focusQuestionComment = function() {
+  const block = this.parentElement;
+
+  // Le navigateur ne déplie le bloc qu'après le clic
+  setTimeout(function() {
+    if (block.open) {
+      block.querySelector('textarea').focus();
+    }
+  }, 0);
+};
+
+/**
+ * Commentaire d'une question rempli : son titre le montre, même replié.
+ *
+ * @since   23.14.0
+ * @version 23.14.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.rpsQuestionnaire.markQuestionComment = function() {
+  $(this).closest('.rps-questionnaire__question-comment').toggleClass('is-filled', this.value.trim() !== '');
 };
 
 /**

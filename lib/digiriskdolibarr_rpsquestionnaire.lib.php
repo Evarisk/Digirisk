@@ -83,6 +83,11 @@ const DIGIRISK_RPS_METHOD_POINT = 'point';
 const DIGIRISK_RPS_POINT_OFFSET = 900;
 
 /**
+ * Longest comment of an employee on one question
+ */
+const DIGIRISK_RPS_QUESTION_COMMENT_MAX = 1000;
+
+/**
  * Return the criteria of the questionnaire: the RPS-DU grid, by position
  *
  * The grid asks a working group about "the employees"; the questionnaire asks the employee himself, with the
@@ -671,12 +676,22 @@ function digiriskRpsSessionElementOpen(array $session, int $elementId): bool
  * @param  int             $groupId   Job category of the employee, 0 when not given
  * @param  array<int, int> $answers   Level from 1 to 4 of every criterion, by position
  * @param  string          $comment   Free comment
+ * @param  array           $questionComments Comment typed on each question, by position
  * @return int                        ID of the answer, -1 on database error, -2 when the work unit has all its answers,
  *                                    -3 when the work unit is not in the session or the session is closed
  */
-function digiriskRpsResponseAdd(DoliDB $db, array $session, int $elementId, int $groupId, array $answers, string $comment): int
+function digiriskRpsResponseAdd(DoliDB $db, array $session, int $elementId, int $groupId, array $answers, string $comment, array $questionComments = []): int
 {
     global $conf;
+
+    // Only the questions really commented
+    $savedComments = [];
+    foreach ($questionComments as $position => $questionComment) {
+        $questionComment = trim(str_replace("\r\n", "\n", $questionComment));
+        if (isset($answers[$position]) && $questionComment !== '') {
+            $savedComments[(int) $position] = dol_trunc($questionComment, DIGIRISK_RPS_QUESTION_COMMENT_MAX, 'right', 'UTF-8', 1);
+        }
+    }
 
     if ($session['status'] !== DIGIRISK_RPS_SESSION_OPEN) {
         return -3;
@@ -713,9 +728,10 @@ function digiriskRpsResponseAdd(DoliDB $db, array $session, int $elementId, int 
         }
     }
 
-    $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse (entity, date_creation, fk_session, fk_element, fk_exposuregroup, answers, comment) VALUES (';
+    $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse (entity, date_creation, fk_session, fk_element, fk_exposuregroup, answers, question_comments, comment) VALUES (';
     $sql .= (int) $conf->entity . ", '" . $db->idate(dol_now()) . "', " . (int) $session['rowid'] . ', ' . $elementId . ', ' . $groupId . ', ';
-    $sql .= "'" . $db->escape(json_encode($answers)) . "', " . (trim($comment) !== '' ? "'" . $db->escape(dol_trunc(trim($comment), 2000, 'right', 'UTF-8', 1)) . "'" : 'NULL') . ')';
+    $sql .= "'" . $db->escape(json_encode($answers)) . "', " . (!empty($savedComments) ? "'" . $db->escape(json_encode($savedComments)) . "'" : 'NULL') . ', ';
+    $sql .= (trim($comment) !== '' ? "'" . $db->escape(dol_trunc(trim($comment), 2000, 'right', 'UTF-8', 1)) . "'" : 'NULL') . ')';
     if (!$db->query($sql)) {
         $db->rollback();
         return -1;
@@ -761,7 +777,7 @@ function digiriskRpsResponseDelete(DoliDB $db, int $sessionId, int $responseId):
  * @param  int    $year      Campaign year (year the sessions were created), read when $sessionId is 0
  * @param  string $method    Method of the sessions of the year, read when $sessionId is 0
  * @return array             Answer sets: id (of the answer), element, group, date, answers (level by position), comment,
- *                           source, sourceId
+ *                           questionComments (comment by position), source, sourceId
  */
 function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0, string $method = DIGIRISK_RPS_METHOD_GRID): array
 {
@@ -769,7 +785,7 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
 
     $answerSets = [];
 
-    $sql  = 'SELECT r.rowid, r.fk_session, r.fk_element, r.fk_exposuregroup, r.date_creation, r.answers, r.comment';
+    $sql  = 'SELECT r.rowid, r.fk_session, r.fk_element, r.fk_exposuregroup, r.date_creation, r.answers, r.question_comments, r.comment';
     $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsresponse r';
     if ($sessionId > 0) {
         $sql .= ' WHERE r.fk_session = ' . $sessionId;
@@ -790,7 +806,8 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
     }
 
     while ($obj = $db->fetch_object($resql)) {
-        $answers = json_decode((string) $obj->answers, true);
+        $answers          = json_decode((string) $obj->answers, true);
+        $questionComments = json_decode((string) $obj->question_comments, true);
 
         $answerSets[] = [
             'id'       => (int) $obj->rowid,
@@ -799,6 +816,7 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
             'date'     => $db->jdate($obj->date_creation),
             'answers'  => is_array($answers) ? $answers : [],
             'comment'  => (string) $obj->comment,
+            'questionComments' => is_array($questionComments) ? $questionComments : [],
             'source'   => 'session',
             'sourceId' => (int) $obj->fk_session,
         ];
@@ -820,15 +838,17 @@ function digiriskRpsSessionAnswerSets(DoliDB $db, int $sessionId, int $year = 0,
  * Each answer is also read on its own, as the grid reads it: its level makes the histogram of the work unit,
  * the number of its answers at each level.
  *
- * @param  array $answerSets Answer sets: id, element, group, date, answers (level by position), comment, source, sourceId
+ * @param  array $answerSets Answer sets: id, element, group, date, answers (level by position), comment, questionComments
+ *                           (comment by position), source, sourceId
  * @param  array $grid       Criteria of digiriskRpsQuestionnaireGrid()
  * @return array<int, array> By work unit ID: count, first, last (dates of the answers), groups (answers by job category),
  *                           statistic (median or mean, what the criteria take), criteria (by position: mean, median,
  *                           value (the statistic), level, count, spread of the levels), factors (level by factor),
  *                           average (of the factors, null without answer), band (level of the average), histogram
  *                           (answers by their own level, 1 to 4), answers (each answer: id, date, group, source,
- *                           sourceId, factors, average, band, comment), comments, sessions (answers by session ID),
- *                           digiquali (answers from DigiQuali surveys)
+ *                           sourceId, factors, average, band, comment, questionComments), comments, questionComments
+ *                           (comments of each question, by position), sessions (answers by session ID), digiquali
+ *                           (answers from DigiQuali surveys)
  */
 function digiriskRpsAggregate(array $answerSets, array $grid): array
 {
@@ -853,10 +873,12 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
                 'comments'  => [],
                 'sessions'  => [],
                 'digiquali' => 0,
+                'questionComments' => [],
             ];
         }
 
-        $date = $answerSet['date'];
+        $date             = $answerSet['date'];
+        $questionComments = array_intersect_key($answerSet['questionComments'], $grid);
 
         // The answer on its own, for the histogram and the list of the answers
         $answerLevels = digiriskRpsAnswerLevels($answerSet['answers'], $grid);
@@ -873,6 +895,7 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
             'average'  => $answerLevels['average'],
             'band'     => $answerLevels['band'],
             'comment'  => (string) $answerSet['comment'],
+            'questionComments' => $questionComments,
         ];
 
         $results[$elementId]['count']++;
@@ -886,6 +909,9 @@ function digiriskRpsAggregate(array $answerSets, array $grid): array
         }
         if (trim((string) $answerSet['comment']) !== '') {
             $results[$elementId]['comments'][] = ['date' => $date, 'text' => (string) $answerSet['comment']];
+        }
+        foreach ($questionComments as $position => $questionComment) {
+            $results[$elementId]['questionComments'][(int) $position][] = ['date' => $date, 'text' => (string) $questionComment];
         }
 
         foreach ($answerSet['answers'] as $position => $level) {

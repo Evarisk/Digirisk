@@ -20,9 +20,9 @@
  * \ingroup digiriskdolibarr
  * \brief   Detail of a work unit in the psychosocial questionnaires (#5324): the histogram of its answers (the
  *          number of answers at each level), the answers by job category, the average of each criterion (its
- *          median with few answers) with the histogram of its answers, the comments, then, in a session, the
- *          answers one by one, each one with its delete button. Shown under a work unit of a session and under a
- *          work unit of the common average of the year.
+ *          median with few answers) with the histogram of its answers and the comments left on it, the general
+ *          comments, then, in a session, the answers one by one, each one with its delete button. Shown under a
+ *          work unit of a session and under a work unit of the common average of the year.
  *
  * Variables : $detailResult (averages of the work unit, digiriskRpsAggregate()), $detailMethod (method of its answers),
  *             $detailShowGroups (whether the answers by job category are shown), $detailSessionId (session whose
@@ -91,8 +91,11 @@ $detailBarShare = function (int $number, int $scale): int {
     </thead>
     <tbody>
         <?php $criterionNumber = 0;
+        $criterionTitles = [];
         foreach ($detailCriteria as $position => $criterion) :
             $criterionNumber++;
+            $criterionTitles[$position] = $criterionNumber . '. ' . $criterion['name'];
+            $criterionComments = $detailResult['questionComments'][$position] ?? [];
             $criterionResult = $detailResult['criteria'][$position] ?? null;
             if ($criterionResult === null) {
                 continue;
@@ -101,9 +104,17 @@ $detailBarShare = function (int $number, int $scale): int {
             <tr>
                 <td>
                     <span class="rps-session__criterion-factor">F<?php echo (int) $criterion['subCategory'] + 1; ?></span>
-                    <?php echo $criterionNumber . '. ' . dol_escape_htmltag($criterion['name']); ?>
+                    <?php echo dol_escape_htmltag($criterionTitles[$position]); ?>
                     <?php if (!empty($criterion['custom'])) : ?>
                         <span class="rps-session__criterion-custom"><?php echo $langs->trans('PsychosocialCustomCriterionShort'); ?></span>
+                    <?php endif; ?>
+                    <?php if (!empty($criterionComments)) : ?>
+                        <details class="rps-session__comments rps-session__comments--question">
+                            <summary><i class="fas fa-comment"></i> <?php echo $langs->trans('PsychosocialQuestionnaireQuestionComments', count($criterionComments)); ?></summary>
+                            <?php foreach ($criterionComments as $criterionComment) : ?>
+                                <blockquote><?php echo dol_nl2br(dol_escape_htmltag($criterionComment['text'], 0, 1)); ?><small><?php echo dol_print_date($criterionComment['date'], 'day'); ?></small></blockquote>
+                            <?php endforeach; ?>
+                        </details>
                     <?php endif; ?>
                 </td>
                 <td class="center">
@@ -130,7 +141,7 @@ $detailBarShare = function (int $number, int $scale): int {
     <div class="rps-session__comments">
         <b><?php echo $langs->trans('PsychosocialQuestionnaireComments'); ?></b>
         <?php foreach ($detailResult['comments'] as $answerComment) : ?>
-            <blockquote><?php echo dol_nl2br(dol_escape_htmltag($answerComment['text'])); ?><small><?php echo dol_print_date($answerComment['date'], 'day'); ?></small></blockquote>
+            <blockquote><?php echo dol_nl2br(dol_escape_htmltag($answerComment['text'], 0, 1)); ?><small><?php echo dol_print_date($answerComment['date'], 'day'); ?></small></blockquote>
         <?php endforeach; ?>
     </div>
 <?php endif; ?>
@@ -165,7 +176,15 @@ if ($detailSessionId > 0 && !empty($detailResult['answers'])) : ?>
                         <td><?php echo $rpsQuestionnaireBand($answer['average'], (int) $answer['band']); ?></td>
                         <td class="rps-session__answer-comment">
                             <?php if (trim($answer['comment']) !== '') : ?>
-                                <span title="<?php echo dol_escape_htmltag($answer['comment']); ?>"><?php echo dol_escape_htmltag(dol_trunc($answer['comment'], 60)); ?></span>
+                                <span title="<?php echo dol_escape_htmltag($answer['comment'], 0, 1); ?>"><?php echo dol_escape_htmltag(dol_trunc($answer['comment'], 60), 0, 1); ?></span>
+                            <?php endif; ?>
+                            <?php if (!empty($answer['questionComments'])) : ?>
+                                <details class="rps-session__comments rps-session__comments--question">
+                                    <summary><i class="fas fa-comment"></i> <?php echo $langs->trans('PsychosocialQuestionnaireQuestionComments', count($answer['questionComments'])); ?></summary>
+                                    <?php foreach ($answer['questionComments'] as $position => $questionComment) : ?>
+                                        <blockquote><b><?php echo dol_escape_htmltag($criterionTitles[$position]); ?></b><br><?php echo dol_nl2br(dol_escape_htmltag($questionComment, 0, 1)); ?></blockquote>
+                                    <?php endforeach; ?>
+                                </details>
                             <?php endif; ?>
                         </td>
                         <td class="right">
