@@ -2459,6 +2459,7 @@ class modDigiriskdolibarr extends DolibarrModules
         delDocumentModel('orque_projectdocument', 'project');
         delDocumentModel('accidentinvestigationdocument_odt', 'accidentinvestigationdocument');
         delDocumentModel('accidentinvestigationdocument', 'accidentinvestigationdocument');
+        delDocumentModel('accidentinvestigationv2', 'accidentinvestigationdocument');
         delDocumentModel('jobsheetdocument', 'jobsheetdocument');
         delDocumentModel('registerdocument_odt', 'registerdocument');
         delDocumentModel('ticketdocument', 'ticketdocument');
@@ -2494,6 +2495,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		addDocumentModel('papripact_a3_paysage_projectdocument', 'project', 'PAPRIPACT-A3-PAYSAGE');
         addDocumentModel('accidentinvestigationdocument_odt', 'accidentinvestigationdocument', 'ODT templates', 'DIGIRISKDOLIBARR_ACCIDENTINVESTIGATIONDOCUMENT_ADDON_ODT_PATH');
         addDocumentModel('accidentinvestigationdocument', 'accidentinvestigationdocument', $langs->transnoentities('AccidentInvestigationDocumentPDF'));
+        addDocumentModel('accidentinvestigationv2', 'accidentinvestigationdocument', $langs->transnoentities('AccidentInvestigationV2PDF'));
         addDocumentModel('jobsheetdocument', 'jobsheetdocument', $langs->transnoentities('JobSheetDocumentPDF'));
         addDocumentModel('registerdocument_odt', 'registerdocument', 'ODT templates', 'DIGIRISKDOLIBARR_REGISTERDOCUMENT_ADDON_ODT_PATH');
 
