@@ -254,16 +254,19 @@ $constArray[$moduleNameLowerCase] = [
 		'name'        => 'ShowInheritedRisksInDocuments',
 		'description' => 'ShowInheritedRisksInDocumentsDescription',
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_INHERITED_RISKS_IN_DOCUMENTS',
+		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'inherited_risks', $langs->trans('ShowInheritedRisksInDocuments')),
 	],
 	'ShowInheritedRisksInListings' => [
 		'name'        => 'ShowInheritedRisksInListings',
 		'description' => 'ShowInheritedRisksInListingsDescription',
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_INHERITED_RISKS_IN_LISTINGS',
+		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'inherited_risks', $langs->trans('ShowInheritedRisksInListings')),
 	],
 	'ShowSharedRisks' => [
 		'name'        => 'ShowSharedRisks',
 		'description' => $langs->trans('ShowSharedRisksDescription') . (!$areRisksSharable ? '<br>' . img_picto('danger', 'fa-exclamation-triangle') . $langs->trans('DisabledSharedElement') : ''),
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_SHARED_RISKS',
+		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'shared_risks', $langs->trans('ShowSharedRisks')),
         'disabled'    => !$areRisksSharable
 	],
     'PsychosocialRiskMethod' => [
@@ -285,6 +288,9 @@ $constArray[$moduleNameLowerCase] = [
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
+
+// Click on a tuto image to display it full size, with a Saturne that does not play the animations
+digiriskdolibarr_tuto_overlay();
 
 // Psychosocial rating: a link rather than the switch of the table, which saves itself without the page, for the
 // action above to rate again the current assessments

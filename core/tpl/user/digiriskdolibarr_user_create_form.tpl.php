@@ -28,6 +28,8 @@
  *   $group       int     Group selected by default (Digirisk readers group)
  */
 
+require_once __DIR__ . '/../../../lib/digiriskdolibarr.lib.php';
+
 if (empty($conf) || empty($langs) || empty($form)) {
 	print 'Error, missing parameters';
 	exit;
@@ -48,6 +50,11 @@ if (empty($conf) || empty($langs) || empty($form)) {
 		<div>
 			<div class="digirisk-user-create__title"><?php echo $langs->trans('NewUser'); ?></div>
 			<div class="digirisk-user-create__hint"><?php echo $langs->trans('UserCreateEmailHint'); ?></div>
+		</div>
+		<?php // Animations of the creation and of the groups, empty with a Saturne that cannot play them (#6065) ?>
+		<div class="digirisk-user-create__help">
+			<?php echo digiriskdolibarr_tuto_button('users', 'create_user'); ?>
+			<?php echo digiriskdolibarr_tuto_button('users', 'user_groups', $langs->trans('TutoUserGroups')); ?>
 		</div>
 	</div>
 
