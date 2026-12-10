@@ -6,6 +6,12 @@ Description : Digirisk signale les risques à réévaluer (action terminée, év
 
 **Le document unique se génère maintenant en PDF : son modèle ODT est retiré.** Le modèle « DU PDF » le remplace d'office, avec les mêmes chapitres, les mêmes tableaux et les mêmes données, sans LibreOffice. **Si vous aviez personnalisé le gabarit ODT du document unique, il n'est plus proposé à la génération** : le fichier n'est pas supprimé, et vos documents uniques déjà générés en ODT restent dans la liste. Les autres documents (fiches GP/UT, plans de prévention, permis de feu, listings, affichage légal…) gardent leurs gabarits ODT, personnalisés compris.
 
+## 🎬 La nouveauté en vidéo
+
+<a href="https://youtu.be/Hhx1GC9y4-w"><img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/video_poster_23.13.0.jpeg" alt="Digirisk 23.13.0 en vidéo (61 s) : revue des évaluations de risques, document unique généré en arrière-plan"></a>
+
+*Cliquez sur l'image pour voir la vidéo sur YouTube (61 s).*
+
 ## Nouvelles fonctionnalités et innovations
 
 ### Revue des évaluations de risques
