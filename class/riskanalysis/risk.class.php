@@ -153,6 +153,7 @@ class Risk extends SaturneObject
 	public $riskAssessmentRef;
 	public $riskAssessmentDateCreation;
 	public $riskAssessmentCotation;
+	public $riskAssessmentMethod;
 	public $riskAssessmentDate;
 
     private $cotations = [];
@@ -245,10 +246,10 @@ class Risk extends SaturneObject
 
         $riskAssessment = new RiskAssessment($this->db);
 
-        $select       = ', ra.ref AS riskAssessmentRef, ra.date_creation AS riskAssessmentDateCreation, ra.cotation AS riskAssessmentCotation, ra.date_riskassessment AS riskAssessmentDate, ra.comment AS riskAssessmentComment, ra.photo AS riskAssessmentPhoto';
+        $select       = ', ra.ref AS riskAssessmentRef, ra.date_creation AS riskAssessmentDateCreation, ra.cotation AS riskAssessmentCotation, ra.method AS riskAssessmentMethod, ra.date_riskassessment AS riskAssessmentDate, ra.comment AS riskAssessmentComment, ra.photo AS riskAssessmentPhoto';
         $sharedSelect = $select . ', ee.fk_target AS fk_target';
 
-        $moreSelects       = ['riskAssessmentRef', 'riskAssessmentDateCreation', 'riskAssessmentCotation', 'riskAssessmentDate', 'riskAssessmentComment', 'riskAssessmentPhoto'];
+        $moreSelects       = ['riskAssessmentRef', 'riskAssessmentDateCreation', 'riskAssessmentCotation', 'riskAssessmentMethod', 'riskAssessmentDate', 'riskAssessmentComment', 'riskAssessmentPhoto'];
         $sharedMoreSelects = array_merge($moreSelects, ['fk_target']);
 
         $join  = ' INNER JOIN ' . $this->db->prefix() . $this->module . '_digiriskelement AS d ON d.rowid = t.fk_element';
@@ -605,7 +606,7 @@ class Risk extends SaturneObject
      * @param  DoliDB $db         Database handler
      * @param  array  $riskIds    Ids of the risks to look up
      * @param  int    $beforeDate Timestamp the cotation is read before
-     * @return array              Cotation indexed by risk id, risks assessed for the first time are absent
+     * @return array              Cotation and method indexed by risk id, risks assessed for the first time are absent
      */
     public static function loadPreviousRiskAssessmentCotations(DoliDB $db, array $riskIds, int $beforeDate): array
     {
@@ -616,7 +617,7 @@ class Risk extends SaturneObject
 
         $dateField = 'COALESCE(t.date_riskassessment, t.date_creation)';
 
-        $sql  = 'SELECT t.fk_risk, t.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS t';
+        $sql  = 'SELECT t.fk_risk, t.cotation, t.method FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS t';
         $sql .= ' WHERE t.fk_risk IN (' . $db->sanitize(implode(',', $riskIds)) . ')';
         $sql .= ' AND t.status >= 0 AND t.cotation IS NOT NULL';
         $sql .= ' AND ' . $dateField . " < '" . $db->idate($beforeDate) . "'";
@@ -631,7 +632,7 @@ class Risk extends SaturneObject
 
         $previousCotations = [];
         while ($obj = $db->fetch_object($resql)) {
-            $previousCotations[(int) $obj->fk_risk] = (int) $obj->cotation;
+            $previousCotations[(int) $obj->fk_risk] = ['cotation' => (int) $obj->cotation, 'method' => $obj->method];
         }
         $db->free($resql);
 
@@ -887,6 +888,7 @@ class Risk extends SaturneObject
             // Flatten the risk assessment fields expected by setRiskByRiskAssessmentLevelsSegment().
             $riskSingle->riskAssessmentRef          = $lastEvaluation->ref;
             $riskSingle->riskAssessmentCotation     = $lastEvaluation->cotation;
+            $riskSingle->riskAssessmentMethod       = $lastEvaluation->method;
             $riskSingle->riskAssessmentDate         = $lastEvaluation->date_riskassessment;
             $riskSingle->riskAssessmentDateCreation = $lastEvaluation->date_creation;
             $riskSingle->riskAssessmentComment      = $lastEvaluation->comment;
@@ -2864,6 +2866,28 @@ class Risk extends SaturneObject
         }
 
         return $level;
+    }
+
+    /**
+     * Get the cotation of a risk assessment as the documents print it
+     *
+     * The standard method and the psychosocial assessment record the level picked through a single cotation, 0 for the
+     * "0-47" one: printed as it is, the risk reads as rated zero. The documents print the bounds of the level instead,
+     * those of the scale they explain. The advanced method computes a cotation of its own, printed as it is.
+     *
+     * @param  int|string|null $cotation Cotation of a risk assessment
+     * @param  string|null     $method   Method of the risk assessment (standard, advanced, rps)
+     * @return string                    Bounds of the level, or the cotation itself
+     */
+    public function getCotationLabel($cotation, ?string $method): string
+    {
+        if (!is_numeric($cotation) || !in_array($method, ['standard', 'rps'], true)) {
+            return (string) (int) $cotation;
+        }
+
+        $cotationScale = $this->cotations[$this->getCotationLevel((float) $cotation)];
+
+        return $cotationScale['start'] . '-' . $cotationScale['end'];
     }
 
     /**

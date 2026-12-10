@@ -1833,7 +1833,7 @@ class pdf_listingrisksdocument extends SaturneDocumentModel
         $cells = [
             $elementLabel,
             $riskLine->ref . "\n" . $riskLine->riskAssessmentRef,
-            ['text' => (string) ($riskLine->riskAssessmentCotation ?: 0), 'align' => 'C', 'bold' => true, 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]],
+            ['text' => $riskLine->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), 'align' => 'C', 'bold' => true, 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]],
             ['text' => $categoryName, 'align' => 'C', 'image' => is_readable($pictoPath) ? $pictoPath : ''],
             saturne_flatten_wysiwyg_blocks($riskLine->description, true),
             $this->riskAssessmentComment($riskLine, $outputLangs),
