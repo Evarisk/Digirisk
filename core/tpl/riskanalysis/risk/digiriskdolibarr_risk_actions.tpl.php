@@ -164,58 +164,34 @@ if ( ! $error && $action == 'saveRisk' && $permissiontoadd) {
 	}
 }
 
-// Archiving keeps the risk and its assessments, it only moves them to the archive tab of the element
-if ( ! $error && $massaction == 'archive' && $permissiontoadd) {
-	if ( ! empty($toselect)) {
-		$archivedRiskCount = 0;
+// Archiving keeps the risk and its assessments, it only moves them to the archive tab of the element; restoring puts
+// it back into the active list. The list is posted by form.js, which keeps the form of the answer only: no redirect,
+// the list drawn after the action holds the notice, shown at once (#6066), a message of setEventMessages() would wait
+// in the session for the next page
+if (!$error && ($massaction == 'archive' || $massaction == 'unarchive') && $permissiontoadd && !empty($toselect)) {
+	$archiving       = $massaction == 'archive';
+	$archivedCount   = 0;
+	$archivingErrors = [];
 
-		foreach ($toselect as $toSelectedId) {
-			if ($risk->fetch($toSelectedId) <= 0) {
-				continue;
-			}
-
-			if ($risk->setArchived($user, 1) > 0) {
-				$archivedRiskCount++;
-			} else {
-				if ( ! empty($risk->errors)) setEventMessages(null, $risk->errors, 'errors');
-				else setEventMessages($risk->error, null, 'errors');
-			}
+	foreach ($toselect as $toSelectedId) {
+		if ($risk->fetch($toSelectedId) <= 0) {
+			continue;
 		}
 
-		if ($archivedRiskCount > 0) {
-			setEventMessages($langs->trans('RisksArchived', $archivedRiskCount), null);
+		if (($archiving ? $risk->setArchived($user, 1) : $risk->setUnarchived($user, 1)) > 0) {
+			$archivedCount++;
+		} else {
+			$archivingErrors[] = $risk->ref . ' : ' . (!empty($risk->errors) ? implode(', ', $risk->errors) : $langs->trans($risk->error ?: 'Error'));
 		}
-
-		header('Location: ' . str_replace('__ID__', $id, $backtopage));
-		exit;
 	}
-}
 
-// Restoring an archived risk puts it back into the active list of its element
-if ( ! $error && $massaction == 'unarchive' && $permissiontoadd) {
-	if ( ! empty($toselect)) {
-		$unarchivedRiskCount = 0;
-
-		foreach ($toselect as $toSelectedId) {
-			if ($risk->fetch($toSelectedId) <= 0) {
-				continue;
-			}
-
-			if ($risk->setUnarchived($user, 1) > 0) {
-				$unarchivedRiskCount++;
-			} else {
-				if ( ! empty($risk->errors)) setEventMessages(null, $risk->errors, 'errors');
-				else setEventMessages($risk->error, null, 'errors');
-			}
-		}
-
-		if ($unarchivedRiskCount > 0) {
-			setEventMessages($langs->trans('RisksUnarchived', $unarchivedRiskCount), null);
-		}
-
-		header('Location: ' . str_replace('__ID__', $id, $backtopage));
-		exit;
-	}
+	// Read by digiriskdolibarr_risklist_view.tpl.php
+	$riskListNoticeTitle = $langs->trans($archiving ? 'Archive' : 'Unarchive');
+	$riskListNotice      = $archivedCount > 0 ? $langs->trans($archiving ? 'RisksArchived' : 'RisksUnarchived', $archivedCount) : '';
+	$riskListError       = implode(', ', $archivingErrors);
+	$riskListNoticeShown = 1;
+	$massaction          = '';
+	$toselect            = [];
 }
 
 if ( ! $error && ($massaction == 'delete' || ($action == 'delete' && $confirm == 'yes')) && $permissiontodelete) {
@@ -392,17 +368,18 @@ if (!$error && ($action == 'confirmStillRelevant' || $massaction == 'stillreleva
     }
 
     // Read by digiriskdolibarr_risklist_view.tpl.php, which shows the notices of the mass action at once
+    $riskListNoticeTitle = $langs->trans('RiskStillRelevantButton');
     if (count($stillRelevantRefs) > 1) {
-        $stillRelevantNotice = $langs->trans('RiskAssessmentsStillRelevantDone', count($stillRelevantRefs));
+        $riskListNotice = $langs->trans('RiskAssessmentsStillRelevantDone', count($stillRelevantRefs));
     } else {
-        $stillRelevantNotice = !empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantDone', $stillRelevantRefs[0]) : '';
+        $riskListNotice = !empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantDone', $stillRelevantRefs[0]) : '';
     }
-    $stillRelevantError = !empty($stillRelevantErrors) ? implode(', ', $stillRelevantErrors) : (empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantNone') : '');
+    $riskListError = !empty($stillRelevantErrors) ? implode(', ', $stillRelevantErrors) : (empty($stillRelevantRefs) ? $langs->trans('RiskAssessmentStillRelevantNone') : '');
 
     if ($massaction == 'stillrelevant') {
-        $stillRelevantShown = 1;
-        $massaction         = '';
-        $toselect           = [];
+        $riskListNoticeShown = 1;
+        $massaction          = '';
+        $toselect            = [];
     }
 }
 

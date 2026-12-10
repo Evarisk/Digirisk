@@ -56,9 +56,9 @@ window.digiriskdolibarr.evaluation.confirmStillRelevant = function () {
 		type: 'POST',
 		data: { action: 'confirmStillRelevant', riskId: riskId, token: token },
 		success: function ( resp ) {
-			let page  = $(resp);
-			let error = page.find('.riskassessment-stillrelevant-error-notice .notice-subtitle').text().trim();
-			let notice = error ? $('.messageErrorStillRelevant') : $('.messageSuccessStillRelevant');
+			let page   = $(resp);
+			let error  = page.find('.risklist-error-notice .notice-subtitle').text().trim();
+			let notice = error ? $('.messageErrorRiskList') : $('.messageSuccessRiskList');
 
 			if (page.find('.risk-evaluation-list-container-' + riskId).length > 0) {
 				$('.risk-evaluation-list-container-' + riskId).replaceWith(page.find('.risk-evaluation-list-container-' + riskId).first());
@@ -71,14 +71,18 @@ window.digiriskdolibarr.evaluation.confirmStillRelevant = function () {
 				$('.risk-dashboard').first().replaceWith(page.find('.risk-dashboard').first());
 			}
 
-			notice.find('.notice-subtitle').text(error || page.find('.riskassessment-stillrelevant-success-notice .notice-subtitle').text().trim());
+			// The notices of the list are shared by its actions: the title comes with the answer too
+			notice.find('.notice-title').text(page.find('.risklist-success-notice .notice-title').text().trim());
+			notice.find('.notice-subtitle').text(error || page.find('.risklist-success-notice .notice-subtitle').text().trim());
+			$('.messageSuccessRiskList, .messageErrorRiskList').not(notice).addClass('hidden');
 			notice.removeClass('hidden');
 			$('.wpeo-loader').removeClass('wpeo-loader');
 		},
 		error: function () {
 			proposal.find('button').prop('disabled', false);
 			$('.wpeo-loader').removeClass('wpeo-loader');
-			$('.messageErrorStillRelevant').removeClass('hidden');
+			$('.messageErrorRiskList').find('.notice-title').text(proposal.find('.risk-reassess-proposal__confirm').text().trim());
+			$('.messageErrorRiskList').removeClass('hidden');
 		}
 	});
 };

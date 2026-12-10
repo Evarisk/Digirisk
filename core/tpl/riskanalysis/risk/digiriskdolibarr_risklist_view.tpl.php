@@ -226,22 +226,23 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
         require __DIR__ . '/digiriskdolibarr_riskreassessproposal_view.tpl.php';
         ?>
     </template>
-    <!-- The last assessment of a risk confirmed from its row (#6063), see riskAssessment.js, or of several from the
-         mass action, shown at once in the list form.js puts back -->
-    <div class="messageSuccessStillRelevant notice<?php echo (!empty($stillRelevantShown) && !empty($stillRelevantNotice)) ? '' : ' hidden'; ?>">
-        <div class="wpeo-notice notice-success riskassessment-stillrelevant-success-notice">
+    <!-- Notices of the list, set by digiriskdolibarr_risk_actions.tpl.php: an assessment confirmed from its row (#6063),
+         see riskAssessment.js, or a mass action (#6063, #6066), shown at once in the list form.js puts back. A message of
+         setEventMessages() would never show there: form.js keeps the form of the answer only -->
+    <div class="messageSuccessRiskList notice<?php echo (!empty($riskListNoticeShown) && !empty($riskListNotice)) ? '' : ' hidden'; ?>">
+        <div class="wpeo-notice notice-success risklist-success-notice">
             <div class="notice-content">
-                <div class="notice-title"><?php echo $langs->trans('RiskStillRelevantButton'); ?></div>
-                <div class="notice-subtitle"><?php echo dol_escape_htmltag($stillRelevantNotice ?? ''); ?></div>
+                <div class="notice-title"><?php echo dol_escape_htmltag($riskListNoticeTitle ?? ''); ?></div>
+                <div class="notice-subtitle"><?php echo dol_escape_htmltag($riskListNotice ?? ''); ?></div>
             </div>
             <div class="notice-close"><i class="fas fa-times"></i></div>
         </div>
     </div>
-    <div class="messageErrorStillRelevant notice<?php echo (!empty($stillRelevantShown) && !empty($stillRelevantError)) ? '' : ' hidden'; ?>">
-        <div class="wpeo-notice notice-warning riskassessment-stillrelevant-error-notice">
+    <div class="messageErrorRiskList notice<?php echo (!empty($riskListNoticeShown) && !empty($riskListError)) ? '' : ' hidden'; ?>">
+        <div class="wpeo-notice notice-warning risklist-error-notice">
             <div class="notice-content">
-                <div class="notice-title"><?php echo $langs->trans('RiskStillRelevantButton'); ?></div>
-                <div class="notice-subtitle"><?php echo dol_escape_htmltag($stillRelevantError ?? ''); ?></div>
+                <div class="notice-title"><?php echo dol_escape_htmltag($riskListNoticeTitle ?? ''); ?></div>
+                <div class="notice-subtitle"><?php echo dol_escape_htmltag($riskListError ?? ''); ?></div>
             </div>
             <div class="notice-close"><i class="fas fa-times"></i></div>
         </div>
