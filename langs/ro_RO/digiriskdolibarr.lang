@@ -141,11 +141,11 @@ HasNotBeenDeletedF = nu a fost ștearsă
 HasNotBeenDeletedM = nu a fost șters
 
 DigiriskUserGroup                 = Digirisk - Utilizatori
-DigiriskUserGroupDescription      = Grupul de utilizatori DigiRisk are dreptul de a consulta și modifica obiectele legate de DigiRisk
-DigiriskAdminUserGroup            = DigiRisk - Administratori
-DigiriskAdminUserGroupDescription = Grupul de administratori are toate drepturile asupra DigiRisk și a modulelor necesare
-DigiriskReaderGroup               = DigiRisk - Cititori
-DigiriskReaderGroupDescription    = Grupul de cititori are toate drepturile de citire asupra DigiRisk și a modulelor necesare
+DigiriskUserGroupDescription      = Grupul de utilizatori Digirisk are dreptul de a consulta și modifica obiectele legate de Digirisk
+DigiriskAdminUserGroup            = Digirisk - Administratori
+DigiriskAdminUserGroupDescription = Grupul de administratori are toate drepturile asupra Digirisk și a modulelor necesare
+DigiriskReaderGroup               = Digirisk - Cititori
+DigiriskReaderGroupDescription    = Grupul de cititori are toate drepturile de citire asupra Digirisk și a modulelor necesare
 
 ContractType              = Tip de contract
 Apprentice/Student        = Ucenic/Elev
