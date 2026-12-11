@@ -1225,7 +1225,7 @@ class ActionsDigiriskdolibarr
 	 */
 	public function doActions($parameters, $object, $action)
 	{
-		global $conf, $langs, $db, $user;
+		global $arrayfields, $conf, $langs, $db, $user;
 
         $error = 0;
 
@@ -1234,6 +1234,14 @@ class ActionsDigiriskdolibarr
         if (preg_match('/ticketlist|thirdpartyticket|projectticket/', $parameters['context']) && $action == 'export_xlsx' && $user->hasRight('ticket', 'read') && file_exists(dol_buildpath('/saturne/class/saturnexlsxexport.class.php'))) {
             ob_start();
             $this->ticketXlsxExportBufferLevel = ob_get_level();
+        }
+
+        // Task list: the cotation of the risk is a column of its own, next to the risk in the selector of the columns
+        if ($this->hasTaskRiskCotation($parameters['context'])) {
+            $langs->load('digiriskdolibarr@digiriskdolibarr');
+
+            $arrayfields['digirisk.risk_cotation'] = ['label' => 'TaskRiskCotation', 'position' => $arrayfields['ef.fk_risk']['position'] + 1] + $arrayfields['ef.fk_risk'];
+            $arrayfields = dol_sort_array($arrayfields, 'position');
         }
 
 		/* print_r($parameters); print_r($object); echo "action: " . $action; */
@@ -1766,7 +1774,47 @@ class ActionsDigiriskdolibarr
             $this->resprints = ', rs.element_id as extsociety';
         }
 
+        if ($this->hasTaskRiskCotation($parameters['context'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $risk = new Risk($this->db);
+
+            $this->resprints  = ', ' . $risk->getLastRiskAssessmentSqlField('cotation', 'ef.fk_risk') . ' as risk_cotation';
+            $this->resprints .= ', ' . $risk->getLastRiskAssessmentSqlField('method', 'ef.fk_risk') . ' as risk_cotation_method';
+        }
+
         return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Check if the page is the native task list, with the cotation of the risk of the tasks
+     *
+     * The cotation is the one of the risk the task is linked to: no cotation without that link, nor without the right
+     * to read the risks.
+     *
+     * @param  string $context Hook context of the page
+     * @return bool            True if the list shows the cotation of the risks
+     */
+    private function hasTaskRiskCotation(string $context): bool
+    {
+        global $arrayfields, $user;
+
+        return in_array('tasklist', explode(':', $context), true) && !empty($arrayfields['ef.fk_risk']) && $user->hasRight('digiriskdolibarr', 'risk', 'read');
+    }
+
+    /**
+     * Get the level of the cotation scale the task list is filtered on
+     *
+     * @return int Level of the scale or Risk::COTATION_NOT_ASSESSED, 0 or -1 when the list is not filtered on it
+     */
+    private function getTaskRiskCotationFilter(): int
+    {
+        // The button removing the filters of the list posts them with it
+        if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) {
+            return 0;
+        }
+
+        return GETPOSTINT('search_risk_cotation');
     }
 
     /**
@@ -2056,6 +2104,20 @@ class ActionsDigiriskdolibarr
             $this->resprints = $sql;
 		}
 
+        // Task::getTasksArray() runs this hook too, without any object, on a request that does not join the extrafields:
+        // a module calling it on the page of the list got a technical error
+        if ($object instanceof Task && $this->hasTaskRiskCotation($parameters['context'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $cotationLevel = $this->getTaskRiskCotationFilter();
+
+            $this->resprints = (new Risk($this->db))->getCotationSqlFilter($cotationLevel, 'ef.fk_risk');
+            if ($cotationLevel == Risk::COTATION_NOT_ASSESSED) {
+                // A task without any risk has no risk to assess
+                $this->resprints .= ' AND ef.fk_risk > 0';
+            }
+        }
+
         return 0; // or return 1 to replace standard code
 	}
 
@@ -2197,6 +2259,10 @@ class ActionsDigiriskdolibarr
 				$param = "&search_category_ticket_list=" . urlencode($searchCategoryTicketList);
 			}
 		}
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !in_array($this->getTaskRiskCotationFilter(), [0, -1], true)) {
+            $param = '&search_risk_cotation=' . $this->getTaskRiskCotationFilter();
+        }
 
 		if (true) {
 			$this->resprints = $param;
@@ -2381,7 +2447,19 @@ class ActionsDigiriskdolibarr
      */
     public function printFieldListOption(array $parameters, $object): int
     {
-        global $extrafields, $langs;
+        global $extrafields, $form, $langs;
+
+        $this->resprints = '';
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !empty($parameters['arrayfields']['digirisk.risk_cotation']['checked'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $risk                                       = new Risk($this->db);
+            $cotationLabels                             = array_map(static fn (array $cotation): string => $cotation['label'], $risk->getCotations());
+            $cotationLabels[Risk::COTATION_NOT_ASSESSED] = $langs->transnoentities('RisksNotAssessed');
+
+            $this->resprints = '<td class="liste_titre">' . $form->selectarray('search_risk_cotation', $cotationLabels, $this->getTaskRiskCotationFilter(), 1, 0, 0, '', 0, 0, 0, '', 'maxwidth100') . '</td>';
+        }
 
         if (preg_match('/tasklist|projecttaskscard/', $parameters['context'])) {
             $picto            = img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="pictoModule"');
@@ -2399,6 +2477,29 @@ class ActionsDigiriskdolibarr
                 }
                 $extrafields->attributes['ticket']['label'][$key] = $picto . $langs->transnoentities($value);
             }
+        }
+
+        return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Overloading the printFieldListTitle function : replacing the parent's function with the one below
+     *
+     * @param  array        $parameters Hook metadata (context, arrayfields, param, sortfield, sortorder, totalarray, etc...)
+     * @param  CommonObject $object     Current object
+     * @return int                      0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function printFieldListTitle(array $parameters, $object): int
+    {
+        global $langs;
+
+        $this->resprints = '';
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !empty($parameters['arrayfields']['digirisk.risk_cotation']['checked'])) {
+            $picto = img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="pictoModule"');
+
+            $this->resprints = getTitleFieldOfList($picto . $langs->transnoentities('TaskRiskCotation'), 0, $_SERVER['PHP_SELF'], 'risk_cotation', '', $parameters['param'], '', $parameters['sortfield'], $parameters['sortorder']);
+            $parameters['totalarray']['nbfield']++;
         }
 
         return 0; // or return 1 to replace standard code
@@ -3125,7 +3226,23 @@ class ActionsDigiriskdolibarr
 
     public function printFieldListValue($parameters, $object, $action)
     {
-        global $db, $user;
+        global $db, $langs, $user;
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !empty($parameters['arrayfields']['digirisk.risk_cotation']['checked'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $cotation = '';
+            if (isset($parameters['obj']->risk_cotation)) {
+                $cotation = (new Risk($this->db))->getCotationBadge($parameters['obj']->risk_cotation, $parameters['obj']->risk_cotation_method);
+            } elseif (($parameters['obj']->options_fk_risk ?? 0) > 0) {
+                $cotation = '<span class="opacitymedium">' . $langs->trans('RiskNotAssessed') . '</span>';
+            }
+
+            $this->resprints = '<td class="nowrap">' . $cotation . '</td>';
+            if (empty($parameters['i'])) {
+                $parameters['totalarray']['nbfield']++;
+            }
+        }
 
         // List of the registers: the state of an open ticket opens the quick close modal printed by printCommonFooter()
         if ($object instanceof Ticket && $this->isDigiriskTicketList($parameters['context']) && $user->hasRight('ticket', 'write')

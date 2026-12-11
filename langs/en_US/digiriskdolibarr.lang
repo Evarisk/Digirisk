@@ -1892,6 +1892,7 @@ ListingHeaderTaskTooltip                 = Enable project sharing to display the
 RiskTasksDone                            = %s / %s tasks done
 RiskTaskLate                             = Late
 RiskNotAssessed                          = Risk not assessed
+TaskRiskCotation                         = Risk rating
 TasksManagementDescription               = Enable task management
 TaskManagementNotActivated               = Please enable task management in Module setup / Risk analysis / Task
 DigiriskProgress                         = Progress

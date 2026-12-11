@@ -1352,6 +1352,7 @@ ListingHeaderTaskTooltip                 = Activați partajarea proiectelor pent
 RiskTasksDone                            = %s / %s sarcini finalizate
 RiskTaskLate                             = Întârziat
 RiskNotAssessed                          = Risc neevaluat
+TaskRiskCotation                         = Cotația riscului
 TasksManagementDescription               = Activați gestiunea sarcinilor
 TaskManagementNotActivated               = Activați gestiunea sarcinilor în Configurarea modulului / Analiza riscurilor / Sarcină
 DigiriskProgress                         = Progres

@@ -2609,9 +2609,10 @@ class Risk extends SaturneObject
      *
      * @param  int    $cotationLevel Level of the cotation scale, from 1 (grey) to 4 (black),
      *                               or COTATION_NOT_ASSESSED for the risks still to assess
+     * @param  string $riskField     SQL field holding the id of the risk in the list
      * @return string                SQL criteria, empty when the level is not one of the scale
      */
-    public function getCotationSqlFilter(int $cotationLevel): string
+    public function getCotationSqlFilter(int $cotationLevel, string $riskField = 'r.rowid'): string
     {
         if ($cotationLevel != self::COTATION_NOT_ASSESSED && empty($this->cotations[$cotationLevel])) {
             return '';
@@ -2623,23 +2624,39 @@ class Risk extends SaturneObject
             // A risk still to assess is one the levels of the scale leave out: its last validated assessment
             // is missing, or carries no cotation at all
             $operator       = 'NOT IN';
-            $cotationFilter = ' WHERE lastra.cotation IS NOT NULL';
+            $cotationFilter = ' AND lastra.cotation IS NOT NULL';
         } else {
             $operator = 'IN';
 
             // The highest level has no upper bound, a cotation computed with the advanced method can exceed its end
-            $cotationFilter = ' WHERE lastra.cotation >= ' . (int) $this->cotations[$cotationLevel]['start'];
+            $cotationFilter = ' AND lastra.cotation >= ' . (int) $this->cotations[$cotationLevel]['start'];
             if (isset($this->cotations[$cotationLevel + 1])) {
                 $cotationFilter .= ' AND lastra.cotation <= ' . (int) $this->cotations[$cotationLevel]['end'];
             }
         }
 
-        // The last validated assessment of every risk is picked in one pass: correlating that subquery to each
-        // risk costs a full scan of the assessments per risk, seconds long on a base of a few thousand risks
-        return ' AND r.rowid ' . $operator . ' (SELECT lastid.fk_risk'
-             . ' FROM ' . $this->getLastRiskAssessmentSqlTable() . ' as lastid'
-             . ' INNER JOIN ' . $riskAssessmentTable . ' as lastra ON lastra.rowid = lastid.rowid'
+        // The last validated assessment of a risk is the one no later validated assessment follows. No GROUP BY
+        // here, even in a subquery: to count its records, the native task list cuts its request at the first one
+        return ' AND ' . $riskField . ' ' . $operator . ' (SELECT lastra.fk_risk'
+             . ' FROM ' . $riskAssessmentTable . ' as lastra'
+             . ' LEFT JOIN ' . $riskAssessmentTable . ' as laterra ON laterra.fk_risk = lastra.fk_risk'
+             . ' AND laterra.status = ' . RiskAssessment::STATUS_VALIDATED . ' AND laterra.rowid > lastra.rowid'
+             . ' WHERE lastra.status = ' . RiskAssessment::STATUS_VALIDATED . ' AND laterra.rowid IS NULL'
              . $cotationFilter . ')';
+    }
+
+    /**
+     * Get the SQL expression reading a field of the last validated assessment of a risk, for the select list of a query
+     *
+     * @param  string $field     Field of the risk assessment
+     * @param  string $riskField SQL field holding the id of the risk in the query
+     * @return string            SQL expression
+     */
+    public function getLastRiskAssessmentSqlField(string $field, string $riskField): string
+    {
+        return '(SELECT lastra.' . $field . ' FROM ' . MAIN_DB_PREFIX . (new RiskAssessment($this->db))->table_element . ' as lastra'
+             . ' WHERE lastra.fk_risk = ' . $riskField . ' AND lastra.status = ' . RiskAssessment::STATUS_VALIDATED
+             . $this->db->order('lastra.rowid', 'DESC') . $this->db->plimit(1) . ')';
     }
 
     /**
@@ -2892,6 +2909,24 @@ class Risk extends SaturneObject
         $cotationScale = $this->cotations[$this->getCotationLevel((float) $cotation)];
 
         return $cotationScale['start'] . '-' . $cotationScale['end'];
+    }
+
+    /**
+     * Get the cotation of a risk assessment as a badge in the colour of its level, for the native lists
+     *
+     * The stylesheet of the module is not loaded on the native pages: the badge is the Dolibarr one.
+     *
+     * @param  int|string  $cotation Cotation of a risk assessment
+     * @param  string|null $method   Method of the risk assessment (standard, advanced, rps)
+     * @return string                HTML badge
+     */
+    public function getCotationBadge($cotation, ?string $method): string
+    {
+        $cotationLevel = $this->getCotationLevel((float) $cotation);
+        $cotationScale = $this->cotations[$cotationLevel];
+
+        return '<span class="badge classfortooltip" style="background: ' . $cotationScale['color'] . '; color: ' . ($cotationLevel == 1 ? '#333' : '#fff') . ';" title="' . dol_escape_htmltag($cotationScale['label']) . '">'
+            . dol_escape_htmltag($this->getCotationLabel($cotation, $method)) . '</span>';
     }
 
     /**
