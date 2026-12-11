@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = URL-ul interfeței publice a tichetelor m
 OriginURL                            = URL de origine
 ShortURL                             = URL scurtat
 ExternalURL                          = URL extern
-AddExtraField                        = Creați un câmp suplimentar
+AddExtraField                        = Adăugați un câmp
 IfEmptyVisibleAllCategories          = Dacă este gol, vizibil în toate categoriile
 
 # DigiQuali Sheet - Modele

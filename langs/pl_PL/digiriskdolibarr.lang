@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = Adres URL publicznego interfejsu zgłosze
 OriginURL                            = Adres URL źródłowy
 ShortURL                             = Skrócony adres URL
 ExternalURL                          = Zewnętrzny adres URL
-AddExtraField                        = Utwórz pole dodatkowe
+AddExtraField                        = Dodaj pole
 IfEmptyVisibleAllCategories          = Jeśli puste, widoczne we wszystkich kategoriach
 
 # DigiQuali Sheet - Szablony
