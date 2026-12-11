@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = URL da interface pública de tickets mult
 OriginURL                            = URL de origem
 ShortURL                             = URL abreviado
 ExternalURL                          = URL externo
-AddExtraField                        = Criar um campo adicional
+AddExtraField                        = Adicionar um campo
 IfEmptyVisibleAllCategories          = Se estiver vazio, visível em todas as categorias
 
 # DigiQuali Sheet - Modelos
