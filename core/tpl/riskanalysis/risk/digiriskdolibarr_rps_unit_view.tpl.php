@@ -347,8 +347,8 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                 <i class="fas fa-info-circle"></i>
                 <?php echo str_replace('%s', dol_escape_htmltag($rpsOrphanRefs), $langs->trans('PsychosocialOrphansNote', count($rpsUnitLine['legacy']), '%s')); ?>
             </span>
-            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>">
-                <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateOneLine'); ?>
+            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>" data-legacy="<?php echo count($rpsUnitLine['legacy']); ?>">
+                <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateOneLine'); ?>…
             </button>
         </div>
     <?php endif; ?>

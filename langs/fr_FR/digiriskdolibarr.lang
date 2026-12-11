@@ -1408,6 +1408,7 @@ PsychosocialLegacyUnitsNote              = <b>%s unité(s) de travail</b> porten
 PsychosocialConsolidateUnits             = Consolider ces unités
 PsychosocialConsolidateSelection         = Consolider
 PsychosocialLegacyRisksOfUnit            = %s ancien(s) risque(s) psychosocial(aux) à consolider
+PsychosocialConsolidateConfirm           = Consolider les risques psychosociaux de %s en une ligne : %s risque(s) de l'ancienne méthode passeront aux archives, sans être supprimés, et l'unité recevra une évaluation consolidée, cotée selon la configuration des risques (moyenne ou niveau le plus élevé). L'opération ne s'annule pas en un clic. Continuer ?
 PsychosocialConsolidateAllConfirm        = Consolider %s unité(s) (%s) : %s risque(s) de l'ancienne méthode passeront aux archives, sans être supprimés, et chaque unité recevra une évaluation consolidée, cotée selon la configuration des risques (moyenne ou niveau le plus élevé). L'opération ne s'annule pas en un clic. Continuer ?
 PsychosocialConsolidateNoneSelected      = Aucune unité sélectionnée ne porte d'ancien risque psychosocial à consolider.
 PsychosocialConsolidateAllReport         = %s unité(s) consolidée(s), %s risque(s) archivé(s).
