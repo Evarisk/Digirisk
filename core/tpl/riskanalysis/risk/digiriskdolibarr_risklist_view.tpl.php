@@ -737,7 +737,7 @@ $massactionbutton = $form->selectMassAction('', $arrayofmassactions);
                                         <span class="title"><i class="fas fa-chart-line"></i><?php echo ' ' . $langs->trans('RiskAssessment'); ?><required>*</required></span>
                                         <div class="cotation-listing wpeo-gridlayout grid-4 grid-gap-0">
                                             <?php
-                                            $defaultCotation = array(0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100');
+                                            $defaultCotation = array(0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100');
                                             if ( ! empty($defaultCotation)) :
                                                 foreach ($defaultCotation as $cotation => $shownCotation) :
                                                     $evaluation->cotation = $cotation; ?>

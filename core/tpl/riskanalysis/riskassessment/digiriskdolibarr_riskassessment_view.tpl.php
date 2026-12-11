@@ -8,7 +8,7 @@ $lastRiskAssessment = array_filter($allRiskAssessment, function($riskAssessment)
 // below reads it either way, and an empty array left there raised a warning on every one of its properties
 $lastRiskAssessment = !empty($lastRiskAssessment) ? array_shift($lastRiskAssessment) : new RiskAssessment($db);
 
-$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
 
 if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 	usort($allRiskAssessment, function ($riskAssessmentComparer, $riskAssessmentCompared) {
