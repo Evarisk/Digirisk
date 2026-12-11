@@ -1579,10 +1579,11 @@ window.digiriskdolibarr.psychosocialScope.applyImportedGrid = function(body) {
 };
 
 /**
- * Consolide les risques psychosociaux éclatés d'une unité en une seule évaluation.
+ * Consolide les risques psychosociaux éclatés d'une unité en une seule évaluation. Comme en lot, un
+ * récapitulatif est confirmé avant de lancer : les anciens risques partent aux archives (#6084).
  *
  * @since   23.5.1
- * @version 23.7.1
+ * @version 23.14.0
  *
  * @return {void}
  */
@@ -1590,6 +1591,10 @@ window.digiriskdolibarr.psychosocialScope.consolidate = function() {
   const scope  = window.digiriskdolibarr.psychosocialScope;
   const button = $(this);
   const label  = button.html();
+
+  if (!window.confirm(scope.label('consolidateConfirm', button.closest('.rps-scope').data('ref'), button.attr('data-legacy')))) {
+    return;
+  }
 
   button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
   scope.post({action: 'consolidate', fk_element: parseInt(button.attr('data-element'), 10)}).then(function(result) {

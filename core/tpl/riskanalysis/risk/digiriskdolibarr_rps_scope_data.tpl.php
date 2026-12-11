@@ -80,6 +80,7 @@ $rpsJsKeys   = [
     'gridImportAmbiguous'   => 'PsychosocialGridImportAmbiguous',
     'consolidating'         => 'PsychosocialConsolidating',
     'consolidationFailed'   => 'PsychosocialConsolidationFailed',
+    'consolidateConfirm'    => 'PsychosocialConsolidateConfirm',
     'consolidateAllConfirm' => 'PsychosocialConsolidateAllConfirm',
     'consolidateNoneSelected' => 'PsychosocialConsolidateNoneSelected',
     'updateFailed'          => 'PsychosocialUpdateFailed',
