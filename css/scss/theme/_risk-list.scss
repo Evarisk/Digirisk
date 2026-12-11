@@ -81,29 +81,6 @@ $rl-badges: (
       background: #fbfcfd !important;
     }
 
-    /* The category filter: a small square instead of the big button of the add modal, its caret beside it rather
-       than wrapped onto a line of its own */
-    tr.liste_titre .category-danger .dropdown-toggle {
-      display: inline-flex;
-      align-items: center;
-
-      .wpeo-button.button-square-50 {
-        width: 32px;
-        height: 32px;
-        line-height: 32px;
-        border-radius: $dr-radius-sm;
-
-        .button-icon {
-          line-height: 32px;
-        }
-      }
-
-      .danger-category-pic {
-        width: 32px;
-        height: 32px;
-      }
-    }
-
     /* ---- Ref: bold, without picto, the pencil of the edit modal next to it ---- */
 
     .risk-container > div:first-child,

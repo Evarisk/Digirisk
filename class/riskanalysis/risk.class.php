@@ -72,6 +72,12 @@ class Risk extends SaturneObject
     public const COTATION_NOT_ASSESSED = -2;
 
     /**
+     * @var array<string, string> Name of the field filtering on danger categories the list of the risks, of the
+     *                            inherited risks and of the shared risks
+     */
+    public const DANGER_CATEGORY_FILTERS = ['risklist' => 'search_category', 'inheritedrisk' => 'search_category_inheritedrisk', 'sharedrisk' => 'search_category_sharedrisk'];
+
+    /**
      * @var string Review of the assessments: risks whose last assessment is older than the review delay
      */
     public const REVIEW_OUTDATED = 'outdated';
@@ -938,6 +944,48 @@ class Risk extends SaturneObject
         return $riskCategories[0][$riskType];
     }
 
+    /**
+     * Get the danger categories a risk list is filtered on, read from the request
+     *
+     * The field of the lists posts several of them (see getDangerCategoryFilter()), the links of the dashboards only one,
+     * and the links of the list itself (sort, pages) the value returned here.
+     *
+     * @return string Positions of the danger categories separated by "|", the "or" of natural_search(), empty without filter
+     */
+    public static function getSearchedDangerCategories(): string
+    {
+        $searchedCategories = [];
+        foreach (self::DANGER_CATEGORY_FILTERS as $htmlName) {
+            $searchedCategories = array_merge($searchedCategories, GETPOSTISARRAY($htmlName) ? GETPOST($htmlName, 'array:int') : explode('|', (string) GETPOST($htmlName, 'alphanohtml')));
+        }
+
+        // The category 0 is one of the scale
+        return implode('|', array_unique(array_filter($searchedCategories, static fn ($category): bool => ctype_digit((string) $category))));
+    }
+
+    /**
+     * Get the field filtering a risk list on several danger categories, as the one filtering it on tags
+     *
+     * @param  string $htmlName           Name of the field, one of DANGER_CATEGORY_FILTERS: a name of its own for each list
+     *                                    of the page, the multiple selection being set up on the id
+     * @param  string $searchedCategories Danger categories the list is filtered on, see getSearchedDangerCategories()
+     * @param  string $riskType           Type of risk (risk or riskenvironmental)
+     * @return string                     HTML field
+     */
+    public function getDangerCategoryFilter(string $htmlName, string $searchedCategories, string $riskType = 'risk'): string
+    {
+        global $langs;
+
+        $categories = array_column(self::getDangerCategories($riskType), 'name', 'position');
+
+        $out  = '<div class="divsearchfield">';
+        $out .= img_picto($langs->trans('DangerCategories'), $this->picto, 'class="pictofixedwidth"');
+        $out .= Form::multiselectarray($htmlName, $categories, explode('|', $searchedCategories), 0, 0, 'minwidth300imp widthcentpercentminusx', 0, 0, '', '', $langs->transnoentities('DangerCategories'));
+        $out .= '</div>';
+
+        return $out;
+    }
+
 
     /**
      * Get risk sub categories from the JSON file
@@ -1672,27 +1720,6 @@ class Risk extends SaturneObject
 		foreach ($risk_categories as $category) {
 			if ($category['position'] == $position) {
 				return $category['name'];
-			}
-		}
-
-		return -1;
-	}
-
-	/**
-	 * Get danger category tooltip by position
-	 *
-	 * Réservé à la construction d'un aria-label, comme getDangerCategoryTooltip().
-	 *
-	 * @param  int    $position
-	 * @param  string $riskType Type of risk ('risk', 'riskenvironmental', etc.)
-	 * @return string           Tooltip of the danger category, -1 if don't exist
-	 */
-	public function getDangerCategoryTooltipByPosition($position, string $riskType = 'risk')
-	{
-		$risk_categories = static::getDangerCategories($riskType);
-		foreach ($risk_categories as $category) {
-			if ($category['position'] == $position) {
-				return $this->formatDangerCategoryTooltip($category);
 			}
 		}
 

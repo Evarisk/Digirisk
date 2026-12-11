@@ -129,6 +129,7 @@ $search     = [];
 foreach ($risk->fields as $key => $val) {
     $search[$key] = (GETPOST('search_' . $key, 'alpha') !== '') ? GETPOST('search_' . $key, 'alpha') : '';
 }
+$search['category'] = Risk::getSearchedDangerCategories();
 // The whole point of the tab: only the archived risks of the element show up here
 $search['status'] = Risk::STATUS_ARCHIVED;
 

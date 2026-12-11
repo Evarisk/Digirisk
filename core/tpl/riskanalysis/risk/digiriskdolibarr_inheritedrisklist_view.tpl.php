@@ -223,6 +223,9 @@
 	if (empty($reshook)) $moreforfilter .= $hookmanager->resPrint;
 	else $moreforfilter                  = $hookmanager->resPrint;
 
+	// Filter on danger categories
+	$moreforfilter .= $risk->getDangerCategoryFilter(Risk::DANGER_CATEGORY_FILTERS['inheritedrisk'], $search['category'], $riskType);
+
 	if ( ! empty($moreforfilter)) {
 		print '<div class="liste_titre liste_titre_bydiv centpercent">';
 		print $moreforfilter;
@@ -259,32 +262,7 @@
 				print $risk->showInputField($val, $key, $search[$key], '', '', 'search_', 'maxwidth150', 1);
 			} elseif ($key == 'fk_element') {
 				print $digiriskelement->selectDigiriskElementList($search['fk_element'], 'search_fk_element', [], 1, 0, array(), 0, 0, 'minwidth100 maxwidth300', 0, false, 1);
-			} elseif ($key == 'category') { ?>
-				<div class="wpeo-dropdown dropdown-large dropdown-grid category-danger padding">
-					<input class="input-hidden-danger" type="hidden" name="<?php echo 'search_' . $key ?>" value="<?php echo dol_escape_htmltag($search[$key]) ?>" />
-					<?php if (dol_strlen(dol_escape_htmltag($search[$key])) == 0) : ?>
-						<div class="dropdown-toggle dropdown-add-button button-cotation">
-							<span class="wpeo-button button-square-50 button-grey"><i class="fas fa-exclamation-triangle button-icon"></i></span>
-							<img class="danger-category-pic wpeo-tooltip-event hidden" src="" aria-label=""/>
-						</div>
-					<?php else : ?>
-						<div class="dropdown-toggle dropdown-add-button button-cotation wpeo-tooltip-event" aria-label="<?php echo (empty(dol_escape_htmltag($search[$key]))) ? $risk->getDangerCategoryTooltip($risk, $riskType) : $risk->getDangerCategoryTooltipByPosition($search[$key], $riskType); ?>">
-							<img class="danger-category-pic tooltip hover" src="<?php echo dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . ((empty(dol_escape_htmltag($search[$key]))) ? $risk->getDangerCategory($risk, $riskType) : $risk->getDangerCategoryByPosition($search[$key], $riskType)) . '.png', 1)?>" />
-						</div>
-					<?php endif; ?>
-					<ul class="saturne-dropdown-content wpeo-gridlayout grid-5 grid-gap-0">
-						<?php
-						$dangerCategories = Risk::getDangerCategories($riskType);
-						if ( ! empty($dangerCategories) ) :
-							foreach ($dangerCategories as $dangerCategory) : ?>
-								<li class="item dropdown-item wpeo-tooltip-event classfortooltip" data-is-preset="<?php echo ''; ?>" data-id="<?php echo $dangerCategory['position'] ?>" data-name="<?php echo dol_escape_htmltag($dangerCategory['name']) ?>" aria-label="<?php echo $risk->formatDangerCategoryTooltip($dangerCategory) ?>">
-									<img src="<?php echo dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $dangerCategory['thumbnail_name'] . '.png', 1)?>" class="attachment-thumbail size-thumbnail photo photowithmargin" alt="" loading="lazy" width="48" height="48">
-								</li>
-							<?php endforeach;
-						endif; ?>
-					</ul>
-				</div>
-			<?php } elseif ( ! preg_match('/^(date|timestamp)/', $val['type']) && $key != 'category') print '<input type="text" class="flat maxwidth75" name="search_' . $key . '" value="' . dol_escape_htmltag(isset($search[$key]) ? $search[$key] : '') . '">';
+			} elseif ( ! preg_match('/^(date|timestamp)/', $val['type']) && $key != 'category') print '<input type="text" class="flat maxwidth75" name="search_' . $key . '" value="' . dol_escape_htmltag(isset($search[$key]) ? $search[$key] : '') . '">';
 			print '</td>';
 		}
 	}

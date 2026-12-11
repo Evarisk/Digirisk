@@ -135,6 +135,7 @@ foreach ($risk->fields as $key => $val) {
 		$search[$key] = GETPOST('search_' . $key . '_sharedrisk', 'alpha');
 	}
 }
+$search['category'] = Risk::getSearchedDangerCategories();
 
 // List of fields to search into when doing a "search in all"
 $fieldstosearchall = array();
