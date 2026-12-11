@@ -595,6 +595,7 @@ $rl-badges: (
 
     /* A task of the risk just done: under the header of the assessment cell, an offer to assess it again (#5644) */
     .risk-reassess-proposal {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -612,8 +613,11 @@ $rl-badges: (
         color: $rl-done;
       }
 
+      /* The first line for itself, with room for the cross in its corner: the buttons always go under it */
       &__text {
-        flex: 1 1 120px;
+        box-sizing: border-box;
+        flex: 1 1 calc(100% - 24px);
+        padding-right: 18px;
       }
 
       &__open.wpeo-button,
@@ -623,7 +627,11 @@ $rl-badges: (
         line-height: 1.6;
       }
 
+      /* Out of the flow: as the last item of the wrapped line, the cross fell alone under the buttons */
       &__dismiss {
+        position: absolute;
+        top: 4px;
+        right: 4px;
         padding: 2px 4px;
         border: 0;
         background: none;

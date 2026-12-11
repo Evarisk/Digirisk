@@ -247,7 +247,8 @@ $form = new Form($db);
 $title    = digirisk_trans_risk_type('', $riskType, 's');
 $helpUrl = 'FR:Module_Digirisk#.C3.89valuation_des_Risques';
 
-if (empty($noheader)) saturne_header(1,'', $title, $helpUrl);
+// digirisk-horizontal-scroll: the list scrolls inside its own .div-table-responsive rather than widening the page
+if (empty($noheader)) saturne_header(1,'', $title, $helpUrl, '', 0, 0, [], [], '', 'digirisk-horizontal-scroll');
 
 // Object card
 // ------------------------------------------------------------

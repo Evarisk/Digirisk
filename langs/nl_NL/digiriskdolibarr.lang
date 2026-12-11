@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = URL van de openbare ticketinterface voor 
 OriginURL                            = Oorspronkelijke URL
 ShortURL                             = Verkorte URL
 ExternalURL                          = Externe URL
-AddExtraField                        = Een extra veld aanmaken
+AddExtraField                        = Een veld toevoegen
 IfEmptyVisibleAllCategories          = Indien leeg, zichtbaar in alle categorieën
 
 # DigiQuali Sheet - Sjablonen
@@ -1352,6 +1352,7 @@ ListingHeaderTaskTooltip                 = Activeer het delen van projecten om d
 RiskTasksDone                            = %s / %s taken voltooid
 RiskTaskLate                             = Te laat
 RiskNotAssessed                          = Risico niet beoordeeld
+TaskRiskCotation                         = Risicoscore
 TasksManagementDescription               = Het taakbeheer activeren
 TaskManagementNotActivated               = Activeer het taakbeheer in Module-instellingen / Risicoanalyse / Taak
 DigiriskProgress                         = Voortgang

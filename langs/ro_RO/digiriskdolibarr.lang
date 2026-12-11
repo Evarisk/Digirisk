@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = URL-ul interfeței publice a tichetelor m
 OriginURL                            = URL de origine
 ShortURL                             = URL scurtat
 ExternalURL                          = URL extern
-AddExtraField                        = Creați un câmp suplimentar
+AddExtraField                        = Adăugați un câmp
 IfEmptyVisibleAllCategories          = Dacă este gol, vizibil în toate categoriile
 
 # DigiQuali Sheet - Modele
@@ -1352,6 +1352,7 @@ ListingHeaderTaskTooltip                 = Activați partajarea proiectelor pent
 RiskTasksDone                            = %s / %s sarcini finalizate
 RiskTaskLate                             = Întârziat
 RiskNotAssessed                          = Risc neevaluat
+TaskRiskCotation                         = Cotația riscului
 TasksManagementDescription               = Activați gestiunea sarcinilor
 TaskManagementNotActivated               = Activați gestiunea sarcinilor în Configurarea modulului / Analiza riscurilor / Sarcină
 DigiriskProgress                         = Progres

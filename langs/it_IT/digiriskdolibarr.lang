@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = URL dell'interfaccia pubblica dei ticket 
 OriginURL                            = URL di origine
 ShortURL                             = URL abbreviato
 ExternalURL                          = URL esterno
-AddExtraField                        = Crea un campo aggiuntivo
+AddExtraField                        = Aggiungi un campo
 IfEmptyVisibleAllCategories          = Se vuoto, visibile in tutte le categorie
 
 # DigiQuali Sheet - Modelli
@@ -1352,6 +1352,7 @@ ListingHeaderTaskTooltip                 = Attiva la condivisione dei progetti p
 RiskTasksDone                            = %s / %s attività completate
 RiskTaskLate                             = In ritardo
 RiskNotAssessed                          = Rischio non valutato
+TaskRiskCotation                         = Punteggio del rischio
 TasksManagementDescription               = Attiva la gestione delle attività
 TaskManagementNotActivated               = Attiva la gestione delle attività in Configurazione del modulo / Analisi dei rischi / Attività
 DigiriskProgress                         = Avanzamento

@@ -80,7 +80,7 @@ MulticompanyTicketPublicInterfaceURL = Adres URL publicznego interfejsu zgłosze
 OriginURL                            = Adres URL źródłowy
 ShortURL                             = Skrócony adres URL
 ExternalURL                          = Zewnętrzny adres URL
-AddExtraField                        = Utwórz pole dodatkowe
+AddExtraField                        = Dodaj pole
 IfEmptyVisibleAllCategories          = Jeśli puste, widoczne we wszystkich kategoriach
 
 # DigiQuali Sheet - Szablony
@@ -1352,6 +1352,7 @@ ListingHeaderTaskTooltip                 = Włącz współdzielenie projektów, 
 RiskTasksDone                            = %s / %s zadań ukończonych
 RiskTaskLate                             = Opóźnione
 RiskNotAssessed                          = Ryzyko nieocenione
+TaskRiskCotation                         = Punktacja ryzyka
 TasksManagementDescription               = Włącz zarządzanie zadaniami
 TaskManagementNotActivated               = Włącz zarządzanie zadaniami w Konfiguracja modułu / Analiza ryzyk / Zadanie
 DigiriskProgress                         = Postęp
