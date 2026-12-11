@@ -1221,7 +1221,7 @@ class ActionsDigiriskdolibarr
 	 * @param array<string, mixed> $parameters metadatas (context, etc...)
 	 * @param $object current object
 	 * @param $action
-	 * @return int              < 0 on error, 0 on success, 1 to replace standard code
+	 * @return int 0 on success, 1 to replace standard code, negative on error
 	 */
 	public function doActions($parameters, $object, $action)
 	{

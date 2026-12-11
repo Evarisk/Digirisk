@@ -1147,12 +1147,6 @@ parameters:
 			path: class/actions_digiriskdolibarr.class.php
 
 		-
-			message: '#^PHPDoc tag @return has invalid value \(int              \< 0 on error, 0 on success, 1 to replace standard code\)\: Unexpected token "on", expected ''\>'' at offset 243 on line 7$#'
-			identifier: phpDoc.parseError
-			count: 1
-			path: class/actions_digiriskdolibarr.class.php
-
-		-
 			message: '#^PHPDoc tag @return has invalid value \(int              \< 0 on error, 0 on success, 1 to replace standard code\)\: Unexpected token "on", expected ''\>'' at offset 282 on line 7$#'
 			identifier: phpDoc.parseError
 			count: 1
