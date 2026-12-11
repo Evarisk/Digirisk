@@ -168,7 +168,7 @@ window.digiriskdolibarr.evaluation.getDynamicScale = function (cotation) {
 			return 1;
 		case (cotation < 51):
 			return 2;
-		case (cotation < 79):
+		case (cotation < 80):
 			return 3;
 		case (cotation < 101):
 			return 4;

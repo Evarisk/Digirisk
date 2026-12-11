@@ -27,7 +27,7 @@
 global $conf, $db, $form, $hookmanager, $langs, $user;
 
 // The standard method stores the lower bound of the range the risk falls in, the advanced one the computed cotation
-$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
 $cotations       = $object->getCotations();
 $riskType        = $object->type;
 

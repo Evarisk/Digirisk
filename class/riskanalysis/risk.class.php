@@ -2434,7 +2434,7 @@ class Risk extends SaturneObject
             ];
         }
 
-        $defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+        $defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
         $baseOutputDir   = $conf->digiriskdolibarr->multidir_output[$conf->entity] ?? (DOL_DATA_ROOT . '/digiriskdolibarr');
 
         $labels   = [];

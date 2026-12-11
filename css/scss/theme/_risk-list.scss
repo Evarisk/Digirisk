@@ -701,7 +701,7 @@ $rl-badges: (
       }
 
       /* Never wider than its column: the photo and the edit button of the line used to cover the end of the longest
-         level, "Risque inacceptable (81-100)". The level is cut there, the cotation always shows in full */
+         level, "Risque inacceptable (80-100)". The level is cut there, the cotation always shows in full */
       > .risk-evaluation-cotation {
         grid-column: 1;
         justify-self: start;

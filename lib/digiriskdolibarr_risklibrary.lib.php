@@ -45,7 +45,7 @@ function digiriskdolibarr_risklibrary_cotations(): array
  */
 function digiriskdolibarr_risklibrary_standard_cotations(): array
 {
-    return [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+    return [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
 }
 
 /**

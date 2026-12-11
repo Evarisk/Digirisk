@@ -162,7 +162,7 @@ foreach ($predefinedPsychosocialRisks as $risks) {
                                                     <div class="cotation-listing">
                                                         <?php
                                                         $cotation = $risk['cotation'];
-                                                        $scale = $cotation <= 47 ? 1 : ($cotation <= 50 ? 2 : ($cotation <= 80 ? 3 : 4));
+                                                        $scale = $cotation <= 47 ? 1 : ($cotation <= 50 ? 2 : ($cotation <= 79 ? 3 : 4));
                                                         foreach ($psychosocialCotationScale as $scaleKey => $data) :
                                                             ?>
                                                             <div class="risk-evaluation-cotation cotation<?php echo ($scaleKey == $scale ? ' selected-cotation' : ''); ?>"
