@@ -1352,6 +1352,7 @@ ListingHeaderTaskTooltip                 = Attiva la condivisione dei progetti p
 RiskTasksDone                            = %s / %s attività completate
 RiskTaskLate                             = In ritardo
 RiskNotAssessed                          = Rischio non valutato
+TaskRiskCotation                         = Punteggio del rischio
 TasksManagementDescription               = Attiva la gestione delle attività
 TaskManagementNotActivated               = Attiva la gestione delle attività in Configurazione del modulo / Analisi dei rischi / Attività
 DigiriskProgress                         = Avanzamento
