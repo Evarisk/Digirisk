@@ -216,11 +216,13 @@ class JobSheet
                 continue;
             }
 
-            $cotation    = null;
-            $assessments = $riskAssessment->fetchFromParent($riskSingle->id, 1);
+            $cotation      = null;
+            $cotationLabel = '-';
+            $assessments   = $riskAssessment->fetchFromParent($riskSingle->id, 1);
             if (is_array($assessments) && !empty($assessments)) {
                 $lastAssessment = end($assessments);
                 $cotation       = (int) $lastAssessment->cotation;
+                $cotationLabel  = $risk->getCotationLabel($lastAssessment->cotation, $lastAssessment->method);
             }
 
             $measures     = [];
@@ -230,12 +232,13 @@ class JobSheet
             }
 
             $riskTasks[] = [
-                'source'      => 'risk',
-                'ref'         => $riskSingle->ref,
-                'description' => (string) $riskSingle->description,
-                'danger'      => $this->formatDangerCategory($dangerCategories[(int) $riskSingle->category] ?? []),
-                'cotation'    => $cotation,
-                'measures'    => $measures,
+                'source'        => 'risk',
+                'ref'           => $riskSingle->ref,
+                'description'   => (string) $riskSingle->description,
+                'danger'        => $this->formatDangerCategory($dangerCategories[(int) $riskSingle->category] ?? []),
+                'cotation'      => $cotation,
+                'cotationLabel' => $cotationLabel,
+                'measures'      => $measures,
             ];
         }
         usort($riskTasks, static function ($a, $b) {

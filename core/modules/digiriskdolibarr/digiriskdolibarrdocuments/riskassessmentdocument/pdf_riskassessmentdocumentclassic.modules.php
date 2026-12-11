@@ -1316,7 +1316,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
                 $rows[] = [
                     ['text' => $this->unitLabel($element, $scope), 'style' => 'B'],
                     ['blocks' => [['text' => $riskLine->ref, 'style' => 'B'], ['text' => $riskLine->riskAssessmentRef, 'color' => $this->inkMuted]]],
-                    $this->cotationChip((int) $riskLine->riskAssessmentCotation, $level),
+                    $this->cotationChip($risk->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), $level),
                     $category,
                     $this->plainText((string) $riskLine->description),
                     dol_strlen(trim($comment)) ? $comment : ['text' => '-', 'color' => $this->inkMuted],
@@ -2173,13 +2173,13 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
     /**
      * Cotation d'un risque, en pastille de la couleur de son niveau.
      *
-     * @param  int   $cotation Cotation
-     * @param  int   $level    Niveau de 1 a 4
-     * @return array           Cellule
+     * @param  string $cotation Cotation, telle que la rend Risk::getCotationLabel()
+     * @param  int    $level    Niveau de 1 a 4
+     * @return array            Cellule
      */
-    protected function cotationChip(int $cotation, int $level): array
+    protected function cotationChip(string $cotation, int $level): array
     {
-        return ['chip' => true, 'text' => (string) $cotation, 'style' => 'B', 'chipFill' => $this->levelBg[$level] ?? $this->levelBg[1], 'color' => $this->levelText[$level] ?? $this->levelText[1]];
+        return ['chip' => true, 'text' => $cotation, 'style' => 'B', 'chipFill' => $this->levelBg[$level] ?? $this->levelBg[1], 'color' => $this->levelText[$level] ?? $this->levelText[1]];
     }
 
     /*

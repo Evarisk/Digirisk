@@ -872,7 +872,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         $risk     = new Risk($this->db);
         $width    = $this->contentWidth($pdf);
-        $widths   = [$width * 0.08, $width * 0.07, $width * 0.17, $width * 0.30, $width * 0.38];
+        $widths   = [$width * 0.10, $width * 0.07, $width * 0.17, $width * 0.30, $width * 0.36];
         $header   = [
             ['text' => $outputLangs->transnoentities('RiskCotation'), 'align' => 'C'],
             '',
@@ -913,7 +913,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
                 }
 
                 $rows[] = [
-                    $this->cotationCell($riskLine->riskAssessmentCotation, $level),
+                    $this->cotationCell($risk->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), $level),
                     $this->pictoCell($this->categoryPictoPath($risk, $riskLine)),
                     $element ? $this->elementLabel($element, false) : '',
                     $text,

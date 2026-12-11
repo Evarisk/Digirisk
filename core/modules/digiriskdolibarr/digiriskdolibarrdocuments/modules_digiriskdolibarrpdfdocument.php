@@ -1644,15 +1644,15 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     /**
      * Cellule de cotation d'un risque, sous forme de pastille pleine.
      *
-     * @param  int|string $cotation Cotation
-     * @param  int        $level    Niveau de 1 a 4
-     * @return array                Cellule de tableau
+     * @param  string $cotation Cotation, telle que la rend Risk::getCotationLabel()
+     * @param  int    $level    Niveau de 1 a 4
+     * @return array            Cellule de tableau
      */
-    protected function cotationCell($cotation, int $level): array
+    protected function cotationCell(string $cotation, int $level): array
     {
         return [
             'pill'  => true,
-            'text'  => (string) ($cotation ?: 0),
+            'text'  => $cotation,
             'fill'  => $this->levelBg[$level] ?? $this->levelBg[1],
             'color' => $this->levelText[$level] ?? $this->levelText[1]
         ];

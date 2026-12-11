@@ -156,7 +156,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
                 $tmpArray['picto']                  = dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $risk->getDangerCategory($risk, $risk->type) . '.png', 0);
                 $tmpArray['riskCategoryName']       = getDolGlobalInt('DIGIRISKDOLIBARR_DOCUMENT_SHOW_PICTO_NAME') ? $risk->getDangerCategoryName($risk, $risk->type) : ' ';
                 $tmpArray['ref']                    = $risk->ref . ' - ' . $risk->riskAssessmentRef;
-                $tmpArray['riskAssessmentCotation'] = $risk->riskAssessmentCotation ?: 0;
+                $tmpArray['riskAssessmentCotation'] = $risk->getCotationLabel($risk->riskAssessmentCotation, $risk->riskAssessmentMethod);
                 $tmpArray['description']            = $risk->description;
 
                 $tmpArray['riskAssessmentComment'] = '';
@@ -209,7 +209,8 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
             return $outputLangs->transnoentities('RiskTrendNew');
         }
 
-        $previousCotation = (int) $moreParam['previousRiskAssessmentCotations'][$risk->id];
+        $previousRiskAssessment = $moreParam['previousRiskAssessmentCotations'][$risk->id];
+        $previousCotation       = (int) $previousRiskAssessment['cotation'];
         if ($currentCotation > $previousCotation) {
             $trendKey = 'RiskTrendUp';
         } elseif ($currentCotation < $previousCotation) {
@@ -218,7 +219,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
             $trendKey = 'RiskTrendStable';
         }
 
-        return $outputLangs->transnoentities($trendKey, $previousCotation, $currentCotation);
+        return $outputLangs->transnoentities($trendKey, $risk->getCotationLabel($previousCotation, $previousRiskAssessment['method']), $risk->getCotationLabel($risk->riskAssessmentCotation, $risk->riskAssessmentMethod));
     }
 
     /**
