@@ -564,6 +564,9 @@ if ($searchCotation > 0 || $searchCotation == Risk::COTATION_NOT_ASSESSED) $para
 if ($risk->getReviewSqlFilter($searchReview) !== '') {
     $param .= '&search_review=' . urlencode($searchReview);
 }
+foreach ($search_category_array ?? [] as $searchCategory) {
+    $param .= '&search_category_digiriskrisk_list[]=' . ((int) $searchCategory);
+}
 // Add $param from extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_param.tpl.php';
 

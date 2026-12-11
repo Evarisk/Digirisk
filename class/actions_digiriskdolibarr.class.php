@@ -27,6 +27,16 @@
 class ActionsDigiriskdolibarr
 {
 	/**
+	 * @var array<string, string> Objects of the module carrying tags: element of the object by type of tag, see constructCategory()
+	 */
+	private const TAGGED_ELEMENTS = [
+		'digiriskaccident'       => 'accident',
+		'digiriskpreventionplan' => 'preventionplan',
+		'digiriskfirepermit'     => 'firepermit',
+		'digiriskrisk'           => 'risk',
+	];
+
+	/**
 	 * @var DoliDB Database handler.
 	 */
 	public $db;
@@ -129,6 +139,26 @@ class ActionsDigiriskdolibarr
         }
 
         return $error;
+    }
+
+    /**
+     * Overloading the addMoreCategoriesList function : list the objects of the module carrying the tag on its card
+     *
+     * @param  array $parameters Hook metadata (context, type of the tag, etc...)
+     * @return int               0 to let the other modules print their own list
+     * @throws Exception
+     */
+    public function addMoreCategoriesList(array $parameters): int
+    {
+        $taggedElement = self::TAGGED_ELEMENTS[$parameters['type'] ?? ''] ?? '';
+        if ($taggedElement !== '') {
+            require_once dol_buildpath('/saturne/lib/object.lib.php');
+
+            // A risk is created from its GP/UT
+            print saturne_show_object_list_in_category('digiriskdolibarr', $taggedElement, $taggedElement !== 'risk');
+        }
+
+        return 0;
     }
 
     /**
@@ -1367,6 +1397,15 @@ class ActionsDigiriskdolibarr
             require_once __DIR__ . '/../class/preventionplan.class.php';
             require_once __DIR__ . '/../class/firepermit.class.php';
             require_once __DIR__ . '/../class/accident.class.php';
+            require_once __DIR__ . '/../class/riskanalysis/risk.class.php';
+
+            // Object put on the tag, or taken off it, from the list printed by addMoreCategoriesList()
+            $taggedElement = self::TAGGED_ELEMENTS[$parameters['type'] ?? ''] ?? '';
+            if ($taggedElement !== '' && in_array($action, ['add_object_into_category', 'unlink_object_from_category'], true)) {
+                require_once dol_buildpath('/saturne/lib/object.lib.php');
+
+                saturne_object_action_for_category('digiriskdolibarr', $taggedElement);
+            }
         }
 		if (!$error) {
 			$this->results   = array('myreturn' => 999);

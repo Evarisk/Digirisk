@@ -87,7 +87,7 @@ foreach ($listParameters as $listParameterKey => $listParameter) {
 }
 
 if (isModEnabled('categorie')) {
-    $search_category_array = GETPOST('search_category_risk_list', 'array');
+    $search_category_array = GETPOST('search_category_digiriskrisk_list', 'array:int');
 }
 
 $onPhone = $conf->browser->layout == 'phone';

@@ -83,7 +83,7 @@ $page           = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : G
 $page           = is_numeric($page) ? $page : 0;
 $page           = $page == -1 ? 0 : $page;
 if (isModEnabled('categorie')) {
-    $search_category_array = GETPOST('search_category_risk_list', 'array');
+    $search_category_array = GETPOST('search_category_digiriskrisk_list', 'array:int');
 }
 
 // Initialize technical objects
