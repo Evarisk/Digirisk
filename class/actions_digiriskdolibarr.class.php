@@ -1218,7 +1218,7 @@ class ActionsDigiriskdolibarr
 	/**
 	 *  Overloading the doActions function : replacing the parent's function with the one below
 	 *
-	 * @param Hook $parameters metadatas (context, etc...)
+	 * @param array<string, mixed> $parameters metadatas (context, etc...)
 	 * @param $object current object
 	 * @param $action
 	 * @return int              < 0 on error, 0 on success, 1 to replace standard code
@@ -2239,7 +2239,7 @@ class ActionsDigiriskdolibarr
 	/**
 	 *  Overloading the printFieldListSearchParam function : replacing the parent's function with the one below
 	 *
-	 * @param Hook $parameters metadatas (context, etc...)
+	 * @param array<string, mixed> $parameters metadatas (context, etc...)
 	 * @param $object current object
 	 * @return int
 	 */

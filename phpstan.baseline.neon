@@ -981,7 +981,7 @@ parameters:
 		-
 			message: '#^Access to offset ''context'' on an unknown class Hook\.$#'
 			identifier: class.notFound
-			count: 11
+			count: 3
 			path: class/actions_digiriskdolibarr.class.php
 
 		-
@@ -1183,19 +1183,7 @@ parameters:
 			path: class/actions_digiriskdolibarr.class.php
 
 		-
-			message: '#^Parameter \$parameters of method ActionsDigiriskdolibarr\:\:doActions\(\) has invalid type Hook\.$#'
-			identifier: class.notFound
-			count: 1
-			path: class/actions_digiriskdolibarr.class.php
-
-		-
 			message: '#^Parameter \$parameters of method ActionsDigiriskdolibarr\:\:printFieldListFrom\(\) has invalid type Hook\.$#'
-			identifier: class.notFound
-			count: 1
-			path: class/actions_digiriskdolibarr.class.php
-
-		-
-			message: '#^Parameter \$parameters of method ActionsDigiriskdolibarr\:\:printFieldListSearchParam\(\) has invalid type Hook\.$#'
 			identifier: class.notFound
 			count: 1
 			path: class/actions_digiriskdolibarr.class.php
