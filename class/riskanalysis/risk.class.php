@@ -1680,7 +1680,8 @@ class Risk extends SaturneObject
 	{
 		$risk_categories = static::getDangerCategories($riskType);
 		foreach ($risk_categories as $category) {
-			if ($category['name'] == $name || $category['nameDigiriskWordPress'] == $name) {
+			// Only a few categories carry the label used by Digirisk WordPress
+			if ($category['name'] == $name || (isset($category['nameDigiriskWordPress']) && $category['nameDigiriskWordPress'] == $name)) {
 				return $category['position'];
 			}
 		}
