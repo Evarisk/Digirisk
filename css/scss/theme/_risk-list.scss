@@ -26,6 +26,11 @@ $rl-badges: (
 
 #{$dr-scope} {
   .risk-list-simplified {
+    /* The title of a list reached by its anchor stays clear of the fixed top bar */
+    .risk-list-anchor {
+      scroll-margin-top: 80px;
+    }
+
     /* ---- Table: a white card, light header, airy rows ---- */
 
     /* No font or line height on the table nor on its cells: the modals of a row sit inside its cells and would

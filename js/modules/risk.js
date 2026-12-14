@@ -351,8 +351,9 @@ window.digiriskdolibarr.risk.unlinkSharedRisk = function ( event ) {
 		success: function ( resp ) {
 			//refresh shared risk list form
 			$('.confirmquestions').html($(resp).find('.confirmquestions').children())
-			//refresh shared risk counter
-			$('.fichecenter.sharedrisklist .opacitymedium.colorblack.paddingleft').html($(resp).find('#searchFormSharedListRisks .opacitymedium.colorblack.paddingleft'))
+			//refresh shared risk counters, the one of the list and the one above the list of the risks of the site
+			$('.fichecenter.sharedrisklist .totalnboflines').html($(resp).find('#searchFormSharedListRisks .totalnboflines').html() || '')
+			$('.fichecenter.risklist .risk-list-counts').html($(resp).find('.fichecenter.risklist .risk-list-counts').html() || '')
 			let actionContainerSuccess = $('.messageSuccessRiskUnlinkShared');
 
 			$('#risk_row_' + riskId).fadeOut(800);

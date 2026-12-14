@@ -902,6 +902,22 @@ $massactionbutton = $form->selectMassAction('', $arrayofmassactions);
 print '<div class="div-title-and-table-responsive">';
 print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, $risk->picto, 0, $newcardbutton ?? '', '', $limit, 0, 0, 1);
 
+// The shared risks have a list of their own under this one, easy to miss: both counts, the second one leading to it
+if (!$archivedRiskList && getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_SHARED_RISKS') && is_numeric($nbtotalofrecords)) {
+    $sharedRisksSqlFilter = $risk->getSharedRisksSqlFilter($riskType, $allRisks ? 0 : (int) $id, $search);
+    if ($search_all) {
+        $sharedRisksSqlFilter .= $risk->getSearchAllSqlFilter($fieldstosearchall, $search_all);
+    }
+    $nbSharedRisks = $risk->countSharedRisks($sharedRisksSqlFilter);
+
+    print '<div class="risk-list-counts opacitymedium marginbottomonly">';
+    print $langs->trans($allRisks ? 'NbRisksOfSite' : 'NbRisksOfElement', $nbtotalofrecords);
+    if ($nbSharedRisks >= 0) {
+        print ', <a href="#shared_risk_list">' . $langs->trans('NbSharedRisks', $nbSharedRisks) . '</a>';
+    }
+    print '</div>';
+}
+
 $corruptedRisks = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => 't.category NOT BETWEEN 0 AND ' . count($dangerCategories) . ' AND t.type = "' . $riskType . '"']);
 
 if (is_array($corruptedRisks) && !empty($corruptedRisks)) {
