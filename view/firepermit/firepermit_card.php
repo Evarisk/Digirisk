@@ -1172,7 +1172,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// Validate
 			$displayButton = $onPhone ? '<i class="fas fa-check fa-2x"></i>' : '<i class="fas fa-check"></i>' . ' ' . $langs->trans('Validate');
 			if ($object->status == $object::STATUS_DRAFT) {
-				print '<a class="butAction" id="actionButtonPendingSignature">' . $displayButton . '</a>';
+				print saturne_get_action_button('actionButtonPendingSignature', $displayButton, 'setPendingSignature', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('PreventionPlanMustBeInProgressToValidate')) . '">' . $displayButton . '</span>';
 			}
@@ -1180,7 +1180,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// ReOpen
 			$displayButton = $onPhone ? '<i class="fas fa-lock-open fa-2x"></i>' : '<i class="fas fa-lock-open"></i>' . ' ' . $langs->trans('ReOpenDoli');
 			if ($object->status == $object::STATUS_VALIDATED) {
-				print '<span class="butAction" id="actionButtonInProgress">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonInProgress', $displayButton, 'setInProgress', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('PreventionPlanMustBeValidated')) . '">' . $displayButton . '</span>';
 			}
@@ -1196,7 +1196,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// Lock
 			$displayButton = $onPhone ? '<i class="fas fa-lock fa-2x"></i>' : '<i class="fas fa-lock"></i>' . ' ' . $langs->trans('Lock');
 			if ($object->status == $object::STATUS_VALIDATED && $signatory->checkSignatoriesSignatures($object->id, $object->element)) {
-				print '<span class="butAction" id="actionButtonLock">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonLock', $displayButton, 'setLocked', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('AllSignatoriesMustHaveSigned')) . '">' . $displayButton . '</span>';
 			}
@@ -1228,7 +1228,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 
 			// Clone
 			$displayButton = $onPhone ? '<i class="fas fa-clone fa-2x"></i>' : '<i class="fas fa-clone"></i>' . ' ' . $langs->trans('ToClone');
-			print '<span class="butAction" id="actionButtonClone">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonClone', $displayButton, 'clone', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 		}
 		print '</div>';
 
