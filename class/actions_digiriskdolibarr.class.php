@@ -3278,7 +3278,7 @@ class ActionsDigiriskdolibarr
         if (!in_array($parameters['signatoryRole'] ?? '', ['ExtSocietyResponsible', 'ExtSocietyAttendant'], true)) {
             return 0;
         }
-        if (!is_object($object) || !in_array($object->element ?? '', ['preventionplan', 'firepermit'], true) || empty($object->id)) {
+        if (!($object instanceof CommonObject) || !in_array($object->element, ['preventionplan', 'firepermit'], true) || empty($object->id)) {
             return 0;
         }
 
