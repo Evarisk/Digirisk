@@ -149,7 +149,8 @@ window.digiriskdolibarr.risk.createRisk = function ( event ) {
 	var date     = elementEvaluation.find('#RiskAssessmentDate').val();
 	var criteres = []
 
-	Object.values($('.table-cell.active.cell-0')).forEach(function(v) {
+	// Criteria of the add modal only: the assessment modals of the listed risks open with their criteria preselected (#3628)
+	Object.values(riskAddModal.find('.table-cell.active.cell-0')).forEach(function(v) {
 		if ($(v).data( 'seuil' ) > -1) {
 			criteres[ $(v).data( 'type' )] = $(v).data( 'seuil' )
 		}
