@@ -632,6 +632,17 @@ $rl-badges: (
         line-height: 1.6;
       }
 
+      /* Link to the setting that stops these offers (#6110), quieter than the button */
+      &__setting {
+        font-size: 11px;
+        color: $rl-faint;
+        text-decoration: underline;
+
+        &:hover {
+          color: $rl-text;
+        }
+      }
+
       /* Out of the flow: as the last item of the wrapped line, the cross fell alone under the buttons */
       &__dismiss {
         position: absolute;

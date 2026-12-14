@@ -1795,6 +1795,8 @@ RiskAssessmentHideDateInDocumentDescription = Hide the assessment date from the 
 RiskAssessmentReviewDelay                   = Assessment review delay
 RiskAssessmentReviewDelayDescription        = A risk last assessed longer ago is counted as not reassessed (dashboards, filter of the risk list)
 RiskAssessmentReviewDelayUnit               = months
+RiskAssessmentNoReassessProposal            = No longer offer to reassess a risk when one of its tasks is done
+RiskAssessmentNoReassessProposalDescription = When a task of a risk is done, the row of the risk no longer offers to assess it again. These risks are still counted in the dashboards and in the "Action done since the last assessment" filter of the risk list
 RiskTaskComplete                            = Task %s completed
 
 # Stats
@@ -1875,6 +1877,7 @@ TaskWellEdited                           = Task edited
 TaskNotEdited                            = Error while editing the task
 RiskReassessProposal                     = Task done: assess the risk again?
 RiskReassessProposalButton               = Reassess
+RiskReassessProposalSetting              = Stop offering
 RiskStillRelevantProposal                = Assessed over %s months ago: still relevant?
 RiskStillRelevantButton                  = Still relevant
 RiskStillRelevantMassAction              = Confirm: still relevant

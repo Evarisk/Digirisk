@@ -1800,6 +1800,8 @@ RiskAssessmentHideDateInDocumentDescription = Masquer la date de l'évaluation d
 RiskAssessmentReviewDelay                   = Délai de revue des évaluations
 RiskAssessmentReviewDelayDescription        = Un risque dont la dernière évaluation date de plus longtemps est compté comme non réévalué (tableaux de bord, filtre de la liste des risques)
 RiskAssessmentReviewDelayUnit               = mois
+RiskAssessmentNoReassessProposal            = Ne plus proposer de réévaluation à la clôture d'une tâche
+RiskAssessmentNoReassessProposalDescription = Quand une tâche d'un risque est terminée, la ligne du risque ne propose plus de le réévaluer. Ces risques restent comptés dans les tableaux de bord et dans le filtre « Action terminée depuis la dernière évaluation » de la liste des risques
 RiskTaskComplete                            = Tâche %s complétée
 
 # Stats - Statistisques
@@ -1880,6 +1882,7 @@ TaskWellEdited                           = Tâche éditée
 TaskNotEdited                            = Erreur lors de l'édition de la tâche
 RiskReassessProposal                     = Tâche terminée : réévaluer le risque ?
 RiskReassessProposalButton               = Réévaluer
+RiskReassessProposalSetting              = Ne plus proposer
 RiskStillRelevantProposal                = Évaluée il y a plus de %s mois : toujours d'actualité ?
 RiskStillRelevantButton                  = Toujours d'actualité
 RiskStillRelevantMassAction              = Confirmer : toujours d'actualité
