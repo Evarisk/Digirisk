@@ -111,6 +111,7 @@ if (empty($resHook)) {
         $data['external_link_new_tab'] = GETPOST('external_link_new_tab') ? 1 : 0;
         $data['validate_text']         = GETPOST('validate_text', 'restricthtml');
         $data['success_message']       = GETPOST('success_message', 'restricthtml');
+        $data['success_title']         = GETPOST('success_title', 'alphanohtml');
 
         // The mail of a category goes out only with a template and recipients (#4595): one without the other is
         // refused rather than saved as a setting that never sends anything. The empty template is posted as -1
@@ -457,21 +458,35 @@ foreach ($categories[0] as $category) {
     }
 }
 
+// The deepest category above this one that sets a message, or a title (#4596), gives it while this one sets none
 $successMessage = $langs->transnoentities('YouMustNotifyYourHierarchy');
+$successTitle   = digiriskdolibarr_ticket_default_success_title();
 foreach ($categoriesConfig as $categoryLabel => $categoryConfig) {
     if (!empty($categoryConfig['success_message'])) {
         $successMessage = $categoryConfig['success_message'];
     }
+    if (!empty($categoryConfig['success_title'])) {
+        $successTitle = $categoryConfig['success_title'];
+    }
 }
 
-// Success Message
-print '<tr class="oddeven">';
-// The success page runs the message through make_substitutions with the ticket created (public/ticket/ticket_success.php,
-// #4396): its help lists those keys (#4595), but those of the user, as the declarant is not logged in
+// The success page runs the title and the message through make_substitutions with the ticket created
+// (public/ticket/ticket_success.php, #4396, #4596): their help lists those keys (#4595), but those of the user, as the
+// declarant is not logged in
 $helpSubstitution = $langs->trans('AvailableVariables') . ' :<br>';
 foreach (getCommonSubstitutionArray($langs, 2, ['user'], new Ticket($db)) as $substitutionKey => $substitutionValue) {
     $helpSubstitution .= $substitutionKey . ' -> ' . dol_escape_htmltag((string) $substitutionValue) . '<br>';
 }
+
+// Success title: plain text, left empty for the one of a category above, else the default one (#4596)
+print '<tr class="oddeven">';
+print '<td>' . $form->textwithpicto($langs->transnoentities('TicketSuccessTitle'), $langs->transnoentities('TicketSuccessTitleHelp') . '<br><br>' . $helpSubstitution, 1, 'help', '', 0, 2, 'substittooltiptitle') . '</td>';
+print '<td class="center">';
+print '<input type="text" name="success_title" id="success_title" class="centpercent" maxlength="255" placeholder="' . dol_escape_htmltag($successTitle) . '" value="' . dol_escape_htmltag($ticketCategoryConfig->success_title ?? '') . '">';
+print '</td></tr>';
+
+// Success Message
+print '<tr class="oddeven">';
 print '<td>' . $form->textwithpicto($langs->transnoentities('TicketSuccessMessage'), $helpSubstitution, 1, 'help', '', 0, 2, 'substittooltip') . '</td>';
 print '<td class="center">';
 $doleditor = new DolEditor('success_message', $ticketCategoryConfig->success_message ?? $successMessage, '100%', 120, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_MAIL, ROWS_2, 70);

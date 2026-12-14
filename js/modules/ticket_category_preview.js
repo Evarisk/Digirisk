@@ -60,12 +60,13 @@ window.digiriskdolibarr.ticketCategoryPreview.init = function() {
 
 /**
  * Redraws the preview whenever a setting of the page changes, saved or not: a checkbox, the external link,
- * the order of the fields dragged in their table, or the text of an editor. Enlarges it on demand
+ * the title of the success page, the order of the fields dragged in their table, or the text of an editor. Enlarges
+ * it on demand
  *
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.13.0
+ * @version 23.14.0
  *
  * @return {void}
  */
@@ -73,7 +74,7 @@ window.digiriskdolibarr.ticketCategoryPreview.event = function() {
   var preview = window.digiriskdolibarr.ticketCategoryPreview;
 
   $(document).on('change', '.param-table input', preview.scheduleRefresh);
-  $(document).on('input', '#external_link, textarea#validate_text, textarea#success_message', preview.scheduleRefresh);
+  $(document).on('input', '#external_link, #success_title, textarea#validate_text, textarea#success_message', preview.scheduleRefresh);
   $(document).on('sortupdate', '.dragable-container', preview.scheduleRefresh);
 
   // The enlarged preview closes with its button, a click beside it or Escape
@@ -328,7 +329,7 @@ window.digiriskdolibarr.ticketCategoryPreview.scheduleRefresh = function() {
  * @memberof DigiriskDolibarr_TicketCategoryPreview
  *
  * @since   23.8.0
- * @version 23.8.0
+ * @version 23.14.0
  *
  * @return {void}
  */
@@ -364,6 +365,10 @@ window.digiriskdolibarr.ticketCategoryPreview.refresh = function() {
   var validateText = preview.editorValue('validate_text') || $preview.find('.ticket-category-preview__inherited-validate-text').html();
   preview.setHtml($preview.find('.ticket-category-preview__validate-text'), validateText);
   $preview.find('.ticket-category-preview__validate').prop('hidden', !validateText.trim());
+
+  // The title of the success page is plain text, its variables shown as they are typed (#4596)
+  var successTitle = ($('#success_title').val() || '').trim() || $preview.attr('data-inherited-success-title') || '';
+  $preview.find('.ticket-category-preview__success-title').text(successTitle);
 
   var successMessage = preview.editorValue('success_message') || $preview.find('.ticket-category-preview__inherited-success-message').html();
   preview.setHtml($preview.find('.ticket-category-preview__success'), successMessage);

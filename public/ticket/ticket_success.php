@@ -96,12 +96,17 @@ while ($current) {
         break;
     }
 }
+// The deepest category of the path that sets a message, or a title (#4596), gives it
 $successMessage = $langs->transnoentities('YouMustNotifyYourHierarchy');
+$successTitle   = '';
 foreach ($path as $catId) {
     $cat    = $idMap[$catId];
     $config = json_decode($cat->array_options['options_ticket_category_config'], true) ?? [];
     if (!empty($config['success_message'])) {
         $successMessage = $config['success_message'];
+    }
+    if (!empty($config['success_title'])) {
+        $successTitle = $config['success_title'];
     }
 }
 
@@ -111,6 +116,8 @@ $ticketSuccessMessage = make_substitutions($successMessage, $substitutionArray);
 
 // Clickable link for connected back-office users only (public page, $user is not loaded here)
 $ticketRefDisplay = getNomUrlTicketPublic($object);
+
+$ticketSuccessTitle = digiriskdolibarr_ticket_success_title($successTitle, $substitutionArray, $ticketRefDisplay);
 
 /*
  * View
@@ -133,7 +140,7 @@ if (!getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
     <div class="public-card__header">
         <div class="header-information center">
             <div class="left"><a href="<?php echo dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php?entity=' . $conf->entity, 1); ?>" class="information-back"><i class="fas fa-sm fa-chevron-left paddingright"></i><?php echo $langs->trans('Back'); ?></a></div>
-            <div class="information-title"><?php echo $langs->trans('TicketSuccess') . ' ' . $ticketRefDisplay; ?></div>
+            <div class="information-title"><?php echo $ticketSuccessTitle; ?></div>
             <span class="wpeo-notice notice-info left" style="margin-left: 16%; width: 70%">
                 <span class="notice-content">
                     <span class="notice-subtitle"><?php echo $langs->transnoentities($ticketSuccessMessage); ?></span>
