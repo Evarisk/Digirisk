@@ -462,6 +462,7 @@ FirePermitsMin = fire permits
 NewFirepermit                                     = New fire permit
 ModifyFirePermit                                  = Edit the fire permit
 FirepermitList                                    = List of fire permits
+NoLinkedFirePermit                                = No fire permit linked to this prevention plan
 ListSearchRefByNumber = Search by reference number
 ListSearchRefByNumberDescription = In the "Ref." filter of the list, a number alone finds the reference carrying that number, not every reference containing it.
 ListSearchRefByNumberExample = Example, typing 1:
