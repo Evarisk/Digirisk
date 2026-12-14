@@ -36,6 +36,8 @@ require_once DOL_DOCUMENT_ROOT . '/user/class/usergroup.class.php';
 require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
 require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
 
+require_once __DIR__ . '/../../lib/digiriskdolibarr_actionplan.lib.php';
+
 $userGroup   = new UserGroup($db);
 $project     = new Project($db);
 $third_party = new Societe($db);
@@ -176,6 +178,8 @@ if ( $conf->global->DIGIRISKDOLIBARR_DU_PROJECT == 0 || $project->statut == 2 ) 
 	$project->date_end     = $enddate;
 	$project->statut       = 1;
 	$project_id            = $project->create($user);
+	// The replaced project becomes the action plan of a previous year, its tag keeps it in the PAPRIPACT
+	digiriskActionPlanTagProjects($db, $user, [getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT'), $project_id]);
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_DU_PROJECT', $project_id, 'integer', 0, '', $conf->entity);
 
 	$tags = new Categorie($db);
@@ -185,6 +189,11 @@ if ( $conf->global->DIGIRISKDOLIBARR_DU_PROJECT == 0 || $project->statut == 2 ) 
 	}
 
 	header("Location: " . $_SERVER['PHP_SELF']);
+}
+
+// The projects of the PAPRIPACT carry a tag: an entity without its own yet gets it once, on its first visit
+if (getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT') > 0 && digiriskActionPlanGetProjectTagId($db) == 0) {
+	digiriskActionPlanTagProjects($db, $user, [getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT')]);
 }
 
 if ($conf->global->DIGIRISKDOLIBARR_PREVENTIONPLAN_PROJECT > 0 && empty($conf->global->DIGIRISKDOLIBARR_PREVENTIONPLAN_PROJECT_BACKWARD_COMPATIBILITY)) {

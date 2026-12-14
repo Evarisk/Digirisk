@@ -1860,6 +1860,8 @@ ActionPlanExportGantt              = Descargar el diagrama de Gantt como imagen 
 ActionPlanDisplayedProject         = Proyecto mostrado
 ActionPlanChangeProject            = Cambiar de proyecto
 ActionPlanDefaultProject           = Documento de evaluación de riesgos (por defecto)
+ActionPlanProjectTag               = Plan de acción del documento de evaluación
+ActionPlanProjectTagHelp           = Los proyectos con esta etiqueta forman un único PAPRIPACT, repartido por año. Póngala en un proyecto antiguo para encontrar aquí sus acciones.
 ActionPlanNoProjectConfigured      = Ningún proyecto configurado
 
 # ActionPlan — Registro de eventos
