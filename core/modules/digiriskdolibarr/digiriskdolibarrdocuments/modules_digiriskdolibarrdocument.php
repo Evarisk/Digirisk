@@ -180,6 +180,15 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
                     $tmpArray['riskAssessment_photo'] = $image;
                 }
 
+                // setTmpArrayVars() prints "N/A" for an empty value: a risk without description, comment
+                // or action showed it in every such cell. A space keeps the cell blank, as on the row of a
+                // level without risk above - issue #6139
+                foreach (['description', 'riskAssessmentComment', 'riskAssessmentTrend', 'riskTaskUncompleted', 'riskTaskCompleted'] as $key) {
+                    if ((string) $tmpArray[$key] === '') {
+                        $tmpArray[$key] = ' ';
+                    }
+                }
+
                 SaturneDocumentModel::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
             }
             $odfHandler->mergeSegment($listLines);
