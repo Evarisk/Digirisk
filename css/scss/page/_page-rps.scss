@@ -452,6 +452,20 @@ $rps-actions-width: 200px;
     font-weight: 500;
   }
 
+  // Assessment of the groupment itself, taken over by its units without one of their own (#6146)
+  .rps-group-assessment {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 12px;
+    font-weight: 500;
+
+    a {
+      color: $dr-primary;
+      font-weight: 600;
+    }
+  }
+
   .rps-row {
     > td {
       transition: background-color $dr-transition;
@@ -775,6 +789,14 @@ $rps-actions-width: 200px;
   .rps-untreated {
     margin-left: 6px;
     color: $dr-warning;
+    cursor: help;
+  }
+
+  // Assessment taken from the groupment, next to the name of the unit (#6146)
+  .rps-covered {
+    flex: none;
+    color: $dr-muted;
+    font-size: 12px;
     cursor: help;
   }
 

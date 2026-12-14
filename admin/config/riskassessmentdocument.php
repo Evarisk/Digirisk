@@ -301,6 +301,12 @@ $constArray[$moduleNameLowerCase] = [
         'description' => 'PsychosocialScopeBlockDescription',
         'code'        => 'DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK',
     ],
+    // Off by default: on, a groupment is assessed once for the work units below it without an assessment of their own (#6146)
+    'PsychosocialGroupmentAssessment' => [
+        'name'        => 'PsychosocialGroupmentAssessment',
+        'description' => 'PsychosocialGroupmentAssessmentDescription',
+        'code'        => 'DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT',
+    ],
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');

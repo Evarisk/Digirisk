@@ -748,6 +748,8 @@ class modDigiriskdolibarr extends DolibarrModules
             $i++ => ['DIGIRISKDOLIBARR_RPS_RATING_WORST', 'integer', 0, '', 0, 'current'],
             // One psychosocial risk per work unit, in its block; 0 offers again the former windows, one risk per factor (#5885)
             $i++ => ['DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 'integer', 1, '', 0, 'current'],
+            // Psychosocial assessment of the groupments, taken over by their work units: off until enabled (#6146)
+            $i++ => ['DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT', 'integer', 0, '', 0, 'current'],
             // Public overview of the risks of the GP/UT: closed until opened in the setup, which creates its key
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
             // Its strenuousness, psychosocial and register tabs are shown until switched off
