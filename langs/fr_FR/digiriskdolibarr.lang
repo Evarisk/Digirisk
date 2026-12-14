@@ -3330,10 +3330,12 @@ NewProductRisk                     = Nouveau risque produit
 
 # Audit report - issue #4459
 NoRiskAtThisLevel = Aucun risque de ce niveau (%s)
-DigiriskElementAdded     = Ajouté
-DigiriskElementModified  = Modifié
-DigiriskElementDeleted   = Supprimé
+DigiriskElementChangeAdded    = Ajouté
+DigiriskElementChangeModified = Modifié
+DigiriskElementChangeDeleted  = Supprimé
 NoDigiriskElementChange  = Aucun groupement ni unité de travail modifié sur la période
+NoDeletedElement         = Aucun risque, signalisation, évaluateur ni accident supprimé sur la période
+DeletedRiskLastCotation  = dernière cotation %s
 RiskTrendNew             = ⊕ Nouveau
 RiskTrendUp              = ↗ Hausse (%s → %s)
 RiskTrendDown            = ↘ Baisse (%s → %s)
