@@ -157,6 +157,7 @@ class FirePermitDocument extends DigiriskDocuments
 			$json['FirePermit']['responsable_exterieur']['email']          = $extsocietyresponsible->email;
 			$json['FirePermit']['responsable_exterieur']['signature']      = $extsocietyresponsible->signature;
 			$json['FirePermit']['responsable_exterieur']['signature_date'] = $extsocietyresponsible->signature_date;
+			$json['FirePermit']['responsable_exterieur']['attendance']     = $extsocietyresponsible->attendance;
 		}
 
 		if (!empty ($extsocietyintervenants) && $extsocietyintervenants > 0) {

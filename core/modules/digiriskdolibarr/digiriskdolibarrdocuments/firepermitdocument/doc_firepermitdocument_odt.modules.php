@@ -392,17 +392,17 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
         $tmpArray['dimanche_matinF'] = $opening_hours_sunday[0];
         $tmpArray['dimanche_apremF'] = $opening_hours_sunday[1];
 
-        // Information external society
-        $extSociety = $arrayData['society_outside'];
-        if (!empty($extSociety) && $extSociety > 0) {
-            $tmpArray['society_title']    = $extSociety->name;
-            $tmpArray['society_siret_id'] = $extSociety->idprof2;
-            $tmpArray['society_address']  = $extSociety->address;
-            $tmpArray['society_postcode'] = $extSociety->zip;
-            $tmpArray['society_town']     = $extSociety->town;
+        // Information external society: the keys DigiriskFillJSON() writes (siret, postal), not those of a Societe
+        $extSociety = $arrayData['society_outside'] ?? null;
+        if (!empty($extSociety)) {
+            $tmpArray['society_title']    = $extSociety->name ?? '';
+            $tmpArray['society_siret_id'] = $extSociety->siret ?? '';
+            $tmpArray['society_address']  = $extSociety->address ?? '';
+            $tmpArray['society_postcode'] = $extSociety->postal ?? '';
+            $tmpArray['society_town']     = $extSociety->town ?? '';
         }
 
-        $extSocietyIntervenants = (array) $arrayData['intervenant_exterieur'];
+        $extSocietyIntervenants = (array) ($arrayData['intervenant_exterieur'] ?? []);
         if (!empty($extSocietyIntervenants)) {
             $tmpArray['intervenants_info'] = count($extSocietyIntervenants);
         } else {
@@ -411,14 +411,17 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
 
         $tempDir = $conf->digiriskdolibarr->multidir_output[$object->entity ?? 1] . '/temp/';
 
+        // A signature is printed only outside a specimen, unless the specimen is set to show them
+        $showSignature = empty($moreParam['specimen']) || getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_SIGNATURE_SPECIMEN') == 1;
+
         // MasterWorker
-        $masterWorker = $arrayData['maitre_oeuvre'];
-        if (!empty($masterWorker) && $masterWorker > 0) {
-            $tmpArray['maitre_oeuvre_lname']          = strtoupper($masterWorker->lastname);
-            $tmpArray['maitre_oeuvre_fname']          = ucfirst($masterWorker->firstname);
-            $tmpArray['maitre_oeuvre_email']          = $masterWorker->email;
-            $tmpArray['maitre_oeuvre_phone']          = $masterWorker->phone;
-            $tmpArray['maitre_oeuvre_signature_date'] = dol_print_date($masterWorker->signature_date > 0 ? $masterWorker->signature_date : dol_now(), 'dayhour', 'tzuser');
+        $masterWorker = $arrayData['maitre_oeuvre'] ?? null;
+        if (!empty($masterWorker)) {
+            $tmpArray['maitre_oeuvre_lname']          = strtoupper($masterWorker->lastname ?? '');
+            $tmpArray['maitre_oeuvre_fname']          = ucfirst($masterWorker->firstname ?? '');
+            $tmpArray['maitre_oeuvre_email']          = $masterWorker->email ?? '';
+            $tmpArray['maitre_oeuvre_phone']          = $masterWorker->phone ?? '';
+            $tmpArray['maitre_oeuvre_signature_date'] = dol_print_date(($masterWorker->signature_date ?? 0) > 0 ? $masterWorker->signature_date : dol_now(), 'dayhour', 'tzuser');
         } else {
             $tmpArray['maitre_oeuvre_lname']          = '';
             $tmpArray['maitre_oeuvre_fname']          = '';
@@ -427,31 +430,29 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
             $tmpArray['maitre_oeuvre_signature_date'] = '';
         }
 
-        if (dol_strlen($masterWorker->signature) > 0 && $masterWorker->signature != $langs->transnoentities('FileGenerated')) {
-            if ($moreParam['specimen'] == 0 || ($moreParam['specimen'] == 1 && $conf->global->DIGIRISKDOLIBARR_SHOW_SIGNATURE_SPECIMEN == 1)) {
-                $encodedImage = explode(',', $masterWorker->signature)[1];
+        // "Absent" when not signed: it sat under the signed case, where it could never be reached
+        $tmpArray['maitre_oeuvre_signature'] = '';
+        if (!empty($masterWorker) && dol_strlen($masterWorker->signature ?? '') > 0 && $masterWorker->signature != $langs->transnoentities('FileGenerated')) {
+            if ($showSignature) {
+                $encodedImage = explode(',', $masterWorker->signature)[1] ?? '';
                 $decodedImage = base64_decode($encodedImage);
                 // Names of their own, deleted when the generation ends: signature.png was shared by every generation
                 $signaturePath = $this->getTempFilePath($tempDir, 'signature', 'png');
                 file_put_contents($signaturePath, $decodedImage);
                 $tmpArray['maitre_oeuvre_signature'] = $signaturePath;
-            } elseif ($masterWorker->attendance == $signatory::ATTENDANCE_ABSENT) {
-                $tmpArray['maitre_oeuvre_signature'] = $langs->trans('Absent');
-            } else {
-                $tmpArray['maitre_oeuvre_signature'] = '';
             }
-        } else {
-            $tmpArray['maitre_oeuvre_signature'] = '';
+        } elseif (!empty($masterWorker) && ($masterWorker->attendance ?? null) == $signatory::ATTENDANCE_ABSENT) {
+            $tmpArray['maitre_oeuvre_signature'] = $langs->trans('Absent');
         }
 
         // External society responsible
-        $extSocietyResponsible = $arrayData['responsable_exterieur'];
-        if (!empty($extSocietyResponsible) && $extSocietyResponsible > 0) {
-            $tmpArray['intervenant_exterieur_lname']          = strtoupper($extSocietyResponsible->lastname);
-            $tmpArray['intervenant_exterieur_fname']          = ucfirst($extSocietyResponsible->firstname);
-            $tmpArray['intervenant_exterieur_email']          = $extSocietyResponsible->email;
-            $tmpArray['intervenant_exterieur_phone']          = $extSocietyResponsible->phone;
-            $tmpArray['intervenant_exterieur_signature_date'] = dol_print_date($extSocietyResponsible->signature_date > 0 ? $extSocietyResponsible->signature_date : dol_now(), 'dayhour', 'tzuser');
+        $extSocietyResponsible = $arrayData['responsable_exterieur'] ?? null;
+        if (!empty($extSocietyResponsible)) {
+            $tmpArray['intervenant_exterieur_lname']          = strtoupper($extSocietyResponsible->lastname ?? '');
+            $tmpArray['intervenant_exterieur_fname']          = ucfirst($extSocietyResponsible->firstname ?? '');
+            $tmpArray['intervenant_exterieur_email']          = $extSocietyResponsible->email ?? '';
+            $tmpArray['intervenant_exterieur_phone']          = $extSocietyResponsible->phone ?? '';
+            $tmpArray['intervenant_exterieur_signature_date'] = dol_print_date(($extSocietyResponsible->signature_date ?? 0) > 0 ? $extSocietyResponsible->signature_date : dol_now(), 'dayhour', 'tzuser');
         } else {
             $tmpArray['intervenant_exterieur_lname']          = '';
             $tmpArray['intervenant_exterieur_fname']          = '';
@@ -460,20 +461,17 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
             $tmpArray['intervenant_exterieur_signature_date'] = '';
         }
 
-        if (dol_strlen($extSocietyResponsible->signature) > 0 && $extSocietyResponsible->signature != $langs->transnoentities('FileGenerated')) {
-            if ($moreParam['specimen'] == 0 || ($moreParam['specimen'] == 1 && $conf->global->DIGIRISKDOLIBARR_SHOW_SIGNATURE_SPECIMEN == 1)) {
-                $encodedImage = explode(',', $extSocietyResponsible->signature)[1];
+        $tmpArray['intervenant_exterieur_signature'] = '';
+        if (!empty($extSocietyResponsible) && dol_strlen($extSocietyResponsible->signature ?? '') > 0 && $extSocietyResponsible->signature != $langs->transnoentities('FileGenerated')) {
+            if ($showSignature) {
+                $encodedImage = explode(',', $extSocietyResponsible->signature)[1] ?? '';
                 $decodedImage = base64_decode($encodedImage);
                 $signaturePath = $this->getTempFilePath($tempDir, 'signature', 'png');
                 file_put_contents($signaturePath, $decodedImage);
                 $tmpArray['intervenant_exterieur_signature'] = $signaturePath;
-            } else {
-                $tmpArray['intervenant_exterieur_signature'] = '';
             }
-        } elseif ($extSocietyResponsible->attendance == $signatory::ATTENDANCE_ABSENT) {
+        } elseif (!empty($extSocietyResponsible) && ($extSocietyResponsible->attendance ?? null) == $signatory::ATTENDANCE_ABSENT) {
             $tmpArray['intervenant_exterieur_signature'] = $langs->trans('Absent');
-        } else {
-            $tmpArray['intervenant_exterieur_signature'] = '';
         }
 
         $moreParam['tmparray']         = $tmpArray;

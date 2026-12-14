@@ -160,7 +160,7 @@ class PreventionPlanDocument extends DigiriskDocuments
 			$json['PreventionPlan']['responsable_exterieur']['email']          = $extsocietyresponsible->email;
 			$json['PreventionPlan']['responsable_exterieur']['signature']      = $extsocietyresponsible->signature;
 			$json['PreventionPlan']['responsable_exterieur']['signature_date'] = $extsocietyresponsible->signature_date;
-            $json['PreventionPlan']['responsable_exterieur']['attendance']     = $maitreoeuvre->attendance;
+            $json['PreventionPlan']['responsable_exterieur']['attendance']     = $extsocietyresponsible->attendance;
         }
 
 		if (!empty ($extsocietyintervenants) && $extsocietyintervenants > 0) {
