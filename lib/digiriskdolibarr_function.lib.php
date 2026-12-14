@@ -54,6 +54,8 @@ function digirisk_organization_actions()
         if (!empty($arrayIds)) {
             $trashElement = new DigiriskElement($db);
             $trashID      = $trashElement->getTrashID();
+            // Element dragged: the only one whose new place among the same siblings is told in the agenda
+            $movedID      = GETPOSTINT('moved_id');
             // Ranks count among the siblings of a parent, not along the whole list sent: the navigation panel
             // only renders its open branches, the elements of the others are not sent and keep their ranks.
             // A branch is rendered in one piece, so the siblings sent are always all the siblings (#5063)
@@ -63,6 +65,7 @@ function digirisk_organization_actions()
                 if ($digiriskelement->fetch((int) $elementId) <= 0) {
                     continue;
                 }
+                $digiriskelement->oldcopy   = dol_clone($digiriskelement, 2);
                 $parentID                   = (int) $arrayParentIds[$position];
                 $rankByParent[$parentID]    = ($rankByParent[$parentID] ?? 0) + 1;
                 $digiriskelement->ranks     = $rankByParent[$parentID];
@@ -76,7 +79,14 @@ function digirisk_organization_actions()
                         $digiriskelement->status = DigiriskElement::STATUS_VALIDATED;
                     }
                 }
-                $digiriskelement->update($user);
+
+                $hasMoved   = (int) $digiriskelement->oldcopy->fk_parent != $parentID || (int) $digiriskelement->oldcopy->status != (int) $digiriskelement->status;
+                $hasNewRank = (int) $digiriskelement->oldcopy->ranks != $digiriskelement->ranks;
+                // The whole tree is sent at each drop: an element left where it was is not written again, and one
+                // whose rank is only shifted by the drop of another gets no event in the agenda (#4313)
+                if ($hasMoved || $hasNewRank) {
+                    $digiriskelement->update($user, (int) (!$hasMoved && $digiriskelement->id != $movedID));
+                }
             }
         }
 

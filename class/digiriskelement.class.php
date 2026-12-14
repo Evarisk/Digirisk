@@ -1084,6 +1084,34 @@ class DigiriskElement extends SaturneObject
     }
 
     /**
+     * Name of a place of the GP/UT tree, as the agenda tells it when an element moves
+     *
+     * The label of an agenda event is cut at 128 characters, and holds two of these names.
+     *
+     * @param  int    $parentID Id of the parent element, 0 for the root of the tree
+     * @return string           Company name for the root, "bin" for the bin, ref and label of the element otherwise
+     * @throws Exception
+     */
+    public function getPlaceName(int $parentID): string
+    {
+        global $langs;
+
+        if ($parentID <= 0) {
+            return dol_trunc(getDolGlobalString('MAIN_INFO_SOCIETE_NOM'), 32);
+        }
+        if ($parentID == $this->getTrashID()) {
+            return $langs->transnoentities('DeletedElements');
+        }
+
+        $parent = new self($this->db);
+        if ($parent->fetch($parentID) <= 0) {
+            return '#' . $parentID;
+        }
+
+        return dol_trunc($parent->ref . ' - ' . $parent->label, 32);
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private
