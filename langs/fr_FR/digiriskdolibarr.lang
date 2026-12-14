@@ -653,6 +653,7 @@ AccidentInvestigation                    = Enquête accident
 Accidentinvestigation                    = Enquête accident
 AccidentInvestigationLink                = Lien vers l'enquête accident
 AccidentLocation                         = Lieu de l'accident
+AccidentFromRegister                     = Dans le registre : %s
 DigiriskDolibarrActionTrigger            = Déclencheur des événements Digirisk
 CollateralVictim                         = Victime collatérale
 FromDigirisk                             = De

@@ -643,6 +643,32 @@ saturne_header(1,'', $title, $helpUrl);
 if ($action == 'create') {
 	print load_fiche_titre($langs->trans("NewAccident"), '', $object->picto);
 
+	// Created from a register (#4284): the accident starts from what the register holds (subject, message, place,
+	// date), and shows next to its fields what the register declares. The victim and the employer responsible are
+	// left to choose: the one who turns the register into an accident is seldom either of them
+	$registerTicket = null;
+	$registerInfos  = [];
+	if ($fkTicket > 0 && $ticket->fetch((int) $fkTicket) > 0) {
+		$registerTicket = $ticket;
+		$registerFields = $ticket->array_options;
+
+		// Plain text: the mentions go through trans(), which escapes them
+		$registerInfos['declarant'] = trim(($registerFields['options_digiriskdolibarr_ticket_firstname'] ?? '') . ' ' . ($registerFields['options_digiriskdolibarr_ticket_lastname'] ?? ''));
+		$registerPlace = [];
+		// An object of its own: the selector of the place below leaves out the element $digiriskelement holds
+		$registerElement = new DigiriskElement($db);
+		if ((int) ($registerFields['options_digiriskdolibarr_ticket_service'] ?? 0) > 0 && $registerElement->fetch((int) $registerFields['options_digiriskdolibarr_ticket_service']) > 0) {
+			$registerPlace[] = $registerElement->ref . ' - ' . $registerElement->label;
+		}
+		if (!empty($registerFields['options_digiriskdolibarr_ticket_location'])) {
+			// Typed by the declarant, or chosen in a dictionary: its label then
+			$extrafields->fetch_name_optionals_label($ticket->table_element);
+			$registerPlace[] = trim(dol_string_nohtmltag($extrafields->showOutputField('digiriskdolibarr_ticket_location', $registerFields['options_digiriskdolibarr_ticket_location'], '', $ticket->table_element)));
+		}
+		$registerInfos['place'] = implode(' - ', array_filter($registerPlace));
+		$registerInfos['date']  = !empty($registerFields['options_digiriskdolibarr_ticket_date']) ? dol_print_date($registerFields['options_digiriskdolibarr_ticket_date'], 'dayhour', 'tzuser') : '';
+	}
+
 	print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '" enctype="multipart/form-data">';
 	print '<input type="hidden" name="token" value="' . newToken() . '">';
 	print '<input type="hidden" name="action" value="add">';
@@ -659,7 +685,7 @@ if ($action == 'create') {
 
 	//Label -- Libellé
 	print '<tr><td class="minwidth400">' . $langs->trans("Label") . '</td><td>';
-	print '<input class="flat" type="text" size="36" name="label" id="label" value="' . GETPOST('label') . '">';
+	print '<input class="flat" type="text" size="36" name="label" id="label" value="' . dol_escape_htmltag(GETPOSTISSET('label') ? GETPOST('label') : ($registerTicket ? $registerTicket->subject : '')) . '">';
 	print '</td></tr>';
 
 	//User Employer -- Utilisateur responsable de la société
@@ -670,7 +696,7 @@ if ($action == 'create') {
 	print '<tr>';
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserEmployer', 'UserEmployer_id', '', $object, 0) . '</td>';
 	print '<td>';
-	print $form->selectarray('fk_user_employer', $userlist, GETPOST('fk_user_employer') ?: ($usertmp->id > 0 ? $usertmp->id : $user->id), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
+	print $form->selectarray('fk_user_employer', $userlist, GETPOST('fk_user_employer') ?: ($usertmp->id > 0 ? $usertmp->id : ($registerTicket ? -1 : $user->id)), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
 	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_employer', $userGroupArgs) : $addUserLink;
 	print '</td></tr>';
 
@@ -679,8 +705,11 @@ if ($action == 'create') {
 	print '<tr>';
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserVictim', 'UserVictim_id', '', $object, 0) . '</td>';
 	print '<td>';
-	print $form->selectarray('fk_user_victim', $userlist, ( ! empty(GETPOST('fk_user_victim')) ? GETPOST('fk_user_victim') : (! empty(GETPOST('fromiduser')) ? $fromiduser : $user->id)), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
+	print $form->selectarray('fk_user_victim', $userlist, ( ! empty(GETPOST('fk_user_victim')) ? GETPOST('fk_user_victim') : (! empty(GETPOST('fromiduser')) ? $fromiduser : ($registerTicket ? -1 : $user->id))), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
 	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_victim', $userGroupArgs) : $addUserLink;
+	if (!empty($registerInfos['declarant'])) {
+		print '<div class="opacitymedium paddingtop">' . $langs->trans('AccidentFromRegister', $registerInfos['declarant']) . '</div>';
+	}
 	print '</td></tr>';
 
 	//AccidentType
@@ -695,7 +724,11 @@ if ($action == 'create') {
 
 	//FkElement -- Lieu de l'accident - DigiriskElement
 	print '<tr class="fk_element_field"'. (GETPOST('external_accident') < 2 ? '' : 'style="display:none"') . '><td class="minwidth300">' . $langs->trans("AccidentLocation") . '</td><td>';
-	print $digiriskelement->selectDigiriskElementList((!empty(GETPOST('fromid')) ? GETPOST('fromid') : $object->fk_element), 'fk_element', ['customsql' => ' t.rowid NOT IN (' . implode(',', $deletedElements) . ')'], 0, 0, [], 0, 0, 'minwidth300 maxwidth300');
+	$registerElementId = $registerTicket ? (int) ($registerTicket->array_options['options_digiriskdolibarr_ticket_service'] ?? 0) : 0;
+	print $digiriskelement->selectDigiriskElementList((!empty(GETPOST('fromid')) ? GETPOST('fromid') : ($registerElementId > 0 ? $registerElementId : $object->fk_element)), 'fk_element', ['customsql' => ' t.rowid NOT IN (' . implode(',', $deletedElements) . ')'], 0, 0, [], 0, 0, 'minwidth300 maxwidth300');
+	if (!empty($registerInfos['place'])) {
+		print '<div class="opacitymedium paddingtop">' . $langs->trans('AccidentFromRegister', $registerInfos['place']) . '</div>';
+	}
 	print '</td></tr>';
 
 	//FkSoc -- Lieu de l'accident - Société extérieure
@@ -719,12 +752,20 @@ if ($action == 'create') {
 	//Accident Date -- Date de l'accident
 	print '<tr><td class="minwidth300"><label for="accident_date">' . $langs->trans("AccidentDate") . '</label></td><td>';
     $dateEo = dol_mktime(GETPOSTINT('dateohour'), GETPOSTINT('dateomin'), GETPOSTINT('dateosec'), GETPOSTINT('dateomonth'), GETPOSTINT('dateoday'), GETPOSTINT('dateoyear'));
+    if (empty($dateEo) && $registerTicket && !empty($registerTicket->array_options['options_digiriskdolibarr_ticket_date'])) {
+        // In the time zone of the user, as the register shows it (and as the link of the ticket card gave it)
+        $registerDate = dol_getdate($registerTicket->array_options['options_digiriskdolibarr_ticket_date'], false, (empty($_SESSION['dol_tz_string']) ? date_default_timezone_get() : $_SESSION['dol_tz_string']));
+        $dateEo       = dol_mktime($registerDate['hours'], $registerDate['minutes'], 0, $registerDate['mon'], $registerDate['mday'], $registerDate['year']);
+    }
     print $form->selectDate(!empty($dateEo) ? $dateEo : dol_now('tzuser'), 'dateo', 1, 1);
+    if (!empty($registerInfos['date'])) {
+        print '<div class="opacitymedium paddingtop">' . $langs->trans('AccidentFromRegister', $registerInfos['date']) . '</div>';
+    }
 	print '</td></tr>';
 
 	//Description -- Description
 	print '<tr class="content_field"><td><label for="content">' . $langs->trans("Description") . '</label></td><td>';
-	$doleditor = new DolEditor('description', GETPOST('description', 'restricthtml'), '', 90, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_SOCIETE, ROWS_3, '90%');
+	$doleditor = new DolEditor('description', GETPOSTISSET('description') ? GETPOST('description', 'restricthtml') : ($registerTicket ? $registerTicket->message : ''), '', 90, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_SOCIETE, ROWS_3, '90%');
 	$doleditor->Create();
 	print '</td></tr>';
 
