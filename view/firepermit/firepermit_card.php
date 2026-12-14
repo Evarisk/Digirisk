@@ -668,6 +668,8 @@ if (empty($reshook)) {
 		$object->thirdparty = $thirdparty;
 	}
 
+	digirisk_signatory_mail_receivers($signatory, (int) $object->id, 'firepermit', (string) $action);
+
 	include DOL_DOCUMENT_ROOT . '/core/actions_sendmails.inc.php';
 }
 
@@ -1697,12 +1699,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
             }
         }
 
-        $signatoriesArray = $signatory->fetchSignatories($object->id, 'preventionplan');
-        if (is_array($signatoriesArray) && !empty($signatoriesArray)) {
-            foreach ($signatoriesArray as $objectSignatory) {
-                $liste[$objectSignatory->id] = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname) . (!empty($objectSignatory->email) ? ' <' . $objectSignatory->email . '>' : '');
-            }
-        }
+        $liste = digirisk_signatory_mail_recipients($signatory, (int) $object->id, 'firepermit');
 
         if (is_object($labourInspectorContact) && !empty($labourInspectorContact->id) && !array_key_exists($labourInspectorContact->id, $liste)) {
             $liste[$labourInspectorContact->id] = $labourInspectorContact->firstname . ' ' . $labourInspectorContact->lastname . (!empty($labourInspectorContact->email) ? ' <' . $labourInspectorContact->email . '>' : '');

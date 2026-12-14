@@ -3711,3 +3711,90 @@ function digirisk_delete_import_archive(string $dir, string $archiveName): void
 
     dol_delete_file($dir . $archiveName, 1);
 }
+
+/**
+ * List the signatories of an object for the recipient lists (To, Cc) of its mail form
+ *
+ * Their key is "signatory_<id>": core/actions_sendmails.inc.php reads a numeric key as the id of a contact, and the id
+ * of a signature is not one. digirisk_signatory_mail_receivers() turns the key back into an address before the sending
+ *
+ * @param  SaturneSignature      $signatory  Signature object the fetch runs on
+ * @param  int                   $objectId   Id of the signed object
+ * @param  string                $objectType Element of the signed object: preventionplan, firepermit
+ * @return array<string, string>             Labels "LASTNAME Firstname <email>", indexed by key
+ * @throws Exception
+ */
+function digirisk_signatory_mail_recipients(SaturneSignature $signatory, int $objectId, string $objectType): array
+{
+    $recipients  = [];
+    $signatories = $signatory->fetchSignatories($objectId, $objectType);
+    if (is_array($signatories)) {
+        foreach ($signatories as $objectSignatory) {
+            $recipients['signatory_' . $objectSignatory->id] = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname) . (!empty($objectSignatory->email) ? ' <' . $objectSignatory->email . '>' : '');
+        }
+    }
+
+    return $recipients;
+}
+
+/**
+ * Turn the signatories picked in the mail form into addresses, before core/actions_sendmails.inc.php reads the form
+ *
+ * Each "signatory_<id>" leaves receiver[] (receivercc[]) and its address joins the free field sendto (sendtocc), which
+ * the core sends as it is. A signatory without a valid email is left out, with a warning. Runs only when the form is
+ * sent, not when a file is attached or a template picked: the form shown again keeps the signatories selected
+ *
+ * @param  SaturneSignature $signatory  Signature object the fetch runs on
+ * @param  int              $objectId   Id of the signed object
+ * @param  string           $objectType Element of the signed object: preventionplan, firepermit
+ * @param  string           $action     Action of the page
+ * @return void
+ * @throws Exception
+ */
+function digirisk_signatory_mail_receivers(SaturneSignature $signatory, int $objectId, string $objectType, string $action): void
+{
+    global $langs;
+
+    if ($action != 'send' || GETPOST('addfile') || GETPOST('removeAll') || GETPOST('removAll') || GETPOST('removedfile') || GETPOST('cancel') || GETPOST('modelselected')) {
+        return;
+    }
+
+    $signatoriesByKey = [];
+    $signatories      = $signatory->fetchSignatories($objectId, $objectType);
+    if (is_array($signatories)) {
+        foreach ($signatories as $objectSignatory) {
+            $signatoriesByKey['signatory_' . $objectSignatory->id] = $objectSignatory;
+        }
+    }
+
+    foreach (['receiver' => 'sendto', 'receivercc' => 'sendtocc'] as $listField => $freeField) {
+        $picked = GETPOST($listField, 'alphawithlgt');
+        if (!is_array($picked)) {
+            $picked = [$picked];
+        }
+
+        $kept      = [];
+        $addresses = [];
+        foreach ($picked as $key) {
+            if (!isset($signatoriesByKey[$key])) {
+                $kept[] = $key;
+                continue;
+            }
+
+            $objectSignatory = $signatoriesByKey[$key];
+            $name            = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname);
+            if (isValidEmail($objectSignatory->email)) {
+                $addresses[] = dol_string_nospecial($name, ' ', [',']) . ' <' . $objectSignatory->email . '>';
+            } else {
+                setEventMessages($langs->trans('NoEmailSet', $name), [], 'warnings');
+            }
+        }
+
+        if (count($kept) == count($picked)) {
+            continue;
+        }
+
+        $_POST[$listField] = $kept;
+        $_POST[$freeField] = implode(', ', array_filter(array_merge([trim(GETPOST($freeField, 'alphawithlgt'))], $addresses)));
+    }
+}
