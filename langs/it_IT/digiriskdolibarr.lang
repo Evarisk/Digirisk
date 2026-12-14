@@ -585,6 +585,7 @@ WorkStopDays                             = Numero di giorni di assenza dal lavor
 AccidentLesionList                       = Elenco delle lesioni collegate all'infortunio
 DocumentsMetaData                        = File allegati complementari
 WorkStopDocument                         = Dichiarazione di assenza dal lavoro
+WorkStopDocumentHelp                     = Indirizzo web (https://…): il link si apre in una nuova scheda. Percorso locale o di rete (P:/…): un browser non può aprirlo, copiatelo con un clic e incollatelo in Esplora file.
 AccidentMetaDataSave                     = I dati complementari dell'infortunio sono stati registrati
 ErrorFieldNotEmpty                       = Errore: il campo <b>'%s'</b> non può essere vuoto
 ErrorFieldMustBeGreaterOrEqualZero       = Errore: il campo <b>'%s'</b> deve essere maggiore o uguale a 0
