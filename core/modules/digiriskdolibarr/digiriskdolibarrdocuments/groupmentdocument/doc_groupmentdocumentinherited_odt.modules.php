@@ -102,8 +102,8 @@ class doc_groupmentdocumentinherited_odt extends ModeleODTDigiriskDolibarrDocume
         $object = $moreParam['object'];
 
         // The core leaves out the empty properties of the object: an empty description stayed "{object_description}" on the
-        // sheet, it now shows "N/A" as in the risk assessment document (#5935)
-        $tmpArray['object_description'] = (string) $object->description;
+        // sheet (#5935). A space keeps the cell blank: setTmpArrayVars() prints "N/A" for an empty value (#6145)
+        $tmpArray['object_description'] = (string) $object->description !== '' ? (string) $object->description : ' ';
 
         if (!empty($object->photo)) {
             $path              = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/' . $object->element_type . '/' . $object->ref;
