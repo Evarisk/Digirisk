@@ -2810,7 +2810,9 @@ class Risk extends SaturneObject
             return -1;
         }
 
-        return (int) $this->db->fetch_object($resql)->nb;
+        $obj = $this->db->fetch_object($resql);
+
+        return $obj ? (int) $obj->nb : -1;
     }
 
     /**
