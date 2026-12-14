@@ -648,7 +648,7 @@ if ($action == 'create') {
 	// left to choose: the one who turns the register into an accident is seldom either of them
 	$registerTicket = null;
 	$registerInfos  = [];
-	if ($fkTicket > 0 && $ticket->fetch($fkTicket) > 0) {
+	if ($fkTicket > 0 && $ticket->fetch((int) $fkTicket) > 0) {
 		$registerTicket = $ticket;
 		$registerFields = $ticket->array_options;
 
