@@ -508,6 +508,7 @@ if ($object->id > 0 || $fromid > 0) {
 							<div class="evaluator-user-select">
 								<?php
 								$userlist = $form->select_dolusers(GETPOST('responsible_socid'), '', 0, null, 0, '', '', 0, 0, 0, '(u.statut:=:1)', 0, '', 'minwidth300', 0, 1);
+								$userlist = digiriskdolibarr_user_list_with_jobs((array) $userlist);
 								print $form->selectarray('fk_user_employer', $userlist, (GETPOST('userid') ? GETPOST('userid') : $usertmp->id), $langs->trans('SelectUser'), 0, 0, '', 0, 0, 0, '', 'evaluator-user-list', 1);
 								?>
 								<div class="wpeo-button button-square-40 button-secondary wpeo-tooltip-event" id="openCreateUser" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('AddUser'); ?>">
