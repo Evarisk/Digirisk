@@ -775,7 +775,9 @@ class ActionsDigiriskdolibarr
             </script>
             <?php
 		} else if (preg_match('/\bticketcard\b/', $parameters['context'])) {
-            if (GETPOST('action') != 'create') {
+            // $action, not GETPOST('action'): a refused creation posts action=add and ticket/card.php shows the form
+            // again with $action = 'create', on a ticket without id (#6112)
+            if ($action != 'create' && !empty($object->id)) {
 
                 $moduleNameLowerCase = 'digiriskdolibarr';
 
@@ -904,7 +906,7 @@ class ActionsDigiriskdolibarr
 				</script>
 				<?php
 			}
-			if (GETPOST('action') == 'create') {
+			if ($action == 'create') {
 				require_once __DIR__ . '/../lib/digiriskdolibarr_function.lib.php';
 				require_once __DIR__ . '/digiriskelement.class.php';
 				$digiriskelement = new DigiriskElement($db);
@@ -967,7 +969,7 @@ class ActionsDigiriskdolibarr
                 $out .= img_picto('', $user->picto, 'class="pictofixedwidth"') . Form::selectarray('fk_user_assign', $users, $assignedUserID, -1, 0, 0, '', '', 0, 0, '', 'minwidth100imp maxwidth500 widthcentpercentminusxx');
                 $out .= '</td></tr>'; ?>
 
-                <?php if (GETPOST('action') == 'create') : ?>
+                <?php if ($action == 'create') : ?>
                     <script>
                         $('#fk_user_assign').closest('tr').remove();
                         $('#notify_tiers_at_create').closest('tr').after(<?php echo json_encode($out); ?>);
@@ -982,7 +984,7 @@ class ActionsDigiriskdolibarr
                     </script>
                 <?php endif;
 
-                if (GETPOST('action') == 'create' || GETPOST('set') == 'assign_ticket') {
+                if ($action == 'create' || GETPOST('set') == 'assign_ticket') {
                     ?>
                     <script>
                         $('#user_group').on('change', function () {
