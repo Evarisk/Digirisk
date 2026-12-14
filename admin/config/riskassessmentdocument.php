@@ -380,6 +380,12 @@ print '<td>' . $langs->trans('RiskAssessmentReviewDelayDescription') . '</td>';
 print '<td class="nowrap"><input type="number" min="1" step="1" class="maxwidth75" id="riskAssessmentReviewDelay" name="riskAssessmentReviewDelay" value="' . Risk::getReviewDelay() . '"' . ($permissiontowrite ? '' : ' disabled') . '> ' . $langs->trans('RiskAssessmentReviewDelayUnit') . '</td>';
 print '<td><input type="submit" class="button smallpaddingimp" value="' . $langs->trans('Save') . '"' . ($permissiontowrite ? '' : ' disabled') . '></td>';
 print '</tr>';
+// A task done no longer offers to assess its risk again (#6110): the offer links here
+print '<tr class="oddeven"><td>' . $langs->trans('RiskAssessmentNoReassessProposal') . '</td>';
+print '<td>' . $langs->trans('RiskAssessmentNoReassessProposalDescription') . '</td>';
+print '<td>' . saturne_constant_onoff('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL', $permissiontowrite) . '</td>';
+print '<td></td>';
+print '</tr>';
 print '</table>';
 print '</form>';
 
