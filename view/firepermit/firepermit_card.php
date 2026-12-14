@@ -668,9 +668,12 @@ if (empty($reshook)) {
 		$object->thirdparty = $thirdparty;
 	}
 
-	digirisk_signatory_mail_receivers($signatory, (int) $object->id, 'firepermit', (string) $action);
+	$signatoryReceivers = digirisk_signatory_mail_receivers($signatory, (int) $object->id, 'firepermit', (string) $action);
 
 	include DOL_DOCUMENT_ROOT . '/core/actions_sendmails.inc.php';
+
+	// A sending that failed shows the form again, with the signatories picked
+	$_POST = array_merge($_POST, $signatoryReceivers);
 }
 
 /*

@@ -3744,19 +3744,23 @@ function digirisk_signatory_mail_recipients(SaturneSignature $signatory, int $ob
  * the core sends as it is. A signatory without a valid email is left out, with a warning. Runs only when the form is
  * sent, not when a file is attached or a template picked: the form shown again keeps the signatories selected
  *
- * @param  SaturneSignature $signatory  Signature object the fetch runs on
- * @param  int              $objectId   Id of the signed object
- * @param  string           $objectType Element of the signed object: preventionplan, firepermit
- * @param  string           $action     Action of the page
- * @return void
+ * The values replaced are returned: put them back in $_POST after the core, so that a form shown again after a failed
+ * sending keeps the signatories picked instead of their addresses in the free fields
+ *
+ * @param  SaturneSignature     $signatory  Signature object the fetch runs on
+ * @param  int                  $objectId   Id of the signed object
+ * @param  string               $objectType Element of the signed object: preventionplan, firepermit
+ * @param  string               $action     Action of the page
+ * @return array<string, mixed>             Values of $_POST replaced, indexed by field
  * @throws Exception
  */
-function digirisk_signatory_mail_receivers(SaturneSignature $signatory, int $objectId, string $objectType, string $action): void
+function digirisk_signatory_mail_receivers(SaturneSignature $signatory, int $objectId, string $objectType, string $action): array
 {
     global $langs;
 
+    $replaced = [];
     if ($action != 'send' || GETPOST('addfile') || GETPOST('removeAll') || GETPOST('removAll') || GETPOST('removedfile') || GETPOST('cancel') || GETPOST('modelselected')) {
-        return;
+        return $replaced;
     }
 
     $signatoriesByKey = [];
@@ -3794,7 +3798,11 @@ function digirisk_signatory_mail_receivers(SaturneSignature $signatory, int $obj
             continue;
         }
 
-        $_POST[$listField] = $kept;
-        $_POST[$freeField] = implode(', ', array_filter(array_merge([trim(GETPOST($freeField, 'alphawithlgt'))], $addresses)));
+        $replaced[$listField] = $_POST[$listField] ?? null;
+        $replaced[$freeField] = $_POST[$freeField] ?? null;
+        $_POST[$listField]    = $kept;
+        $_POST[$freeField]    = implode(', ', array_filter(array_merge([trim(GETPOST($freeField, 'alphawithlgt'))], $addresses)));
     }
+
+    return $replaced;
 }
