@@ -104,7 +104,8 @@ if (empty($resHook)) {
     if (($action == 'builddoc' || GETPOST('forcebuilddoc')) && $permissiontoadd) {
         if (GETPOST('daterange')) {
             $moreParams['dateStart'] = dol_mktime(0, 0, 0, GETPOST('datestartmonth', 'int'), GETPOST('datestartday', 'int'), GETPOST('datestartyear', 'int'));
-            $moreParams['dateEnd']   = dol_mktime(0, 0, 0, GETPOST('dateendmonth', 'int'), GETPOST('dateendday', 'int'), GETPOST('dateendyear', 'int'));
+            // The end day is part of the period: at 00:00 everything done that day (today by default) was left out - issue #6134
+            $moreParams['dateEnd']   = dol_mktime(23, 59, 59, GETPOST('dateendmonth', 'int'), GETPOST('dateendday', 'int'), GETPOST('dateendyear', 'int'));
             if ($moreParams['dateStart'] > $moreParams['dateEnd']) {
                 setEventMessage($langs->trans('StartDateCannotBeAfterEndDate'), 'errors');
                 header('Location: ' . $_SERVER["PHP_SELF"] . '?id=' . $id);
