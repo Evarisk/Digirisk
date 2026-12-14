@@ -363,6 +363,8 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
             $tmpArray['interventions_info_FP'] = 0;
         }
 
+        // Le permis n'a plus d'horaires a saisir ni de tableau dans le modele fourni (#4557) : ceux deja
+        // enregistres restent servis aux modeles personnalises qui les affichent encore
         $moreWhere  = ' AND element_id = ' . $object->id;
         $moreWhere .= ' AND element_type = ' . "'" . $object->element . "'";
         $moreWhere .= ' AND status = 1';

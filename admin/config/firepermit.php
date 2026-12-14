@@ -37,6 +37,7 @@ require_once DOL_DOCUMENT_ROOT . "/core/class/html.formprojet.class.php";
 require_once DOL_DOCUMENT_ROOT . "/core/lib/admin.lib.php";
 
 require_once __DIR__ . '/../../lib/digiriskdolibarr.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_firepermit.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_firepermitround.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_mobile.lib.php';
 require_once __DIR__ . '/../../class/firepermit.class.php';
@@ -106,6 +107,10 @@ if ($action == 'setMobileDefaults' && !GETPOST('cancel', 'alpha')) {
 		$defaultDuration = 31;
 	}
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DURATION', $defaultDuration, 'integer', 0, '', $conf->entity);
+
+	// Duree maximale d'un permis, en heures : la fiche et l'interface mobile refusent une periode plus longue
+	$maxDuration = min(max(GETPOSTINT('DIGIRISKDOLIBARR_FIREPERMIT_MAX_DURATION'), 1), DIGIRISK_FIREPERMIT_MAX_DURATION_LIMIT);
+	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_FIREPERMIT_MAX_DURATION', $maxDuration, 'integer', 0, '', $conf->entity);
 
 	$defaultStartToday = GETPOSTINT('DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DATE_START_TODAY');
 	dolibarr_set_const($db, 'DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DATE_START_TODAY', $defaultStartToday ? 1 : 0, 'integer', 0, '', $conf->entity);
@@ -311,12 +316,18 @@ print '</tr>';
 // Default start date = today
 print '<tr class="oddeven"><td><label for="DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DATE_START_TODAY">' . $langs->trans('MobileFPDefaultDateStartToday') . '</label></td>';
 print '<td><input type="checkbox" name="DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DATE_START_TODAY" id="DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DATE_START_TODAY" value="1"' . ($defaultStartToday ? ' checked' : '') . '> ' . $langs->trans('Yes') . '</td>';
-print '<td rowspan="5"><input type="submit" class="button" name="save" value="' . $langs->trans('Save') . '"></td>';
+print '<td rowspan="6"><input type="submit" class="button" name="save" value="' . $langs->trans('Save') . '"></td>';
 print '</tr>';
 
 // Default duration in days
 print '<tr class="oddeven"><td><label for="DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DURATION">' . $langs->trans('MobileFPDefaultDuration') . '</label></td>';
 print '<td><input type="number" name="DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DURATION" id="DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DURATION" value="' . $defaultDuration . '" min="1" max="31" class="flat minwidth100"> ' . $langs->trans('Days') . '</td>';
+print '</tr>';
+
+// Maximum duration of a permit in hours, for the card and the mobile interface alike
+print '<tr class="oddeven"><td><label for="DIGIRISKDOLIBARR_FIREPERMIT_MAX_DURATION">' . $langs->trans('FirePermitMaxDuration') . '</label>';
+print '<div class="opacitymedium">' . $langs->trans('FirePermitMaxDurationDescription', DIGIRISK_FIREPERMIT_MAX_DURATION_DEFAULT) . '</div></td>';
+print '<td><input type="number" name="DIGIRISKDOLIBARR_FIREPERMIT_MAX_DURATION" id="DIGIRISKDOLIBARR_FIREPERMIT_MAX_DURATION" value="' . digiriskFirePermitGetMaxDuration() . '" min="1" max="' . DIGIRISK_FIREPERMIT_MAX_DURATION_LIMIT . '" class="flat minwidth100"> ' . $langs->trans('Hours') . '</td>';
 print '</tr>';
 
 // Email Template Ext

@@ -116,6 +116,26 @@ class pdf_firepermitdocument extends pdf_preventionplandocument
     }
 
     /**
+     * Periode d'intervention, a l'heure pres : un permis de feu couvre une intervention de quelques heures,
+     * il n'a pas d'horaires de la semaine comme le plan de prevention (#4557).
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  object    $object      Permis de feu
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     */
+    protected function sectionIntervention($pdf, $object, Translate $outputLangs, float $size)
+    {
+        $this->sectionTitle($pdf, $outputLangs->transnoentities('Intervention'), $size);
+
+        $start = $object->date_start ? dol_print_date($object->date_start, 'dayhour', 'tzuser') : '';
+        $end   = $object->date_end   ? dol_print_date($object->date_end, 'dayhour', 'tzuser')   : '';
+
+        $this->paragraph($pdf, $outputLangs->transnoentities($this->interventionPeriodKey . 'Only', $start, $end), $size - 1, '', [40, 40, 40]);
+    }
+
+    /**
      * Sections du document : celles du plan de prevention, sans l'inspection commune prealable que
      * le permis ne connait pas, et suivies des risques du plan de prevention rattache.
      *
