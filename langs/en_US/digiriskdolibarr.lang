@@ -651,6 +651,7 @@ AccidentInvestigation                    = Accident investigation
 Accidentinvestigation                    = Accident investigation
 AccidentInvestigationLink                = Link to the accident investigation
 AccidentLocation                         = Accident location
+AccidentFromRegister                     = In the register: %s
 DigiriskDolibarrActionTrigger            = Digirisk event trigger
 CollateralVictim                         = Collateral victim
 FromDigirisk                             = From
