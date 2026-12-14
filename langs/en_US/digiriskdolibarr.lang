@@ -2250,17 +2250,17 @@ TicketPublicInterfaceOtherName = Management interface for the occupational healt
 # Ticket document
 
 # Data
-TicketDocument                 = Ticket sheet
-Ticketdocument                 = Ticket sheet
-ticketdocument.odt             = Ticket sheet
-ticketdocument_custom.odt      = Custom ticket sheet
-ticketdocument_events.odt      = Ticket sheet with events
-ticketdocument_sign.odt        = Ticket sheet with signature
-ticketdocument_event_sign.odt  = Ticket sheet with event and signature
+TicketDocument                 = Register sheet
+Ticketdocument                 = Register sheet
+ticketdocument.odt             = Register sheet
+ticketdocument_custom.odt      = Custom register sheet
+ticketdocument_events.odt      = Register sheet with events
+ticketdocument_sign.odt        = Register sheet with signature
+ticketdocument_event_sign.odt  = Register sheet with events and signature
 TicketSuccessMessage           = Ticket success message
 TicketSuccessMessageSet        = The message has been changed
 TicketDocumentPDF              = FT-A4-PORTRAIT
-TicketDocumentPDFDescription   = Ticket sheet: declaration, 5W2H analysis, actions, events and signature
+TicketDocumentPDFDescription   = Register sheet: declaration, 5W2H analysis, actions, events and signature
 GeneratedTicketDocumentDate    = Export date of this ticket
 TicketSheetDeclarationSection  = Declaration
 TicketSheetDeclarant           = Declarant

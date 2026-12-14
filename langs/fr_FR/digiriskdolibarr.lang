@@ -2255,17 +2255,17 @@ TicketPublicInterfaceOtherName = Interface de gestion des registres SST et DGI
 # Ticket document
 
 # Data - Donnée
-TicketDocument                 = Fiche du ticket
-Ticketdocument                 = Fiche du ticket
-ticketdocument.odt             = Fiche du ticket
-ticketdocument_custom.odt      = Fiche personnalisée du ticket
-ticketdocument_events.odt      = Fiche du ticket avec événements
-ticketdocument_sign.odt        = Fiche du ticket avec signature
-ticketdocument_event_sign.odt  = Fiche du ticket avec événement et signature
+TicketDocument                 = Fiche du registre
+Ticketdocument                 = Fiche du registre
+ticketdocument.odt             = Fiche du registre
+ticketdocument_custom.odt      = Fiche personnalisée du registre
+ticketdocument_events.odt      = Fiche du registre avec événements
+ticketdocument_sign.odt        = Fiche du registre avec signature
+ticketdocument_event_sign.odt  = Fiche du registre avec événements et signature
 TicketSuccessMessage           = Message de succès du ticket
 TicketSuccessMessageSet        = Le message a bien été modifié
 TicketDocumentPDF              = FT-A4-PORTRAIT
-TicketDocumentPDFDescription   = Fiche du ticket : déclaration, analyse QQOQCCP, actions, événements et signature
+TicketDocumentPDFDescription   = Fiche du registre : déclaration, analyse QQOQCCP, actions, événements et signature
 GeneratedTicketDocumentDate    = Date de l’exportation de ce ticket
 TicketSheetDeclarationSection  = Déclaration
 TicketSheetDeclarant           = Déclarant
