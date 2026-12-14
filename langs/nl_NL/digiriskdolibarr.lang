@@ -899,6 +899,8 @@ groupmentdocumentinherited.odt           = Fiche van de groepering - Overgeërfd
 groupmentdocumentinherited_custom.odt    = Aangepaste fiche van de groepering - Overgeërfde risico's
 groupmentdocumentshared.odt              = Fiche van de groepering - Gedeelde risico's
 groupmentdocumentshared_custom.odt       = Aangepaste fiche van de groepering - Gedeelde risico's
+groupmentdocumentcomplete.odt            = Fiche van de groepering - Alle risico's (eigen, overgeërfd, gedeeld)
+groupmentdocumentcomplete_custom.odt     = Aangepaste fiche van de groepering - Alle risico's
 DigiriskGroupmentDocumentData            = Configureerbare gegevens van de fiches van de groeperingen
 ShowTaskDoneGroupmentDocumentDescription = Maakt het mogelijk de voltooide taken al dan niet weer te geven in de fiche van de groepering
 

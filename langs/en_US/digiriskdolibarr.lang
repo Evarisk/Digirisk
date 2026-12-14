@@ -1023,6 +1023,8 @@ groupmentdocumentinherited.odt           = Grouping sheet - Inherited risks
 groupmentdocumentinherited_custom.odt    = Custom grouping sheet - Inherited risks
 groupmentdocumentshared.odt              = Grouping sheet - Shared risks
 groupmentdocumentshared_custom.odt       = Custom grouping sheet - Shared risks
+groupmentdocumentcomplete.odt            = Grouping sheet - All risks (own, inherited, shared)
+groupmentdocumentcomplete_custom.odt     = Custom grouping sheet - All risks
 DigiriskGroupmentDocumentData            = Configurable data of the grouping sheets
 ShowTaskDoneGroupmentDocumentDescription = Allows showing or hiding the completed tasks in the grouping sheet
 

@@ -899,6 +899,8 @@ groupmentdocumentinherited.odt           = Scheda di raggruppamento - Rischi ere
 groupmentdocumentinherited_custom.odt    = Scheda di raggruppamento - Rischi ereditati personalizzata
 groupmentdocumentshared.odt              = Scheda di raggruppamento - Rischi condivisi
 groupmentdocumentshared_custom.odt       = Scheda di raggruppamento - Rischi condivisi personalizzata
+groupmentdocumentcomplete.odt            = Scheda di raggruppamento - Tutti i rischi (propri, ereditati, condivisi)
+groupmentdocumentcomplete_custom.odt     = Scheda di raggruppamento - Tutti i rischi personalizzata
 DigiriskGroupmentDocumentData            = Dati configurabili delle schede di raggruppamento
 ShowTaskDoneGroupmentDocumentDescription = Consente di mostrare o meno le attività completate nella scheda di raggruppamento
 

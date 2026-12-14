@@ -899,6 +899,8 @@ groupmentdocumentinherited.odt           = Fișă de grupare - Riscuri moștenit
 groupmentdocumentinherited_custom.odt    = Fișă de grupare - Riscuri moștenite personalizată
 groupmentdocumentshared.odt              = Fișă de grupare - Riscuri partajate
 groupmentdocumentshared_custom.odt       = Fișă de grupare - Riscuri partajate personalizată
+groupmentdocumentcomplete.odt            = Fișă de grupare - Toate riscurile (proprii, moștenite, partajate)
+groupmentdocumentcomplete_custom.odt     = Fișă de grupare - Toate riscurile personalizată
 DigiriskGroupmentDocumentData            = Date configurabile ale fișelor de grupare
 ShowTaskDoneGroupmentDocumentDescription = Permite afișarea sau ascunderea sarcinilor finalizate în fișa de grupare
 

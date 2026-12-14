@@ -899,6 +899,8 @@ groupmentdocumentinherited.odt           = Datenblatt der Gruppierung - Vererbte
 groupmentdocumentinherited_custom.odt    = Individuelles Datenblatt der Gruppierung - Vererbte Risiken
 groupmentdocumentshared.odt              = Datenblatt der Gruppierung - Geteilte Risiken
 groupmentdocumentshared_custom.odt       = Individuelles Datenblatt der Gruppierung - Geteilte Risiken
+groupmentdocumentcomplete.odt            = Datenblatt der Gruppierung - Alle Risiken (eigene, vererbte, geteilte)
+groupmentdocumentcomplete_custom.odt     = Individuelles Datenblatt der Gruppierung - Alle Risiken
 DigiriskGroupmentDocumentData            = Konfigurierbare Daten der Datenblätter der Gruppierungen
 ShowTaskDoneGroupmentDocumentDescription = Ermöglicht das Ein- und Ausblenden der abgeschlossenen Aufgaben im Datenblatt der Gruppierung
 

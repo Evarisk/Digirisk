@@ -899,6 +899,8 @@ groupmentdocumentinherited.odt           = Karta zgrupowania - Ryzyka odziedzicz
 groupmentdocumentinherited_custom.odt    = Niestandardowa karta zgrupowania - Ryzyka odziedziczone
 groupmentdocumentshared.odt              = Karta zgrupowania - Ryzyka współdzielone
 groupmentdocumentshared_custom.odt       = Niestandardowa karta zgrupowania - Ryzyka współdzielone
+groupmentdocumentcomplete.odt            = Karta zgrupowania - Wszystkie ryzyka (własne, odziedziczone, współdzielone)
+groupmentdocumentcomplete_custom.odt     = Niestandardowa karta zgrupowania - Wszystkie ryzyka
 DigiriskGroupmentDocumentData            = Konfigurowalne dane kart zgrupowań
 ShowTaskDoneGroupmentDocumentDescription = Umożliwia wyświetlanie lub ukrywanie zakończonych zadań w karcie zgrupowania
 
