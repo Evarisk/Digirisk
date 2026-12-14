@@ -123,9 +123,12 @@ saturne_check_access($permissiontoread);
 // Displayed corrective actions criteria (GP/UT, risk level, tags) — shared by the Kanban, the Gantt and the exports
 $actionPlanFilters = digiriskActionPlanGetFilters();
 
+// The Document Unique project and the ones tagged as its action plan are read together: each year often has its own
+$actionPlanProjectIds = digiriskActionPlanGetProjectIds($db, $user, $projectId);
+
 // Displayed year: the tabs split the running calendar year from the previous ones. The year of
-// every corrective action of the project is resolved once, it also feeds the history selector.
-$actionPlanTaskYears  = digiriskActionPlanGetProjectTaskYears($db, $projectId);
+// every corrective action of the projects is resolved once, it also feeds the history selector.
+$actionPlanTaskYears  = digiriskActionPlanGetProjectTaskYears($db, $actionPlanProjectIds);
 $actionPlanYearCounts = digiriskActionPlanGetYearCounts($actionPlanTaskYears);
 $actionPlanFilters    = digiriskActionPlanResolveYear($actionPlanFilters, $actionPlanYearCounts);
 
@@ -226,7 +229,7 @@ if ($action == 'updateTaskProgress' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         $oldProgress = $taskToUpdate->progress;
         $taskToUpdate->progress = $newProgress;
         $updateResult = $taskToUpdate->update($user);
@@ -264,7 +267,7 @@ if ($action == 'updateTaskLabel' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         $oldLabel = $taskToUpdate->label;
         $taskToUpdate->label = $newLabel;
         $updateResult = $taskToUpdate->update($user);
@@ -295,7 +298,7 @@ if ($action == 'updateTaskResponsible' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         // Remove existing TASKEXECUTIVE contacts
         $existingContacts = $taskToUpdate->liste_contact(-1, 'internal');
         if (is_array($existingContacts)) {
@@ -346,7 +349,7 @@ if ($action == 'addTaskContributor' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         $source = GETPOST('source', 'alpha');
         if (empty($source) || !in_array($source, ['internal', 'external'])) {
             $source = 'internal';
@@ -395,7 +398,7 @@ if ($action == 'removeTaskContributor' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         // Find the contact line ID to delete (check both internal and external)
         $allContacts = array_merge(
             (array) $taskToUpdate->liste_contact(-1, 'internal'),
@@ -435,7 +438,7 @@ if ($action == 'updateTaskMeta' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         if ($field == 'planned_workload') {
             $oldWorkload = $taskToUpdate->planned_workload > 0 ? convertSecondToTime($taskToUpdate->planned_workload, 'allhourmin') : '-';
             // Accept HH:MM (e.g. "22:35") or decimal hours (e.g. "14.5")
@@ -491,7 +494,7 @@ if ($action == 'updateTaskDate' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         if (in_array($field, ['date_start', 'date_end'])) {
             $oldDate = ($field == 'date_start') ? $taskToUpdate->date_start : $taskToUpdate->date_end;
             $oldDateFmt = $oldDate > 0 ? dol_print_date($oldDate, 'day') : '-';
@@ -535,7 +538,7 @@ if ($action == 'addTaskCategory' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         $cat = new Categorie($db);
         $resCat = $cat->fetch($catId);
         if ($resCat > 0) {
@@ -568,7 +571,7 @@ if ($action == 'removeTaskCategory' && !empty(GETPOSTINT('task_id'))) {
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
-    if ($result > 0 && $taskToUpdate->fk_project == $projectId) {
+    if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
         $cat = new Categorie($db);
         $resCat = $cat->fetch($catId);
         if ($resCat > 0) {
@@ -597,13 +600,25 @@ if ($action == 'builddoc' && GETPOST('model', 'alpha') == getDolGlobalString('DI
     require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
     require_once __DIR__ . '/../../class/digiriskdolibarrdocuments/projectdocument.class.php';
 
+    // A previous year is headed by and filed with the project holding most of its corrective actions
+    $documentProjectId = $projectId;
+    if ($actionPlanFilters['period'] == 'history') {
+        $documentProjectId = digiriskActionPlanGetYearProjectIds($actionPlanTaskYears, (int) $actionPlanFilters['year'])[0] ?? $projectId;
+    }
+
     $project = new Project($db);
-    if ($projectId > 0 && $project->fetch($projectId) > 0) {
+    if ($documentProjectId > 0 && $project->fetch($documentProjectId) > 0) {
+        // The dates heading the document are the ones of the printed year, the project may run over several
+        if ($actionPlanFilters['period'] == 'history') {
+            $project->date_start = dol_mktime(0, 0, 0, 1, 1, (int) $actionPlanFilters['year']);
+            $project->date_end   = dol_mktime(0, 0, 0, 12, 31, (int) $actionPlanFilters['year']);
+        }
+
         // documents_action.tpl.php expects these variables
         $object          = $project;
         $document        = new ProjectDocument($db);
         $permissiontoadd = 1;
-        $moreParams      = ['modulePart' => 'project', 'actionPlanFilters' => $actionPlanFilters];
+        $moreParams      = ['modulePart' => 'project', 'actionPlanFilters' => $actionPlanFilters, 'actionPlanProjectIds' => $actionPlanProjectIds];
         $shouldRedirect  = false;
 
         require dol_buildpath('/saturne/core/tpl/documents/documents_action.tpl.php');
@@ -624,11 +639,7 @@ if ($action == 'builddoc' && GETPOST('model', 'alpha') == getDolGlobalString('DI
 
 // Action to export the action plan (PAPRIPACT) corrective actions as a CSV file
 if ($action == 'exportCsv' && $permissiontoread) {
-    $exportTasks = ($projectId > 0) ? $task->getTasksArray(0, 0, $projectId) : [];
-    if (!is_array($exportTasks)) {
-        $exportTasks = [];
-    }
-
+    $exportTasks   = digiriskActionPlanGetTasks($task, $actionPlanProjectIds);
     $exportTaskIds = array_map(function ($t) { return (int) $t->id; }, $exportTasks);
 
     // The export follows the criteria applied on screen (GP/UT, risk level, tags)
@@ -778,14 +789,8 @@ if ($resContacts) {
 // GP/UT tree of the entity: feeds the filter selector and the GP/UT shown on each card
 $elementTree = digiriskActionPlanGetElementTree($db);
 
-// Fetch all tasks for the DU project
-$allTasks = [];
-if ($projectId > 0) {
-    $tasksList = $task->getTasksArray(0, 0, $projectId);
-    if (is_array($tasksList) && !empty($tasksList)) {
-        $allTasks = $tasksList;
-    }
-}
+// Fetch all tasks of the action plan projects
+$allTasks = digiriskActionPlanGetTasks($task, $actionPlanProjectIds);
 
 // Keep the corrective actions of the displayed year, the years are already resolved so the
 // board never queries them again. It comes before the count: the filter bar compares its
@@ -968,11 +973,11 @@ if (!empty($allTasks)) {
     }
 }
 
-// Load all available categories for tag selector (project + project_task types)
+// Load all available categories for tag selector (project + project_task types), without the tag of the action plan projects
 $allAvailableCategories = [];
 $projectTaskType = (int)$categorie->MAP_ID['project_task'];
 $projectType     = (int)$categorie->MAP_ID['project'];
-$sqlCats = "SELECT rowid, label, color FROM " . MAIN_DB_PREFIX . "categorie WHERE type IN (" . $projectType . ", " . $projectTaskType . ") AND entity IN (" . getEntity('category') . ") ORDER BY label";
+$sqlCats = "SELECT rowid, label, color FROM " . MAIN_DB_PREFIX . "categorie WHERE type IN (" . $projectType . ", " . $projectTaskType . ") AND entity IN (" . getEntity('category') . ") AND rowid <> " . digiriskActionPlanGetProjectTagId($db) . " ORDER BY label";
 $resCats = $db->query($sqlCats);
 if ($resCats) {
     while ($objCat = $db->fetch_object($resCats)) {

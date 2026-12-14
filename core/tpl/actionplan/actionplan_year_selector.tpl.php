@@ -23,9 +23,13 @@
  * Variables expected from calling PHP:
  * - $actionPlanFilters    array  Criteria from digiriskActionPlanGetFilters(), year resolved
  * - $actionPlanYearCounts array  [year => number of corrective actions] from digiriskActionPlanGetYearCounts()
+ * - $actionPlanTaskYears  array  [task id => ['year', 'progress', 'project']] from digiriskActionPlanGetProjectTaskYears()
  * - $projectId            int    Displayed project ID
+ * - $duProjectId          int    Document Unique project ID
  * - $view                 string Current view ('kanban' or 'gantt')
+ * - $db                   DoliDB
  * - $langs                Translate
+ * - $user                 User
  */
 
 $currentYear = (int) dol_print_date(dol_now(), '%Y');
@@ -47,6 +51,21 @@ if (GETPOST('leftmenu', 'aZ09')) {
 if (GETPOSTINT('idmenu') > 0) {
     $yearUrl .= '&idmenu=' . GETPOSTINT('idmenu');
 }
+
+// Projects the corrective actions of the displayed year come from
+$yearProjectUrls = [];
+foreach (digiriskActionPlanGetYearProjectIds($actionPlanTaskYears, (int) $actionPlanFilters['year']) as $yearProjectId) {
+    $yearProject = new Project($db);
+    if ($yearProject->fetch($yearProjectId) > 0) {
+        $yearProjectUrls[] = $yearProject->getNomUrl(1) . ' <span class="ayb-project-title">' . dol_escape_htmltag($yearProject->title) . '</span>';
+    }
+}
+
+// Tag bringing the projects of the previous years here, a project displayed on its own has nothing to do with it
+$projectTag     = new Categorie($db);
+$projectTagId   = digiriskActionPlanGetProjectTagId($db);
+$showProjectTag = $projectTagId > 0 && $projectTag->fetch($projectTagId) > 0
+    && ($projectId == $duProjectId || in_array((int) $projectId, digiriskActionPlanGetTaggedProjectIds($db), true));
 ?>
 
 <div class="actionplan-year-bar">
@@ -64,6 +83,21 @@ if (GETPOSTINT('idmenu') > 0) {
                     <span class="ayb-count"><?php echo (int) $yearCount; ?></span>
                 </a>
             <?php endforeach; ?>
+        </div>
+    <?php endif; ?>
+    <?php if (!empty($yearProjectUrls) || $showProjectTag) : ?>
+        <div class="ayb-projects">
+            <?php foreach ($yearProjectUrls as $yearProjectUrl) : ?>
+                <span class="ayb-project"><?php echo $yearProjectUrl; ?></span>
+            <?php endforeach; ?>
+            <?php if ($showProjectTag) : ?>
+                <?php // The closed projects are listed too, the ones of the previous years often are ?>
+                <?php if ($user->hasRight('projet', 'lire')) : ?>
+                    <a class="ayb-tag" href="<?php echo DOL_URL_ROOT . '/projet/list.php?search_category_project_list[]=' . (int) $projectTag->id . '&search_status=-1'; ?>" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanProjectTagHelp')); ?>"><i class="fas fa-tag"></i> <?php echo dol_escape_htmltag($projectTag->label); ?></a>
+                <?php else : ?>
+                    <span class="ayb-tag" title="<?php echo dol_escape_htmltag($langs->trans('ActionPlanProjectTagHelp')); ?>"><i class="fas fa-tag"></i> <?php echo dol_escape_htmltag($projectTag->label); ?></span>
+                <?php endif; ?>
+            <?php endif; ?>
         </div>
     <?php endif; ?>
 </div>

@@ -290,6 +290,40 @@
     font-style: italic;
 }
 
+.ayb-projects {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    border-left: 1px solid #e0e0e0;
+    padding-left: 14px;
+    font-size: 12px;
+
+    @media (max-width: 767px) {
+        border-left: 0;
+        padding-left: 0;
+    }
+}
+
+.ayb-project-title {
+    color: #555;
+}
+
+.ayb-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid #2d4b9b;
+    border-radius: 12px;
+    padding: 3px 12px;
+    font-weight: 600;
+    color: #2d4b9b !important;
+
+    &:hover {
+        text-decoration: none;
+    }
+}
+
 /* =============================================
  * ACTION PLAN FILTERS (GP/UT, RISK LEVEL, TAGS)
  * ============================================= */
