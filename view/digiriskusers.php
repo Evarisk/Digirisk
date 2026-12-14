@@ -472,6 +472,12 @@ if ($search_categ > 0) $param                                              .= "&
 // Add $param from extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_param.tpl.php';
 
+// Quick creation above the list, where it is seen without scrolling past every user (#4555)
+if ($permissiontoadd) {
+	include __DIR__ . '/../core/tpl/user/digiriskdolibarr_user_create_form.tpl.php';
+	$action = '';
+}
+
 print '<form method="POST" id="searchFormList" action="' . $_SERVER["PHP_SELF"] . '">' . "\n";
 if ($optioncss != '') print '<input type="hidden" name="optioncss" value="' . $optioncss . '">';
 print '<input type="hidden" name="token" value="' . newToken() . '">';
@@ -833,11 +839,6 @@ print "</table>";
 print '</div>';
 
 print "</form>\n";
-
-if ($permissiontoadd) {
-	include __DIR__ . '/../core/tpl/user/digiriskdolibarr_user_create_form.tpl.php';
-	$action = '';
-}
 
 $db->free($result);
 
