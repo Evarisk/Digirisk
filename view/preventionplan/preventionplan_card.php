@@ -1878,7 +1878,8 @@ print '<input type="hidden" name="fk_element" value="0">';
 
             $ref        = dol_sanitizeFileName($object->ref);
             $fileparams = dol_most_recent_file($diroutput . '/' . $ref, preg_quote($ref, '/') . '[^\-]+');
-            $file       = $fileparams['fullname'];
+            // No document generated yet: nothing to attach
+            $file       = is_array($fileparams) ? $fileparams['fullname'] : '';
         }
 
         // Define output language
@@ -1887,7 +1888,8 @@ print '<input type="hidden" name="fk_element" value="0">';
         if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang) && ! empty($_REQUEST['lang_id'])) {
             $newlang = $_REQUEST['lang_id'];
         }
-        if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang)) {
+        // The third party is the labour inspector's, absent while none is set
+        if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang) && is_object($object->thirdparty)) {
             $newlang = $object->thirdparty->default_lang;
         }
 
