@@ -2725,6 +2725,97 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Get the SQL criteria of the list of the shared risks, the risks of the other entities imported in this one
+     *
+     * The risk is read from the table aliased "r", its element from "e" and the link of the import from "el".
+     *
+     * @param  string $riskType  Type of risk (risk, riskenvironmental)
+     * @param  int    $elementId Element the risks are imported in, 0 for every element of the entity
+     * @param  array  $search    Values of the search fields of the list, keyed by field
+     * @return string            SQL criteria
+     */
+    public function getSharedRisksSqlFilter(string $riskType, int $elementId = 0, array $search = []): string
+    {
+        $digiriskElement = new DigiriskElement($this->db);
+        $sharedElements  = $digiriskElement->getActiveDigiriskElements('shared');
+        // No element shared with the entity: no shared risk either, "IN ()" would be a SQL error
+        $sharedElementIds = is_array($sharedElements) && !empty($sharedElements) ? array_map('intval', array_keys($sharedElements)) : [0];
+
+        $sql = " AND el.sourcetype = 'digiriskdolibarr_risk'";
+        if ($elementId > 0) {
+            $sql .= ' AND el.fk_target = ' . $elementId;
+        } else {
+            $elementsOfEntity = $digiriskElement->getActiveDigiriskElements();
+            if (is_array($elementsOfEntity) && !empty($elementsOfEntity)) {
+                $sql .= ' AND el.fk_target IN (' . implode(',', array_map('intval', array_keys($elementsOfEntity))) . ')';
+            }
+        }
+        $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
+        $sql .= ' AND e.rowid IN (' . implode(',', $sharedElementIds) . ')';
+        // Deleting a risk is a soft delete (SaturneObject::delete()): the row stays with STATUS_DELETED
+        $sql .= ' AND r.status <> ' . self::STATUS_DELETED;
+        // Archived risks live in the archive tab of their element, out of this list as out of the main one
+        // unless the status filter explicitly asks for them
+        if (($search['status'] ?? '') === '' || $search['status'] == -1) {
+            $sql .= ' AND r.status <> ' . self::STATUS_ARCHIVED;
+        }
+
+        foreach ($search as $key => $value) {
+            if ($value == '' || $value == '-1') {
+                continue;
+            }
+
+            if ($key == 'ref') {
+                $sql .= " AND r.ref = '" . $this->db->escape($value) . "'";
+            } elseif ($key == 'fk_element') {
+                if ($value > 0) {
+                    $sql .= ' AND e.rowid = ' . (int) $value;
+                }
+            } elseif ($key == 'entity') {
+                $sql .= ' AND e.entity = ' . (int) $value;
+            } else {
+                $searchMode = ($this->isInt($this->fields[$key]) || $this->isFloat($this->fields[$key])) ? 1 : 0;
+                if ($key == 'category') {
+                    $searchMode = 1;
+                } elseif ($key == 'status' || strpos($this->fields[$key]['type'], 'integer:') === 0) {
+                    $searchMode = 2;
+                }
+                $sql .= natural_search('r.' . $key, $value, $searchMode);
+            }
+        }
+
+        return $sql;
+    }
+
+    /**
+     * Count the risks of the list of the shared risks
+     *
+     * @param  string $sqlFilter SQL criteria of the list, see getSharedRisksSqlFilter()
+     * @return int               Number of shared risks, -1 on error
+     */
+    public function countSharedRisks(string $sqlFilter): int
+    {
+        // A risk imported in several elements has one link for each
+        $sql  = 'SELECT COUNT(DISTINCT r.rowid) as nb';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as r';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . (new DigiriskElement($this->db))->table_element . ' as e ON e.rowid = r.fk_element';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'element_element as el ON el.fk_source = r.rowid';
+        $sql .= ' WHERE 1 = 1' . $sqlFilter;
+
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            $this->errors[] = 'Error ' . $this->db->lasterror();
+            dol_syslog(__METHOD__ . ' ' . implode(',', $this->errors), LOG_ERR);
+
+            return -1;
+        }
+
+        $obj = $this->db->fetch_object($resql);
+
+        return $obj ? (int) $obj->nb : -1;
+    }
+
+    /**
      * Get the delay past which the last assessment of a risk is due for a review
      *
      * @return int Delay in months, DEFAULT_REVIEW_DELAY when the setting is missing or not a positive number
