@@ -241,6 +241,9 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
      * carries the dates because the generic filter is dropped before the evaluator segment is
      * built (see ModeleODTDigiriskDolibarrDocument::fillTagsLines) — issue #4459
      *
+     * The bounds keep their time: a date alone is read by MySQL as midnight, which dropped the
+     * whole end day from the report - issue #6134
+     *
      * @param  array $moreParam More param (dateStart, dateEnd)
      * @return array            Same array completed with the filter keys
      */
@@ -248,8 +251,8 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
     {
         global $conf;
 
-        $startDate = dol_print_date($moreParam['dateStart'], 'dayrfc');
-        $endDate   = dol_print_date($moreParam['dateEnd'], 'dayrfc');
+        $startDate = $this->db->idate($moreParam['dateStart']);
+        $endDate   = $this->db->idate($moreParam['dateEnd']);
 
         $filter       = " AND (t.date_creation BETWEEN '$startDate' AND '$endDate' OR t.tms BETWEEN '$startDate' AND '$endDate')";
         $filterRisk   = " AND (t.date_creation BETWEEN '$startDate' AND '$endDate' OR t.tms BETWEEN '$startDate' AND '$endDate'";
