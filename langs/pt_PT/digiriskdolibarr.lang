@@ -899,6 +899,8 @@ groupmentdocumentinherited.odt           = Ficha de agrupamento - Riscos herdado
 groupmentdocumentinherited_custom.odt    = Ficha de agrupamento - Riscos herdados personalizada
 groupmentdocumentshared.odt              = Ficha de agrupamento - Riscos partilhados
 groupmentdocumentshared_custom.odt       = Ficha de agrupamento - Riscos partilhados personalizada
+groupmentdocumentcomplete.odt            = Ficha de agrupamento - Todos os riscos (próprios, herdados, partilhados)
+groupmentdocumentcomplete_custom.odt     = Ficha de agrupamento - Todos os riscos personalizada
 DigiriskGroupmentDocumentData            = Dados configuráveis das fichas de agrupamento
 ShowTaskDoneGroupmentDocumentDescription = Permite mostrar ou ocultar as tarefas concluídas na ficha de agrupamento
 
