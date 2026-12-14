@@ -3432,6 +3432,82 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Return the data of the card shown when hovering a risk link (#4221)
+     *
+     * A task list shows the risk of each task by its reference only: the card tells which danger it is, in which
+     * group or work unit, and how serious it stands today, from its current assessment.
+     *
+     * @param  array<string,mixed>  $params Params to construct tooltip data
+     * @return array<string,string>         Data to show in tooltip
+     */
+    public function getTooltipContentArray($params): array
+    {
+        global $langs;
+
+        // The tooltip may be fetched by core/ajax/ajaxtooltip.php, which loads no module language file
+        $langs->loadLangs(['digiriskdolibarr@digiriskdolibarr']);
+
+        if (getDolGlobalInt('MAIN_OPTIMIZEFORTEXTBROWSER')) {
+            return ['optimize' => $langs->trans('Show' . ucfirst($this->element))];
+        }
+
+        $datas          = [];
+        $datas['picto'] = img_picto('', $this->picto) . ' <u>' . $langs->trans(ucfirst($this->element)) . '</u>';
+        $datas['ref']   = '<br><b>' . $langs->trans('Ref') . ' : </b> ' . dol_escape_htmltag($this->ref);
+
+        $dangerCategory = $this->getDangerCategoryName($this, $this->type ?: 'risk');
+        if ($dangerCategory != -1) {
+            $datas['category'] = '<br><b>' . $langs->trans('DangerCategory') . ' : </b> ' . dol_escape_htmltag($dangerCategory);
+        }
+
+        $datas['cotation'] = '<br><b>' . $langs->trans('Evaluation') . ' : </b> ' . $this->getTooltipCotation();
+
+        if ($this->fk_element > 0) {
+            $sql   = 'SELECT e.ref, e.label FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS e WHERE e.rowid = ' . ((int) $this->fk_element);
+            $resql = $this->db->query($sql);
+            $obj   = $resql ? $this->db->fetch_object($resql) : null;
+            if ($obj) {
+                $datas['element'] = '<br><b>' . $langs->trans('ParentElement') . ' : </b> ' . dol_escape_htmltag($obj->ref . ' - ' . $obj->label);
+            }
+        }
+
+        if (dol_strlen($this->description)) {
+            $datas['description'] = '<br><b>' . $langs->trans('Description') . ' : </b> ' . dol_escape_htmltag(dol_trunc(dol_string_nohtmltag($this->description), 200));
+        }
+
+        return $datas;
+    }
+
+    /**
+     * Return the cotation of the current assessment of the risk, as a chip of the colour of its level
+     *
+     * @return string HTML of the cotation, or the "not assessed" mention for a risk without a current assessment
+     */
+    private function getTooltipCotation(): string
+    {
+        global $langs;
+
+        $sql  = 'SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS ra';
+        $sql .= ' WHERE ra.fk_risk = ' . ((int) $this->id) . ' AND ra.status = ' . RiskAssessment::STATUS_VALIDATED;
+        $sql .= ' ORDER BY ra.rowid DESC' . $this->db->plimit(1);
+
+        $resql = $this->db->query($sql);
+        $obj   = $resql ? $this->db->fetch_object($resql) : null;
+        if (!$obj || $obj->cotation === null || $obj->cotation === '') {
+            return '<span class="opacitymedium">' . $langs->trans('RiskNotAssessed') . '</span>';
+        }
+
+        $riskAssessment           = new RiskAssessment($this->db);
+        $riskAssessment->cotation = (int) $obj->cotation;
+
+        // Colours of the cotation chips of the risk lists, whose stylesheet the pages of other modules do not load
+        $colors = [1 => ['#ececec', '#333'], 2 => ['#e9ad4f', '#fff'], 3 => ['#e05353', '#fff'], 4 => ['#2b2b2b', '#fff']];
+        $color  = $colors[$riskAssessment->getEvaluationScale()] ?? $colors[1];
+
+        return '<span style="display: inline-block; min-width: 2em; padding: 0 6px; border-radius: 4px; text-align: center; font-weight: 600; background: ' . $color[0] . '; color: ' . $color[1] . ';">' . ((int) $obj->cotation) . '</span>';
+    }
+
+    /**
      *  Return a link to the object card (with optionaly the picto)
      *
      *  @param  int     $withpicto              Include picto in link (0 = No picto, 1 = Include picto into link, 2 = Only picto)
@@ -3452,9 +3528,17 @@ class Risk extends SaturneObject
 
         $result = '';
 
-        $label = img_picto('', $this->picto) . ' <u>' . $langs->trans(ucfirst($this->element)) . '</u>';
-        $label .= '<br><b>' . $langs->trans('Ref') . ' : </b> ' . $this->ref;
-        $label .= '<br><b>' . $langs->transnoentities('Description') . ' : </b> ' . $this->description;
+        // The card reads the current assessment and the group or work unit of the risk: with the ajax tooltips of
+        // Dolibarr, it is only built when hovered, not for each risk of a list (objecttype: see getElementProperties)
+        $classForTooltip = 'classfortooltip';
+        $dataParams      = '';
+        $label           = '';
+        if (empty($notooltip) && getDolGlobalInt('MAIN_ENABLE_AJAX_TOOLTIP')) {
+            $classForTooltip = 'classforajaxtooltip';
+            $dataParams      = ' data-params="' . dol_escape_htmltag(json_encode(['id' => $this->id, 'objecttype' => 'digiriskrisk', 'option' => $option])) . '"';
+        } elseif (empty($notooltip)) {
+            $label = implode($this->getTooltipContentArray(['id' => $this->id, 'option' => $option]));
+        }
 
         $url = dol_buildpath('/' . $this->module . '/view/risk/risk_card.php', 1) . '?id=' . $this->id;
 
@@ -3475,8 +3559,8 @@ class Risk extends SaturneObject
                 $label = $langs->trans('Show' . ucfirst($this->element));
                 $linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';
             }
-            $linkclose .= ' title="' . dol_escape_htmltag($label, 1) . '"';
-            $linkclose .= ' class="classfortooltip' . ($morecss ? ' ' . $morecss : '') . '"';
+            $linkclose .= ($label ? ' title="' . dol_escape_htmltag($label, 1) . '"' : ' title="tocomplete"');
+            $linkclose .= $dataParams . ' class="' . $classForTooltip . ($morecss ? ' ' . $morecss : '') . '"';
         } else {
             $linkclose = ($morecss ? ' class="' . $morecss . '"' : '');
         }
@@ -3487,7 +3571,7 @@ class Risk extends SaturneObject
             $linkstart = '<a href="' . $url . '"';
         }
         if ($option == 'blank') {
-            $linkstart .= 'target=_blank';
+            $linkstart .= ' target="_blank"';
         }
         $linkstart .= $linkclose . '>';
         if ($option == 'nolink' || empty($url)) {
