@@ -253,7 +253,9 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             'dangerCategories'    => Risk::getDangerCategories(),
             'dangerSubCategories' => Risk::getDangerSubCategories(),
             'evaluators'          => Evaluator::loadEvaluatorInfos(),
-            'tickets'             => load_ticket_infos($moreParam)['tickets'] ?? []
+            // Registres de la periode choisie a la generation, tous sans periode - issue #2817
+            'tickets'             => load_ticket_infos(array_merge($moreParam, ['filterTicket' => ($moreParam['filterTicket'] ?? '') . digiriskdolibarr_ticket_period_filter($moreParam)]))['tickets'] ?? [],
+            'registerPeriod'      => array_intersect_key($moreParam, array_flip(['registerDateStart', 'registerDateEnd']))
         ];
 
         $data['current']['elements'] = $elementInfos['current']['digiriskElements'] ?? [];
@@ -1254,6 +1256,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         }
 
         $this->heading($pdf, 1, $outputLangs->transnoentities('DigiriskDuClassicRegisters'), $outputLangs, $size, 40);
+        $this->paragraph($pdf, digiriskdolibarr_ticket_period_label($data['registerPeriod'] ?? [], $outputLangs), $size - 1);
         $this->registersTable($pdf, $outputLangs, $size, $data['tickets']);
     }
 

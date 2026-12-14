@@ -980,6 +980,8 @@ ErrorFailToFetchDigiriskElements                          = Erreur : impossible 
 ErrorNoDocumentModelFound                                 = Erreur : aucun modèle de document disponible pour <b>%s</b>
 ErrorFailToGenerateDigiriskElementDocument                = Erreur : la génération du document de <b>%s</b> a échoué, il est absent de l'archive ZIP
 RiskAssessmentDocumentWithArchive                         = Document unique et archive ZIP
+RiskAssessmentDocumentRegistersDateRange                  = Période des registres santé sécurité
+RegistersDeclaredFromTo                                   = Registres déclarés du %s au %s
 
 # Boxes - Widget
 NextGenerateDate  = Prochain génération

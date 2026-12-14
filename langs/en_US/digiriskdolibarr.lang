@@ -978,6 +978,8 @@ ErrorFailToFetchDigiriskElements                          = Error: unable to ret
 ErrorNoDocumentModelFound                                 = Error: no document template available for <b>%s</b>
 ErrorFailToGenerateDigiriskElementDocument                = Error: the document generation for <b>%s</b> failed, it is missing from the ZIP archive
 RiskAssessmentDocumentWithArchive                         = Risk assessment document and ZIP archive
+RiskAssessmentDocumentRegistersDateRange                  = Health and safety registers period
+RegistersDeclaredFromTo                                   = Registers declared from %s to %s
 
 # Boxes - Widget
 NextGenerateDate  = Next generation
