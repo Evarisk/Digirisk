@@ -129,8 +129,9 @@ class pdf_firepermitdocument extends pdf_preventionplandocument
     {
         $this->sectionTitle($pdf, $outputLangs->transnoentities('Intervention'), $size);
 
-        $start = $object->date_start ? dol_print_date($object->date_start, 'dayhour', 'tzuser') : '';
-        $end   = $object->date_end   ? dol_print_date($object->date_end, 'dayhour', 'tzuser')   : '';
+        // Fuseau par defaut, comme la fiche et le modele ODT : l'heure imprimee est celle saisie
+        $start = $object->date_start ? dol_print_date($object->date_start, 'dayhour') : '';
+        $end   = $object->date_end   ? dol_print_date($object->date_end, 'dayhour')   : '';
 
         $this->paragraph($pdf, $outputLangs->transnoentities($this->interventionPeriodKey . 'Only', $start, $end), $size - 1, '', [40, 40, 40]);
     }
