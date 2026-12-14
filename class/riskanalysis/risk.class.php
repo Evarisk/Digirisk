@@ -1026,6 +1026,42 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Whether a groupment carries its own psychosocial assessment (#6146)
+     *
+     * Off by default: only the work units are assessed. On, a groupment is qualified and assessed like a
+     * work unit, and the elements below it without an assessment of their own take its assessment, as they
+     * inherit its other risks. A work unit assessed on its own, or declared not concerned, keeps its own.
+     *
+     * @return bool True when the groupments are assessed
+     */
+    public static function isPsychosocialGroupmentAssessment(): bool
+    {
+        return getDolGlobalInt('DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT') > 0;
+    }
+
+    /**
+     * Nearest groupment above an element that carries a psychosocial assessment of its own (#6146)
+     *
+     * @param  int   $elementId Work unit or groupment
+     * @param  array $parents   Parent id of each element, by element id
+     * @param  array $assessed  Groupments assessed on their own, as keys
+     * @return int              Groupment id, 0 when no groupment above the element is assessed
+     */
+    public static function getPsychosocialCoveringGroupment(int $elementId, array $parents, array $assessed): int
+    {
+        $parentId = (int) ($parents[$elementId] ?? 0);
+        $guard    = 0;
+        while ($parentId > 0 && $guard++ < 50) {
+            if (!empty($assessed[$parentId])) {
+                return $parentId;
+            }
+            $parentId = (int) ($parents[$parentId] ?? 0);
+        }
+
+        return 0;
+    }
+
+    /**
      * Value of psychosocial levels, from 1 to 4: their average, or the highest of them when the setup
      * asks for it (isPsychosocialRatingWorst())
      *

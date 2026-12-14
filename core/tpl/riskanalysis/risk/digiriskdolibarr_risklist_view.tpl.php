@@ -968,8 +968,9 @@ $selectedfields .= (count($arrayofmassactions) ? $form->showCheckAddButtons('che
 // RPS : $rpsLines et $rpsStateByUnit viennent de digiriskdolibarr_rps_scope_data.tpl.php, inclus avant la requete
 if (isset($object) && $object->element == 'digiriskelement' && isset($rpsStateByUnit[(int) $object->id])) {
     // Unite de travail : sa ligne psychosociale, evaluable sur place si elle est concernee,
-    // sinon un bandeau de sa qualification, modifiable sur place
-    $rpsUnitLine = null;
+    // sinon un bandeau de sa qualification, modifiable sur place. Un groupement a la sienne quand
+    // la configuration fait evaluer les groupements (#6146)
+    $rpsUnitLine = $rpsGroupmentLines[(int) $object->id] ?? null;
     foreach ($rpsLines as $rpsCandidate) {
         if ((int) $rpsCandidate['id'] === (int) $object->id) {
             $rpsUnitLine = $rpsCandidate;
