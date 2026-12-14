@@ -1803,6 +1803,9 @@ print '<input type="hidden" name="fk_element" value="0">';
 	// Protections (EPI) and required certifications captured from the mobile quick-creation interface
 	require __DIR__ . "/../../core/tpl/digiriskdolibarr_mobile_protections_view.tpl.php";
 
+	// Fire permits linked to this prevention plan
+	require __DIR__ . '/../../core/tpl/digiriskdolibarr_preventionplan_firepermits_view.tpl.php';
+
 	// Document Generation -- Génération des documents
 	if ($permissiontoadd) {
 		print '<div class=""><div class="preventionplanDocument fichehalfleft">';

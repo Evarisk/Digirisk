@@ -54,6 +54,8 @@ function digirisk_organization_actions()
         if (!empty($arrayIds)) {
             $trashElement = new DigiriskElement($db);
             $trashID      = $trashElement->getTrashID();
+            // Element dragged: the only one whose new place among the same siblings is told in the agenda
+            $movedID      = GETPOSTINT('moved_id');
             // Ranks count among the siblings of a parent, not along the whole list sent: the navigation panel
             // only renders its open branches, the elements of the others are not sent and keep their ranks.
             // A branch is rendered in one piece, so the siblings sent are always all the siblings (#5063)
@@ -63,6 +65,7 @@ function digirisk_organization_actions()
                 if ($digiriskelement->fetch((int) $elementId) <= 0) {
                     continue;
                 }
+                $digiriskelement->oldcopy   = dol_clone($digiriskelement, 2);
                 $parentID                   = (int) $arrayParentIds[$position];
                 $rankByParent[$parentID]    = ($rankByParent[$parentID] ?? 0) + 1;
                 $digiriskelement->ranks     = $rankByParent[$parentID];
@@ -76,7 +79,14 @@ function digirisk_organization_actions()
                         $digiriskelement->status = DigiriskElement::STATUS_VALIDATED;
                     }
                 }
-                $digiriskelement->update($user);
+
+                $hasMoved   = (int) $digiriskelement->oldcopy->fk_parent != $parentID || (int) $digiriskelement->oldcopy->status != (int) $digiriskelement->status;
+                $hasNewRank = (int) $digiriskelement->oldcopy->ranks != $digiriskelement->ranks;
+                // The whole tree is sent at each drop: an element left where it was is not written again, and one
+                // whose rank is only shifted by the drop of another gets no event in the agenda (#4313)
+                if ($hasMoved || $hasNewRank) {
+                    $digiriskelement->update($user, (int) (!$hasMoved && $digiriskelement->id != $movedID));
+                }
             }
         }
 
@@ -3463,6 +3473,52 @@ function digiriskPreventionPlanDocumentTexts(): array
         'instructions' => ['const' => 'DIGIRISKDOLIBARR_GENERAL_RULES', 'field' => 'consignesgenerales'],
         'firstaid'     => ['const' => 'DIGIRISKDOLIBARR_FIRST_AID', 'field' => 'firstaid'],
     ];
+}
+
+/**
+ * Text of a content written in the HTML editor, for a document that takes plain text: a line per block, the items of
+ * the lists set back behind a dash.
+ *
+ * strip_tags() alone left the items of a list without dash, or glued together, as soon as the text had been saved once
+ * from the editor: the default texts carried the dashes and the line breaks themselves, next to the bullets of the
+ * editor (#3683). Both ways of writing a list give the same lines here.
+ *
+ * @param  string $html Content of the editor, or plain text
+ * @return string       Plain text, with line feeds
+ */
+function digiriskdolibarr_html_to_document_text(string $html): string
+{
+    if (!preg_match('/<(?:br|p|div|li|h[1-6])\b/i', $html)) {
+        return dol_html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5);
+    }
+
+    // The line feeds and tabs between the tags only lay out the source
+    $text = str_replace(["\r", "\n", "\t"], ' ', $html);
+    $text = (string) preg_replace([
+        '/ {2,}/',
+        // A paragraph opening an item or following a title goes on the same line, or right under it
+        '/(<li\b[^>]*>|<\/h[1-6]>) *<p\b[^>]*>/i',
+        '/ *<li\b[^>]*> *(?:- +)?/i',
+        '/ *<h[1-6]\b[^>]*> */i',
+        '/ *<(?:br\b[^>]*|\/?(?:p|div|ul|ol|table|tr)\b[^>]*|\/(?:h[1-6]|li))> */i',
+    ], [' ', '$1', "\n - ", "\n\n", "\n"], $text);
+    $text = dol_html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);
+
+    $lines = [];
+    foreach (explode("\n", str_replace("\xC2\xA0", ' ', $text)) as $line) {
+        $isItem = strpos($line, ' - ') === 0;
+        $line   = $isItem ? rtrim($line) : trim($line);
+        // Never more than one empty line in a row, and none before an item
+        if ($line === '' && (empty($lines) || end($lines) === '')) {
+            continue;
+        }
+        if ($isItem && end($lines) === '') {
+            array_pop($lines);
+        }
+        $lines[] = $line;
+    }
+
+    return trim(implode("\n", $lines), "\n");
 }
 
 /**

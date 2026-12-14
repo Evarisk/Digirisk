@@ -140,6 +140,11 @@ if (empty($reshook)) {
 		$digiriskResources->setDigiriskResources($db, $user->id, 'PreventionOfficer', 'user', $preventionOfficerIds, $conf->entity, 'digiriskelement', $object->id);
 	}
 
+	// The parent can be changed in the form: the agenda tells the move from the state before it (#4313)
+	if ($action == 'update' && $object->id > 0) {
+		$object->oldcopy = dol_clone($object, 2);
+	}
+
 	// Action to add record
 	include DOL_DOCUMENT_ROOT . '/core/actions_addupdatedelete.inc.php';
 
