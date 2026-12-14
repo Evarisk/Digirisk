@@ -1633,7 +1633,8 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 
             $ref        = dol_sanitizeFileName($object->ref);
             $fileparams = dol_most_recent_file($diroutput . '/' . $ref, preg_quote($ref, '/') . '[^\-]+');
-            $file       = $fileparams['fullname'];
+            // No document generated yet: nothing to attach
+            $file       = is_array($fileparams) ? $fileparams['fullname'] : '';
         }
 
         // Define output language
@@ -1642,7 +1643,8 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
         if (getDolGlobalInt('MAIN_MULTILANGS') && empty($newlang) && ! empty($_REQUEST['lang_id'])) {
             $newlang = $_REQUEST['lang_id'];
         }
-        if (getDolGlobalInt('MAIN_MULTILANGS') && empty($newlang)) {
+        // The third party is the labour inspector's, absent while none is set
+        if (getDolGlobalInt('MAIN_MULTILANGS') && empty($newlang) && is_object($object->thirdparty)) {
             $newlang = $object->thirdparty->default_lang;
         }
 
@@ -1711,7 +1713,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
         $formmail->withto              = $liste;
         $formmail->withtofree          = (GETPOSTISSET('sendto') ? (GETPOST('sendto', 'alphawithlgt') ? GETPOST('sendto', 'alphawithlgt') : '1') : '1');
         $formmail->withtocc            = $liste;
-        $formmail->withtoccc           = $conf->global->MAIN_EMAIL_USECCC;
+        $formmail->withtoccc           = getDolGlobalString('MAIN_EMAIL_USECCC');
         $formmail->withtopic           = $topicmail;
         $formmail->withfile            = 2;
         $formmail->withbody            = 1;
