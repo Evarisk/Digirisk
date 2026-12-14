@@ -308,7 +308,15 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
                 $actioncomm->elementid   = $object->id;
 
-                $actioncomm->label = $langs->transnoentities('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                // The element left its parent, or took another place among its siblings: the agenda tells where (#4313)
+                $elementTypeLabel = $langs->transnoentities(ucfirst($object->element_type));
+                if (isset($object->oldcopy) && (int) $object->oldcopy->fk_parent != (int) $object->fk_parent) {
+                    $actioncomm->label = $langs->transnoentities('DigiriskElementMoveTrigger', $elementTypeLabel, $object->ref, $object->getPlaceName((int) $object->oldcopy->fk_parent), $object->getPlaceName((int) $object->fk_parent));
+                } elseif (isset($object->oldcopy) && (int) $object->oldcopy->ranks != (int) $object->ranks) {
+                    $actioncomm->label = $langs->transnoentities('DigiriskElementReorderTrigger', $elementTypeLabel, $object->ref, $object->getPlaceName((int) $object->fk_parent));
+                } else {
+                    $actioncomm->label = $langs->transnoentities('ObjectModifyTrigger', $elementTypeLabel, $object->ref);
+                }
 
                 $result = $actioncomm->create($user);
                 break;

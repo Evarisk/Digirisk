@@ -1078,6 +1078,8 @@ PleaseSelectADigiriskElement        = Select a grouping or a work unit...
 Registers                           = Registers
 ShowInSelectOnPublicTicketInterface = Must appear in the element list of the ticket public interface
 Organization                        = GP/UT organization
+DigiriskElementMoveTrigger          = %s %s moved from "%s" to "%s"
+DigiriskElementReorderTrigger       = %s %s moved within "%s"
 YouDontHaveOrganization             = You have not created any grouping or work unit, please go to "Risk assessment document" or click <b> here </b> to create one.
 
 
