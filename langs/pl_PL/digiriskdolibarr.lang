@@ -585,6 +585,7 @@ WorkStopDays                             = Liczba dni zwolnienia lekarskiego
 AccidentLesionList                       = Lista urazów powiązanych z wypadkiem
 DocumentsMetaData                        = Dodatkowe załączniki
 WorkStopDocument                         = Zgłoszenie zwolnienia lekarskiego
+WorkStopDocumentHelp                     = Adres internetowy (https://…): link otwiera się w nowej karcie. Ścieżka lokalna lub sieciowa (P:/…): przeglądarka nie może jej otworzyć, skopiuj ją kliknięciem i wklej w eksploratorze plików.
 AccidentMetaDataSave                     = Dane uzupełniające wypadku zostały zapisane
 ErrorFieldNotEmpty                       = Błąd: pole <b>'%s'</b> nie może być puste
 ErrorFieldMustBeGreaterOrEqualZero       = Błąd: pole <b>'%s'</b> musi być większe lub równe 0

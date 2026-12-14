@@ -666,6 +666,7 @@ WorkStopDays                             = Nombre de jours d'arrêt de travail
 AccidentLesionList                       = Liste des lésions liées à l'accident
 DocumentsMetaData                        = Fichiers joints complémentaires
 WorkStopDocument                         = Déclaration d'arrêt de travail
+WorkStopDocumentHelp                     = Adresse web (https://…) : le lien s'ouvre dans un nouvel onglet. Chemin local ou réseau (P:/…) : un navigateur ne peut pas l'ouvrir, copiez-le d'un clic puis collez-le dans l'explorateur de fichiers.
 AccidentMetaDataSave                     = Les données complémentaires de l'accident ont bien été enregistrées
 ErrorFieldNotEmpty                       = Erreur : le champ <b>'%s'</b> ne peut pas être vide
 ErrorFieldMustBeGreaterOrEqualZero       = Erreur : le champ <b>'%s'</b> doit être supérieur ou égal à 0

@@ -585,6 +585,7 @@ WorkStopDays                             = Anzahl der Tage der Arbeitsunfähigke
 AccidentLesionList                       = Liste der mit dem Unfall verknüpften Verletzungen
 DocumentsMetaData                        = Ergänzende Dateianhänge
 WorkStopDocument                         = Meldung der Arbeitsunfähigkeit
+WorkStopDocumentHelp                     = Webadresse (https://…): Der Link öffnet sich in einem neuen Tab. Lokaler oder Netzwerkpfad (P:/…): Ein Browser kann ihn nicht öffnen, kopieren Sie ihn mit einem Klick und fügen Sie ihn im Datei-Explorer ein.
 AccidentMetaDataSave                     = Die ergänzenden Unfalldaten wurden gespeichert
 ErrorFieldNotEmpty                       = Fehler: Das Feld <b>'%s'</b> darf nicht leer sein
 ErrorFieldMustBeGreaterOrEqualZero       = Fehler: Das Feld <b>'%s'</b> muss größer oder gleich 0 sein

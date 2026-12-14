@@ -585,6 +585,7 @@ WorkStopDays                             = Aantal dagen ziekteverzuim
 AccidentLesionList                       = Lijst van het aan het ongeval gekoppelde letsel
 DocumentsMetaData                        = Aanvullende bijlagen
 WorkStopDocument                         = Verzuimmelding
+WorkStopDocumentHelp                     = Webadres (https://…): de link opent in een nieuw tabblad. Lokaal of netwerkpad (P:/…): een browser kan dit niet openen, kopieer het met één klik en plak het in de bestandsverkenner.
 AccidentMetaDataSave                     = De aanvullende gegevens van het ongeval zijn opgeslagen
 ErrorFieldNotEmpty                       = Fout: het veld <b>'%s'</b> mag niet leeg zijn
 ErrorFieldMustBeGreaterOrEqualZero       = Fout: het veld <b>'%s'</b> moet groter dan of gelijk aan 0 zijn

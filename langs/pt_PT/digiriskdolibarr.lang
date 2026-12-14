@@ -585,6 +585,7 @@ WorkStopDays                             = Número de dias de baixa médica
 AccidentLesionList                       = Lista das lesões associadas ao acidente
 DocumentsMetaData                        = Ficheiros anexos complementares
 WorkStopDocument                         = Declaração de baixa médica
+WorkStopDocumentHelp                     = Endereço web (https://…): a ligação abre num novo separador. Caminho local ou de rede (P:/…): um navegador não o consegue abrir, copie-o com um clique e cole-o no explorador de ficheiros.
 AccidentMetaDataSave                     = Os dados complementares do acidente foram registados
 ErrorFieldNotEmpty                       = Erro: o campo <b>'%s'</b> não pode estar vazio
 ErrorFieldMustBeGreaterOrEqualZero       = Erro: o campo <b>'%s'</b> deve ser maior ou igual a 0

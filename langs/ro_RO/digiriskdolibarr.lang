@@ -585,6 +585,7 @@ WorkStopDays                             = Numărul de zile de concediu medical
 AccidentLesionList                       = Lista leziunilor asociate accidentului
 DocumentsMetaData                        = Fișiere atașate suplimentare
 WorkStopDocument                         = Declarație de concediu medical
+WorkStopDocumentHelp                     = Adresă web (https://…): linkul se deschide într-o filă nouă. Cale locală sau de rețea (P:/…): un browser nu o poate deschide, copiați-o cu un clic și lipiți-o în exploratorul de fișiere.
 AccidentMetaDataSave                     = Datele suplimentare ale accidentului au fost înregistrate
 ErrorFieldNotEmpty                       = Eroare: câmpul <b>'%s'</b> nu poate fi gol
 ErrorFieldMustBeGreaterOrEqualZero       = Eroare: câmpul <b>'%s'</b> trebuie să fie mai mare sau egal cu 0

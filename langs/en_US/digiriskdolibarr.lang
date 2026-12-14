@@ -664,6 +664,7 @@ WorkStopDays                             = Number of days of work stoppage
 AccidentLesionList                       = List of the injuries linked to the accident
 DocumentsMetaData                        = Additional attached files
 WorkStopDocument                         = Work stoppage declaration
+WorkStopDocumentHelp                     = Web address (https://…): the link opens in a new tab. Local or network path (P:/…): a browser can not open it, copy it with a click then paste it in the file explorer.
 AccidentMetaDataSave                     = The additional accident data has been saved
 ErrorFieldNotEmpty                       = Error: the <b>'%s'</b> field cannot be empty
 ErrorFieldMustBeGreaterOrEqualZero       = Error: the <b>'%s'</b> field must be greater than or equal to 0

@@ -1224,7 +1224,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
         print '<td>' . '<b>' . $langs->trans('WorkStopDays') . '</b><span style="color:red"> *</span>' . '</td>';
         print '<td>' . $langs->trans('DateStartWorkStop') . '</td>';
         print '<td>' . $langs->trans('DateEndWorkStop') . '</td>';
-        print '<td>' . $langs->trans('WorkStopDocument') . '</td>';
+        print '<td>' . $form->textwithpicto($langs->trans('WorkStopDocument'), $langs->trans('WorkStopDocumentHelp')) . '</td>';
         print '<td class="center" colspan="' . $colspan . '">' . $langs->trans('ActionsLine') . '</td>';
         print '</tr>';
 
@@ -1257,7 +1257,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
                     print '</td>';
 
                     print '<td>';
-                    print '<input name="declarationLink" value="'. (GETPOST('declarationLink') ?: $item->declaration_link) .'">';
+                    print '<input name="declarationLink" value="' . dol_escape_htmltag(GETPOST('declarationLink') ?: $item->declaration_link) . '">';
                     print '</td>';
 
                     print '<td class="center" colspan="' . $colspan . '">';
@@ -1285,8 +1285,13 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
                     print '</td>';
 
                     print '<td>';
-                    $is_link = dol_is_url($item->declaration_link);
-                    print ($is_link ? '<a target="_blank" href="'. $item->declaration_link .'">' : '') . $item->declaration_link . ($is_link ? '</a>' : '') ;
+                    // No browser opens a local or network path (P:\, \\server\) from a web page: it is copied instead,
+                    // to be pasted in the file explorer. dol_is_url() can not tell them apart, it accepts any text
+                    if (preg_match('/^https?:\/\//i', (string) $item->declaration_link)) {
+                        print '<a target="_blank" rel="noopener noreferrer" href="' . dol_escape_htmltag($item->declaration_link) . '">' . dol_escape_htmltag($item->declaration_link) . '</a>';
+                    } elseif (dol_strlen($item->declaration_link) > 0) {
+                        print showValueWithClipboardCPButton($item->declaration_link, 0);
+                    }
                     print '</td>';
 
 
@@ -1334,7 +1339,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 			print '</td>';
 
 			print '<td class="maxwidth100">';
-			print '<input name="declarationLink" id="declarationLink" value="'. GETPOST('declarationLink') . '">';
+			print '<input name="declarationLink" id="declarationLink" value="' . dol_escape_htmltag(GETPOST('declarationLink')) . '">';
 			print '</td>';
 
 			print '<td class="center" colspan="' . $colspan . '">';
