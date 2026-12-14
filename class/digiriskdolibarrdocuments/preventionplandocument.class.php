@@ -197,9 +197,9 @@ class PreventionPlanDocument extends DigiriskDocuments
 		$json['PreventionPlan']['ref']   = $preventionplan->ref;
 		$json['PreventionPlan']['label'] = $preventionplan->label;
 
-		$json['PreventionPlan']['moyen_generaux_mis_disposition'] = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_GENERAL_MEANS, '<br>'));
-		$json['PreventionPlan']['consigne_generale']              = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_GENERAL_RULES, '<br>'));
-		$json['PreventionPlan']['premiers_secours']               = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_FIRST_AID, '<br>'));
+		$json['PreventionPlan']['moyen_generaux_mis_disposition'] = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_GENERAL_MEANS'));
+		$json['PreventionPlan']['consigne_generale']              = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_GENERAL_RULES'));
+		$json['PreventionPlan']['premiers_secours']               = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_FIRST_AID'));
 
 		$json['PreventionPlan']['date']['start']      = $preventionplan->date_start;
 		$json['PreventionPlan']['date']['end']        = $preventionplan->date_end;

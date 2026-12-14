@@ -3466,6 +3466,52 @@ function digiriskPreventionPlanDocumentTexts(): array
 }
 
 /**
+ * Text of a content written in the HTML editor, for a document that takes plain text: a line per block, the items of
+ * the lists set back behind a dash.
+ *
+ * strip_tags() alone left the items of a list without dash, or glued together, as soon as the text had been saved once
+ * from the editor: the default texts carried the dashes and the line breaks themselves, next to the bullets of the
+ * editor (#3683). Both ways of writing a list give the same lines here.
+ *
+ * @param  string $html Content of the editor, or plain text
+ * @return string       Plain text, with line feeds
+ */
+function digiriskdolibarr_html_to_document_text(string $html): string
+{
+    if (!preg_match('/<(?:br|p|div|li|h[1-6])\b/i', $html)) {
+        return dol_html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5);
+    }
+
+    // The line feeds and tabs between the tags only lay out the source
+    $text = str_replace(["\r", "\n", "\t"], ' ', $html);
+    $text = (string) preg_replace([
+        '/ {2,}/',
+        // A paragraph opening an item or following a title goes on the same line, or right under it
+        '/(<li\b[^>]*>|<\/h[1-6]>) *<p\b[^>]*>/i',
+        '/ *<li\b[^>]*> *(?:- +)?/i',
+        '/ *<h[1-6]\b[^>]*> */i',
+        '/ *<(?:br\b[^>]*|\/?(?:p|div|ul|ol|table|tr)\b[^>]*|\/(?:h[1-6]|li))> */i',
+    ], [' ', '$1', "\n - ", "\n\n", "\n"], $text);
+    $text = dol_html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);
+
+    $lines = [];
+    foreach (explode("\n", str_replace("\xC2\xA0", ' ', $text)) as $line) {
+        $isItem = strpos($line, ' - ') === 0;
+        $line   = $isItem ? rtrim($line) : trim($line);
+        // Never more than one empty line in a row, and none before an item
+        if ($line === '' && (empty($lines) || end($lines) === '')) {
+            continue;
+        }
+        if ($isItem && end($lines) === '') {
+            array_pop($lines);
+        }
+        $lines[] = $line;
+    }
+
+    return trim(implode("\n", $lines), "\n");
+}
+
+/**
  * Parts of the prevention plan document that can carry images, in the order of the document.
  *
  * Each part is printed with the translation key of its title. "Circulation sur le site" has no text
