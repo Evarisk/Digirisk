@@ -1026,6 +1026,42 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Whether a groupment carries its own psychosocial assessment (#6146)
+     *
+     * Off by default: only the work units are assessed. On, a groupment is qualified and assessed like a
+     * work unit, and the elements below it without an assessment of their own take its assessment, as they
+     * inherit its other risks. A work unit assessed on its own, or declared not concerned, keeps its own.
+     *
+     * @return bool True when the groupments are assessed
+     */
+    public static function isPsychosocialGroupmentAssessment(): bool
+    {
+        return getDolGlobalInt('DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT') > 0;
+    }
+
+    /**
+     * Nearest groupment above an element that carries a psychosocial assessment of its own (#6146)
+     *
+     * @param  int   $elementId Work unit or groupment
+     * @param  array $parents   Parent id of each element, by element id
+     * @param  array $assessed  Groupments assessed on their own, as keys
+     * @return int              Groupment id, 0 when no groupment above the element is assessed
+     */
+    public static function getPsychosocialCoveringGroupment(int $elementId, array $parents, array $assessed): int
+    {
+        $parentId = (int) ($parents[$elementId] ?? 0);
+        $guard    = 0;
+        while ($parentId > 0 && $guard++ < 50) {
+            if (!empty($assessed[$parentId])) {
+                return $parentId;
+            }
+            $parentId = (int) ($parents[$parentId] ?? 0);
+        }
+
+        return 0;
+    }
+
+    /**
      * Value of psychosocial levels, from 1 to 4: their average, or the highest of them when the setup
      * asks for it (isPsychosocialRatingWorst())
      *
@@ -2725,6 +2761,97 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Get the SQL criteria of the list of the shared risks, the risks of the other entities imported in this one
+     *
+     * The risk is read from the table aliased "r", its element from "e" and the link of the import from "el".
+     *
+     * @param  string $riskType  Type of risk (risk, riskenvironmental)
+     * @param  int    $elementId Element the risks are imported in, 0 for every element of the entity
+     * @param  array  $search    Values of the search fields of the list, keyed by field
+     * @return string            SQL criteria
+     */
+    public function getSharedRisksSqlFilter(string $riskType, int $elementId = 0, array $search = []): string
+    {
+        $digiriskElement = new DigiriskElement($this->db);
+        $sharedElements  = $digiriskElement->getActiveDigiriskElements('shared');
+        // No element shared with the entity: no shared risk either, "IN ()" would be a SQL error
+        $sharedElementIds = is_array($sharedElements) && !empty($sharedElements) ? array_map('intval', array_keys($sharedElements)) : [0];
+
+        $sql = " AND el.sourcetype = 'digiriskdolibarr_risk'";
+        if ($elementId > 0) {
+            $sql .= ' AND el.fk_target = ' . $elementId;
+        } else {
+            $elementsOfEntity = $digiriskElement->getActiveDigiriskElements();
+            if (is_array($elementsOfEntity) && !empty($elementsOfEntity)) {
+                $sql .= ' AND el.fk_target IN (' . implode(',', array_map('intval', array_keys($elementsOfEntity))) . ')';
+            }
+        }
+        $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
+        $sql .= ' AND e.rowid IN (' . implode(',', $sharedElementIds) . ')';
+        // Deleting a risk is a soft delete (SaturneObject::delete()): the row stays with STATUS_DELETED
+        $sql .= ' AND r.status <> ' . self::STATUS_DELETED;
+        // Archived risks live in the archive tab of their element, out of this list as out of the main one
+        // unless the status filter explicitly asks for them
+        if (($search['status'] ?? '') === '' || $search['status'] == -1) {
+            $sql .= ' AND r.status <> ' . self::STATUS_ARCHIVED;
+        }
+
+        foreach ($search as $key => $value) {
+            if ($value == '' || $value == '-1') {
+                continue;
+            }
+
+            if ($key == 'ref') {
+                $sql .= " AND r.ref = '" . $this->db->escape($value) . "'";
+            } elseif ($key == 'fk_element') {
+                if ($value > 0) {
+                    $sql .= ' AND e.rowid = ' . (int) $value;
+                }
+            } elseif ($key == 'entity') {
+                $sql .= ' AND e.entity = ' . (int) $value;
+            } else {
+                $searchMode = ($this->isInt($this->fields[$key]) || $this->isFloat($this->fields[$key])) ? 1 : 0;
+                if ($key == 'category') {
+                    $searchMode = 1;
+                } elseif ($key == 'status' || strpos($this->fields[$key]['type'], 'integer:') === 0) {
+                    $searchMode = 2;
+                }
+                $sql .= natural_search('r.' . $key, $value, $searchMode);
+            }
+        }
+
+        return $sql;
+    }
+
+    /**
+     * Count the risks of the list of the shared risks
+     *
+     * @param  string $sqlFilter SQL criteria of the list, see getSharedRisksSqlFilter()
+     * @return int               Number of shared risks, -1 on error
+     */
+    public function countSharedRisks(string $sqlFilter): int
+    {
+        // A risk imported in several elements has one link for each
+        $sql  = 'SELECT COUNT(DISTINCT r.rowid) as nb';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as r';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . (new DigiriskElement($this->db))->table_element . ' as e ON e.rowid = r.fk_element';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'element_element as el ON el.fk_source = r.rowid';
+        $sql .= ' WHERE 1 = 1' . $sqlFilter;
+
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            $this->errors[] = 'Error ' . $this->db->lasterror();
+            dol_syslog(__METHOD__ . ' ' . implode(',', $this->errors), LOG_ERR);
+
+            return -1;
+        }
+
+        $obj = $this->db->fetch_object($resql);
+
+        return $obj ? (int) $obj->nb : -1;
+    }
+
+    /**
      * Get the delay past which the last assessment of a risk is due for a review
      *
      * @return int Delay in months, DEFAULT_REVIEW_DELAY when the setting is missing or not a positive number
@@ -3341,6 +3468,82 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Return the data of the card shown when hovering a risk link (#4221)
+     *
+     * A task list shows the risk of each task by its reference only: the card tells which danger it is, in which
+     * group or work unit, and how serious it stands today, from its current assessment.
+     *
+     * @param  array<string,mixed>  $params Params to construct tooltip data
+     * @return array<string,string>         Data to show in tooltip
+     */
+    public function getTooltipContentArray($params): array
+    {
+        global $langs;
+
+        // The tooltip may be fetched by core/ajax/ajaxtooltip.php, which loads no module language file
+        $langs->loadLangs(['digiriskdolibarr@digiriskdolibarr']);
+
+        if (getDolGlobalInt('MAIN_OPTIMIZEFORTEXTBROWSER')) {
+            return ['optimize' => $langs->trans('Show' . ucfirst($this->element))];
+        }
+
+        $datas          = [];
+        $datas['picto'] = img_picto('', $this->picto) . ' <u>' . $langs->trans(ucfirst($this->element)) . '</u>';
+        $datas['ref']   = '<br><b>' . $langs->trans('Ref') . ' : </b> ' . dol_escape_htmltag($this->ref);
+
+        $dangerCategory = $this->getDangerCategoryName($this, $this->type ?: 'risk');
+        if ($dangerCategory != -1) {
+            $datas['category'] = '<br><b>' . $langs->trans('DangerCategory') . ' : </b> ' . dol_escape_htmltag($dangerCategory);
+        }
+
+        $datas['cotation'] = '<br><b>' . $langs->trans('Evaluation') . ' : </b> ' . $this->getTooltipCotation();
+
+        if ($this->fk_element > 0) {
+            $sql   = 'SELECT e.ref, e.label FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS e WHERE e.rowid = ' . ((int) $this->fk_element);
+            $resql = $this->db->query($sql);
+            $obj   = $resql ? $this->db->fetch_object($resql) : null;
+            if ($obj) {
+                $datas['element'] = '<br><b>' . $langs->trans('ParentElement') . ' : </b> ' . dol_escape_htmltag($obj->ref . ' - ' . $obj->label);
+            }
+        }
+
+        if (dol_strlen($this->description)) {
+            $datas['description'] = '<br><b>' . $langs->trans('Description') . ' : </b> ' . dol_escape_htmltag(dol_trunc(dol_string_nohtmltag($this->description), 200));
+        }
+
+        return $datas;
+    }
+
+    /**
+     * Return the cotation of the current assessment of the risk, as a chip of the colour of its level
+     *
+     * @return string HTML of the cotation, or the "not assessed" mention for a risk without a current assessment
+     */
+    private function getTooltipCotation(): string
+    {
+        global $langs;
+
+        $sql  = 'SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS ra';
+        $sql .= ' WHERE ra.fk_risk = ' . ((int) $this->id) . ' AND ra.status = ' . RiskAssessment::STATUS_VALIDATED;
+        $sql .= ' ORDER BY ra.rowid DESC' . $this->db->plimit(1);
+
+        $resql = $this->db->query($sql);
+        $obj   = $resql ? $this->db->fetch_object($resql) : null;
+        if (!$obj || $obj->cotation === null || $obj->cotation === '') {
+            return '<span class="opacitymedium">' . $langs->trans('RiskNotAssessed') . '</span>';
+        }
+
+        $riskAssessment           = new RiskAssessment($this->db);
+        $riskAssessment->cotation = (int) $obj->cotation;
+
+        // Colours of the cotation chips of the risk lists, whose stylesheet the pages of other modules do not load
+        $colors = [1 => ['#ececec', '#333'], 2 => ['#e9ad4f', '#fff'], 3 => ['#e05353', '#fff'], 4 => ['#2b2b2b', '#fff']];
+        $color  = $colors[$riskAssessment->getEvaluationScale()] ?? $colors[1];
+
+        return '<span style="display: inline-block; min-width: 2em; padding: 0 6px; border-radius: 4px; text-align: center; font-weight: 600; background: ' . $color[0] . '; color: ' . $color[1] . ';">' . ((int) $obj->cotation) . '</span>';
+    }
+
+    /**
      *  Return a link to the object card (with optionaly the picto)
      *
      *  @param  int     $withpicto              Include picto in link (0 = No picto, 1 = Include picto into link, 2 = Only picto)
@@ -3361,9 +3564,17 @@ class Risk extends SaturneObject
 
         $result = '';
 
-        $label = img_picto('', $this->picto) . ' <u>' . $langs->trans(ucfirst($this->element)) . '</u>';
-        $label .= '<br><b>' . $langs->trans('Ref') . ' : </b> ' . $this->ref;
-        $label .= '<br><b>' . $langs->transnoentities('Description') . ' : </b> ' . $this->description;
+        // The card reads the current assessment and the group or work unit of the risk: with the ajax tooltips of
+        // Dolibarr, it is only built when hovered, not for each risk of a list (objecttype: see getElementProperties)
+        $classForTooltip = 'classfortooltip';
+        $dataParams      = '';
+        $label           = '';
+        if (empty($notooltip) && getDolGlobalInt('MAIN_ENABLE_AJAX_TOOLTIP')) {
+            $classForTooltip = 'classforajaxtooltip';
+            $dataParams      = ' data-params="' . dol_escape_htmltag(json_encode(['id' => $this->id, 'objecttype' => 'digiriskrisk', 'option' => $option])) . '"';
+        } elseif (empty($notooltip)) {
+            $label = implode($this->getTooltipContentArray(['id' => $this->id, 'option' => $option]));
+        }
 
         $url = dol_buildpath('/' . $this->module . '/view/risk/risk_card.php', 1) . '?id=' . $this->id;
 
@@ -3384,8 +3595,8 @@ class Risk extends SaturneObject
                 $label = $langs->trans('Show' . ucfirst($this->element));
                 $linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';
             }
-            $linkclose .= ' title="' . dol_escape_htmltag($label, 1) . '"';
-            $linkclose .= ' class="classfortooltip' . ($morecss ? ' ' . $morecss : '') . '"';
+            $linkclose .= ($label ? ' title="' . dol_escape_htmltag($label, 1) . '"' : ' title="tocomplete"');
+            $linkclose .= $dataParams . ' class="' . $classForTooltip . ($morecss ? ' ' . $morecss : '') . '"';
         } else {
             $linkclose = ($morecss ? ' class="' . $morecss . '"' : '');
         }
@@ -3396,7 +3607,7 @@ class Risk extends SaturneObject
             $linkstart = '<a href="' . $url . '"';
         }
         if ($option == 'blank') {
-            $linkstart .= 'target=_blank';
+            $linkstart .= ' target="_blank"';
         }
         $linkstart .= $linkclose . '>';
         if ($option == 'nolink' || empty($url)) {

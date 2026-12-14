@@ -749,7 +749,12 @@ if (empty($reshook)) {
 		$object->thirdparty = $thirdparty;
 	}
 
+	$signatoryReceivers = digirisk_signatory_mail_receivers($signatory, (int) $object->id, 'preventionplan', (string) $action);
+
 	include DOL_DOCUMENT_ROOT . '/core/actions_sendmails.inc.php';
+
+	// A sending that failed shows the form again, with the signatories picked
+	$_POST = array_merge($_POST, $signatoryReceivers);
 }
 
 /*
@@ -1878,7 +1883,8 @@ print '<input type="hidden" name="fk_element" value="0">';
 
             $ref        = dol_sanitizeFileName($object->ref);
             $fileparams = dol_most_recent_file($diroutput . '/' . $ref, preg_quote($ref, '/') . '[^\-]+');
-            $file       = $fileparams['fullname'];
+            // No document generated yet: nothing to attach
+            $file       = is_array($fileparams) ? $fileparams['fullname'] : '';
         }
 
         // Define output language
@@ -1887,7 +1893,8 @@ print '<input type="hidden" name="fk_element" value="0">';
         if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang) && ! empty($_REQUEST['lang_id'])) {
             $newlang = $_REQUEST['lang_id'];
         }
-        if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang)) {
+        // The third party is the labour inspector's, absent while none is set
+        if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang) && is_object($object->thirdparty)) {
             $newlang = $object->thirdparty->default_lang;
         }
 
@@ -1947,12 +1954,7 @@ print '<input type="hidden" name="fk_element" value="0">';
             }
         }
 
-        $signatoriesArray = $signatory->fetchSignatories($object->id, 'preventionplan');
-        if (is_array($signatoriesArray) && !empty($signatoriesArray)) {
-            foreach ($signatoriesArray as $objectSignatory) {
-                $liste[$objectSignatory->id] = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname) . (!empty($objectSignatory->email) ? ' <' . $objectSignatory->email . '>' : '');
-            }
-        }
+        $liste = digirisk_signatory_mail_recipients($signatory, (int) $object->id, 'preventionplan');
 
         if (is_object($labourInspectorContact) && !empty($labourInspectorContact->id) && !array_key_exists($labourInspectorContact->id, $liste)) {
             $liste[$labourInspectorContact->id] = $labourInspectorContact->firstname . ' ' . $labourInspectorContact->lastname . (!empty($labourInspectorContact->email) ? ' <' . $labourInspectorContact->email . '>' : '');

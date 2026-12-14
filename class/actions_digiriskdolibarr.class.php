@@ -789,7 +789,7 @@ class ActionsDigiriskdolibarr
                 $fileDir    = $upload_dir . '/' . $dirFiles;
                 $urlSource  = $_SERVER['PHP_SELF'] . '?id=' . $object->id;
 
-                $out = saturne_show_documents('digiriskdolibarr:TicketDocument', $dirFiles, $fileDir, $urlSource, $user->hasRight('ticket', 'write'), $user->hasRight('ticket', 'delete'), getDolGlobalString('DIGIRISKDOLIBARR_TICKETDOCUMENT_DEFAULT_MODEL'), 1, 0, 0, 0, '', '', '', '', '', $object); ?>
+                $out = saturne_show_documents('digiriskdolibarr:TicketDocument', $dirFiles, $fileDir, $urlSource, $user->hasRight('ticket', 'write'), $user->hasRight('ticket', 'delete'), getDolGlobalString('DIGIRISKDOLIBARR_TICKETDOCUMENT_DEFAULT_MODEL'), 1, 0, 0, 0, '', $langs->trans('DigiriskDolibarr'), '', '', '', $object); ?>
 
                 <script>
                     jQuery('.fichehalfleft .div-table-responsive-no-min').first().append(<?php echo json_encode($out); ?>);
@@ -1624,15 +1624,9 @@ class ActionsDigiriskdolibarr
         global $conf, $langs, $user;
 
         if (strpos($parameters['context'], 'ticketcard') !== false) {
-            $urlParameters = '&fk_ticket=' . $object->id . '&label=' . $object->subject . '&description=' . $object->message;
-            if (!empty($object->array_options['options_digiriskdolibarr_ticket_service'])) {
-                $urlParameters .= '&fromid=' . $object->array_options['options_digiriskdolibarr_ticket_service'];
-            }
-            if (!empty($object->array_options['options_digiriskdolibarr_ticket_date'])) {
-                $declarationDate = dol_getdate($object->array_options['options_digiriskdolibarr_ticket_date'], false, (empty($_SESSION['dol_tz_string']) ? date_default_timezone_get() : $_SESSION['dol_tz_string']));
-                $urlParameters  .= '&dateoyear=' . $declarationDate['year'] . '&dateomonth=' . $declarationDate['mon'] . '&dateoday=' . $declarationDate['mday'];
-                $urlParameters  .= '&dateohour=' . $declarationDate['hours'] . '&dateomin=' . $declarationDate['minutes'];
-            }
+            // The accident card reads the register itself (subject, message, place, date, #4284): the subject and the
+            // message were put in the link unencoded, and an "&" or a long message broke it
+            $urlParameters  = '&fk_ticket=' . ((int) $object->id);
             $urlParameters .= '&backtopageforcancel=' . urlencode($_SERVER['PHP_SELF'] . '?id=' . $object->id);
 
             $url   = dol_buildpath('digiriskdolibarr/view/accident/accident_card.php?action=create' . $urlParameters, 1);
@@ -3264,6 +3258,33 @@ class ActionsDigiriskdolibarr
 
 		return 0;
 	}
+
+    /**
+     * Company proposed in the add row of an attendant role (Saturne attendants page): the outside company of a
+     * prevention plan or of a fire permit, for its responsible and for its attendants (#4334)
+     *
+     * @param  array        $parameters Hook parameters: signatoryRole, selectedCompany
+     * @param  CommonObject $object     Object whose attendants are listed
+     * @return int                      0, the company is returned in results['socid']
+     */
+    public function saturneAttendantDefaultCompany(array $parameters, $object): int
+    {
+        if (!in_array($parameters['signatoryRole'] ?? '', ['ExtSocietyResponsible', 'ExtSocietyAttendant'], true)) {
+            return 0;
+        }
+        if (!($object instanceof CommonObject) || !in_array($object->element, ['preventionplan', 'firepermit'], true) || empty($object->id)) {
+            return 0;
+        }
+
+        require_once __DIR__ . '/digiriskresources.class.php';
+
+        $extSociety = (new DigiriskResources($this->db))->fetchSingleResourceFromObject('ExtSociety', $object);
+        if ($extSociety !== null && $extSociety->id > 0) {
+            $this->results = ['socid' => (int) $extSociety->id];
+        }
+
+        return 0;
+    }
 
     public function printFieldListValue($parameters, $object, $action)
     {

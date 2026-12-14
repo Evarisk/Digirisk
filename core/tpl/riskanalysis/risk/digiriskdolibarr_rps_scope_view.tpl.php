@@ -181,6 +181,25 @@ $rpsTabs        = [
                                 <?php if ($rpsGroup['path'] !== '') : ?>
                                     <span class="rps-group-path">· <?php echo $langs->trans('PsychosocialGroupPathIn'); ?> <?php echo dol_escape_htmltag($rpsGroup['path']); ?></span>
                                 <?php endif; ?>
+                                <?php // Evaluation du groupement lui-meme, que reprennent ses unites sans evaluation propre (#6146)
+                                if (isset($rpsGroupmentLines[(int) $rpsGroupId])) :
+                                    $rpsGroupLine = $rpsGroupmentLines[(int) $rpsGroupId];
+                                    $rpsGroupOwn  = $rpsGroupLine['done'] && empty($rpsGroupLine['coveredBy']); ?>
+                                    <span class="rps-group-assessment">
+                                        <?php if ($rpsGroupOwn) : ?>
+                                            <span class="rps-score"><i class="rps-dot" data-scale="<?php echo (int) $rpsGroupLine['band']; ?>"></i><b><?php echo price($rpsGroupLine['average'], 0, $langs, 0, $rpsDecimals, $rpsDecimals); ?></b></span>
+                                            <?php if (!empty($rpsGroupLine['date'])) : ?>
+                                                <span class="rps-date"><?php echo $langs->trans('PsychosocialGroupmentAssessedOn') . ' ' . dol_print_date(strtotime($rpsGroupLine['date']), 'day'); ?></span>
+                                            <?php endif; ?>
+                                        <?php elseif (!empty($rpsGroupLine['coveredBy'])) : ?>
+                                            <span class="rps-date"><i class="fas fa-sitemap"></i> <?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInheritedFromGroupment', $rpsGroupLine['coveredBy']['ref'])); ?></span>
+                                        <?php endif; ?>
+                                        <?php // A groupment declared concerned opens its assessment; otherwise its page, where it is qualified first ?>
+                                        <a href="<?php echo $rpsUnitUrl . (int) $rpsGroupId . ($rpsGroupLine['state'] === 1 && !$rpsGroupOwn ? '#rps-eval' : ''); ?>">
+                                            <?php echo $langs->trans($rpsGroupOwn ? 'PsychosocialOpenGroupment' : 'PsychosocialAssessThisGroupment'); ?>
+                                        </a>
+                                    </span>
+                                <?php endif; ?>
                             <?php else : ?>
                                 <?php echo $langs->trans('PsychosocialNoGroupment'); ?>
                             <?php endif; ?>
@@ -208,6 +227,9 @@ $rpsTabs        = [
                                 <a class="rps-unit" href="<?php echo $rpsUnitUrl . (int) $rpsLine['id']; ?>">
                                     <span class="rps-unit-ref"><?php echo dol_escape_htmltag($rpsLine['ref']); ?></span>
                                     <span class="rps-unit-label" title="<?php echo dol_escape_htmltag($rpsLine['label']); ?>"><?php echo dol_escape_htmltag($rpsLine['label']); ?></span>
+                                    <?php if (!empty($rpsLine['coveredBy'])) : // Assessment of its groupment, next to the name: the date column hides on narrow screens (#6146) ?>
+                                        <i class="fas fa-sitemap rps-covered" title="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInheritedFromGroupment', $rpsLine['coveredBy']['ref'] . ' - ' . $rpsLine['coveredBy']['label'])); ?>"></i>
+                                    <?php endif; ?>
                                 </a>
                             </td>
                             <td class="rps-col-state">

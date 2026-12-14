@@ -624,6 +624,8 @@ class modDigiriskdolibarr extends DolibarrModules
 			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTINHERITED_CUSTOM_ADDON_ODT_PATH', 'chaine', 'DOL_DATA_ROOT' . (($conf->entity == 1 ) ? '/' : '/' . $conf->entity . '/') . 'ecm/digiriskdolibarr/groupmentdocumentinherited/', '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_ADDON_ODT_PATH', 'chaine', $docTemplatesDir . 'groupmentdocument/groupmentdocumentshared/', '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_CUSTOM_ADDON_ODT_PATH', 'chaine', 'DOL_DATA_ROOT' . (($conf->entity == 1 ) ? '/' : '/' . $conf->entity . '/') . 'ecm/digiriskdolibarr/groupmentdocumentshared/', '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_ADDON_ODT_PATH', 'chaine', $docTemplatesDir . 'groupmentdocument/groupmentdocumentcomplete/', '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_CUSTOM_ADDON_ODT_PATH', 'chaine', 'DOL_DATA_ROOT' . (($conf->entity == 1 ) ? '/' : '/' . $conf->entity . '/') . 'ecm/digiriskdolibarr/groupmentdocumentcomplete/', '', 0, 'current'],
 
 
 			// CONST WORKUNIT DOCUMENT
@@ -746,6 +748,8 @@ class modDigiriskdolibarr extends DolibarrModules
             $i++ => ['DIGIRISKDOLIBARR_RPS_RATING_WORST', 'integer', 0, '', 0, 'current'],
             // One psychosocial risk per work unit, in its block; 0 offers again the former windows, one risk per factor (#5885)
             $i++ => ['DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 'integer', 1, '', 0, 'current'],
+            // Psychosocial assessment of the groupments, taken over by their work units: off until enabled (#6146)
+            $i++ => ['DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT', 'integer', 0, '', 0, 'current'],
             // Public overview of the risks of the GP/UT: closed until opened in the setup, which creates its key
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
             // Its strenuousness, psychosocial and register tabs are shown until switched off
@@ -2432,6 +2436,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		delDocumentModel('groupmentdocument', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentinherited_odt', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument');
+		delDocumentModel('groupmentdocumentcomplete_odt', 'groupmentdocument');
 		delDocumentModel('workunitdocument_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentinherited_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentshared_odt', 'workunitdocument');
@@ -2475,6 +2480,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		addDocumentModel('groupmentdocument_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENT_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocumentinherited_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTINHERITED_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_ADDON_ODT_PATH');
+		addDocumentModel('groupmentdocumentcomplete_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocument_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENT_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentinherited_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTINHERITED_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentshared_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTSHARED_ADDON_ODT_PATH');

@@ -26,6 +26,11 @@ $rl-badges: (
 
 #{$dr-scope} {
   .risk-list-simplified {
+    /* The title of a list reached by its anchor stays clear of the fixed top bar */
+    .risk-list-anchor {
+      scroll-margin-top: 80px;
+    }
+
     /* ---- Table: a white card, light header, airy rows ---- */
 
     /* No font or line height on the table nor on its cells: the modals of a row sit inside its cells and would
@@ -625,6 +630,17 @@ $rl-badges: (
         padding: 2px 10px;
         font-size: 12px;
         line-height: 1.6;
+      }
+
+      /* Link to the setting that stops these offers (#6110), quieter than the button */
+      &__setting {
+        font-size: 11px;
+        color: $rl-faint;
+        text-decoration: underline;
+
+        &:hover {
+          color: $rl-text;
+        }
       }
 
       /* Out of the flow: as the last item of the wrapped line, the cross fell alone under the buttons */

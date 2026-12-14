@@ -218,7 +218,9 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
             <div class="notice-close"><i class="fas fa-times"></i></div>
         </div>
     </div>
-    <!-- A task of the risk just done: its row offers to assess the risk again (#5644), see task.js -->
+    <!-- A task of the risk just done: its row offers to assess the risk again (#5644), see task.js. Not once the
+         setting asks for no more offers (#6110): task.js finds no template -->
+    <?php if (!getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL')) : ?>
     <template id="riskReassessProposal">
         <?php
         $reassessRiskId = 0;
@@ -226,6 +228,7 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
         require __DIR__ . '/digiriskdolibarr_riskreassessproposal_view.tpl.php';
         ?>
     </template>
+    <?php endif; ?>
     <!-- Notices of the list, set by digiriskdolibarr_risk_actions.tpl.php: an assessment confirmed from its row (#6063),
          see riskAssessment.js, or a mass action (#6063, #6066), shown at once in the list form.js puts back. A message of
          setEventMessages() would never show there: form.js keeps the form of the answer only -->
@@ -358,8 +361,9 @@ $protections = $riskSign->getProtectionsByElement($allRisks ? [] : [(int) $id]);
 // on demand instead of instantiating every user and every risk assessment of the database
 $usersList                    = digirisk_get_user_list();
 $riskAssessmentsOrderedByRisk = digirisk_get_risk_assessments_by_risk();
-// Their row asks to assess them again, or to confirm an outdated assessment, see digiriskdolibarr_riskassessment_view.tpl.php
-$risksWithActionDone          = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE));
+// Their row asks to assess them again, or to confirm an outdated assessment, see digiriskdolibarr_riskassessment_view.tpl.php.
+// An action done asks nothing once the setting says so (#6110): the list filter and the dashboards still count them
+$risksWithActionDone          = getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL') ? [] : array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE));
 $risksOutdated                = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_OUTDATED));
 
 $deletedElements = $digiriskelement->getMultiEntityTrashList();
@@ -902,6 +906,22 @@ $massactionbutton = $form->selectMassAction('', $arrayofmassactions);
 print '<div class="div-title-and-table-responsive">';
 print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, $risk->picto, 0, $newcardbutton ?? '', '', $limit, 0, 0, 1);
 
+// The shared risks have a list of their own under this one, easy to miss: both counts, the second one leading to it
+if (!$archivedRiskList && getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_SHARED_RISKS') && is_numeric($nbtotalofrecords)) {
+    $sharedRisksSqlFilter = $risk->getSharedRisksSqlFilter($riskType, $allRisks ? 0 : (int) $id, $search);
+    if ($search_all) {
+        $sharedRisksSqlFilter .= $risk->getSearchAllSqlFilter($fieldstosearchall, $search_all);
+    }
+    $nbSharedRisks = $risk->countSharedRisks($sharedRisksSqlFilter);
+
+    print '<div class="risk-list-counts opacitymedium marginbottomonly">';
+    print $langs->trans($allRisks ? 'NbRisksOfSite' : 'NbRisksOfElement', $nbtotalofrecords);
+    if ($nbSharedRisks >= 0) {
+        print ', <a href="#shared_risk_list">' . $langs->trans('NbSharedRisks', $nbSharedRisks) . '</a>';
+    }
+    print '</div>';
+}
+
 $corruptedRisks = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => 't.category NOT BETWEEN 0 AND ' . count($dangerCategories) . ' AND t.type = "' . $riskType . '"']);
 
 if (is_array($corruptedRisks) && !empty($corruptedRisks)) {
@@ -948,8 +968,9 @@ $selectedfields .= (count($arrayofmassactions) ? $form->showCheckAddButtons('che
 // RPS : $rpsLines et $rpsStateByUnit viennent de digiriskdolibarr_rps_scope_data.tpl.php, inclus avant la requete
 if (isset($object) && $object->element == 'digiriskelement' && isset($rpsStateByUnit[(int) $object->id])) {
     // Unite de travail : sa ligne psychosociale, evaluable sur place si elle est concernee,
-    // sinon un bandeau de sa qualification, modifiable sur place
-    $rpsUnitLine = null;
+    // sinon un bandeau de sa qualification, modifiable sur place. Un groupement a la sienne quand
+    // la configuration fait evaluer les groupements (#6146)
+    $rpsUnitLine = $rpsGroupmentLines[(int) $object->id] ?? null;
     foreach ($rpsLines as $rpsCandidate) {
         if ((int) $rpsCandidate['id'] === (int) $object->id) {
             $rpsUnitLine = $rpsCandidate;

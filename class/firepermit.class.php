@@ -231,22 +231,6 @@ class FirePermit extends SaturneObject
                 $signatory->createFromClone($user, $signatoriesID['ExtSocietyResponsible'], $firePermitID);
             }
 
-            if (!empty($options['schedule'])) {
-                $saturneSchedules = new SaturneSchedules($this->db);
-
-                // Load openinghours form source object
-                $moreWhere  = ' AND element_id = ' . $fromID;
-                $moreWhere .= ' AND element_type = ' . "'" . $object->element . "'";
-                $moreWhere .= ' AND status = 1';
-
-                $saturneSchedules->fetch(0, '', $moreWhere);
-                if (!empty($saturneSchedules)) {
-                    $saturneSchedules->element_type = 'firepermit';
-                    $saturneSchedules->element_id   = $firePermitID;
-                    $saturneSchedules->create($user);
-                }
-            }
-
             if (!empty($options['attendants'])) {
                 if (!empty($extIntervenantsIds) && $extIntervenantsIds > 0) {
                     foreach ($extIntervenantsIds as $extIntervenantID) {

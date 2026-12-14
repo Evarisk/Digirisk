@@ -15,7 +15,7 @@ if ( ! $error && $action == 'add' && $permissiontoadd) {
 	$cotation    = $data['cotation'];
 	$method      = $data['method'];
 	$category    = $data['category'];
-	$photo       = $data['photo'];
+	$photo       = $data['photo'] ?? null;
 
 	if ($riskComment !== 'undefined') {
 		$risk->description = $riskComment;
@@ -39,7 +39,7 @@ if ( ! $error && $action == 'add' && $permissiontoadd) {
             }
 
 			$evaluationComment  = $data['comment'];
-			$riskAssessmentDate = $data['date'];
+			$riskAssessmentDate = $data['date'] ?? '';
 
 			$evaluation->photo               = $photo;
 			$evaluation->cotation            = $cotation;

@@ -1874,8 +1874,30 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
         $scope = RpsScope::getStatesByElement($this->db);
 
+        // Groupements evalues eux-memes, quand la configuration les fait evaluer (#6146) : une unite sans evaluation
+        // propre reprend celle du plus proche au-dessus d'elle, et compte comme concernee et evaluee, sauf declaree
+        // non concernee. Meme regle que digiriskdolibarr_rps_scope_data.tpl.php
+        $parents            = [];
+        $assessedGroupments = [];
+        if (Risk::isPsychosocialGroupmentAssessment()) {
+            foreach ($elements as $elementId => $element) {
+                $parents[(int) $elementId] = (int) ($element['object']->fk_parent ?? 0);
+                if (($element['object']->element_type ?? '') == 'groupment' && !empty($psychosocialRisksByGPUT[$elementId])
+                    && ($scope[$elementId]['state'] ?? RpsScope::STATE_TO_QUALIFY) !== RpsScope::STATE_NOT_CONCERNED) {
+                    $assessedGroupments[(int) $elementId] = true;
+                }
+            }
+        }
+
         foreach (array_keys($workUnitIds) as $unitId) {
-            $state = $scope[$unitId]['state'] ?? RpsScope::STATE_TO_QUALIFY;
+            $state    = $scope[$unitId]['state'] ?? RpsScope::STATE_TO_QUALIFY;
+            $assessed = !empty($psychosocialRisksByGPUT[$unitId]);
+            if (!$assessed && $state !== RpsScope::STATE_NOT_CONCERNED && !empty($assessedGroupments)
+                && Risk::getPsychosocialCoveringGroupment($unitId, $parents, $assessedGroupments) > 0) {
+                $state    = RpsScope::STATE_CONCERNED;
+                $assessed = true;
+            }
+
             if ($state === 1) {
                 $summary['concerned']++;
             } elseif ($state === 0) {
@@ -1884,7 +1906,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
                 $summary['toQualify']++;
             }
 
-            if (!empty($psychosocialRisksByGPUT[$unitId])) {
+            if ($assessed) {
                 $summary['assessed']++;
                 if ($state === 1) {
                     $summary['assessedConcerned']++;

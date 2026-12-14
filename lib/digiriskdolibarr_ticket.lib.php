@@ -1849,19 +1849,76 @@ function digiriskdolibarr_ticket_public_interface_url(): string
 
     $publicInterfaceTypes = isModEnabled('multicompany') ? ['multicompany', 'current'] : ['current'];
     foreach ($publicInterfaceTypes as $publicInterfaceType) {
-        $constPrefix = 'DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_PUBLIC_INTERFACE_';
-        foreach (['origin', 'short', 'external'] as $urlType) {
-            $url = getDolGlobalString($constPrefix . 'URL_' . dol_strtoupper($urlType));
-            if (getDolGlobalString($constPrefix . 'RADIO') == $urlType . dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL' && dol_strlen($url)) {
-                return $url;
-            }
-        }
-        if (getDolGlobalString($constPrefix . 'URL_ORIGIN')) {
-            return getDolGlobalString($constPrefix . 'URL_ORIGIN');
+        $url = digiriskdolibarr_ticket_public_interface_type_url($publicInterfaceType, false);
+        if ($url !== '') {
+            return $url;
         }
     }
 
     return dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . '?entity=' . $conf->entity;
+}
+
+/**
+ * Address of one public ticket interface, the one its QR code of the configuration of the tickets encodes (#4460)
+ *
+ * The address chosen in the configuration of the tickets (origin, short or external), the origin one when the chosen
+ * one is empty, and the address of this server when nothing was ever saved: with the entity for the interface of the
+ * entity, without for the one shared between entities, that asks for the entity.
+ *
+ * @param  string $publicInterfaceType current for the interface of the entity, multicompany for the shared one
+ * @param  bool   $serverFallback      False to get an empty string when nothing was ever saved
+ * @return string                      Full URL
+ */
+function digiriskdolibarr_ticket_public_interface_type_url(string $publicInterfaceType, bool $serverFallback = true): string
+{
+    global $conf;
+
+    $constPrefix = 'DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_PUBLIC_INTERFACE_';
+    foreach (['origin', 'short', 'external'] as $urlType) {
+        $url = getDolGlobalString($constPrefix . 'URL_' . dol_strtoupper($urlType));
+        if (getDolGlobalString($constPrefix . 'RADIO') == $urlType . dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL' && dol_strlen($url)) {
+            return $url;
+        }
+    }
+    if (getDolGlobalString($constPrefix . 'URL_ORIGIN')) {
+        return getDolGlobalString($constPrefix . 'URL_ORIGIN');
+    }
+    if (!$serverFallback) {
+        return '';
+    }
+
+    return dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . ($publicInterfaceType == 'multicompany' ? '' : '?entity=' . $conf->entity);
+}
+
+/**
+ * What the QR code of a public ticket interface, in the configuration of the tickets, encodes, with a warning when it
+ * is not the URL chosen for that interface: chosen since, or never encoded by a code generated before #4460
+ *
+ * @param  string $publicInterfaceType current for the interface of the entity, multicompany for the shared one
+ * @return string                      HTML
+ */
+function digiriskdolibarr_ticket_qrcode_url_notice(string $publicInterfaceType): string
+{
+    global $conf, $langs;
+
+    $chosenUrl  = digiriskdolibarr_ticket_public_interface_type_url($publicInterfaceType);
+    $encodedUrl = getDolGlobalString('DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_QRCODE_URL');
+
+    $out = '';
+    if ($encodedUrl !== '') {
+        $out .= '<div class="opacitymedium small wordbreak">' . $langs->transnoentities('QRCodeEncodedUrl', dol_escape_htmltag($encodedUrl)) . '</div>';
+        $changedKey = 'QRCodeUrlChanged';
+    } else {
+        // A code generated before #4460 encodes the origin URL of this server, whatever the URL chosen
+        $encodedUrl = dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . ($publicInterfaceType == 'multicompany' ? '' : '?entity=' . $conf->entity);
+        $changedKey = 'QRCodeUrlUnknown';
+    }
+
+    if ($encodedUrl !== $chosenUrl) {
+        $out .= '<div class="warning small wordbreak">' . img_warning('', '', 'pictowarning paddingrightonly') . $langs->transnoentities($changedKey, dol_escape_htmltag($chosenUrl)) . '</div>';
+    }
+
+    return $out;
 }
 
 /**
@@ -2164,6 +2221,45 @@ function digiriskdolibarr_ticket_fill_empty_subjects(DoliDB $db, int $entity): i
 }
 
 /**
+ * Title of the success page of the public interface when no category of the ticket sets one (#4596)
+ *
+ * @return string Title, plain text with its variables
+ */
+function digiriskdolibarr_ticket_default_success_title(): string
+{
+    global $langs;
+
+    return $langs->transnoentities('TicketSuccess') . ' __REF__';
+}
+
+/**
+ * Title of the success page of the public interface (#4596), plain text set on a ticket category: what it holds is
+ * shown as text, its variables as well, but __REF__ that stays the reference of the ticket as the page shows it
+ *
+ * @param  string $titleTemplate     Title set on the category, its variables included, empty for the default one
+ * @param  array  $substitutionArray Variables of the ticket, as getCommonSubstitutionArray() gives them
+ * @param  string $ticketRefDisplay  Reference of the ticket as shown, HTML: a link for a user allowed to read the
+ *                                   tickets (see getNomUrlTicketPublic())
+ * @return string                    Title, HTML
+ */
+function digiriskdolibarr_ticket_success_title(string $titleTemplate, array $substitutionArray, string $ticketRefDisplay): string
+{
+    global $langs;
+
+    if (trim($titleTemplate) === '') {
+        $titleTemplate = digiriskdolibarr_ticket_default_success_title();
+    }
+
+    // A variable of the ticket can hold what the declarant typed: it is shown, never run
+    foreach ($substitutionArray as $substitutionKey => $substitutionValue) {
+        $substitutionArray[$substitutionKey] = is_scalar($substitutionValue) ? dol_escape_htmltag((string) $substitutionValue) : '';
+    }
+    $substitutionArray['__REF__'] = $ticketRefDisplay;
+
+    return make_substitutions(dol_escape_htmltag($titleTemplate), $substitutionArray, $langs);
+}
+
+/**
  * What the preview of the public interface needs to draw a ticket category the way a declarant gets it (#5711)
  *
  * The public interface offers the children of the main category, then the children of the one picked: any
@@ -2181,7 +2277,7 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
     $preview = [
         'offered'     => false,
         'levels'      => [],
-        'inherited'   => ['show_description' => false, 'use_signatory' => false, 'validate_text' => '', 'success_message' => $langs->transnoentities('YouMustNotifyYourHierarchy')],
+        'inherited'   => ['show_description' => false, 'use_signatory' => false, 'validate_text' => '', 'success_message' => $langs->transnoentities('YouMustNotifyYourHierarchy'), 'success_title' => digiriskdolibarr_ticket_default_success_title()],
         'description' => '',
         'url'         => ''
     ];
@@ -2229,7 +2325,7 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
         foreach (['show_description', 'use_signatory'] as $configKey) {
             $preview['inherited'][$configKey] = $preview['inherited'][$configKey] || !empty($parentConfig[$configKey]);
         }
-        foreach (['validate_text', 'success_message'] as $configKey) {
+        foreach (['validate_text', 'success_message', 'success_title'] as $configKey) {
             if (!empty($parentConfig[$configKey])) {
                 $preview['inherited'][$configKey] = $parentConfig[$configKey];
             }
