@@ -2164,6 +2164,45 @@ function digiriskdolibarr_ticket_fill_empty_subjects(DoliDB $db, int $entity): i
 }
 
 /**
+ * Title of the success page of the public interface when no category of the ticket sets one (#4596)
+ *
+ * @return string Title, plain text with its variables
+ */
+function digiriskdolibarr_ticket_default_success_title(): string
+{
+    global $langs;
+
+    return $langs->transnoentities('TicketSuccess') . ' __REF__';
+}
+
+/**
+ * Title of the success page of the public interface (#4596), plain text set on a ticket category: what it holds is
+ * shown as text, its variables as well, but __REF__ that stays the reference of the ticket as the page shows it
+ *
+ * @param  string $titleTemplate     Title set on the category, its variables included, empty for the default one
+ * @param  array  $substitutionArray Variables of the ticket, as getCommonSubstitutionArray() gives them
+ * @param  string $ticketRefDisplay  Reference of the ticket as shown, HTML: a link for a user allowed to read the
+ *                                   tickets (see getNomUrlTicketPublic())
+ * @return string                    Title, HTML
+ */
+function digiriskdolibarr_ticket_success_title(string $titleTemplate, array $substitutionArray, string $ticketRefDisplay): string
+{
+    global $langs;
+
+    if (trim($titleTemplate) === '') {
+        $titleTemplate = digiriskdolibarr_ticket_default_success_title();
+    }
+
+    // A variable of the ticket can hold what the declarant typed: it is shown, never run
+    foreach ($substitutionArray as $substitutionKey => $substitutionValue) {
+        $substitutionArray[$substitutionKey] = is_scalar($substitutionValue) ? dol_escape_htmltag((string) $substitutionValue) : '';
+    }
+    $substitutionArray['__REF__'] = $ticketRefDisplay;
+
+    return make_substitutions(dol_escape_htmltag($titleTemplate), $substitutionArray, $langs);
+}
+
+/**
  * What the preview of the public interface needs to draw a ticket category the way a declarant gets it (#5711)
  *
  * The public interface offers the children of the main category, then the children of the one picked: any
@@ -2181,7 +2220,7 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
     $preview = [
         'offered'     => false,
         'levels'      => [],
-        'inherited'   => ['show_description' => false, 'use_signatory' => false, 'validate_text' => '', 'success_message' => $langs->transnoentities('YouMustNotifyYourHierarchy')],
+        'inherited'   => ['show_description' => false, 'use_signatory' => false, 'validate_text' => '', 'success_message' => $langs->transnoentities('YouMustNotifyYourHierarchy'), 'success_title' => digiriskdolibarr_ticket_default_success_title()],
         'description' => '',
         'url'         => ''
     ];
@@ -2229,7 +2268,7 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
         foreach (['show_description', 'use_signatory'] as $configKey) {
             $preview['inherited'][$configKey] = $preview['inherited'][$configKey] || !empty($parentConfig[$configKey]);
         }
-        foreach (['validate_text', 'success_message'] as $configKey) {
+        foreach (['validate_text', 'success_message', 'success_title'] as $configKey) {
             if (!empty($parentConfig[$configKey])) {
                 $preview['inherited'][$configKey] = $parentConfig[$configKey];
             }
