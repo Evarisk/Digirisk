@@ -2444,6 +2444,8 @@ ActionPlanExportGantt              = Download the Gantt chart as a PNG image
 ActionPlanDisplayedProject         = Displayed project
 ActionPlanChangeProject            = Change project
 ActionPlanDefaultProject           = Risk assessment document (default)
+ActionPlanProjectTag               = Risk assessment document action plan
+ActionPlanProjectTagHelp           = The projects carrying this tag make up a single PAPRIPACT, split by year. Put it on an older project to find its actions here.
 ActionPlanNoProjectConfigured      = No project configured
 
 # ActionPlan — ActionComm logging

@@ -1855,6 +1855,8 @@ ActionPlanExportGantt              = Das Gantt-Diagramm als PNG-Bild herunterlad
 ActionPlanDisplayedProject         = Angezeigtes Projekt
 ActionPlanChangeProject            = Projekt wechseln
 ActionPlanDefaultProject           = Gefährdungsbeurteilung (Standard)
+ActionPlanProjectTag               = Maßnahmenplan der Gefährdungsbeurteilung
+ActionPlanProjectTagHelp           = Die Projekte mit diesem Tag bilden einen einzigen, nach Jahren aufgeteilten PAPRIPACT. Versehen Sie ein älteres Projekt damit, um dessen Maßnahmen hier wiederzufinden.
 ActionPlanNoProjectConfigured      = Kein Projekt konfiguriert
 
 # ActionPlan — Ereignisprotokollierung

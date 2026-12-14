@@ -41,6 +41,7 @@ require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
 require_once DOL_DOCUMENT_ROOT . '/projet/class/task.class.php';
 
 require_once __DIR__ . '/../../lib/digiriskdolibarr.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_actionplan.lib.php';
 
 // Translations
 saturne_load_langs(["admin"]);
@@ -97,6 +98,8 @@ if ((($action == 'update' && ! GETPOST("cancel", 'alpha')) || ($action == 'updat
     // The PAPRIPACT menu entry keeps the Kanban URL declared by the module descriptor: the Kanban page reads
     // DIGIRISKDOLIBARR_DU_PROJECT by itself, so changing the project must not rewrite the menu
     if ($DUProject[0] > 0 && $DUProject[0] != $conf->global->DIGIRISKDOLIBARR_DU_PROJECT) {
+        // The replaced project becomes the action plan of a previous year, its tag keeps it in the PAPRIPACT
+        digiriskActionPlanTagProjects($db, $user, [getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT'), $DUProject[0]]);
         dolibarr_set_const($db, "DIGIRISKDOLIBARR_DU_PROJECT", $DUProject[0], 'integer', 0, '', $conf->entity);
     }
 

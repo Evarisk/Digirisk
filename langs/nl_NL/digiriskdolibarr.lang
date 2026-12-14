@@ -1855,6 +1855,8 @@ ActionPlanExportGantt              = Het Gantt-diagram downloaden als PNG-afbeel
 ActionPlanDisplayedProject         = Weergegeven project
 ActionPlanChangeProject            = Van project wisselen
 ActionPlanDefaultProject           = Risico-inventarisatie (standaard)
+ActionPlanProjectTag               = Actieplan van de risico-inventarisatie
+ActionPlanProjectTagHelp           = De projecten met deze tag vormen samen één PAPRIPACT, verdeeld per jaar. Zet de tag op een ouder project om de acties ervan hier terug te vinden.
 ActionPlanNoProjectConfigured      = Geen project ingesteld
 
 # ActionPlan — Gebeurtenisregistratie

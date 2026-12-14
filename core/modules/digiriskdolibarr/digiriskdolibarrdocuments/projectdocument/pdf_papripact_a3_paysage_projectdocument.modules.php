@@ -418,7 +418,12 @@ class pdf_papripact_a3_paysage_projectdocument
 
 				$extrafields->fetch_name_optionals_label($task->table_element);
 
-				$tasksarray = $task->getTasksArray(0, 0, $object->id, 0, 0, '', '-1', '', 0, 0, $extrafields);
+				// The PAPRIPACT may be spread over several projects, one per year
+				if (!empty($moreParam['actionPlanProjectIds'])) {
+					$tasksarray = digiriskActionPlanGetTasks($task, $moreParam['actionPlanProjectIds'], $extrafields);
+				} else {
+					$tasksarray = $task->getTasksArray(0, 0, $object->id, 0, 0, '', '-1', '', 0, 0, $extrafields);
+				}
 
 				if (!$object->id > 0) {  // Special case when used with object = specimen, we may return all lines
 					$tasksarray = array_slice($tasksarray, 0, min(5, count($tasksarray)));

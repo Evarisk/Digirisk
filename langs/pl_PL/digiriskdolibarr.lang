@@ -1855,6 +1855,8 @@ ActionPlanExportGantt              = Pobierz wykres Gantta jako obraz PNG
 ActionPlanDisplayedProject         = Wyświetlany projekt
 ActionPlanChangeProject            = Zmień projekt
 ActionPlanDefaultProject           = Ocena ryzyka zawodowego (domyślnie)
+ActionPlanProjectTag               = Plan działań oceny ryzyka
+ActionPlanProjectTagHelp           = Projekty z tym tagiem tworzą jeden PAPRIPACT, podzielony na lata. Dodaj go do starszego projektu, aby znaleźć tu jego działania.
 ActionPlanNoProjectConfigured      = Nie skonfigurowano żadnego projektu
 
 # ActionPlan — Rejestrowanie zdarzeń

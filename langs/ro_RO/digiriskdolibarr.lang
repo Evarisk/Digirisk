@@ -1855,6 +1855,8 @@ ActionPlanExportGantt              = Descărcați diagrama Gantt ca imagine PNG
 ActionPlanDisplayedProject         = Proiect afișat
 ActionPlanChangeProject            = Schimbați proiectul
 ActionPlanDefaultProject           = Document de evaluare a riscurilor (implicit)
+ActionPlanProjectTag               = Planul de acțiune al documentului de evaluare
+ActionPlanProjectTagHelp           = Proiectele cu această etichetă formează un singur PAPRIPACT, împărțit pe ani. Puneți-o pe un proiect mai vechi pentru a-i regăsi acțiunile aici.
 ActionPlanNoProjectConfigured      = Niciun proiect configurat
 
 # ActionPlan — Jurnalizarea evenimentelor
