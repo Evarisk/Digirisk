@@ -16,6 +16,17 @@
     min-width: 0;
   }
 
+  // The conditions to accept, under the box of the signature that asks for them (#4510)
+  &__validate-text {
+    margin-top: 12px;
+    text-align: left;
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+    }
+  }
+
   &__resizer {
     position: relative;
     align-self: stretch;
