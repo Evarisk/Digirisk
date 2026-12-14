@@ -64,11 +64,8 @@ foreach ($signalisationCategories as $signalisationItem) {
     $protectionMap[$signalisationItem['position']] = $signalisationItem;
 }
 
-// Opening hours of the company, offered as a starting point for the work schedules
-$companyHours = [];
-foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $companyHoursDay) {
-    $companyHours[$companyHoursDay] = getDolGlobalString('MAIN_INFO_OPENINGHOURS_' . strtoupper($companyHoursDay));
-}
+// A fire permit covers one intervention: its period is capped to the maximum duration of the setup, in hours
+$maxDuration = digiriskFirePermitGetMaxDuration();
 ?>
 <div class="pwa-container digirisk-mobile">
     <form method="POST" action="<?php print $_SERVER['PHP_SELF']; ?>" class="digirisk-mobile-form digirisk-mobile-form--firepermit"
@@ -82,8 +79,8 @@ foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 's
           data-company-found-label="<?php print dol_escape_htmltag($langs->trans('MobilePPCompanyFound')); ?>"
           data-company-not-found-label="<?php print dol_escape_htmltag($langs->trans('MobilePPCompanyNotFound')); ?>"
           data-end-before-start-label="<?php print dol_escape_htmltag($langs->trans('MobilePPErrorEndBeforeStart')); ?>"
-          data-max-span-label="<?php print dol_escape_htmltag($langs->trans('MobileFPErrorMaxOneMonth')); ?>"
-          data-max-span-days="<?php print DIGIRISK_MOBILE_FIREPERMIT_MAX_SPAN_DAYS; ?>"
+          data-max-span-label="<?php print dol_escape_htmltag($langs->trans('ErrorFirePermitMaxDuration', $maxDuration)); ?>"
+          data-max-span-hours="<?php print $maxDuration; ?>"
           data-dates-required-label="<?php print dol_escape_htmltag($langs->trans('MobilePPErrorDatesRequired')); ?>"
           data-date-start-required-label="<?php print dol_escape_htmltag($langs->trans('MobilePPErrorStartRequired')); ?>"
           data-date-end-required-label="<?php print dol_escape_htmltag($langs->trans('MobilePPErrorEndRequired')); ?>"
@@ -180,45 +177,8 @@ foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 's
                     <input type="datetime-local" name="date_end" class="digirisk-mobile-date-end" value="<?php print dol_escape_htmltag($prefill["date_end"]); ?>">
                 </div>
             </div>
-            <div class="digirisk-mobile-help"><?php print $langs->trans('MobileFPMaxOneMonthHint'); ?></div>
+            <div class="digirisk-mobile-help"><?php print $langs->trans('FirePermitMaxDurationHint', $maxDuration); ?></div>
             <div class="digirisk-mobile-date-error hidden"></div>
-
-            <!-- Work schedules, stored as the Saturne schedules of the permit -->
-            <div class="digirisk-mobile-field digirisk-mobile-schedules">
-                <div class="digirisk-mobile-schedules__head">
-                    <label><?php print $langs->trans('MobileFPSchedules'); ?></label>
-                    <div class="digirisk-mobile-schedules__actions">
-                        <a href="<?php print dol_buildpath('/admin/openinghours.php', 1); ?>" target="_blank"><i class="fas fa-cog"></i> <?php print $langs->trans('MobilePPConfigHours'); ?></a>
-                        <button type="button" class="digirisk-mobile-schedules-copy" title="<?php print dol_escape_htmltag($langs->trans('MobilePPCopyCompanyHours')); ?>" data-company-hours="<?php print dol_escape_htmltag(json_encode($companyHours)); ?>"><i class="fas fa-copy"></i></button>
-                    </div>
-                </div>
-                <div class="digirisk-mobile-schedules__table">
-                    <table class="digirisk-mobile-table">
-                        <thead>
-                            <tr>
-                                <th></th>
-                                <?php foreach (['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] as $dayLabel) { ?>
-                                    <th><?php print dol_escape_htmltag(dol_substr($langs->transnoentities($dayLabel), 0, 3)); ?></th>
-                                <?php } ?>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td class="digirisk-mobile-table__head"><?php print $langs->trans('Morning'); ?></td>
-                                <?php foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) { ?>
-                                    <td><input type="text" name="schedule_<?php print $day; ?>_am" value="<?php print dol_escape_htmltag($prefill['schedule_' . $day . '_am']); ?>"></td>
-                                <?php } ?>
-                            </tr>
-                            <tr>
-                                <td class="digirisk-mobile-table__head"><?php print $langs->trans('Afternoon'); ?></td>
-                                <?php foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) { ?>
-                                    <td><input type="text" name="schedule_<?php print $day; ?>_pm" value="<?php print dol_escape_htmltag($prefill['schedule_' . $day . '_pm']); ?>"></td>
-                                <?php } ?>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
         </div>
 
         <!-- Card 2: interior company, auto-signed by its responsible when it is the connected user -->

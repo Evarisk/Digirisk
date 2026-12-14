@@ -43,7 +43,6 @@ require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
 
 // Load Saturne libraries
 dol_include_once('/saturne/class/saturnesignature.class.php');
-dol_include_once('/saturne/class/saturneschedules.class.php');
 dol_include_once('/saturne/lib/medias.lib.php');
 
 // Load DigiriskDolibarr libraries
@@ -64,12 +63,6 @@ $form = new Form($db);
 
 // Load translation files required by the page
 saturne_load_langs(['other', 'mails', 'companies', 'projects', 'errors']);
-
-/**
- * A fire permit covers a short, well-delimited job: the period is capped to one month
- * (the prevention plan it depends on is the one capped to one year).
- */
-const DIGIRISK_MOBILE_FIREPERMIT_MAX_SPAN_DAYS = 31;
 
 // Get parameters
 $action  = GETPOST('action', 'aZ09');
@@ -120,9 +113,9 @@ $isEdit = false;
 
 // Default dates from admin config
 $defaultStartToday = getDolGlobalInt('DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DATE_START_TODAY', 1);
-$defaultDuration   = getDolGlobalInt('DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DURATION', 1);
 $defaultDateStart  = $defaultStartToday ? dol_print_date(dol_now(), '%Y-%m-%dT%H:%M', 'tzuser') : '';
-$defaultDateEnd    = $defaultStartToday ? dol_print_date(dol_time_plus_duree(dol_now(), $defaultDuration, 'd'), '%Y-%m-%dT%H:%M', 'tzuser') : '';
+// The default duration is in days, the maximum duration of a permit in hours: the smaller one wins
+$defaultDateEnd    = $defaultStartToday ? dol_print_date(digiriskFirePermitGetDefaultDateEnd(dol_now()), '%Y-%m-%dT%H:%M', 'tzuser') : '';
 
 $prefill = [
     'label' => '',
@@ -215,23 +208,6 @@ if ($id > 0 && $object->fetch($id) > 0) {
     }
 
     $prefill['certifications'] = !empty($object->array_options['options_mobile_certifications']) ? json_decode($object->array_options['options_mobile_certifications'], true) : [];
-
-    // Work schedules of the permit
-    $saturneSchedules = new SaturneSchedules($db);
-    $saturneSchedules->fetch(0, '', ' AND element_type = "firepermit" AND element_id = ' . ((int) $object->id) . ' AND status = 1');
-
-    foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
-        $parts = explode(' ', (string) $saturneSchedules->$day);
-        $prefill['schedule_' . $day . '_am'] = $parts[0] ?? '';
-        $prefill['schedule_' . $day . '_pm'] = $parts[1] ?? '';
-    }
-} else {
-    // A new permit starts from the opening hours of the company
-    foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
-        $parts = explode(' ', trim(getDolGlobalString('MAIN_INFO_OPENINGHOURS_' . strtoupper($day))));
-        $prefill['schedule_' . $day . '_am'] = $parts[0] ?? '';
-        $prefill['schedule_' . $day . '_pm'] = $parts[1] ?? '';
-    }
 }
 
 // Responsable de l'entreprise utilisatrice : celui de la configuration, comme sur la fiche Dolibarr, et
@@ -338,14 +314,6 @@ if ($action == 'add_mobile' && $permissiontoadd) {
     $dateStartStr     = GETPOST('date_start', 'alpha');
     $dateEndStr       = GETPOST('date_end', 'alpha');
     $permitCategories = GETPOST('categories', 'array');
-
-    // Work schedules, stored the Saturne way: "morning afternoon" on a single line per day
-    $schedules = [];
-    foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
-        $am              = trim(GETPOST('schedule_' . $day . '_am', 'alphanohtml'));
-        $pm              = trim(GETPOST('schedule_' . $day . '_pm', 'alphanohtml'));
-        $schedules[$day] = trim($am . ' ' . $pm);
-    }
 
     // Selected types of work — read here so both the create and the edit paths can use them.
     // Each block carries its own description, equipment, photos and protections, keyed by block index.
@@ -474,17 +442,18 @@ if ($action == 'add_mobile' && $permissiontoadd) {
         $addError($langs->trans('ErrorFieldRequired', $langs->transnoentities('PreventionPlanLinked')));
     }
 
-    // Dates: both required (say which one), end after start, at most one month apart
+    // Dates: both required (say which one), end after start, within the maximum duration of the setup
     if (empty($dateStart) && empty($dateEnd)) {
         $addError($langs->trans('MobilePPErrorDatesRequired'));
     } elseif (empty($dateStart)) {
         $addError($langs->trans('MobilePPErrorStartRequired'));
     } elseif (empty($dateEnd)) {
         $addError($langs->trans('MobilePPErrorEndRequired'));
-    } elseif ($dateEnd < $dateStart) {
-        $addError($langs->trans('MobilePPErrorEndBeforeStart'));
-    } elseif ($dateEnd > dol_time_plus_duree($dateStart, DIGIRISK_MOBILE_FIREPERMIT_MAX_SPAN_DAYS, 'd')) {
-        $addError($langs->trans('MobileFPErrorMaxOneMonth'));
+    } else {
+        $periodError = digiriskFirePermitCheckPeriod($dateStart, $dateEnd, $langs);
+        if (dol_strlen($periodError)) {
+            $addError($periodError);
+        }
     }
 
     // The fire permit is attached to the entity default fire permit project (FPR)
@@ -641,8 +610,6 @@ if ($action == 'add_mobile' && $permissiontoadd) {
 
                 $db->commit();
 
-                digiriskMobileSaveSchedules($db, $user, 'firepermit', (int) $object->id, $schedules);
-
                 // Les etapes ci-dessus sont toutes faites sans trigger : le document est regenere
                 // ici, une fois les travaux et les photos en base, pour que la diffusion deja en
                 // ligne cesse de presenter la version d'avant modification
@@ -746,8 +713,6 @@ if ($action == 'add_mobile' && $permissiontoadd) {
                         setEventMessages($langs->trans($signedWithPlan < 0 ? 'MobileFPSignWithPlanFailed' : 'MobileFPSignWithPlanNotApplied'), null, 'warnings');
                     }
                 }
-
-                digiriskMobileSaveSchedules($db, $user, 'firepermit', (int) $object->id, $schedules);
 
                 // Le document est genere avant le mail : son destinataire arrive sur une page de
                 // signature qui doit deja presenter le permis, et la diffusion peut etre ouverte dans

@@ -325,6 +325,7 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
 
         $saturneSchedules->fetch(0, '', $moreWhere);
 
+        // Un jour sans horaire de l'apres-midi (ou sans horaires du tout) n'a qu'une moitie a exploser
         $opening_hours_monday    = explode(' ', $saturneSchedules->monday);
         $opening_hours_tuesday   = explode(' ', $saturneSchedules->tuesday);
         $opening_hours_wednesday = explode(' ', $saturneSchedules->wednesday);
@@ -334,19 +335,19 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
         $opening_hours_sunday    = explode(' ', $saturneSchedules->sunday);
 
         $tmpArray['lundi_matin']    = $opening_hours_monday[0];
-        $tmpArray['lundi_aprem']    = $opening_hours_monday[1];
+        $tmpArray['lundi_aprem']    = $opening_hours_monday[1] ?? '';
         $tmpArray['mardi_matin']    = $opening_hours_tuesday[0];
-        $tmpArray['mardi_aprem']    = $opening_hours_tuesday[1];
+        $tmpArray['mardi_aprem']    = $opening_hours_tuesday[1] ?? '';
         $tmpArray['mercredi_matin'] = $opening_hours_wednesday[0];
-        $tmpArray['mercredi_aprem'] = $opening_hours_wednesday[1];
+        $tmpArray['mercredi_aprem'] = $opening_hours_wednesday[1] ?? '';
         $tmpArray['jeudi_matin']    = $opening_hours_thursday[0];
-        $tmpArray['jeudi_aprem']    = $opening_hours_thursday[1];
+        $tmpArray['jeudi_aprem']    = $opening_hours_thursday[1] ?? '';
         $tmpArray['vendredi_matin'] = $opening_hours_friday[0];
-        $tmpArray['vendredi_aprem'] = $opening_hours_friday[1];
+        $tmpArray['vendredi_aprem'] = $opening_hours_friday[1] ?? '';
         $tmpArray['samedi_matin']   = $opening_hours_saturday[0];
-        $tmpArray['samedi_aprem']   = $opening_hours_saturday[1];
+        $tmpArray['samedi_aprem']   = $opening_hours_saturday[1] ?? '';
         $tmpArray['dimanche_matin'] = $opening_hours_sunday[0];
-        $tmpArray['dimanche_aprem'] = $opening_hours_sunday[1];
+        $tmpArray['dimanche_aprem'] = $opening_hours_sunday[1] ?? '';
 
         if (is_array($preventionPlan->lines) && !empty($preventionPlan->lines)) {
             $tmpArray['interventions_info'] = count($preventionPlan->lines) . ' ' . $langs->trans('PreventionPlanLine');
@@ -363,6 +364,8 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
             $tmpArray['interventions_info_FP'] = 0;
         }
 
+        // Le permis n'a plus d'horaires a saisir ni de tableau dans le modele fourni (#4557) : ceux deja
+        // enregistres restent servis aux modeles personnalises qui les affichent encore
         $moreWhere  = ' AND element_id = ' . $object->id;
         $moreWhere .= ' AND element_type = ' . "'" . $object->element . "'";
         $moreWhere .= ' AND status = 1';
@@ -378,19 +381,19 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
         $opening_hours_sunday    = explode(' ', $saturneSchedules->sunday);
 
         $tmpArray['lundi_matinF']    = $opening_hours_monday[0];
-        $tmpArray['lundi_apremF']    = $opening_hours_monday[1];
+        $tmpArray['lundi_apremF']    = $opening_hours_monday[1] ?? '';
         $tmpArray['mardi_matinF']    = $opening_hours_tuesday[0];
-        $tmpArray['mardi_apremF']    = $opening_hours_tuesday[1];
+        $tmpArray['mardi_apremF']    = $opening_hours_tuesday[1] ?? '';
         $tmpArray['mercredi_matinF'] = $opening_hours_wednesday[0];
-        $tmpArray['mercredi_apremF'] = $opening_hours_wednesday[1];
+        $tmpArray['mercredi_apremF'] = $opening_hours_wednesday[1] ?? '';
         $tmpArray['jeudi_matinF']    = $opening_hours_thursday[0];
-        $tmpArray['jeudi_apremF']    = $opening_hours_thursday[1];
+        $tmpArray['jeudi_apremF']    = $opening_hours_thursday[1] ?? '';
         $tmpArray['vendredi_matinF'] = $opening_hours_friday[0];
-        $tmpArray['vendredi_apremF'] = $opening_hours_friday[1];
+        $tmpArray['vendredi_apremF'] = $opening_hours_friday[1] ?? '';
         $tmpArray['samedi_matinF']   = $opening_hours_saturday[0];
-        $tmpArray['samedi_apremF']   = $opening_hours_saturday[1];
+        $tmpArray['samedi_apremF']   = $opening_hours_saturday[1] ?? '';
         $tmpArray['dimanche_matinF'] = $opening_hours_sunday[0];
-        $tmpArray['dimanche_apremF'] = $opening_hours_sunday[1];
+        $tmpArray['dimanche_apremF'] = $opening_hours_sunday[1] ?? '';
 
         // Information external society: the keys DigiriskFillJSON() writes (siret, postal), not those of a Societe
         $extSociety = $arrayData['society_outside'] ?? null;

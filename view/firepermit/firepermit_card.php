@@ -231,6 +231,13 @@ if (empty($reshook)) {
 			$error++;
 		}
 
+		// A fire permit covers one intervention: end after start, within the maximum duration of the setup
+		$periodError = digiriskFirePermitCheckPeriod($date_start, $date_end, $langs);
+		if (dol_strlen($periodError)) {
+			setEventMessages($periodError, null, 'errors');
+			$error++;
+		}
+
 		if ( ! $error) {
 			$result = $object->create($user, true);
 			if ($result > 0) {
@@ -343,6 +350,13 @@ if (empty($reshook)) {
 
 		if ($fkPreventionPlan < 0) {
 			setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('PreventionPlanLinked')), null, 'errors');
+			$error++;
+		}
+
+		// Same period rule as on creation
+		$periodError = digiriskFirePermitCheckPeriod($date_start, $date_end, $langs);
+		if (dol_strlen($periodError)) {
+			setEventMessages($periodError, null, 'errors');
 			$error++;
 		}
 
@@ -639,10 +653,9 @@ if (empty($reshook)) {
 		$options['clone_label']     = GETPOST('clone_label');
 		$options['firepermit_risk'] = GETPOST('clone_firepermit_risk');
 		$options['attendants']      = GETPOST('clone_attendants');
-		$options['schedule']        = GETPOST('clone_schedule');
         $options['categories']      = GETPOST('clone_categories');
 
-		if (1 == 0 && ! GETPOST('clone_firepermit_risk') && ! GETPOST('clone_attendants') && ! GETPOST('clone_schedule')) {
+		if (1 == 0 && ! GETPOST('clone_firepermit_risk') && ! GETPOST('clone_attendants')) {
 			setEventMessages($langs->trans("NoCloneOptionsSpecified"), null, 'errors');
 		} else {
 			if ($object->id > 0) {
@@ -716,14 +729,20 @@ if ($action == 'create') {
 	print '<input class="flat minwidth100imp widthcentpercentminusxx maxwidth400" type="text" size="36" name="label" id="label" value="' . GETPOST('label') . '">';
 	print '</td></tr>';
 
+	// Dates typed before a refused creation are shown again; otherwise now, and the default duration capped
+	// to the maximum duration of the setup
+	$createDateStart = GETPOSTISSET('dateoday') ? dol_mktime(GETPOSTINT('dateohour'), GETPOSTINT('dateomin'), 0, GETPOSTINT('dateomonth'), GETPOSTINT('dateoday'), GETPOSTINT('dateoyear')) : dol_now('tzuser');
+	$createDateEnd   = GETPOSTISSET('dateeday') ? dol_mktime(GETPOSTINT('dateehour'), GETPOSTINT('dateemin'), 0, GETPOSTINT('dateemonth'), GETPOSTINT('dateeday'), GETPOSTINT('dateeyear')) : digiriskFirePermitGetDefaultDateEnd((int) $createDateStart);
+
 	//Start Date -- Date début
 	print '<tr><td class="minwidth400"><label for="date_debut">' . $langs->trans("StartDate") . '</label></td><td>';
-	print $form->selectDate(dol_now('tzuser'), 'dateo', 1, 1, 0, '', 1);
+	print $form->selectDate($createDateStart, 'dateo', 1, 1, 0, '', 1);
 	print '</td></tr>';
 
 	//End Date -- Date fin
 	print '<tr class="oddeven"><td class="minwidth400"><label for="date_fin">' . $langs->trans("EndDate") . '</label></td><td>';
-	print $form->selectDate(dol_time_plus_duree(dol_now('tzuser'), 1, 'y'), 'datee', 1, 1, 0, '', 1);
+	print $form->selectDate($createDateEnd, 'datee', 1, 1, 0, '', 1);
+	print '<div class="opacitymedium">' . $langs->trans('FirePermitMaxDurationHint', digiriskFirePermitGetMaxDuration()) . '</div>';
 	print '</td></tr>';
 
 	//Maitre d'oeuvre
@@ -864,6 +883,7 @@ if (($id || $ref) && $action == 'edit') {
 	//End Date -- Date fin
 	print '<tr class="oddeven"><td><label for="date_fin">' . $langs->trans("EndDate") . '</label></td><td>';
 	print $form->selectDate($object->date_end, 'datee', 1, 1, 0, '', 1);
+	print '<div class="opacitymedium">' . $langs->trans('FirePermitMaxDurationHint', digiriskFirePermitGetMaxDuration()) . '</div>';
 	print '</td></tr>';
 
 	//Maitre d'oeuvre
@@ -1017,7 +1037,6 @@ if (($action == 'clone' && (empty($conf->use_javascript_ajax) || ! empty($conf->
 		['type' => 'text',     'name' => 'clone_label',           'label' => $langs->trans("NewLabelForCloneFirePermit"), 'value' => empty($tmpcode) ? $langs->trans("CopyOf") . ' ' . $object->ref : $tmpcode, 'size' => 24],
 		['type' => 'checkbox', 'name' => 'clone_firepermit_risk', 'label' => $langs->trans("CloneFirePermitRisk"),        'value' => 1],
 		['type' => 'checkbox', 'name' => 'clone_attendants',      'label' => $langs->trans("CloneAttendantsFirePermit"),  'value' => 1],
-		['type' => 'checkbox', 'name' => 'clone_schedule',        'label' => $langs->trans("CloneScheduleFirePermit"),    'value' => 1],
         ['type' => 'checkbox', 'name' => 'clone_categories',      'label' => $langs->trans('CloneCategories'),            'value' => 1]
     ];
 
