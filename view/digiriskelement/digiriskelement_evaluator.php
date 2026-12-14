@@ -411,13 +411,16 @@ if ($object->id > 0 || $fromid > 0) {
 	$parameters       = array();
 	$reshook          = $hookmanager->executeHooks('printFieldListWhere', $parameters, $evaluator); // Note that $action and $evaluator may have been modified by hook
 	$sql             .= $hookmanager->resPrint;
-	$sql             .= $db->order($sortfield, $sortorder);
-	if ($limit) $sql .= $db->plimit($limit + 1, $offset);
 
-	// Count total nb of records
+	// Count total nb of records, on the query without its limit: counted after it, the total was limit + 1 at most
+	// and the page bar went wrong from the third page (#6160)
 	$nbtotalofrecords = '';
 	if (empty($conf->global->MAIN_DISABLE_FULL_SCANLIST)) {
 		$resql = $db->query($sql);
+		if ( ! $resql) {
+			dol_print_error($db);
+			exit;
+		}
 
 		$nbtotalofrecords = $db->num_rows($resql);
 		if (($page * $limit) > $nbtotalofrecords) {	// if total of record found is smaller than page * limit, goto and load page 0
@@ -425,18 +428,18 @@ if ($object->id > 0 || $fromid > 0) {
 			$offset = 0;
 		}
 	}
-	// if total of record found is smaller than limit, no need to do paging and to restart another select with limits set.
-	if (is_numeric($nbtotalofrecords) && ($limit > $nbtotalofrecords || empty($limit))) {
-		$num = $nbtotalofrecords;
-	} else {
-		$resql = $db->query($sql);
-		if ( ! $resql) {
-			dol_print_error($db);
-			exit;
-		}
 
-		$num = $db->num_rows($resql);
+	$sql             .= $db->order($sortfield, $sortorder);
+	if ($limit) $sql .= $db->plimit($limit + 1, $offset);
+
+	// The filters are all in the query above: added again here, after its limit, they made it fail (#6160)
+	$resql = $db->query($sql);
+	if ( ! $resql) {
+		dol_print_error($db);
+		exit;
 	}
+	$num = $db->num_rows($resql);
+
 	// Direct jump if only one record found, out of reach once the page header has been printed : the redirect
 	// would only raise a "headers already sent" warning and leave the list truncated
 	if ($num == 1 && !headers_sent() && ! empty($conf->global->MAIN_SEARCH_DIRECT_OPEN_IF_ONLY_ONE) && $search_all && ! $page) {
@@ -444,22 +447,6 @@ if ($object->id > 0 || $fromid > 0) {
 		$id  = $obj->rowid;
 		header("Location: " . dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_evaluator.php', 1) . '?id=' . $id);
 		exit;
-	}
-
-	if ($search_all) $sql .= natural_search(array_keys($fieldstosearchall), $search_all);
-	// Add where from extra fields
-	include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_sql.tpl.php';
-	// Add where from hooks
-	$parameters = array();
-	$reshook    = $hookmanager->executeHooks('printFieldListWhere', $parameters, $evaluation); // Note that $action and $evaluation may have been modified by hook
-	$sql       .= $hookmanager->resPrint;
-
-	$resql = $db->query($sql);
-	if ( ! $resql) {
-		dol_print_error($db);
-		exit;
-	} else {
-		$num = $db->num_rows($resql);
 	}
 
 	$arrayofselected = is_array($toselect) ? $toselect : array();
