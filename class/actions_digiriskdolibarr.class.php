@@ -3265,6 +3265,33 @@ class ActionsDigiriskdolibarr
 		return 0;
 	}
 
+    /**
+     * Company proposed in the add row of an attendant role (Saturne attendants page): the outside company of a
+     * prevention plan or of a fire permit, for its responsible and for its attendants (#4334)
+     *
+     * @param  array        $parameters Hook parameters: signatoryRole, selectedCompany
+     * @param  CommonObject $object     Object whose attendants are listed
+     * @return int                      0, the company is returned in results['socid']
+     */
+    public function saturneAttendantDefaultCompany(array $parameters, $object): int
+    {
+        if (!in_array($parameters['signatoryRole'] ?? '', ['ExtSocietyResponsible', 'ExtSocietyAttendant'], true)) {
+            return 0;
+        }
+        if (!is_object($object) || !in_array($object->element ?? '', ['preventionplan', 'firepermit'], true) || empty($object->id)) {
+            return 0;
+        }
+
+        require_once __DIR__ . '/digiriskresources.class.php';
+
+        $extSociety = (new DigiriskResources($this->db))->fetchSingleResourceFromObject('ExtSociety', $object);
+        if ($extSociety !== null && $extSociety->id > 0) {
+            $this->results = ['socid' => (int) $extSociety->id];
+        }
+
+        return 0;
+    }
+
     public function printFieldListValue($parameters, $object, $action)
     {
         global $db, $langs, $user;
