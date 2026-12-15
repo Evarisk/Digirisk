@@ -1712,9 +1712,6 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $showResponsible = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_RESPONSIBLE_IN_DOCUMENT');
         $showDate        = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_DATE_IN_DOCUMENT');
 
-        $this->ensureSpace($pdf, 25);
-        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), $size - 0.5, 'B', $this->ink);
-
         $rows       = [];
         $hiddenDone = 0;
         foreach ($tasks as $task) {
@@ -1744,6 +1741,8 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         }
 
         if (empty($rows)) {
+            $this->ensureSpace($pdf, 20);
+            $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), $size - 0.5, 'B', $this->ink);
             $this->emptyNote($pdf, $outputLangs->transnoentities('DigiriskDuClassicNoAction'), $size);
         } else {
             $width   = $this->contentWidth($pdf);
@@ -1762,7 +1761,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             // L'action prend la place laissee par les autres colonnes
             $columns[1]['width'] = $width - array_sum(array_column($columns, 'width'));
 
-            $this->gridTable($pdf, $columns, $rows, 7, ['valign' => 'T']);
+            $this->gridTable($pdf, $columns, $rows, 7, ['valign' => 'T', 'title' => $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), 'titleSize' => $size - 0.5]);
         }
 
         if ($hiddenDone > 0) {
@@ -2414,7 +2413,8 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
      * @param  array $columns Colonnes
      * @param  array $rows    Lignes, chacune une liste de cellules
      * @param  float $size    Taille de police
-     * @param  array $options header (bool, vrai par defaut), valign (T|M), imageSize (mm), zebra (bool)
+     * @param  array $options header (bool, vrai par defaut), valign (T|M), imageSize (mm), zebra (bool), title (pose
+     *                        au-dessus du tableau, sur la meme page que sa premiere ligne), titleSize
      * @return void
      */
     protected function gridTable($pdf, array $columns, array $rows, float $size, array $options = [])
@@ -2457,10 +2457,15 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         }
 
         // L'entete ne termine jamais une page : il garde au moins le debut de la premiere ligne
-        $firstRow = !empty($layouts) ? min($this->rowHeight($layouts[0]['cells'], $table), 30) : 0;
-        if ($pdf->GetY() + ($table['headerHeight'] ?? 0) + $firstRow > $this->pageBottom($pdf)) {
+        // et son titre, quand il en a un, ne reste pas seul au-dessus
+        $title       = (string) ($options['title'] ?? '');
+        $titleSize   = (float) ($options['titleSize'] ?? $size);
+        $titleHeight = dol_strlen($title) ? $this->lineHeight($titleSize) + 2 : 0;
+        $firstRow    = !empty($layouts) ? min($this->rowHeight($layouts[0]['cells'], $table), 30) : 0;
+        if ($pdf->GetY() + $titleHeight + ($table['headerHeight'] ?? 0) + $firstRow > $this->pageBottom($pdf)) {
             $this->newPage($pdf);
         }
+        $this->text($pdf, $title, $titleSize, 'B', $this->ink);
         if ($table['header']) {
             $this->drawGridHeader($pdf, $columns, $table);
         }

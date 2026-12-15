@@ -29,7 +29,8 @@
  *          The export button only shows when the setup allows the export ($exportUrl not empty).
  *
  * Variables : $accessAllowed, $pinAsked, $pinError, $key, $tab, $tabUrl, $exportUrl, $overviewTabNames,
- *             $overviewCompany, $overviewRows, $overviewColumns, $rpsScale, $registerFilters, $conf, $langs
+ *             $overviewCompany, $overviewRows, $overviewColumns, $overviewDetails (elements with a PDF of their
+ *             psychosocial assessment, as keys), $rpsScale, $registerFilters, $conf, $langs
  *             (public/digiriskelement/digiriskelement_risk_overview.php)
  */
 
@@ -195,6 +196,12 @@ $emptyCellTitles = [
                                     <span class="risk-overview__name">
                                         <span class="risk-overview__ref"><?php echo dol_escape_htmltag($overviewRow['ref']); ?></span>
                                         <span class="risk-overview__label"><?php echo dol_escape_htmltag($overviewRow['label']); ?></span>
+                                        <?php if ($panelTab == 'rps' && isset($overviewDetails[$overviewRow['id']])) : ?>
+                                            <a class="risk-overview__detail" href="<?php echo dol_escape_htmltag($tabUrl('rps') . '&action=psychosocialdetail&element=' . (int) $overviewRow['id']); ?>" target="_blank" rel="noopener"
+                                               title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewPsychosocialDetailTitle', $overviewRow['ref'])); ?>">
+                                                <i class="fas fa-file-pdf"></i> <?php echo $langs->trans('RiskOverviewPsychosocialDetail'); ?>
+                                            </a>
+                                        <?php endif; ?>
                                     </span>
                                 </th>
 

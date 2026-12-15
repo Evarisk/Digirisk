@@ -487,6 +487,14 @@ foreach ($riskOverviewTabSwitches as $riskOverviewTab => $riskOverviewTabLabels)
     print '<td>' . $langs->trans($riskOverviewTabLabels[1]) . '</td>';
     print '<td class="center">' . saturne_constant_onoff(DIGIRISK_RISK_OVERVIEW_TAB_CONSTS[$riskOverviewTab], $permissiontowrite) . '</td>';
     print '</tr>';
+    // Comments and actions for anyone holding the link: off until asked, and only with the psychosocial tab (#6167)
+    if ($riskOverviewTab == 'rps' && in_array('rps', digiriskRiskOverviewTabs(), true)) {
+        print '<tr class="oddeven">';
+        print '<td>' . $langs->trans('RiskOverviewPublicPsychosocialDetail') . '</td>';
+        print '<td>' . $langs->trans('RiskOverviewPublicPsychosocialDetailHelp') . '</td>';
+        print '<td class="center">' . saturne_constant_onoff(DIGIRISK_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL_CONST, $permissiontowrite) . '</td>';
+        print '</tr>';
+    }
 }
 // The same tables as an Excel workbook, for anyone holding the link: on until switched off
 print '<tr class="oddeven">';

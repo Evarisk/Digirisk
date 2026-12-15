@@ -378,6 +378,22 @@ body#mainbody.digirisk-risk-overview-public {
     vertical-align: middle;
   }
 
+  // PDF of the psychosocial assessment of the element, under its name
+  .risk-overview__detail {
+    display: block;
+    width: fit-content;
+    padding: 4px 0;
+    color: $dr-navy;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover,
+    &:focus {
+      text-decoration: underline;
+    }
+  }
+
   .risk-overview__row--groupment {
     .risk-overview__element,
     .risk-overview__total {

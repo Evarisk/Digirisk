@@ -219,6 +219,17 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     protected ?array $exposureData = null;
 
     /**
+     * @var string Reglage qui imprime les actions terminees, propre a chaque document
+     */
+    protected string $showTaskDoneConst = 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_SHOW_TASK_DONE';
+
+    /**
+     * @var bool Taire le responsable des actions, quel que soit le reglage : un document remis hors de Dolibarr ne
+     *           nomme personne
+     */
+    protected bool $hideTaskResponsible = false;
+
+    /**
      * Groupes d'exposition de l'entite, leurs parts dans les GP/UT et l'effectif de l'entreprise, base des personnes
      * presentes : lus au premier appel, relus si le meme modele sert a une autre entite.
      *
@@ -629,21 +640,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
         $index = 0;
         foreach ($rows as $cells) {
-            // La ligne prend la hauteur de sa cellule la plus haute, mesuree police posee :
-            // getNumLines() rend un nombre de lignes pour la police courante
-            $maxHeight = $this->height + self::ROW_PAD;
-            foreach ($cells as $column => $cellData) {
-                if (!isset($widths[$column]) || (is_array($cellData) && !empty($cellData['pill']))) {
-                    continue;
-                }
-                if (is_array($cellData) && isset($cellData['image'])) {
-                    $maxHeight = max($maxHeight, self::MAX_IMAGE_HEIGHT + self::ROW_PAD);
-                    continue;
-                }
-                $text = is_array($cellData) ? ($cellData['text'] ?? '') : $cellData;
-                $pdf->SetFont('', (is_array($cellData) && !empty($cellData['bold'])) ? 'B' : '', $textSize);
-                $maxHeight = max($maxHeight, ($pdf->getNumLines((string) $text, $widths[$column] - (2 * self::CELL_PAD)) * $this->height) + self::ROW_PAD);
-            }
+            $maxHeight = $this->tableRowHeight($pdf, $cells, $widths, $textSize);
 
             // Une ligne plus haute que la page ne tiendra nulle part : la laisser deborder plutot
             // que d'ouvrir indefiniment des pages devant elle
@@ -706,6 +703,35 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         }
 
         $pdf->Ln(3);
+    }
+
+    /**
+     * Hauteur d'une ligne de table() : celle de sa cellule la plus haute, mesuree police posee, getNumLines() rendant
+     * un nombre de lignes pour la police courante.
+     *
+     * @param  TCPDF $pdf      PDF handler
+     * @param  array $cells    Cellules de la ligne
+     * @param  array $widths   Largeurs de colonnes
+     * @param  float $textSize Taille de police du texte des cellules
+     * @return float           Hauteur en mm
+     */
+    protected function tableRowHeight($pdf, array $cells, array $widths, float $textSize): float
+    {
+        $maxHeight = $this->height + self::ROW_PAD;
+        foreach ($cells as $column => $cellData) {
+            if (!isset($widths[$column]) || (is_array($cellData) && !empty($cellData['pill']))) {
+                continue;
+            }
+            if (is_array($cellData) && isset($cellData['image'])) {
+                $maxHeight = max($maxHeight, self::MAX_IMAGE_HEIGHT + self::ROW_PAD);
+                continue;
+            }
+            $text = is_array($cellData) ? ($cellData['text'] ?? '') : $cellData;
+            $pdf->SetFont('', (is_array($cellData) && !empty($cellData['bold'])) ? 'B' : '', $textSize);
+            $maxHeight = max($maxHeight, ($pdf->getNumLines((string) $text, $widths[$column] - (2 * self::CELL_PAD)) * $this->height) + self::ROW_PAD);
+        }
+
+        return $maxHeight;
     }
 
     /**
@@ -1930,7 +1956,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      * @param  Translate $outputLangs Lang object
      * @return array                  Par element, dans l'ordre de l'arborescence : label, type, date, method (grid,
      *                                point ou vide), level (1 a 4), value (moyenne ou niveau le plus eleve), comment,
-     *                                covers (unites qui reprennent son evaluation), factors (par position : name, key,
+     *                                covers (unites qui reprennent son evaluation, par identifiant), factors (par position : name, key,
      *                                level, 0 pour le contexte, answers) et tasks
      * @throws Exception
      */
@@ -1992,7 +2018,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         $assessmentIds = [];
         foreach ($lines as $elementId => $line) {
             if (!empty($line['coveredBy']['id'])) {
-                $covers[(int) $line['coveredBy']['id']][] = $line['ref'] . ' - ' . $line['label'];
+                $covers[(int) $line['coveredBy']['id']][$elementId] = $line['ref'] . ' - ' . $line['label'];
             } elseif ($line['done'] && !empty($rpsAssessmentByElement[$elementId]['id'])) {
                 $assessmentIds[$elementId] = (int) $rpsAssessmentByElement[$elementId]['id'];
             }
@@ -2117,6 +2143,142 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
             . price(round($unit['value'], 1), 0, $outputLangs, 0, 1, 1) . ' (' . $this->psychosocialLevelLabel($unit['level'], $outputLangs) . ')';
 
         return implode('  -  ', $parts);
+    }
+
+    /**
+     * Detail RPS d'une unite : son titre, la date et la methode de l'evaluation, la cotation de chaque question
+     * regroupee par facteur, puis les actions de prevention. Le document unique et le document RPS d'une unite
+     * impriment le meme.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  array     $unit        Unite de loadPsychosocialDetail()
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     */
+    protected function psychosocialDetailUnit($pdf, array $unit, Translate $outputLangs, float $size)
+    {
+        $this->sectionTitle($pdf, $unit['label'], $size, 70);
+        $this->paragraph($pdf, $this->psychosocialDetailMeta($unit, $outputLangs), $size - 1, '', $this->inkMuted);
+        if (!empty($unit['covers'])) {
+            $this->paragraph($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailCovers', implode(', ', $unit['covers'])), $size - 1);
+        }
+        if (dol_strlen($unit['comment'])) {
+            $this->paragraph($pdf, $unit['comment'], $size - 1, 'I');
+        }
+        $pdf->Ln(1);
+
+        $width = $this->contentWidth($pdf);
+        $rows  = [];
+        foreach ($unit['factors'] as $factor) {
+            $rows[] = [
+                ['text' => (dol_strlen($factor['key']) ? $factor['key'] . ' - ' : '') . $factor['name'], 'bold' => true],
+                $factor['level'] > 0 ? $this->psychosocialPill($factor['level'], $outputLangs) : ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted],
+                $factor['level'] > 0 ? '' : ['text' => $outputLangs->transnoentities('PsychosocialContextFactorHint'), 'color' => $this->inkMuted]
+            ];
+            foreach ($factor['answers'] as $answer) {
+                $rows[] = [
+                    $answer['label'],
+                    $this->psychosocialPill($answer['level'], $outputLangs),
+                    dol_strlen($answer['comment']) ? $answer['comment'] : ['text' => '-', 'color' => $this->inkMuted]
+                ];
+            }
+        }
+        $this->table($pdf, [
+            $outputLangs->transnoentities('DigiriskDuRpsDetailQuestion'),
+            ['text' => $outputLangs->transnoentities('DigiriskDuRpsDetailLevel'), 'align' => 'C'],
+            $outputLangs->transnoentities('DigiriskDuRpsDetailComment')
+        ], $rows, [$width * 0.50, $width * 0.14, $width * 0.36], $size - 1);
+
+        $this->psychosocialDetailTasks($pdf, $unit['tasks'], $outputLangs, $size);
+    }
+
+    /**
+     * Actions de prevention d'une unite du detail RPS : le facteur vise, l'action, son responsable, son echeance et
+     * son avancement, selon les reglages des documents.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  array     $tasks       Actions de loadPsychosocialDetail()
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     */
+    protected function psychosocialDetailTasks($pdf, array $tasks, Translate $outputLangs, float $size)
+    {
+        $showDone        = getDolGlobalInt($this->showTaskDoneConst);
+        $showRef         = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_REF_IN_DOCUMENT');
+        $showResponsible = !$this->hideTaskResponsible && !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_RESPONSIBLE_IN_DOCUMENT');
+        $showDate        = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_DATE_IN_DOCUMENT');
+
+        $rows       = [];
+        $hiddenDone = 0;
+        foreach ($tasks as $task) {
+            if ($task['done'] && !$showDone) {
+                $hiddenDone++;
+                continue;
+            }
+
+            $row = [
+                dol_strlen($task['factor']) ? $task['factor'] : ['text' => $outputLangs->transnoentities('DigiriskDuRpsDetailAllFactors'), 'color' => $this->inkMuted],
+                $task['label'] . ($showRef && dol_strlen($task['ref']) ? "\n" . $task['ref'] : '')
+            ];
+            if ($showResponsible) {
+                $row[] = dol_strlen($task['owner']) ? $task['owner'] : ['text' => '-', 'color' => $this->inkMuted];
+            }
+            if ($showDate) {
+                // Echeance posee par dol_mktime() dans le fuseau de saisie : relue dans ce fuseau, comme taskLines()
+                $row[] = ['text' => !empty($task['due']) ? dol_print_date($task['due'], 'day', 'auto', $outputLangs) : '-', 'align' => 'C'];
+            }
+            $row[]  = ['text' => $task['done'] ? $outputLangs->transnoentities('DigiriskDuClassicTaskDone') : $task['progress'] . ' %', 'align' => 'C'];
+            $rows[] = $row;
+        }
+
+        $width  = $this->contentWidth($pdf);
+        $header = [$outputLangs->transnoentities('DigiriskDuFactor'), $outputLangs->transnoentities('DigiriskDuRpsDetailAction')];
+        $widths = [$width * 0.24, $width * 0.34];
+        if ($showResponsible) {
+            $header[] = $outputLangs->transnoentities('Responsible');
+            $widths[] = $width * 0.16;
+        }
+        if ($showDate) {
+            $header[] = ['text' => $outputLangs->transnoentities('Deadline'), 'align' => 'C'];
+            $widths[] = $width * 0.13;
+        }
+        $header[] = ['text' => $outputLangs->transnoentities('DigiriskProgress'), 'align' => 'C'];
+        $widths[] = $width * 0.13;
+
+        // Les colonnes masquees laissent leur place a l'action
+        $widths[1] += $width - array_sum($widths);
+
+        // Le titre ne termine jamais une page : il garde sous lui l'entete du tableau et sa premiere ligne, dans la
+        // limite d'une ligne raisonnable
+        $firstRow = empty($rows) ? $this->height : min($this->tableRowHeight($pdf, $rows[0], $widths, $size - 2), 40) + 7.6;
+        $this->checkPageBreak($pdf, $this->height + 1.5 + $firstRow);
+        $this->paragraph($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), $size, 'B', $this->ink);
+
+        if (empty($rows)) {
+            $this->paragraph($pdf, $outputLangs->transnoentities('DigiriskDuClassicNoAction'), $size - 1, 'I', $this->inkMuted);
+        } else {
+            $this->table($pdf, $header, $rows, $widths, $size - 1);
+        }
+
+        if ($hiddenDone > 0) {
+            $this->paragraph($pdf, $outputLangs->transnoentities('DigiriskDuClassicDoneHidden', (string) $hiddenDone), $size - 1, 'I', $this->inkMuted);
+        }
+    }
+
+    /**
+     * Pastille d'un niveau RPS, aux couleurs du tableau des RPS par unite.
+     *
+     * @param  int       $level       Niveau de 1 a 4
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Cellule de tableau
+     */
+    protected function psychosocialPill(int $level, Translate $outputLangs): array
+    {
+        $level = isset($this->levelBg[$level]) ? $level : 1;
+
+        return ['pill' => true, 'text' => $this->psychosocialLevelLabel($level, $outputLangs), 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]];
     }
 
     /**

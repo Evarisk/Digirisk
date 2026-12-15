@@ -52,6 +52,11 @@ const DIGIRISK_RISK_OVERVIEW_TAB_CONSTS = [
 const DIGIRISK_RISK_OVERVIEW_EXPORT_CONST = 'DIGIRISKDOLIBARR_RISK_OVERVIEW_EXPORT';
 
 /**
+ * Switch of the setup that gives, on the psychosocial tab, the PDF of the assessment question by question.
+ */
+const DIGIRISK_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL_CONST = 'DIGIRISKDOLIBARR_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL';
+
+/**
  * Risks detailed in the tooltip of a number, the worst ones: beyond, the tooltip only says how many
  * more the number counts.
  */
@@ -122,6 +127,78 @@ function digiriskRiskOverviewTabs(): array
 function digiriskRiskOverviewExportAllowed(): bool
 {
     return getDolGlobalInt(DIGIRISK_RISK_OVERVIEW_EXPORT_CONST, 1) > 0;
+}
+
+/**
+ * Whether the visitor of the overview may open the psychosocial assessment of an element question by question,
+ * with its comments and its prevention actions (#6167). Off until asked: a comment is a free text, written for
+ * the ones who assess. It goes with the psychosocial tab.
+ *
+ * @return bool
+ */
+function digiriskRiskOverviewPsychosocialDetailAllowed(): bool
+{
+    return getDolGlobalInt(DIGIRISK_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL_CONST) > 0 && in_array('rps', digiriskRiskOverviewTabs(), true);
+}
+
+/**
+ * Elements whose psychosocial assessment can be printed question by question: the ones that carry a consolidated
+ * assessment, the ones a groupment covers with its own (#6146), and every groupment above them, whose document
+ * gathers theirs. An element assessed with the former method, a risk per factor, has no answer to print.
+ *
+ * @param  array $rpsLines               Psychosocial lines of the work units, from digiriskdolibarr_rps_scope_data.tpl.php
+ * @param  array $rpsGroupmentLines      Lines of the groupments assessed on their own, from the same template
+ * @param  array $rpsAssessmentByElement Latest consolidated assessment of each element, RpsAnswer::fetchLatestByElement()
+ * @param  array $overviewRows           Rows of digiriskRiskOverviewRows(), in the order of the page
+ * @return array                         Element ids, as keys
+ */
+function digiriskRiskOverviewPsychosocialDetailIds(array $rpsLines, array $rpsGroupmentLines, array $rpsAssessmentByElement, array $overviewRows): array
+{
+    $parents    = array_column($overviewRows, 'parent', 'id');
+    $elementIds = [];
+    foreach (array_merge($rpsLines, array_values($rpsGroupmentLines)) as $line) {
+        if (empty($line['coveredBy']['id']) && (!$line['done'] || empty($rpsAssessmentByElement[$line['id']]))) {
+            continue;
+        }
+
+        // Up to the root, or to a groupment already reached from another element
+        $elementId = (int) $line['id'];
+        while (isset($parents[$elementId]) && !isset($elementIds[$elementId])) {
+            $elementIds[$elementId] = true;
+            $elementId              = (int) $parents[$elementId];
+        }
+    }
+
+    return $elementIds;
+}
+
+/**
+ * Send the psychosocial assessment of an element question by question, as a PDF. It is built on demand, without
+ * the name of the people in charge of the actions, and nothing is kept on the server.
+ *
+ * @param  DoliDB          $db      Database handler
+ * @param  DigiriskElement $element Groupment or work unit
+ * @return void
+ * @throws Exception
+ */
+function digiriskRiskOverviewSendPsychosocialDetail(DoliDB $db, DigiriskElement $element): void
+{
+    global $langs;
+
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/pdf.lib.php';
+
+    $documentType = $element->element_type == 'groupment' ? 'groupmentdocument' : 'workunitdocument';
+    $className    = 'pdf_' . $documentType . 'rps';
+    require_once __DIR__ . '/../core/modules/digiriskdolibarr/digiriskdolibarrdocuments/' . $documentType . '/' . $className . '.modules.php';
+
+    $model   = new $className($db);
+    $content = $model->getPublicContent($element, $langs);
+
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . dol_sanitizeFileName($langs->transnoentities('DigiriskRpsDetailFileName') . '_' . $element->ref) . '.pdf"');
+    header('Content-Length: ' . strlen($content));
+    header('Cache-Control: private, no-store');
+    print $content;
 }
 
 /**
