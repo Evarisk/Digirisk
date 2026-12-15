@@ -607,6 +607,49 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
 }
 
 /**
+ * Last update of each GP/UT of the entity, shown next to its ref in the navigation tree - issue #1860
+ *
+ * What updates the risk assessment of an element: a risk added or changed, and its assessments, its actions, the
+ * evaluators and the signs of the element. Not the element itself, whose tms moves when the tree is only reordered.
+ * Its creation is the date of an element left as it was created. One request for the whole tree, kept for the
+ * branches the page renders later (navigation.js loads a folded groupment when it is unfolded)
+ *
+ * @return array<int, int> Timestamp of the last update, by element id
+ */
+function digirisk_element_last_updates(): array
+{
+    global $conf, $db;
+
+    static $lastUpdates = null;
+    if ($lastUpdates !== null) {
+        return $lastUpdates;
+    }
+
+    $entity = (int) $conf->entity;
+    $risk   = MAIN_DB_PREFIX . 'digiriskdolibarr_risk';
+
+    $sql  = 'SELECT u.fk_element, MAX(u.tms) AS lastupdate FROM (';
+    $sql .= ' SELECT r.fk_element, r.tms FROM ' . $risk . ' AS r WHERE r.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT r.fk_element, ra.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS ra INNER JOIN ' . $risk . ' AS r ON r.rowid = ra.fk_risk WHERE r.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT r.fk_element, t.tms FROM ' . MAIN_DB_PREFIX . 'projet_task AS t INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task_extrafields AS te ON te.fk_object = t.rowid INNER JOIN ' . $risk . ' AS r ON r.rowid = te.fk_risk WHERE r.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT ev.fk_parent, ev.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_evaluator AS ev WHERE ev.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT rs.fk_element, rs.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risksign AS rs WHERE rs.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT d.rowid, d.date_creation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS d WHERE d.entity = ' . $entity;
+    $sql .= ') AS u GROUP BY u.fk_element';
+
+    $lastUpdates = [];
+    $resql       = $db->query($sql);
+    if ($resql) {
+        while ($obj = $db->fetch_object($resql)) {
+            $lastUpdates[(int) $obj->fk_element] = (int) $db->jdate($obj->lastupdate);
+        }
+        $db->free($resql);
+    }
+
+    return $lastUpdates;
+}
+
+/**
  *	Display Recursive tree process for the left GP/UT navigation panel.
  *  Keeps the navigation hooks (.unit / #unit / #menu / data-object-id / .sub-list / .toggled)
  *  used by saturneElement.js and adds the organization interactions: drag & drop reorder,
@@ -644,7 +687,8 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
         return;
     }
 
-    $riskType = GETPOSTISSET('risk_type') && !empty(GETPOST('risk_type')) ? GETPOST('risk_type') : 'risk';
+    $riskType    = GETPOSTISSET('risk_type') && !empty(GETPOST('risk_type')) ? GETPOST('risk_type') : 'risk';
+    $lastUpdates = digirisk_element_last_updates();
 
     foreach ($digiriskElementTree as $element) {
         $obj         = $element['object'];
@@ -696,7 +740,12 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
                     <a id="slider" class="linkElement id<?php echo $obj->id; ?>" value="<?php echo $obj->id; ?>" href="<?php echo $navLink; ?>"><?php echo $obj->ref; ?></a>
                 </div>
 
-                <?php echo digirisk_element_label($obj, 'name'); ?>
+                <div class="element-text">
+                    <?php echo digirisk_element_label($obj, 'name'); ?>
+                    <?php if (!$isTrash && !empty($lastUpdates[(int) $obj->id])) : ?>
+                    <span class="element-last-update" title="<?php echo dol_escape_htmltag($langs->trans('DigiriskElementLastUpdateHelp')); ?>"><?php echo $langs->trans('DigiriskElementLastUpdate', dol_print_date($lastUpdates[(int) $obj->id], 'day', 'tzuser')); ?></span>
+                    <?php endif; ?>
+                </div>
 
                 <div class="actions">
                     <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $type == 'groupment' && !$isTrash && !$isTrashed) : ?>
