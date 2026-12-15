@@ -57,6 +57,9 @@ $object     = new Accident($db);
 $objectline = new AccidentLesion($db);
 $workstop   = new AccidentWorkStop($db);
 $project    = new Project($db);
+
+// The lesion templates (actions and list) read the lines through $accidentLesion, as on the accident card
+$accidentLesion = $objectline;
 $form       = new Form($db);
 
 // Load object
@@ -94,7 +97,7 @@ if (empty($reshook)) {
 		}
 	}
 
-	if (GETPOST('cancel') || GETPOST('cancelLine')) {
+	if (GETPOST('cancel') || GETPOST('cancelLine') || GETPOST('cancelLesion')) {
 		// Cancel accident
 		$urltogo = str_replace('__ID__', $result, $backtopage);
 		$urltogo = preg_replace('/--IDFORBACKTOPAGE--/', $id, $urltogo); // New method to autoselect project after a New on another form object creation
@@ -127,8 +130,6 @@ list($moreHtmlRef, $moreParams) = $object->getBannerTabContent();
 
 saturne_banner_tab($object, 'id', '', 1, 'rowid', 'ref', $moreHtmlRef, dol_strlen($object->photo) > 0, $moreParams);
 
-// The lesion template lists the lines through $accidentLesion, as on the accident card
-$accidentLesion = $objectline;
 include_once __DIR__ . '/../../core/tpl/accident/digiriskdolibarr_accident_lesion.tpl.php';
 
 print dol_get_fiche_end();

@@ -151,7 +151,7 @@ if (empty($reshook)) {
 		}
 	}
 
-	if (GETPOST('cancelLine')) {
+	if (GETPOST('cancelLine') || GETPOST('cancelLesion')) {
 		// Cancel accident
 		$urltogo = str_replace('__ID__', $result, $backtopage);
 		$urltogo = preg_replace('/--IDFORBACKTOPAGE--/', $id, $urltogo); // New method to autoselect project after a New on another form object creation
@@ -1339,7 +1339,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
                     //Actions buttons
                     if ($object->status == Accident::STATUS_DRAFT) {
                         print '<td class="center">';
-                        print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=editline&amp;lineid=' . $item->id . '" style="padding-right: 20px"><i class="fas fa-pencil-alt" style="color: #666"></i></a>';
+                        print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=editline&amp;lineid=' . $item->id . '&amp;token=' . newToken() . '" style="padding-right: 20px"><i class="fas fa-pencil-alt" style="color: #666"></i></a>';
                         print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=deleteline&amp;lineid=' . $item->id . '&amp;token=' . newToken() . '">';
                         print img_delete();
                         print '</a>';
