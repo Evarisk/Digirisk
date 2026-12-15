@@ -136,7 +136,9 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         $stats             = $this->loadDigiriskStatistics($moreParam);
         $stats['levelOf']  = $this->levelByRisk($stats);
-        $stats['tickets']  = $this->loadTickets();
+        $stats['tickets']  = $this->loadTickets($moreParam);
+        require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_ticket.lib.php';
+        $stats['ticketPeriod'] = digiriskdolibarr_ticket_period_label($moreParam, $outputLangs);
         $size              = pdf_getPDFFontSize($outputLangs);
         $pdf               = $this->openPdf($object, $outputLangs, $outputLangs->transnoentities('DigiriskDuTitle'));
 
@@ -201,11 +203,12 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
-     * Registres sante securite : les tickets du projet dedie.
+     * Registres sante securite : les tickets du projet dedie, sur la periode choisie a la generation - issue #2817.
      *
-     * @return array Tickets
+     * @param  array $moreParam More param (registerDateStart, registerDateEnd)
+     * @return array            Tickets
      */
-    protected function loadTickets(): array
+    protected function loadTickets(array $moreParam = []): array
     {
         if (!getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_PROJECT')) {
             return [];
@@ -213,7 +216,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_ticket.lib.php';
 
-        return load_ticket_infos()['tickets'] ?? [];
+        return load_ticket_infos(['filterTicket' => digiriskdolibarr_ticket_period_filter($moreParam)])['tickets'] ?? [];
     }
 
     /**
@@ -981,6 +984,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         }
 
         $this->section($pdf, 5, $outputLangs, $size);
+        $this->paragraph($pdf, $stats['ticketPeriod'] ?? '', $size - 1);
 
         $rows = [];
         foreach ($stats['tickets'] as $ticket) {

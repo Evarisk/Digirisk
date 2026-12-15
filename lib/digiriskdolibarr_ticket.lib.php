@@ -623,6 +623,48 @@ function load_ticket_infos(array $moreParam = []): array
 }
 
 /**
+ * Filter of the registers declared over a period, to append to the one of load_ticket_infos() - issue #2817
+ *
+ * The risk listing and the risk assessment document bound their registers with the same range, chosen when they are
+ * generated. dol_print_date() rather than DoliDB::idate(), that it only wraps: PHPStan does not resolve the method on
+ * the abstract DoliDB it sees
+ *
+ * @param  array  $moreParam More param (registerDateStart, registerDateEnd: timestamps, either may be empty)
+ * @return string            SQL filter, empty without a period
+ */
+function digiriskdolibarr_ticket_period_filter(array $moreParam): string
+{
+    $filter = '';
+    if (!empty($moreParam['registerDateStart'])) {
+        $filter .= " AND t.datec >= '" . dol_print_date($moreParam['registerDateStart'], '%Y-%m-%d %H:%M:%S', 'tzserver') . "'";
+    }
+    if (!empty($moreParam['registerDateEnd'])) {
+        $filter .= " AND t.datec <= '" . dol_print_date($moreParam['registerDateEnd'], '%Y-%m-%d %H:%M:%S', 'tzserver') . "'";
+    }
+
+    return $filter;
+}
+
+/**
+ * Period of the registers of a document, as printed above their table - issue #2817
+ *
+ * The bounds are printed in the time zone of the server, the one dol_mktime() built them in: in the one of the user,
+ * an end of day at 23:59:59 tips over to the next day, as the risk listing found out
+ *
+ * @param  array     $moreParam   More param (registerDateStart, registerDateEnd: timestamps)
+ * @param  Translate $outputLangs Language of the document
+ * @return string                 "Registers declared from ... to ...", empty without a period
+ */
+function digiriskdolibarr_ticket_period_label(array $moreParam, Translate $outputLangs): string
+{
+    if (empty($moreParam['registerDateStart']) || empty($moreParam['registerDateEnd'])) {
+        return '';
+    }
+
+    return $outputLangs->transnoentities('RegistersDeclaredFromTo', dol_print_date($moreParam['registerDateStart'], 'day', 'tzserver', $outputLangs), dol_print_date($moreParam['registerDateEnd'], 'day', 'tzserver', $outputLangs));
+}
+
+/**
  * Mirror the fk_statut column onto the status property of each ticket — issue #5235
  *
  * Ticket declares its status column as fk_statut but reads it from $status everywhere,

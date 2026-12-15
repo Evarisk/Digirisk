@@ -2332,6 +2332,47 @@ class ActionsDigiriskdolibarr
     }
 
     /**
+     * Overloading the formBuilddocOptions function : options of a generation, in the form of the documents box
+     *
+     * The risk assessment document takes the registers of the period ticked here, all of them otherwise - issue #2817. A
+     * row of the box, so that the background generation of Saturne posts it with the model. The range starts on the
+     * audit dates of the document when they are filled in
+     *
+     * @param  array $parameters Hook metadata (context, colspan, modulepart, etc...)
+     * @return int               0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function formBuilddocOptions(array $parameters): int
+    {
+        global $db, $langs;
+
+        // The page of the risk assessment document only: Saturne passes the module alone as modulepart, the same for the
+        // other documents of the company (legal display, audit report...)
+        if (!preg_match('/\bdigiriskstandardriskassessmentdocument\b/', $parameters['context'] ?? '')) {
+            return 0;
+        }
+
+        $auditStartDate = getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_AUDIT_START_DATE');
+        $auditEndDate   = getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_AUDIT_END_DATE');
+        $registerStart  = dol_strlen($auditStartDate) ? dol_stringtotime($auditStartDate . ' 00:00:00', 0) : dol_get_first_day((int) date('Y'));
+        $registerEnd    = dol_strlen($auditEndDate) ? dol_stringtotime($auditEndDate . ' 00:00:00', 0) : dol_now();
+
+        require_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php';
+
+        $form = new Form($db);
+
+        $this->resprints  = '<tr class="oddeven risk-assessment-document-options">';
+        $this->resprints .= '<td colspan="' . ((int) ($parameters['colspan'] ?? 1)) . '">';
+        $this->resprints .= '<span class="marginrightonly">' . $langs->trans('RiskAssessmentDocumentRegistersDateRange') . '</span>';
+        $this->resprints .= '<input type="checkbox" id="registerdaterange" name="registerdaterange">';
+        $this->resprints .= '<label for="registerdaterange" class="marginrightonly">' . $langs->trans('UseDateRange') . '</label> ';
+        $this->resprints .= $langs->trans('From') . ' ' . $form->selectDate($registerStart, 'registerdatestart');
+        $this->resprints .= ' ' . $langs->trans('At') . ' ' . $form->selectDate($registerEnd, 'registerdateend');
+        $this->resprints .= '</td></tr>';
+
+        return 0; // or return 1 to replace standard code
+    }
+
+    /**
      * Overloading the formObjectOptions function : replacing the parent's function with the one below
      *
      * @param  array     $parameters Hook metadata (context, etc...)
