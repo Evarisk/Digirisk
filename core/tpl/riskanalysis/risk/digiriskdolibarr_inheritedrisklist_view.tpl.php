@@ -458,6 +458,10 @@
 	print '<!-- End table -->';
 	print '</div>' . "\n";
 	print '<!-- End div class="div-table-responsive" -->';
+	// Navigation under the list too (#4181), by Saturne: one without it shows the one of the title bar only
+	if (function_exists('saturne_print_list_bottom_navigation')) {
+		saturne_print_list_bottom_navigation((int) $page, (string) $param, (string) $sortfield, (string) $sortorder, (int) $num, $nbtotalofrecords, (int) $limit);
+	}
 	print '</form>' . "\n";
 	print '<!-- End form -->';
 	print '</div>' . "\n";
