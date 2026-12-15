@@ -207,6 +207,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $this->chapterAdministrative($pdf, $outputLangs, $size, $header);
         $this->chapterAssessment($pdf, $outputLangs, $size, $data);
         $this->chapterRisks($pdf, $outputLangs, $size, $data);
+        $this->chapterPsychosocialDetail($pdf, $outputLangs, $size, $data);
 
         $this->writeSummary($pdf, $outputLangs, $size);
         $this->_pagefooter($pdf, $object, $outputLangs, $size);
@@ -1610,6 +1611,177 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             ['width' => 16, 'header' => $outputLangs->transnoentities('DigiriskProgress'), 'align' => 'C'],
             ['width' => 24, 'header' => $outputLangs->transnoentities('Status')]
         ], $rows, 7.5, ['valign' => 'T']);
+    }
+
+    /*
+     * Chapitre 4 : detail des risques psychosociaux, en portrait
+     */
+
+    /**
+     * Detail de l'evaluation RPS de chaque unite - issue #6167 : la cotation de chaque question, regroupee par facteur,
+     * puis les actions de prevention avec le facteur qu'elles visent. Pas de chapitre sans unite evaluee question par
+     * question.
+     *
+     * Les unites ne passent pas au sommaire, qui tient sur une page : chacune a son signet dans le PDF.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $data        Donnees du document
+     * @return void
+     * @throws Exception
+     */
+    protected function chapterPsychosocialDetail($pdf, Translate $outputLangs, float $size, array $data)
+    {
+        $units = $this->loadPsychosocialDetail($data['current']['elements'], $outputLangs);
+        if (empty($units)) {
+            return;
+        }
+
+        $this->orientation = 'P';
+        $this->newPage($pdf);
+        $this->heading($pdf, 0, $outputLangs->transnoentities('DigiriskDuSectionRpsDetail'), $outputLangs, $size);
+
+        $x     = $this->marge_gauche;
+        $width = $this->contentWidth($pdf);
+        foreach ($units as $unit) {
+            // Titre de l'unite : le trait d'accent et le filet des titres, sans numero
+            $this->ensureSpace($pdf, 60);
+            if ($pdf->GetY() > $this->marge_haute + 1) {
+                $pdf->SetY($pdf->GetY() + 4);
+            }
+            $y = $pdf->GetY();
+
+            $pdf->SetFillColor($this->accent[0], $this->accent[1], $this->accent[2]);
+            $pdf->RoundedRect($x, $y, 11, 1.3, 0.65, '1111', 'F');
+            $pdf->SetFont('', 'B', $size + 1.5);
+            $pdf->SetTextColor($this->ink[0], $this->ink[1], $this->ink[2]);
+            $pdf->MultiCell($width, 6, $unit['label'], 0, 'L', false, 1, $x, $y + 3.4);
+            $pdf->Bookmark($unit['label'], 1, $y, $pdf->getPage());
+            $this->hairline($pdf, $pdf->GetY() + 0.5);
+            $pdf->SetXY($x, $pdf->GetY() + 3);
+
+            $this->text($pdf, $this->psychosocialDetailMeta($unit, $outputLangs), $size - 1, '', $this->inkMuted);
+            if (!empty($unit['covers'])) {
+                $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailCovers', implode(', ', $unit['covers'])), $size - 1);
+            }
+            if (dol_strlen($unit['comment'])) {
+                $this->text($pdf, $unit['comment'], $size - 1, 'I');
+            }
+
+            $rows = [];
+            foreach ($unit['factors'] as $factor) {
+                $rows[] = [
+                    ['text' => (dol_strlen($factor['key']) ? $factor['key'] . ' - ' : '') . $factor['name'], 'style' => 'B'],
+                    $factor['level'] > 0 ? $this->psychosocialChip($factor['level'], $outputLangs) : ['text' => '-', 'color' => $this->inkMuted],
+                    $factor['level'] > 0 ? '' : ['text' => $outputLangs->transnoentities('PsychosocialContextFactorHint'), 'color' => $this->inkMuted]
+                ];
+                foreach ($factor['answers'] as $answer) {
+                    $rows[] = [
+                        ['text' => $answer['label'], 'indent' => 3],
+                        $this->psychosocialChip($answer['level'], $outputLangs),
+                        dol_strlen($answer['comment']) ? $answer['comment'] : ['text' => '-', 'color' => $this->inkMuted]
+                    ];
+                }
+            }
+
+            $this->gridTable($pdf, [
+                ['width' => $width * 0.50, 'header' => $outputLangs->transnoentities('DigiriskDuRpsDetailQuestion')],
+                ['width' => 22, 'header' => $outputLangs->transnoentities('DigiriskDuRpsDetailLevel'), 'align' => 'C'],
+                ['width' => ($width * 0.50) - 22, 'header' => $outputLangs->transnoentities('DigiriskDuRpsDetailComment')]
+            ], $rows, 7, ['valign' => 'T']);
+
+            $this->psychosocialDetailTasks($pdf, $unit['tasks'], $outputLangs, $size);
+        }
+    }
+
+    /**
+     * Actions de prevention d'une unite du detail RPS : le facteur vise, l'action, son responsable, son echeance et
+     * son avancement, selon les reglages des documents, comme les actions des risques.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  array     $tasks       Actions de loadPsychosocialDetail()
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     */
+    protected function psychosocialDetailTasks($pdf, array $tasks, Translate $outputLangs, float $size)
+    {
+        $showDone        = getDolGlobalInt('DIGIRISKDOLIBARR_WORKUNITDOCUMENT_SHOW_TASK_DONE');
+        $showRef         = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_REF_IN_DOCUMENT');
+        $showResponsible = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_RESPONSIBLE_IN_DOCUMENT');
+        $showDate        = !getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_DATE_IN_DOCUMENT');
+
+        $this->ensureSpace($pdf, 25);
+        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), $size - 0.5, 'B', $this->ink);
+
+        $rows       = [];
+        $hiddenDone = 0;
+        foreach ($tasks as $task) {
+            if ($task['done'] && !$showDone) {
+                $hiddenDone++;
+                continue;
+            }
+
+            $action = [['text' => $task['label']]];
+            if ($showRef && dol_strlen($task['ref'])) {
+                $action[] = ['text' => $task['ref'], 'size' => 6.6, 'color' => $this->inkMuted];
+            }
+
+            $row = [
+                dol_strlen($task['factor']) ? $task['factor'] : ['text' => $outputLangs->transnoentities('DigiriskDuRpsDetailAllFactors'), 'color' => $this->inkMuted],
+                ['blocks' => $action]
+            ];
+            if ($showResponsible) {
+                $row[] = dol_strlen($task['owner']) ? $task['owner'] : ['text' => '-', 'color' => $this->inkMuted];
+            }
+            if ($showDate) {
+                // Echeance posee par dol_mktime() dans le fuseau de saisie : relue dans ce fuseau
+                $row[] = !empty($task['due']) ? dol_print_date($task['due'], 'day', 'auto', $outputLangs) : ['text' => '-', 'color' => $this->inkMuted];
+            }
+            $row[]  = $task['done'] ? $outputLangs->transnoentities('DigiriskDuClassicTaskDone') : $task['progress'] . ' %';
+            $rows[] = $row;
+        }
+
+        if (empty($rows)) {
+            $this->emptyNote($pdf, $outputLangs->transnoentities('DigiriskDuClassicNoAction'), $size);
+        } else {
+            $width   = $this->contentWidth($pdf);
+            $columns = [
+                ['width' => 44, 'header' => $outputLangs->transnoentities('DigiriskDuFactor')],
+                ['width' => 0, 'header' => $outputLangs->transnoentities('DigiriskDuRpsDetailAction')]
+            ];
+            if ($showResponsible) {
+                $columns[] = ['width' => 32, 'header' => $outputLangs->transnoentities('Responsible')];
+            }
+            if ($showDate) {
+                $columns[] = ['width' => 22, 'header' => $outputLangs->transnoentities('Deadline'), 'align' => 'C'];
+            }
+            $columns[] = ['width' => 22, 'header' => $outputLangs->transnoentities('DigiriskProgress'), 'align' => 'C'];
+
+            // L'action prend la place laissee par les autres colonnes
+            $columns[1]['width'] = $width - array_sum(array_column($columns, 'width'));
+
+            $this->gridTable($pdf, $columns, $rows, 7, ['valign' => 'T']);
+        }
+
+        if ($hiddenDone > 0) {
+            $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicDoneHidden', (string) $hiddenDone), $size - 1.5, 'I', $this->inkMuted);
+        }
+    }
+
+    /**
+     * Pastille d'un niveau RPS, aux couleurs des tableaux RPS du document.
+     *
+     * @param  int       $level       Niveau de 1 a 4
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Cellule
+     */
+    protected function psychosocialChip(int $level, Translate $outputLangs): array
+    {
+        $level = isset($this->rpsFill[$level]) ? $level : 1;
+
+        return ['chip' => true, 'text' => $this->psychosocialLevelLabel($level, $outputLangs), 'style' => 'B', 'chipFill' => $this->rpsFill[$level], 'color' => $this->rpsInk[$level]];
     }
 
     /*

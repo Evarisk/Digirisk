@@ -1918,6 +1918,208 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /**
+     * Detail de l'evaluation RPS de chaque unite, imprime en derniere partie du document unique - issue #6167 : le
+     * niveau et le commentaire de chaque question, regroupes par facteur, et les actions de prevention.
+     *
+     * Meme perimetre que le bloc RPS d'une unite (digiriskdolibarr_rps_scope_data.tpl.php) : sa derniere evaluation
+     * consolidee, celle des groupements aussi quand la configuration les fait evaluer (#6146). Une unite couverte par
+     * son groupement n'a pas de detail a elle : le groupement la cite. Une unite evaluee avec l'ancienne methode, un
+     * risque par facteur, n'a pas de reponse par question a imprimer.
+     *
+     * @param  array     $elements    Elements du document, dans l'ordre de l'arborescence (id => ['object', 'depth'])
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Par element, dans l'ordre de l'arborescence : label, type, date, method (grid,
+     *                                point ou vide), level (1 a 4), value (moyenne ou niveau le plus eleve), comment,
+     *                                covers (unites qui reprennent son evaluation), factors (par position : name, key,
+     *                                level, 0 pour le contexte, answers) et tasks
+     * @throws Exception
+     */
+    protected function loadPsychosocialDetail(array $elements, Translate $outputLangs): array
+    {
+        global $db, $langs;
+
+        require_once __DIR__ . '/../../../../class/digiriskelement.class.php';
+        require_once __DIR__ . '/../../../../class/riskanalysis/risk.class.php';
+
+        $digiriskElement           = new DigiriskElement($this->db);
+        $activeDigiriskElementList = $digiriskElement->getActiveDigiriskElements();
+        if (!is_array($activeDigiriskElementList) || empty($elements)) {
+            return [];
+        }
+
+        // Dernieres evaluations consolidees : lues ici, le gabarit les reprend sans les relire
+        $rpsAssessmentByElement = RpsAnswer::fetchLatestByElement($this->db);
+        if (empty($rpsAssessmentByElement)) {
+            return [];
+        }
+
+        // Perimetre et actions de chaque unite, tels que les lit le bloc RPS : le gabarit remplit $rpsLines et
+        // $rpsGroupmentLines
+        $rpsLines          = [];
+        $rpsGroupmentLines = [];
+        require __DIR__ . '/../../../tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_data.tpl.php';
+
+        return $this->buildPsychosocialDetail($elements, $rpsLines, $rpsGroupmentLines, $rpsAssessmentByElement, $outputLangs);
+    }
+
+    /**
+     * Detail RPS de chaque unite, d'apres les lignes du bloc RPS : voir loadPsychosocialDetail().
+     *
+     * @param  array     $elements               Elements du document, dans l'ordre de l'arborescence
+     * @param  array     $rpsLines               Lignes des unites de travail, de digiriskdolibarr_rps_scope_data.tpl.php
+     * @param  array     $rpsGroupmentLines      Lignes des groupements evalues, du meme gabarit
+     * @param  array     $rpsAssessmentByElement Derniere evaluation consolidee de chaque element, RpsAnswer::fetchLatestByElement()
+     * @param  Translate $outputLangs            Lang object
+     * @return array                             Voir loadPsychosocialDetail()
+     */
+    protected function buildPsychosocialDetail(array $elements, array $rpsLines, array $rpsGroupmentLines, array $rpsAssessmentByElement, Translate $outputLangs): array
+    {
+        require_once __DIR__ . '/../../../../lib/digiriskdolibarr_digiriskstandard.lib.php';
+
+        $lines = [];
+        foreach (array_merge($rpsLines, array_values($rpsGroupmentLines)) as $line) {
+            $lines[(int) $line['id']] = $line;
+        }
+
+        // Les 8 sous-categories psychosociales : les facteurs 0 a 5, puis le contexte de prevention et l'impact
+        $rpsSubCategoriesAll = [];
+        foreach (Risk::getDangerSubCategories()[Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [] as $subCategory) {
+            $rpsSubCategoriesAll[(int) $subCategory['position']] = $subCategory;
+        }
+
+        // Unites couvertes par un groupement : il les cite, c'est lui qui porte l'evaluation
+        $covers        = [];
+        $assessmentIds = [];
+        foreach ($lines as $elementId => $line) {
+            if (!empty($line['coveredBy']['id'])) {
+                $covers[(int) $line['coveredBy']['id']][] = $line['ref'] . ' - ' . $line['label'];
+            } elseif ($line['done'] && !empty($rpsAssessmentByElement[$elementId]['id'])) {
+                $assessmentIds[$elementId] = (int) $rpsAssessmentByElement[$elementId]['id'];
+            }
+        }
+        if (empty($assessmentIds)) {
+            return [];
+        }
+
+        $assessments = RpsAnswer::fetchAnswersByAssessment($this->db, $assessmentIds);
+
+        $detail = [];
+        foreach (array_keys($elements) as $elementId) {
+            $assessment = $assessments[$assessmentIds[$elementId] ?? 0] ?? [];
+            if (empty($assessment['answers'])) {
+                continue;
+            }
+            $line = $lines[$elementId];
+
+            $factors  = [];
+            $criteria = [];
+            foreach ($assessment['answers'] as $answer) {
+                $position = $answer['factor'];
+                if (!isset($factors[$position])) {
+                    $factors[$position] = [
+                        'name'    => isset($rpsSubCategoriesAll[$position]) ? $outputLangs->transnoentities($rpsSubCategoriesAll[$position]['label']) : $outputLangs->transnoentities('PsychosocialRiskWithoutFactor'),
+                        'key'     => ($position >= 0 && $position <= 5) ? 'F' . ($position + 1) : '',
+                        // Le contexte de prevention et l'impact (6, 7) sont releves avec l'evaluation, hors cotation
+                        'level'   => (int) ($line['levels'][$position] ?? 0),
+                        'answers' => [],
+                    ];
+                }
+
+                // Les criteres 1 a 26 sont numerotes comme dans la grille RPS-DU de l'INRS
+                $factors[$position]['answers'][] = [
+                    'label'   => (($answer['criterion'] >= 1 && $answer['criterion'] <= 26) ? $answer['criterion'] . '. ' : '') . trim($answer['label']),
+                    'level'   => $answer['level'],
+                    'comment' => digiriskstandard_html_to_text($answer['comment']),
+                ];
+                $criteria[] = $answer['criterion'];
+            }
+            ksort($factors);
+
+            // Methode lue sur les criteres, comme le DU les distingue : 900 et plus pour "Faire le point"
+            $method = '';
+            if (min($criteria) >= RpsAnswer::POINT_CRITERION_START && max($criteria) < RpsAnswer::POINT_CRITERION_START + 100) {
+                $method = 'point';
+            } elseif (!empty(array_filter($criteria, function ($criterion) {
+                return $criterion >= 1 && $criterion <= 26;
+            }))) {
+                $method = 'grid';
+            }
+
+            // Une action creee pour un facteur porte son nom en tete de libelle : le gabarit l'a deja lu
+            $tasks = [];
+            foreach ($line['tasks'] as $task) {
+                $factor  = $task['factor'];
+                $tasks[] = [
+                    'position' => $factor ?? 99,
+                    'factor'   => ($factor !== null && isset($rpsSubCategoriesAll[$factor])) ? 'F' . ($factor + 1) . ' - ' . $outputLangs->transnoentities($rpsSubCategoriesAll[$factor]['label']) : '',
+                    'ref'      => $task['ref'],
+                    'label'    => $task['text'],
+                    'owner'    => $task['owner'],
+                    'due'      => !empty($task['due']) ? $this->db->jdate($task['due']) : 0,
+                    'progress' => $task['progress'],
+                    'done'     => $task['done'],
+                ];
+            }
+            usort($tasks, function ($first, $second) {
+                return [$first['position'], $first['done'], $first['due'] ?: PHP_INT_MAX] <=> [$second['position'], $second['done'], $second['due'] ?: PHP_INT_MAX];
+            });
+
+            $detail[$elementId] = [
+                'label'   => $line['ref'] . ' - ' . $line['label'],
+                'type'    => $elements[$elementId]['object']->element_type ?? 'workunit',
+                'date'    => !empty($line['date']) ? $this->db->jdate($line['date']) : 0,
+                'method'  => $method,
+                'level'   => (int) $line['band'],
+                'value'   => (float) $line['average'],
+                'comment' => digiriskstandard_html_to_text($assessment['comment']),
+                'covers'  => $covers[$elementId] ?? [],
+                'factors' => $factors,
+                'tasks'   => $tasks,
+            ];
+        }
+
+        return $detail;
+    }
+
+    /**
+     * Libelle d'un niveau RPS, de Faible a Extreme, comme les pastilles du bloc RPS.
+     *
+     * @param  int       $level       Niveau de 1 a 4
+     * @param  Translate $outputLangs Lang object
+     * @return string                 Libelle
+     */
+    protected function psychosocialLevelLabel(int $level, Translate $outputLangs): string
+    {
+        $keys = [1 => 'Weak', 2 => 'Moderate', 3 => 'High', 4 => 'Extreme'];
+
+        return $outputLangs->transnoentities($keys[$level] ?? $keys[1]);
+    }
+
+    /**
+     * Ligne d'en-tete du detail RPS d'une unite : date et methode de l'evaluation, puis son niveau.
+     *
+     * @param  array     $unit        Unite de loadPsychosocialDetail()
+     * @param  Translate $outputLangs Lang object
+     * @return string                 "Evaluation du 09/12/2026 - Grille RPS-DU - Moyenne : 2,3 (Modere)"
+     */
+    protected function psychosocialDetailMeta(array $unit, Translate $outputLangs): string
+    {
+        $parts = [];
+        if (!empty($unit['date'])) {
+            $parts[] = $outputLangs->transnoentities('DigiriskDuRpsDetailAssessedOn', dol_print_date($unit['date'], 'day', 'tzuser', $outputLangs));
+        }
+        if ($unit['method'] == 'grid') {
+            $parts[] = $outputLangs->transnoentities('PsychosocialQuestionnaireMethodGridShort');
+        } elseif ($unit['method'] == 'point') {
+            $parts[] = $outputLangs->transnoentities('PsychosocialQuestionnaireMethodPointShort');
+        }
+        $parts[] = $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')) . ' : '
+            . price(round($unit['value'], 1), 0, $outputLangs, 0, 1, 1) . ' (' . $this->psychosocialLevelLabel($unit['level'], $outputLangs) . ')';
+
+        return implode('  -  ', $parts);
+    }
+
+    /**
      * Accidents du travail de l'entite : le total et les douze derniers mois.
      *
      * @return array ['total', 'lastYear']
