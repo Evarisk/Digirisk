@@ -72,7 +72,7 @@ if (!empty($accidentlines) && $accidentlines > 0) {
             //Actions buttons
             if ($object->status == $object::STATUS_DRAFT) {
                 print '<td class="center">';
-                print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=editLesion&amp;lineid=' . $item->id . '" style="padding-right: 20px"><i class="fas fa-pencil-alt" style="color: #666"></i></a>';
+                print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=editLesion&amp;lineid=' . $item->id . '&amp;token=' . newToken() . '" style="padding-right: 20px"><i class="fas fa-pencil-alt" style="color: #666"></i></a>';
                 print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=deleteLesion&amp;lineid=' . $item->id . '&token='. newToken(). '">';
                 print img_delete();
                 print '</a>';

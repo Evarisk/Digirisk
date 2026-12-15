@@ -428,7 +428,7 @@ if ($object->id > 0) {
 	// Buttons for actions
 	print '<div class="tabsAction" >';
 	if ($permissiontoadd && !empty($conf->global->DIGIRISKDOLIBARR_SHOW_SHARED_RISKSIGNS)) {
-		print '<span class="butAction" id="actionButtonImportSharedRiskSigns" title="" href="' . $_SERVER["PHP_SELF"] . '?id=' . $object->id . '&action=import_shared_risksigns' . '">' . $langs->trans("ImportSharedRiskSigns") . '</span>';
+		print saturne_get_action_button('actionButtonImportSharedRiskSigns', $langs->trans('ImportSharedRiskSigns'), 'import_shared_risksigns', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 	}
 	print '</div>';
 
