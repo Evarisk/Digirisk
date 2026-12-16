@@ -531,6 +531,23 @@ print '<input type="hidden" id="DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE"
 
 print '<br><br>';
 
+// Digirisk card and design in the whole Ticket menu, without opening a Digirisk card first (#6184)
+print load_fiche_titre($langs->transnoentities('TicketDisplayConfig'), '', '');
+
+print '<div class="div-table-responsive-no-min">';
+print '<table class="noborder centpercent">';
+print '<tr class="liste_titre">';
+print '<td>' . $langs->transnoentities('Parameters') . '</td>';
+print '<td>' . $langs->transnoentities('Description') . '</td>';
+print '<td class="center">' . $langs->transnoentities('Status') . '</td>';
+print '</tr>';
+print '<tr class="oddeven"><td>' . $langs->transnoentities('TicketCardByDefault') . '</td>';
+print '<td>' . $langs->transnoentities('TicketCardByDefaultHelp') . '</td>';
+print '<td class="center">' . saturne_constant_onoff('DIGIRISKDOLIBARR_TICKET_CARD_BY_DEFAULT', $permissiontowrite) . '</td>';
+print '</tr>';
+print '</table>';
+print '</div>';
+
 if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 
     // Public interface configuration

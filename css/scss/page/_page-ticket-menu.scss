@@ -1,0 +1,55 @@
+@import "../theme/tokens";
+
+// Native pages of the Ticket menu (ticket area, creation of a ticket, statistics) and of the knowledge base filed in the
+// same menu, given the modern theme by ActionsDigiriskdolibarr::llxHeader() (#6184)
+#{$dr-scope}.digirisk-ticket-page {
+    // The Digirisk pages pile up the two columns of Dolibarr under 1600px (css/scss/style.scss): the filters and the
+    // years of the statistics are narrow, the chart stays beside them instead of going under the fold
+    &.page-stats {
+        @media only screen and (min-width: 1200px) and (max-width: 1600px) {
+            div.fichethirdleft {
+                float: left;
+                width: calc(50% - 20px);
+            }
+
+            div.fichetwothirdright {
+                float: right;
+                width: calc(50% - 20px);
+            }
+        }
+
+        // The chart is drawn at the width of a phone: the padding of its cell would push it out of the screen
+        @media only screen and (max-width: 767px) {
+            div.fichetwothirdright table.border > tbody > tr > td {
+                padding-right: 0 !important;
+                padding-left: 0 !important;
+            }
+        }
+    }
+
+    // Form of a new ticket: the combo lists (third party, project, task) set the width of their longest entry, which
+    // stretched the form, its message editor included, out of the screen
+    &.mod-ticket.page-card table.border.centpercent:not(.tableforfield) {
+        table-layout: fixed;
+
+        > tbody > tr > td:first-child:not([colspan]) {
+            width: 200px;
+        }
+
+        .select2-container,
+        .cke,
+        input[type="text"],
+        textarea {
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        @media only screen and (max-width: 767px) {
+            > tbody > tr > td:first-child:not([colspan]) {
+                width: 100px !important;
+                min-width: 0;
+                overflow-wrap: anywhere;
+            }
+        }
+    }
+}
