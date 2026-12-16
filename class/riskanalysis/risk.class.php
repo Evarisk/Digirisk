@@ -3397,6 +3397,8 @@ class Risk extends SaturneObject
         // A psychosocial risk carrying a factor is the detail of an assessment of the former method, one per factor:
         // the risk list hides it, the charts must not count it either ("2 assessments but 20 risks", #5248 / #5883)
         $filter     .= ' AND NOT (t.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND t.sub_category IS NOT NULL AND t.sub_category >= 0)';
+        // An assessment saved without its cotation leaves its risk still to assess, as in the risk list the charts open
+        $filter     .= ' AND ra.cotation IS NOT NULL';
         $risks       = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => $filter], 'AND', false, false, false, $join, [], $select, $moreSelects);
         if (!is_array($risks) || empty($risks)) {
             return $array;
