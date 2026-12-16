@@ -2150,6 +2150,7 @@ class Risk extends SaturneObject
         $lastRisksWidgetData = $this->getLastRisksForDashboard($riskType, 3);
         $riskReviewCounts    = $this->getRiskReviewCounts($riskType);
         $reviewDelay         = self::getReviewDelay();
+        $lastRisksByCotation = $this->getLastRisksByCotationForDashboard($riskType, $riskByDangerCategoriesAndRiskAssessments['nbRiskByCotations'] ?? []);
         $array['widgets']    = [
             'lastrisks' => [
                 'title'      => $langs->transnoentities('LastRisksAdded'),
@@ -2158,6 +2159,14 @@ class Risk extends SaturneObject
                 'label'      => $lastRisksWidgetData['labels'],
                 'content'    => $lastRisksWidgetData['contents'],
                 'widgetName' => $langs->transnoentities('LastRisksAdded'),
+            ],
+            'lastrisksbycotation' => [
+                'title'      => $langs->transnoentities('LastRisksByCotation'),
+                'picto'      => 'fas fa-exclamation-triangle',
+                'pictoColor' => '#D35968',
+                'label'      => $lastRisksByCotation['labels'],
+                'content'    => $lastRisksByCotation['contents'],
+                'widgetName' => $langs->transnoentities('LastRisksByCotation'),
             ],
             'riskreview' => [
                 'title'      => $langs->transnoentities('RiskReview'),
@@ -2450,13 +2459,14 @@ class Risk extends SaturneObject
     /**
      * Get the last added validated risks (outside trash) for the dashboard widget.
      *
-     * @param  string $riskType   Risk type ('risk' or 'riskenvironmental')
-     * @param  int    $limit      Maximum number of risks to return
-     * @param  int[]  $fkElements GP/UT to restrict the risks to, every active one when empty
+     * @param  string   $riskType      Risk type ('risk' or 'riskenvironmental')
+     * @param  int      $limit         Maximum number of risks to return
+     * @param  int[]    $fkElements    GP/UT to restrict the risks to, every active one when empty
+     * @param  int|null $cotationLevel Level of the cotation scale the last assessment of the risks is at, null for every risk
      * @return array{labels: array<int, string>, contents: array<int, string>}
      * @throws Exception
      */
-    public function getLastRisksForDashboard(string $riskType = 'risk', int $limit = 3, array $fkElements = []): array
+    public function getLastRisksForDashboard(string $riskType = 'risk', int $limit = 3, array $fkElements = [], ?int $cotationLevel = null): array
     {
         global $conf, $langs;
 
@@ -2486,6 +2496,9 @@ class Risk extends SaturneObject
         $sql                .= ' AND r.status = ' . self::STATUS_VALIDATED;
         $sql                .= " AND r.type = '" . $this->db->escape($riskType) . "'";
         $sql                .= ' AND r.fk_element IN (' . implode(',', array_map('intval', array_keys($activeElements))) . ')';
+        // A psychosocial risk carrying a factor is the detail of an assessment: the risk list and the charts leave it out
+        $sql                .= ' AND NOT (r.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND r.sub_category IS NOT NULL AND r.sub_category >= 0)';
+        $sql                .= $cotationLevel !== null ? $this->getCotationBoundsSql($cotationLevel) : '';
         $sql                .= ' ORDER BY r.date_creation DESC, r.rowid DESC';
         $sql                .= $this->db->plimit($limit);
 
@@ -2580,6 +2593,41 @@ class Risk extends SaturneObject
         if (empty($labels)) {
             $labels[]   = $langs->transnoentities('NoData');
             $contents[] = 'N/A';
+        }
+
+        return [
+            'labels'   => $labels,
+            'contents' => $contents,
+        ];
+    }
+
+    /**
+     * Get the last risk added at each level of the cotation scale for the dashboard widget, the worst level first (#4329).
+     *
+     * Each level is headed by its name and the number of its risks, which opens their list.
+     *
+     * @param  string          $riskType          Risk type ('risk' or 'riskenvironmental')
+     * @param  array<int, int> $nbRiskByCotations Number of risks of each level, those of getRiskByDangerCategoriesAndRiskAssessments()
+     * @return array{labels: array<int, string>, contents: array<int, string>}
+     * @throws Exception
+     */
+    public function getLastRisksByCotationForDashboard(string $riskType, array $nbRiskByCotations): array
+    {
+        global $langs;
+
+        $labels   = [];
+        $contents = [];
+        foreach (array_reverse($this->cotations, true) as $cotationLevel => $cotation) {
+            $nbRisks  = (int) ($nbRiskByCotations[$cotationLevel] ?? 0);
+            $lastRisk = $nbRisks > 0 ? $this->getLastRisksForDashboard($riskType, 1, [], $cotationLevel) : null;
+
+            $header  = '<span style="display:flex; align-items:center; gap:6px; margin-bottom:6px; font-size:13px; font-weight:600;">';
+            $header .= '<span class="fas fa-square" style="color:' . $cotation['color'] . ';"></span>';
+            $header .= '<span>' . $cotation['label'] . ' (' . ($nbRisks > 0 ? '<a href="' . $this->getRiskListUrl(['search_cotation=' . $cotationLevel]) . '">' . $nbRisks . '</a>' : 0) . ')</span>';
+            $header .= '</span>';
+
+            $labels[]   = $header . ($lastRisk['labels'][0] ?? '');
+            $contents[] = $lastRisk['contents'][0] ?? '-';
         }
 
         return [
@@ -2690,13 +2738,8 @@ class Risk extends SaturneObject
             $operator       = 'NOT IN';
             $cotationFilter = ' AND lastra.cotation IS NOT NULL';
         } else {
-            $operator = 'IN';
-
-            // The highest level has no upper bound, a cotation computed with the advanced method can exceed its end
-            $cotationFilter = ' AND lastra.cotation >= ' . (int) $this->cotations[$cotationLevel]['start'];
-            if (isset($this->cotations[$cotationLevel + 1])) {
-                $cotationFilter .= ' AND lastra.cotation <= ' . (int) $this->cotations[$cotationLevel]['end'];
-            }
+            $operator       = 'IN';
+            $cotationFilter = $this->getCotationBoundsSql($cotationLevel);
         }
 
         // The last validated assessment of a risk is the one no later validated assessment follows. No GROUP BY
@@ -2707,6 +2750,24 @@ class Risk extends SaturneObject
              . ' AND laterra.status = ' . RiskAssessment::STATUS_VALIDATED . ' AND laterra.rowid > lastra.rowid'
              . ' WHERE lastra.status = ' . RiskAssessment::STATUS_VALIDATED . ' AND laterra.rowid IS NULL'
              . $cotationFilter . ')';
+    }
+
+    /**
+     * Get the SQL criteria keeping the assessments, read from the table aliased "lastra", at a level of the cotation scale
+     *
+     * @param  int    $cotationLevel Level of the cotation scale, from 1 (grey) to 4 (black)
+     * @return string                SQL criteria
+     */
+    private function getCotationBoundsSql(int $cotationLevel): string
+    {
+        $cotationFilter = ' AND lastra.cotation >= ' . (int) $this->cotations[$cotationLevel]['start'];
+
+        // The highest level has no upper bound, a cotation computed with the advanced method can exceed its end
+        if (isset($this->cotations[$cotationLevel + 1])) {
+            $cotationFilter .= ' AND lastra.cotation <= ' . (int) $this->cotations[$cotationLevel]['end'];
+        }
+
+        return $cotationFilter;
     }
 
     /**
