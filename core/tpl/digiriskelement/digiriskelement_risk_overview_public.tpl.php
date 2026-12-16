@@ -63,6 +63,7 @@ $emptyCellTitles = [
             <div><?php echo $langs->trans('RiskOverviewPublicClosed'); ?></div>
         </div>
     <?php elseif ($pinAsked) : ?>
+        <?php // csrf-exempt: public page, digiriskelement_risk_overview.php defines NOCSRFCHECK ?>
         <form class="risk-overview__pin" method="POST" action="<?php echo dol_escape_htmltag($_SERVER['PHP_SELF']); ?>">
             <input type="hidden" name="action" value="checkpin">
             <input type="hidden" name="entity" value="<?php echo (int) $conf->entity; ?>">
@@ -197,6 +198,7 @@ $emptyCellTitles = [
                                         <span class="risk-overview__ref"><?php echo dol_escape_htmltag($overviewRow['ref']); ?></span>
                                         <span class="risk-overview__label"><?php echo dol_escape_htmltag($overviewRow['label']); ?></span>
                                         <?php if ($panelTab == 'rps' && isset($overviewDetails[$overviewRow['id']])) : ?>
+                                            <?php // csrf-exempt: public page, digiriskelement_risk_overview.php defines NOCSRFCHECK ?>
                                             <a class="risk-overview__detail" href="<?php echo dol_escape_htmltag($tabUrl('rps') . '&action=psychosocialdetail&element=' . (int) $overviewRow['id']); ?>" target="_blank" rel="noopener"
                                                title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewPsychosocialDetailTitle', $overviewRow['ref'])); ?>">
                                                 <i class="fas fa-file-pdf"></i> <?php echo $langs->trans('RiskOverviewPsychosocialDetail'); ?>
