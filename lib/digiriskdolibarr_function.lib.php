@@ -3855,3 +3855,35 @@ function digirisk_signatory_mail_receivers(SaturneSignature $signatory, int $obj
 
     return $replaced;
 }
+
+/**
+ * Extrafields of an object that its copy can take over
+ *
+ * A unique value cannot be held twice. The id of the element in the former WordPress version and the short link of
+ * EasyURL name the source: the copy carrying them would be taken for it.
+ *
+ * @param  CommonObject         $object Source object, with its extrafields loaded
+ * @return array<string, mixed>         Extrafields indexed by options_<name>
+ */
+function digiriskdolibarr_get_cloneable_extrafields(CommonObject $object): array
+{
+    global $db;
+
+    $arrayOptions = is_array($object->array_options) ? $object->array_options : [];
+    if (empty($arrayOptions)) {
+        return [];
+    }
+
+    $extraFields = new ExtraFields($db);
+    $extraFields->fetch_name_optionals_label($object->table_element);
+    $uniqueFields = $extraFields->attributes[$object->table_element]['unique'] ?? [];
+
+    foreach (array_keys($arrayOptions) as $key) {
+        $name = preg_replace('/^options_/', '', $key);
+        if (!empty($uniqueFields[$name]) || in_array($name, ['wp_digi_id', 'easy_url_all_link'], true)) {
+            unset($arrayOptions[$key]);
+        }
+    }
+
+    return $arrayOptions;
+}

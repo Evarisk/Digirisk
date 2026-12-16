@@ -4556,3 +4556,18 @@ TabGroupRisks                     = Risks
 TabGroupFollowUp                  = Follow-up
 TabGroupSheet                     = Sheet
 TabGroupPrevention                = Prevention
+
+# Copy of a GP/UT #4583
+CloneDigiriskElementHelp      = The description, the photos and the prevention officers are taken over. The share of the workforce, the evaluators and the attached documents stay specific to each element.
+CloneDigiriskElementChildren  = Copy the sub elements too
+CloneDigiriskElementRisks     = Copy the risks and their last assessment
+CloneDigiriskElementRisksigns = Copy the risk signs
+CloneDigiriskElementTasks     = Copy the actions of the risks, to be done again
+ElementCloned                 = %s created as a copy of %s
+ElementClonedDigiriskelement  = %s sub element(s)
+ElementClonedRisk             = %s risk(s)
+ElementClonedRisksign         = %s risk sign(s)
+ElementClonedTask             = %s action(s)
+ElementCloneTrigger           = %s %s created as a copy of %s
+ErrorCloneSourceNotAllowed    = This element cannot be copied: it is archived, deleted or belongs to another entity
+ErrorCloneParentNotAllowed    = The chosen parent element cannot receive the copy: choose an active groupment, outside the copied element

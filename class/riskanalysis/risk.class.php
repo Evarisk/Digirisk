@@ -223,6 +223,169 @@ class Risk extends SaturneObject
 		parent::__construct($db, $this->module, $this->element);
 	}
 
+    /**
+     * @var int Number of actions created by the last createFromClone()
+     */
+    public int $nbClonedTasks = 0;
+
+    /**
+     * Copy a risk onto an element (#4583), with its current assessment dated now
+     *
+     * The history of the assessments stays on the source: the copied risk starts its own. With the option tasks, each
+     * action of the source risk is created again for the copy, to be done (see cloneTask()); an action the source risk
+     * shares with others (see linkTask()) is followed once, the copy is linked to it.
+     *
+     * @param  User                 $user    User that creates
+     * @param  int                  $fromID  ID of the risk to copy
+     * @param  array<string, mixed> $options Options: fk_element (element receiving the copy), tasks (copy the actions)
+     * @return int                           ID of the copy if OK, < 0 if KO
+     * @throws Exception
+     */
+    public function createFromClone(User $user, int $fromID, array $options): int
+    {
+        global $langs;
+
+        dol_syslog(__METHOD__, LOG_DEBUG);
+
+        $this->nbClonedTasks = 0;
+
+        $source = new self($this->db);
+        if ($source->fetch($fromID) <= 0) {
+            $langs->load('errors');
+            $this->errors[] = $langs->trans('ErrorRecordNotFound');
+            return -1;
+        }
+
+        $riskAssessment      = new RiskAssessment($this->db);
+        $numberingModuleName = [
+            'riskanalysis/' . $this->element           => getDolGlobalString('DIGIRISKDOLIBARR_RISK_ADDON'),
+            'riskanalysis/' . $riskAssessment->element => getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENT_ADDON'),
+        ];
+        list($refRiskMod, $refRiskAssessmentMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
+
+        $clone                             = new self($this->db);
+        $clone->ref                        = $refRiskMod->getNextValue($clone);
+        $clone->type                       = $source->type;
+        $clone->category                   = $source->category;
+        $clone->sub_category               = $source->sub_category;
+        $clone->description                = $source->description;
+        $clone->fk_element                 = (int) $options['fk_element'];
+        $clone->fk_projet                  = $source->type == 'riskenvironmental' ? getDolGlobalInt('DIGIRISKDOLIBARR_ENVIRONMENT_PROJECT') : getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+        $clone->status                     = self::STATUS_VALIDATED;
+        $clone->array_options              = digiriskdolibarr_get_cloneable_extrafields($source);
+        $clone->context['createfromclone'] = $source->ref;
+
+        $this->db->begin();
+
+        if ($clone->create($user) <= 0) {
+            $this->error  = $clone->error;
+            $this->errors = $clone->errors;
+            $this->db->rollback();
+            return -2;
+        }
+
+        if (isModEnabled('categorie') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0) {
+            $categories = $source->getCategoriesCommon($source->element);
+            if (is_array($categories) && !empty($categories)) {
+                $clone->setCategories($categories);
+            }
+        }
+
+        $riskAssessments = $riskAssessment->fetchAll('DESC', 'rowid', 1, 0, ['customsql' => 'fk_risk = ' . ((int) $source->id) . ' AND status = ' . RiskAssessment::STATUS_VALIDATED]);
+        if (is_array($riskAssessments) && !empty($riskAssessments)) {
+            $riskAssessment = reset($riskAssessments);
+            if ($riskAssessment->copyToRisk($user, $refRiskAssessmentMod->getNextValue($riskAssessment), (int) $clone->id, ['createfromclone' => $riskAssessment->ref]) <= 0) {
+                $this->error  = $riskAssessment->error;
+                $this->errors = $riskAssessment->errors;
+                $this->db->rollback();
+                return -3;
+            }
+        }
+
+        if (!empty($options['tasks'])) {
+            $tasks = $source->getRelatedTasks($source);
+            foreach (is_array($tasks) ? $tasks : [] as $task) {
+                if ($clone->cloneTask($user, $task) <= 0) {
+                    $this->error  = $clone->error;
+                    $this->errors = $clone->errors;
+                    $this->db->rollback();
+                    return -4;
+                }
+                $this->nbClonedTasks++;
+            }
+
+            $linkedTaskIds = self::getLinkedTaskIdsByRisk($this->db, [(int) $source->id]);
+            foreach ($linkedTaskIds[(int) $source->id] ?? [] as $linkedTaskId) {
+                if ($clone->linkTask($user, $linkedTaskId) < 0) {
+                    $this->error  = $clone->error;
+                    $this->errors = $clone->errors;
+                    $this->db->rollback();
+                    return -5;
+                }
+            }
+        }
+
+        $this->db->commit();
+
+        return (int) $clone->id;
+    }
+
+    /**
+     * Create again, for this risk, the action of another one
+     *
+     * The action is to be done: it starts now, at 0 %, without the time spent nor the files of the original. Its deadline
+     * is kept while it is still ahead, the copy would be late from the start otherwise. It goes to the same people, to
+     * the user copying when there is none left.
+     *
+     * @param  User $user   User that creates
+     * @param  Task $source Action to create again
+     * @return int          ID of the new action if OK, < 0 if KO
+     * @throws Exception
+     */
+    protected function cloneTask(User $user, Task $source): int
+    {
+        list($refTaskMod) = saturne_require_objects_mod(['project/task' => getDolGlobalString('PROJECT_TASK_ADDON')], 'digiriskdolibarr');
+
+        $task                                   = new SaturneTask($this->db);
+        $task->ref                              = $refTaskMod->getNextValue('', $task);
+        $task->label                            = $source->label;
+        $task->description                      = $source->description;
+        $task->fk_project                       = $this->fk_projet;
+        $task->date_c                           = dol_now();
+        $task->date_start                       = dol_now();
+        $task->date_end                         = $source->date_end > dol_now() ? $source->date_end : '';
+        $task->planned_workload                 = $source->planned_workload;
+        $task->budget_amount                    = $source->budget_amount;
+        $task->priority                         = $source->priority;
+        $task->progress                         = 0;
+        $task->array_options                    = digiriskdolibarr_get_cloneable_extrafields($source);
+        $task->array_options['options_fk_risk'] = $this->id;
+        $task->context['createfromclone']       = $source->ref;
+
+        if ($task->create($user, 1) <= 0) {
+            $this->error  = $task->error;
+            $this->errors = $task->errors;
+            return -1;
+        }
+
+        if (getDolGlobalInt('DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_CREATE') > 0) {
+            $task->call_trigger('TASK_CREATE', $user);
+        }
+
+        $nbContacts = 0;
+        foreach (['internal', 'external'] as $contactSource) {
+            $contacts = $source->liste_contact(-1, $contactSource, 0, '', 1);
+            foreach (is_array($contacts) ? $contacts : [] as $contact) {
+                $nbContacts += $task->add_contact($contact['id'], $contact['code'], $contactSource) > 0 ? 1 : 0;
+            }
+        }
+        if ($nbContacts == 0) {
+            $task->add_contact($user->id, getDolGlobalString('DIGIRISKDOLIBARR_DEFAULT_TASK_CONTACT_TYPE'), 'internal');
+        }
+
+        return (int) $task->id;
+    }
+
 	/**
 	 * Load object in memory from the database
 	 *
