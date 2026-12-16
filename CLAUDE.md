@@ -143,6 +143,22 @@ $user->hasRight('digiriskdolibarr', 'write'); // check before any action
 $db->escape($value);                  // escape SQL values
 ```
 
+**CSRF token** — from Dolibarr 24, `main.inc.php` answers 403 to every POST and every `action` in GET without a token, reads included, and writes nothing in the PHP log. Always send one:
+```php
+// Form
+print '<input type="hidden" name="token" value="' . newToken() . '">';
+
+// Action link, redirection to an action
+$url = $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=clone&token=' . newToken();
+
+// Element an AJAX call starts from: data: {action: 'list', token: $block.attr('data-token')}
+print '<div class="my-block" data-token="' . newToken() . '">';
+```
+- `window.saturne.toolbox.getToken()` reads the first `input[name="token"]` of the page: use it only where the page has a form.
+- Never lower `MAIN_SECURITY_CSRF_WITH_TOKEN` to make a page work: fix the module. Test on an instance where it is 3, the default of Dolibarr 24.
+- A public page that defines `NOCSRFCHECK` needs no token. In a template or a script that only serves such pages, write why: `csrf-exempt: <reason>`, on the line or in the three lines above.
+- Check before pushing, with Saturne next to the module: `php ../saturne/dev/ci/csrf-token.php --module=.`
+
 **Never**:
 - `$langs->load()` manually — saturne loads lang files automatically
 - Raw SQL queries — use `fetch()`, `fetchAll()`, Dolibarr ORM methods
