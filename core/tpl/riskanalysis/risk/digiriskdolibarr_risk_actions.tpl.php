@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../../../lib/digiriskdolibarr_risk.lib.php';
+require_once __DIR__ . '/../../../../lib/digiriskdolibarr_task.lib.php';
 
 // Photos of the risk modals, posted by their Saturne media block
 if ( ! $error && $permissiontoadd) {
@@ -491,6 +492,10 @@ if ( ! $error && $action == 'saveRiskAssessmentTask' && $permissiontoadd) {
 	}
 
 	$result = $task->update($user, empty($conf->global->DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_MODIFY));
+	if ($result > 0) {
+		// Here too: the trigger doing it is not called when its agenda event is turned off
+		digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
+	}
 
 	if ($result > 0 && isset($executiveUser)) {
 		$existingContacts = $task->liste_contact(-1, 'internal', 0, 'TASKEXECUTIVE');
@@ -693,6 +698,9 @@ if ( ! $error && $action == 'checkTaskProgress' && $permissiontoadd) {
 	}
 
 	$result = $task->update($user, empty($conf->global->DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_TIMESPENT_DELETE));
+	if ($result > 0) {
+		digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
+	}
 
 	if ($result > 0) {
 		// Update task OK

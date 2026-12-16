@@ -151,6 +151,7 @@ if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 													<?php $userAuthor = $usersList[$lastEvaluation->fk_user_creat?:$user->id];
 													echo $userAuthor->getNomUrl(-1); ?>
 												</span>
+												<?php echo digiriskdolibarr_get_modification_badge((int) $lastEvaluation->fk_user_modif, $lastEvaluation->tms, (int) $lastEvaluation->fk_user_creat, getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($lastEvaluation->date_riskassessment) ? $lastEvaluation->date_riskassessment : $lastEvaluation->date_creation, $usersList); ?>
 											</div>
 											<div class="risk-evaluation-comment">
 												<?php echo dol_trunc($lastEvaluation->comment, 120); ?>
@@ -400,6 +401,7 @@ $prefillAssessment = $lastRiskAssessment->id > 0 && $lastRiskAssessment->cotatio
 											<?php $userAuthor = $usersList[$lastRiskAssessment->fk_user_creat?:$user->id];
 											echo $userAuthor->getNomUrl(-1); ?>
 										</span>
+										<?php echo digiriskdolibarr_get_modification_badge((int) $lastRiskAssessment->fk_user_modif, $lastRiskAssessment->tms, (int) $lastRiskAssessment->fk_user_creat, getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($lastRiskAssessment->date_riskassessment) ? $lastRiskAssessment->date_riskassessment : $lastRiskAssessment->date_creation, $usersList); ?>
 									</div>
 									<div class="risk-evaluation-comment">
 										<?php echo dol_trunc($lastRiskAssessment->comment, 120); ?>

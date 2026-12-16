@@ -88,10 +88,9 @@ $taskCell     = static function (string $field, string $value, string $html, str
                             $taskExecutive[] = $contact;
                         }
                     }
-                    // Initials only: the names and photos took up to three lines per task. getNomUrl() has no such
-                    // mode, so its link and tooltip are kept and only its name gives way to the initials. A role
-                    // nobody holds is left out rather than marked "no data", or a "+" to give it when it can be edited:
-                    // a click then opens the list of the users, so the initials lose their link
+                    // Initials only: the names and photos took up to three lines per task. A role nobody holds is left
+                    // out rather than marked "no data", or a "+" to give it when it can be edited: a click then opens
+                    // the list of the users, so the initials lose their link
                     $taskRoles = [
                         'executive'    => [$taskExecutive, 'fa-user-tie', 'assignee', $langs->transnoentities('Responsible')],
                         'contributors' => [$taskContributor, 'fa-users', 'contributors', $langs->transnoentities('TypeContact_project_task_internal_TASKCONTRIBUTOR')],
@@ -107,15 +106,12 @@ $taskCell     = static function (string $field, string $value, string $html, str
                             $isUser      = $contact['source'] == 'internal';
                             $userAuthor  = $isUser ? $usersList[$contact['id'] ?: $user->id] : null;
                             $contactName = $isUser ? $userAuthor->getFullName($langs) : dolGetFirstLastname($contact['firstname'], $contact['lastname']);
-                            $initials    = dol_escape_htmltag(dol_strtoupper(dol_substr(dolGetFirstLetters($contactName), 0, 3)));
                             if ($isUser) {
                                 $taskRoleUsers[$contact['rowid']] = (int) $contact['id'];
                             }
                             // The link of a user tells its name, its initials alone do not
                             $taskRoleHtml .= '<span class="riskassessment-task-initials"' . ($isUser && !$taskEditable ? '' : ' title="' . dol_escape_htmltag($contactName) . '"') . '>';
-                            $taskRoleHtml .= !$isUser ? $initials : preg_replace_callback('/(<span class="nopadding usertext[^"]*">)[^<]*(<\/span>)/', function ($userText) use ($initials) {
-                                return $userText[1] . $initials . $userText[2];
-                            }, $userAuthor->getNomUrl(0, $taskEditable ? 'nolink' : ''), 1);
+                            $taskRoleHtml .= $isUser ? digiriskdolibarr_get_user_initials_url($userAuthor, $taskEditable ? 'nolink' : '') : digiriskdolibarr_get_name_initials($contactName);
                             $taskRoleHtml .= '</span>';
                         }
                         if ($taskRoleHtml === '') {
@@ -125,6 +121,11 @@ $taskCell     = static function (string $field, string $value, string $html, str
                         ksort($taskRoleUsers);
                         $taskRoleValue = $taskRoleField == 'assignee' ? (string) (reset($taskRoleUsers) ?: 0) : implode(',', $taskRoleUsers);
                         echo '<span class="riskassessment-task-' . $taskRole . '"><i class="fas ' . $taskRolePicto . '"></i>' . $taskCell($taskRoleField, $taskRoleValue, $taskRoleHtml, $taskRoleLabel) . '</span>';
+                    }
+
+                    $taskModification = digiriskdolibarr_task_get_modifications($db)[$related_task->id] ?? null;
+                    if ($taskModification !== null) {
+                        echo digiriskdolibarr_get_modification_badge($taskModification['user'], $taskModification['date'], (int) $related_task->fk_user_creat, $related_task->datec, $usersList);
                     }
                     ?>
 				</div>
