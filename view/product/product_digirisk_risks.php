@@ -590,6 +590,7 @@ document.addEventListener("DOMContentLoaded", function() {
             fd.append("risk_id",     riskId);
             fd.append("description", text);
 
+            // csrf-exempt: the token is already in data-ajax-url
             fetch(url, { method: "POST", body: fd })
                 .then(function(r){ return r.json(); })
                 .then(function(data) {
@@ -752,11 +753,13 @@ document.addEventListener("DOMContentLoaded", function() {
             var comment  = el.innerText.trim();
             var container = el.closest(".dr-prot-inline");
             if (!container) return;
+            // csrf-exempt: the token is already in data-ajax-url
             var url = container.dataset.ajaxUrl + "&action=ajax_save_prot_comment";
             var fd = new FormData();
             fd.append("risk_id", riskId);
             fd.append("prot_index", protIdx);
             fd.append("comment", comment);
+            // csrf-exempt: the token is already in data-ajax-url
             fetch(url, { method: "POST", body: fd })
                 .then(function(r){ return r.json(); })
                 .then(function(data) {

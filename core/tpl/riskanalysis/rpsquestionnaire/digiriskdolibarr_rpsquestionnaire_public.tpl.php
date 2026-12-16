@@ -69,6 +69,7 @@ $questionnaireFamily = '';
             <p class="rps-questionnaire__anonymous"><i class="fas fa-user-secret"></i> <?php echo $langs->trans('PsychosocialQuestionnaireAnonymous'); ?></p>
         </div>
 
+        <?php // csrf-exempt: public page, rps_questionnaire.php defines NOCSRFCHECK ?>
         <form class="rps-questionnaire__form" method="POST" action="<?php echo dol_escape_htmltag($_SERVER['PHP_SELF']); ?>"
               data-total="<?php echo count($grid); ?>"
               data-label-missing="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialQuestionnaireErrorIncomplete', '%s')); ?>"

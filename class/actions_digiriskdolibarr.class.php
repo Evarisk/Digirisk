@@ -992,7 +992,7 @@ class ActionsDigiriskdolibarr
 
                             $('#fk_user_assign').empty();
                             $.ajax({
-                                url: document.URL + querySeparator + 'action=get_user_group&user_group=' + $(this).val(),
+                                url: document.URL + querySeparator + 'action=get_user_group&token=' + window.saturne.toolbox.getToken() + '&user_group=' + $(this).val(),
                                 type: 'POST',
                                 success: function (data) {
                                     let usersList = JSON.parse(atob($('<div>').html(data).find('input[name="users_list"]').val()));

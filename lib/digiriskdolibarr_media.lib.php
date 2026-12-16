@@ -201,6 +201,7 @@ function digiriskTicketPublicMediaBlock(string $subDir, bool $showPhoto = true, 
     // digiriskTicketPublicShowMedia(). Every URL sits in an escaped attribute, and the gallery carries
     // them as JSON, where the slashes are escaped. viewimage.php too, which serves the thumb of the
     // latest photo the block shows (#5991)
+    // csrf-exempt: served by the public ticket page, create_ticket.php defines NOCSRFCHECK
     $mediaUrl = dol_escape_htmltag($_SERVER['PHP_SELF']) . '?action=showMedia&amp;';
     foreach ([DOL_URL_ROOT . '/document.php?', DOL_URL_ROOT . '/viewimage.php?'] as $serverUrl) {
         $block = str_replace([$serverUrl, str_replace('/', '\/', $serverUrl)], [$mediaUrl, str_replace('/', '\/', $mediaUrl)], $block);
