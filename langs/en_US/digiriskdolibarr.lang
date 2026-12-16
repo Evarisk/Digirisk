@@ -3510,6 +3510,7 @@ FireWatchGeolocRetry             = Try again
 FireWatchClearSignature          = Clear
 FireWatchValidateRound           = Validate round #%s
 LastRisksAdded                   = Last 3 added risks
+LastRisksByCotation              = Last risk added per rating level
 DigiriskElementRiskKeyFigures    = Risk key figures
 LastRiskAssessmentDate           = Date of the last assessment
 RisksNotReassessedForMonths      = Not reassessed for over %s months
