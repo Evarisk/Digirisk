@@ -86,6 +86,17 @@ class DigiriskResources extends SaturneObject
 	public $status;
 	public $element_type;
 	public $element_id;
+
+	/**
+	 * @var string|null Type of the object the resource is linked to (digiriskelement, preventionplan...)
+	 */
+	public $object_type;
+
+	/**
+	 * @var int|null ID of the object the resource is linked to
+	 */
+	public $object_id;
+
 	public $fk_user_creat;
 
 	/**
