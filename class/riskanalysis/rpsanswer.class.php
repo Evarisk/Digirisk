@@ -240,6 +240,55 @@ class RpsAnswer extends SaturneObject
     }
 
     /**
+     * Answers of some consolidated assessments, as a document prints them: the question asked, its factor, its level
+     * and its comment, with the comment of the assessment itself.
+     *
+     * fetchLatestByElement() only keeps the level of each criterion, which is all the screens and the tables of the
+     * risk assessment document need; the detail of an assessment needs the label frozen at the time of the answer
+     * and the comment typed with it - issue #6167.
+     *
+     * @param  DoliDB $db            Database handler
+     * @param  int[]  $assessmentIds Consolidated assessments
+     * @return array                 By assessment: comment of the assessment, and its answers sorted by criterion
+     *                               number (criterion, label, factor, level from 1 to 4, comment)
+     */
+    public static function fetchAnswersByAssessment(DoliDB $db, array $assessmentIds): array
+    {
+        $assessmentIds = array_filter(array_map('intval', $assessmentIds));
+        if (empty($assessmentIds)) {
+            return [];
+        }
+
+        $sql  = 'SELECT a.fk_riskassessment, a.criterion, a.criterion_label, a.sub_category, a.scale, a.comment,';
+        $sql .= ' ra.comment AS assessment_comment';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpsanswer a';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra ON ra.rowid = a.fk_riskassessment';
+        $sql .= ' WHERE a.fk_riskassessment IN (' . implode(',', $assessmentIds) . ')';
+        $sql .= ' ORDER BY a.fk_riskassessment ASC, a.criterion ASC';
+
+        $resql = $db->query($sql);
+        if (!$resql) {
+            return [];
+        }
+
+        $assessments = [];
+        while ($obj = $db->fetch_object($resql)) {
+            $assessmentId = (int) $obj->fk_riskassessment;
+
+            $assessments[$assessmentId] = $assessments[$assessmentId] ?? ['comment' => (string) $obj->assessment_comment, 'answers' => []];
+            $assessments[$assessmentId]['answers'][] = [
+                'criterion' => (int) $obj->criterion,
+                'label'     => (string) $obj->criterion_label,
+                'factor'    => (int) $obj->sub_category,
+                'level'     => (int) $obj->scale,
+                'comment'   => (string) $obj->comment,
+            ];
+        }
+
+        return $assessments;
+    }
+
+    /**
      * Cotation of each factor of the latest consolidated assessment of some risks.
      *
      * @param  DoliDB $db      Database handler

@@ -151,6 +151,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         $this->sectionDashboards($pdf, $outputLangs, $size, $stats);
         $this->sectionRisks($pdf, $outputLangs, $size, $stats);
         $this->sectionRegisters($pdf, $outputLangs, $size, $stats);
+        $this->sectionPsychosocialDetail($pdf, $outputLangs, $size, $stats);
 
         $this->coverSummary($pdf, $outputLangs, $size);
         $this->_pagefooter($pdf, $object, $outputLangs, $size);
@@ -180,7 +181,8 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             2 => 'DigiriskDuSectionOrganisation',
             3 => 'DigiriskDuSectionDashboards',
             4 => 'DigiriskDuSectionRisks',
-            5 => 'DigiriskDuSectionRegisters'
+            5 => 'DigiriskDuSectionRegisters',
+            6 => 'DigiriskDuSectionRpsDetail'
         ];
     }
 
@@ -1017,5 +1019,30 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             ['text' => $outputLangs->transnoentities('DigiriskProgress'), 'align' => 'C'],
             $outputLangs->transnoentities('Status')
         ], $rows, [$width * 0.13, $width * 0.13, $width * 0.15, $width * 0.22, $width * 0.14, $width * 0.09, $width * 0.14], $size - 1.5);
+    }
+
+    /**
+     * Section 6 : le detail de l'evaluation RPS de chaque unite - issue #6167. La cotation de chaque question,
+     * regroupee par facteur, puis les actions de prevention avec le facteur qu'elles visent.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $stats       Chiffres du document unique
+     * @return void
+     * @throws Exception
+     */
+    protected function sectionPsychosocialDetail($pdf, Translate $outputLangs, float $size, array $stats)
+    {
+        $units = $this->loadPsychosocialDetail($stats['elements'], $outputLangs);
+        if (empty($units)) {
+            return;
+        }
+
+        $this->section($pdf, 6, $outputLangs, $size, true);
+
+        foreach ($units as $unit) {
+            $this->psychosocialDetailUnit($pdf, $unit, $outputLangs, $size);
+        }
     }
 }
