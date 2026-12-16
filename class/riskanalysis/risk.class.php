@@ -3443,6 +3443,36 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Get the label of a field outside of its column, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field Name of the field
+     * @return string        Translated label
+     */
+    protected function getReadableFieldLabel(string $field): string
+    {
+        global $langs;
+
+        // The column of the list reads "Cat."
+        return $field == 'category' ? $langs->transnoentities('DangerCategory') : parent::getReadableFieldLabel($field);
+    }
+
+    /**
+     * Get the value of a field as a user reads it, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field  Name of the field
+     * @param  mixed  $value  Value of the field
+     * @param  object $source Object the value comes from: this one, or the one of oldcopy
+     * @return string         Readable value
+     * @throws Exception
+     */
+    protected function getReadableFieldValue(string $field, $value, object $source): string
+    {
+        $categoryName = $field == 'category' ? $this->getDangerCategoryNameByPosition($value, !empty($source->type) ? $source->type : 'risk') : -1;
+
+        return is_string($categoryName) ? $categoryName : parent::getReadableFieldValue($field, $value, $source);
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private

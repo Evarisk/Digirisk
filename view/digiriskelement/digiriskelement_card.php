@@ -608,7 +608,7 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 		print '</div>' . "\n";
 
 		// Document Generation -- Génération des documents
-		print '<div class="fichecenter"><div class="fichehalfleft elementDocument">';
+		print '<div class="fichecenter digiriskelement-card-bottom"><div class="fichehalfleft elementDocument">';
 
 		$objref    = dol_sanitizeFileName($object->ref);
 		$dirFiles  = $document->element . '/' . $objref;

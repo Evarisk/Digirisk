@@ -361,6 +361,29 @@ class RiskAssessment extends SaturneObject
 	}
 
     /**
+     * Get the value of a field as a user reads it, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field  Name of the field
+     * @param  mixed  $value  Value of the field
+     * @param  object $source Object the value comes from: this one, or the one of oldcopy
+     * @return string         Readable value
+     * @throws Exception
+     */
+    protected function getReadableFieldValue(string $field, $value, object $source): string
+    {
+        global $langs;
+
+        if ($field == 'cotation' && is_numeric($value)) {
+            return (new Risk($this->db))->getCotationLabel($value, $source->method ?? null);
+        }
+        if ($field == 'method' && in_array($value, ['standard', 'advanced'], true)) {
+            return $langs->transnoentities($value == 'standard' ? 'SimpleEvaluation' : 'AdvancedEvaluation');
+        }
+
+        return parent::getReadableFieldValue($field, $value, $source);
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private
