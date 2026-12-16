@@ -10,7 +10,6 @@ $rl-head-text: #4b5563;
 $rl-text: #1f2937;
 $rl-muted: #6b7280;
 $rl-faint: #9ca3af;
-$rl-ref: #1e40af;
 $rl-link: #2563eb;
 $rl-done: #10b981;
 $rl-late: #dc2626;
@@ -86,7 +85,15 @@ $rl-badges: (
       background: #fbfcfd !important;
     }
 
-    /* ---- Ref: bold, without picto, the pencil of the edit modal next to it ---- */
+    /* ---- Ref: smaller than the description, without picto, the pencil of the edit modal next to it ---- */
+
+    /* The search box sets the width of the column: no wider than a ref and its pencil */
+    table.liste > tbody > tr.liste_titre > td.liste_titre > input[name="search_ref"] {
+      box-sizing: border-box;
+      width: 64px;
+      min-width: 0;
+      max-width: 64px;
+    }
 
     .risk-container > div:first-child,
     td.nowrap > a.classfortooltip {
@@ -98,9 +105,9 @@ $rl-badges: (
 
     .risk-container > div:first-child > a,
     td.nowrap > a.classfortooltip {
-      font-size: 13px;
-      font-weight: 700;
-      color: $rl-ref;
+      font-size: 11px;
+      font-weight: 600;
+      color: $rl-link;
       text-decoration: none;
 
       &:hover {
@@ -462,18 +469,19 @@ $rl-badges: (
 
     /* ---- Protection: the protective equipment signs of the element of the risk ---- */
 
-    td.risk-protection {
-      min-width: 70px;
-      max-width: 140px;
+    /* Four signs a line: the width is set, the table would otherwise squeeze the cell until they pile up */
+    .risk-protection-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      width: 108px;
     }
 
     .risk-protection-picto {
-      width: 30px;
-      height: 30px;
-      margin: 0 4px 4px 0;
+      width: 24px;
+      height: 24px;
       border-radius: 4px;
       object-fit: contain;
-      vertical-align: top;
     }
 
     .risk-protection-none {
