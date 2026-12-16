@@ -517,6 +517,41 @@ if ( ! $error && $action == 'saveRiskAssessmentTask' && $permissiontoadd) {
 	}
 }
 
+// A field of a task edited in place in its card (actions.js). Only the tasks of its risk are sent back, so the answer
+// depends neither on the page nor on the filters of the list. A refusal is told in plain text
+if ( ! $error && $action == 'updateActionField' && $permissiontoadd) {
+	require_once __DIR__ . '/../../../../lib/digiriskdolibarr_action.lib.php';
+	require_once __DIR__ . '/../../../../lib/digiriskdolibarr_task.lib.php';
+
+	$taskId = GETPOSTINT('taskid');
+	$riskId = GETPOSTINT('riskid');
+
+	// The task must be one of the risk, its own or linked to it (#5878): any other one is not the business of this page
+	$isTaskOfRisk = $risk->fetch($riskId) > 0 && $risk->entity == $conf->entity && $task->fetch($taskId) > 0
+		&& (($task->array_options['options_fk_risk'] ?? 0) == $riskId || in_array($taskId, Risk::getLinkedTaskIdsByRisk($db, [$riskId])[$riskId] ?? []));
+
+	$change = $isTaskOfRisk ? digiriskdolibarr_update_action_field($task, GETPOST('field', 'aZ09'), $user) : null;
+	if ($change === null) {
+		http_response_code(400);
+		print dol_escape_htmltag($isTaskOfRisk ? $task->errorsToString() : $langs->trans('ErrorRecordNotFound'));
+		exit;
+	}
+	digiriskdolibarr_task_log_field_change($task, null, $change['label'], $change['old'], $change['new']);
+
+	// Read by digiriskdolibarr_riskassessment_task_view.tpl.php, as digiriskdolibarr_risklist_view.tpl.php sets them
+	$form      = new Form($db);
+	$DUProject = new Project($db);
+	$DUProject->fetch($risk->type == 'risk' ? getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT') : getDolGlobalInt('DIGIRISKDOLIBARR_ENVIRONMENT_PROJECT'));
+	$contextpage            = 'risklist';
+	$riskAssessmentTaskList = $risk->getTasksWithFkRisk();
+	$taskNextValue          = $refTaskMod->getNextValue('', new Task($db));
+	$timeSpentSortedByTasks = $task->fetchAllTimeSpentAllUsers('AND fk_element > 0', 'element_datehour', 'DESC', 1);
+	$usersList              = digirisk_get_user_list();
+
+	require __DIR__ . '/../riskassessmenttask/digiriskdolibarr_riskassessment_task_view.tpl.php';
+	exit;
+}
+
 if ( ! $error && $action == "deleteRiskAssessmentTask" && $permissiontodelete) {
 	$deleteRiskAssessmentTaskId = GETPOST('deletedRiskAssessmentTaskId');
 

@@ -219,13 +219,15 @@ function digiriskdolibarr_create_action(Task $task, int $type, User $user): int
 }
 
 /**
- * Change one field of an action, edited in place in the table of its section (js/modules/actions.js).
+ * Change one field of an action, edited in place in the table of its section or in its card in the risk list
+ * (js/modules/actions.js).
  *
  * The new value is posted in "value": text for the label, Y-m-d for the dates (empty to clear), amount for the budget
- * (empty for none), user ID for the assignee (none below 1), category IDs for the tags (none when absent).
+ * (empty for none), hours for the planned workload (1:30 or 1.5, empty for none), percentage for the progress, user ID
+ * for the assignee (none below 1), user IDs for the contributors and category IDs for the tags (none when absent).
  *
  * @param  Task   $task  Action, fetched
- * @param  string $field label, date_start, date_end, budget, assignee or tags
+ * @param  string $field label, date_start, date_end, budget, planned_workload, progress, assignee, contributors or tags
  * @param  User   $user  User making the change
  * @return array{label: string, old: string, new: string}|null Field and its values before and after, for the logs;
  *                                                              null if KO, with the errors in the task
@@ -239,6 +241,9 @@ function digiriskdolibarr_update_action_field(Task $task, string $field, User $u
     };
     $formatBudget = function ($amount) use ($conf, $langs): string {
         return ($amount !== null && $amount !== '') ? price($amount, 0, $langs, 1, -1, -1, $conf->currency) : '';
+    };
+    $formatHours  = function ($seconds): string {
+        return (int) $seconds > 0 ? convertSecondToTime((int) $seconds, 'allhourmin') : '';
     };
     $formatTags   = function (int $taskId) use ($db): string {
         $tags = digiriskdolibarr_get_actions_tags($db, [$taskId]);
@@ -277,8 +282,31 @@ function digiriskdolibarr_update_action_field(Task $task, string $field, User $u
             $task->budget_amount = $amount;
             break;
 
+        case 'planned_workload':
+            $value = trim(GETPOST('value', 'alpha'));
+            if (preg_match('/^(\d+):([0-5]?\d)$/', $value, $matches)) {
+                $workload = (int) $matches[1] * 3600 + (int) $matches[2] * 60;
+            } elseif (preg_match('/^(\d+([.,]\d+)?)?$/', $value)) {
+                $workload = (int) round((float) str_replace(',', '.', $value) * 3600);
+            } else {
+                $task->errors[] = $langs->trans('ErrorFieldFormat', $langs->transnoentities('PlannedWorkload'));
+                return null;
+            }
+            $change                 = ['label' => $langs->transnoentities('PlannedWorkload'), 'old' => $formatHours($task->planned_workload), 'new' => $formatHours($workload)];
+            $task->planned_workload = $workload;
+            break;
+
+        case 'progress':
+            $progress       = min(100, max(0, GETPOSTINT('value')));
+            $change         = ['label' => $langs->transnoentities('Progression'), 'old' => (int) $task->progress . ' %', 'new' => $progress . ' %'];
+            $task->progress = $progress;
+            break;
+
         case 'assignee':
             return digiriskdolibarr_set_action_assignee($task, GETPOSTINT('value'));
+
+        case 'contributors':
+            return digiriskdolibarr_set_action_contributors($task, array_map('intval', GETPOST('value', 'array')));
 
         case 'tags':
             $change = ['label' => $langs->transnoentities('Categories'), 'old' => $formatTags($task->id), 'new' => ''];
@@ -343,6 +371,50 @@ function digiriskdolibarr_set_action_assignee(Task $task, int $userId): ?array
             }
         }
     }
+
+    return $change;
+}
+
+/**
+ * Set the users contributing to an action: the ones missing are added, the ones left out are removed. The external
+ * contacts contributing to it stay, only users are picked.
+ *
+ * @param  Task  $task    Action, fetched
+ * @param  int[] $userIds Users contributing to the action
+ * @return array{label: string, old: string, new: string}|null Contributors before and after, for the logs; null if KO,
+ *                                                              with the errors in the task
+ */
+function digiriskdolibarr_set_action_contributors(Task $task, array $userIds): ?array
+{
+    global $langs;
+
+    // Name of each contributor and id of its contact line, by user
+    $contributors = function () use ($task): array {
+        $users    = [];
+        $contacts = $task->liste_contact(-1, 'internal', 0, 'TASKCONTRIBUTOR');
+        foreach (is_array($contacts) ? $contacts : [] as $contact) {
+            $users[(int) $contact['id']] = ['name' => trim($contact['firstname'] . ' ' . $contact['lastname']), 'line' => (int) $contact['rowid']];
+        }
+        return $users;
+    };
+
+    $userIds = array_filter($userIds, function (int $userId): bool {
+        return $userId > 0;
+    });
+    $current = $contributors();
+    $change  = ['label' => $langs->transnoentities('TypeContact_project_task_internal_TASKCONTRIBUTOR'), 'old' => implode(', ', array_column($current, 'name')), 'new' => ''];
+
+    foreach ($current as $userId => $contributor) {
+        if (!in_array($userId, $userIds, true) && $task->delete_contact($contributor['line']) < 0) {
+            return null;
+        }
+    }
+    foreach ($userIds as $userId) {
+        if (!isset($current[$userId]) && $task->add_contact($userId, 'TASKCONTRIBUTOR', 'internal') < 0) {
+            return null;
+        }
+    }
+    $change['new'] = implode(', ', array_column($contributors(), 'name'));
 
     return $change;
 }

@@ -1117,6 +1117,90 @@ $rl-badges: (
       color: #1d4ed8;
     }
 
+    /* Role nobody holds or date not set yet: a "+" to fill it in */
+    .riskassessment-task-initials.riskassessment-task-initials-empty {
+      border: 1px dashed $rl-faint;
+      background: none;
+      font-size: 11px;
+      color: $rl-muted;
+    }
+
+    /* Fields of a card edited in place (actions.js): small editors, floating over the value they edit */
+    .riskassessment-task-container .digirisk-actions-cell {
+      position: relative;
+      margin: 0 -2px;
+      padding: 0 2px;
+      border-radius: 4px;
+
+      .digirisk-actions-cell__held {
+        visibility: hidden;
+      }
+
+      .digirisk-actions-cell__editor {
+        position: absolute;
+        z-index: 10;
+        top: 50%;
+        left: -4px;
+        transform: translateY(-50%);
+      }
+
+      &[data-field="assignee"] .digirisk-actions-cell__editor,
+      &[data-field="contributors"] .digirisk-actions-cell__editor {
+        width: 200px;
+      }
+
+      /* On several lines: a block to be covered or ringed as a whole */
+      &.digirisk-actions-cell--saved {
+        display: inline-block;
+      }
+
+      &[data-field="label"].digirisk-actions-cell--editing {
+        display: block;
+
+        .digirisk-actions-cell__editor {
+          top: -4px;
+          right: -4px;
+          display: grid;
+          min-height: calc(100% + 8px);
+          transform: none;
+        }
+      }
+
+      .digirisk-actions-cell__input:is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        display: block;
+        width: 72px;
+        min-width: 0;
+        height: 24px;
+        min-height: 0;
+        padding: 1px 6px;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.4;
+      }
+
+      .digirisk-actions-cell__input[type="date"]:is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        width: 122px;
+      }
+
+      textarea.digirisk-actions-cell__input:is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        width: 100%;
+        height: auto;
+        resize: vertical;
+      }
+    }
+
+    /* The editor of the label takes the width of the card, not the one of the label it replaces */
+    .riskassessment-task-container .riskassessment-task-author-label:has(.digirisk-actions-cell--editing) {
+      flex-grow: 1;
+    }
+
+    /* A field of the card just saved: the card is ringed in green, as on the kanban of the action plan */
+    .riskassessment-task-container:has(.digirisk-actions-cell--saved) {
+      outline: 2px solid $dr-success;
+      outline-offset: -1px;
+      box-shadow: 0 0 0 4px $dr-success-soft;
+    }
+
     /* No task: a plain line, like the empty states of DigiBoard. Both classes: theme/_risk.scss draws the box of
        every task container with as many */
     .riskassessment-task-container.riskassessment-no-task {

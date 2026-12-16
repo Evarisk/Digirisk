@@ -158,6 +158,26 @@
     pointer-events: none;
   }
 
+  // Just saved: the mouse is often still over the value, its hover must not hide the confirmation
+  &--saved,
+  &--saved:not(.digirisk-actions-cell--editing):hover {
+    position: relative;
+    animation: digirisk-actions-saved 2s ease forwards;
+
+    &::after {
+      content: '';
+      position: absolute;
+      z-index: 11;
+      top: -7px;
+      right: -9px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: $dr-success url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round' d='M4 8.5l2.6 2.5L12 5.5'/%3E%3C/svg%3E") center / 12px no-repeat;
+      animation: digirisk-actions-saved-check 2s ease forwards;
+    }
+  }
+
   &__input {
     box-sizing: border-box;
     width: 100%;
@@ -169,6 +189,18 @@
   .select2-container {
     min-width: 200px;
   }
+}
+
+@keyframes digirisk-actions-saved {
+  0%, 75% { background: $dr-success-soft; box-shadow: 0 0 0 1px $dr-success; }
+  100% { background: transparent; box-shadow: 0 0 0 1px transparent; }
+}
+
+@keyframes digirisk-actions-saved-check {
+  0% { opacity: 0; transform: scale(0); }
+  12% { opacity: 1; transform: scale(1.2); }
+  20%, 80% { opacity: 1; transform: scale(1); }
+  100% { opacity: 0; transform: scale(0.8); }
 }
 
 // Tag of an action: a chip with the colour of its category as a dot, readable whatever that colour
