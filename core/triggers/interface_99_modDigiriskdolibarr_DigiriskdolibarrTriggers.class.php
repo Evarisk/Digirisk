@@ -300,6 +300,10 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $actioncomm->elementid   = $object->id;
 
                 $actioncomm->label = $langs->transnoentities('ObjectCreateTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                // A copy names the element it comes from (#4583)
+                if (!empty($object->context['createfromclone'])) {
+                    $actioncomm->label = $langs->transnoentities('ElementCloneTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref, $object->context['createfromclone']);
+                }
 
                 $result = $actioncomm->create($user);
 				break;

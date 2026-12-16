@@ -93,6 +93,15 @@ $permissiontoread   = $user->hasRight('digiriskdolibarr', 'digiriskelement', 're
 $permissiontoadd    = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write');
 $permissiontodelete = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete');
 
+// Copy of the element: an archived or deleted one is not a model, and each part asks for its own right
+$canClone    = $object->id > 0 && $object->status == $object::STATUS_VALIDATED && $object->entity == $conf->entity;
+$cloneRights = [
+	'children'  => $object->element_type == 'groupment',
+	'risks'     => $user->hasRight('digiriskdolibarr', 'risk', 'write'),
+	'risksigns' => $user->hasRight('digiriskdolibarr', 'risksign', 'write'),
+	'tasks'     => $user->hasRight('digiriskdolibarr', 'risk', 'write') && $user->hasRight('projet', 'creer') && getDolGlobalInt('DIGIRISKDOLIBARR_TASK_MANAGEMENT') > 0,
+];
+
 // Les elements n'ont pas de liste, ils se parcourent dans l'arborescence : c'est la que renvoie
 // un element introuvable, plutot que sur l'accueil du module
 $elementTreeUrl = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_card.php?id=1', 1);
@@ -143,6 +152,32 @@ if (empty($reshook)) {
 	// The parent can be changed in the form: the agenda tells the move from the state before it (#4313)
 	if ($action == 'update' && $object->id > 0) {
 		$object->oldcopy = dol_clone($object, 2);
+	}
+
+	// Copy of the element, with what the user chose and may create (#4583). Before the include below, which has its
+	// own confirm_clone and would copy without the choices
+	if ($action == 'confirm_clone' && $confirm == 'yes' && $permissiontoadd && $canClone) {
+		$cloneOptions = ['label' => trim(GETPOST('clone_label', 'alphanohtml')), 'fk_parent' => GETPOSTINT('clone_fk_parent')];
+		foreach (array_keys(array_filter($cloneRights)) as $cloneOption) {
+			$cloneOptions[$cloneOption] = GETPOST('clone_' . $cloneOption, 'alpha') != '';
+		}
+
+		$digiriskElementClone = new DigiriskElement($db);
+		$cloneID              = $digiriskElementClone->createFromClone($user, $object->id, $cloneOptions);
+		if ($cloneID > 0) {
+			$clonedObjects = [];
+			foreach (array_filter(['digiriskelement' => $digiriskElementClone->clonedObjects['digiriskelement'] - 1] + $digiriskElementClone->clonedObjects) as $clonedType => $nbCloned) {
+				$clonedObjects[] = $langs->trans('ElementCloned' . ucfirst($clonedType), $nbCloned);
+			}
+			$digiriskElementClone->fetch($cloneID);
+			setEventMessages($langs->trans('ElementCloned', $digiriskElementClone->ref, $object->ref) . (!empty($clonedObjects) ? ' : ' . implode(', ', $clonedObjects) : ''), []);
+			header('Location: ' . dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php', 1) . '?id=' . $cloneID);
+			exit;
+		}
+
+		setEventMessages($digiriskElementClone->error, $digiriskElementClone->errors, 'errors');
+		// The box comes back with what was entered
+		$action = 'clone';
 	}
 
 	// Action to add record
@@ -454,6 +489,25 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 		$formconfirm = $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . $object->id, $langs->trans('ArchiveObject', $object->ref), $langs->trans('ConfirmArchiveDigiriskElement'), 'confirm_archive', '', 'yes', 1);
 	}
 
+	// Confirmation to clone: what the copy is called, where it goes and what it takes over. Nothing done on the
+	// source is done on the copy yet: its actions are left out unless asked for
+	if ($action == 'clone' && $permissiontoadd && $canClone) {
+		$isCloneRetry   = GETPOSTISSET('clone_label');
+		$excludedIds    = array_merge(array_map('intval', $deletedElements), array_map('intval', array_keys($object->getDescendants())));
+		$parentFilter   = ['customsql' => "t.element_type = 'groupment' AND t.entity = " . ((int) $conf->entity) . ' AND t.rowid NOT IN (' . implode(',', $excludedIds) . ')'];
+		$cloneLabel     = $isCloneRetry ? GETPOST('clone_label', 'alphanohtml') : $langs->transnoentities('CopyOf') . ' ' . dol_html_entity_decode($object->label, ENT_QUOTES);
+		$cloneParent    = $isCloneRetry ? GETPOSTINT('clone_fk_parent') : $object->fk_parent;
+		$cloneQuestions = [
+			'text' => $langs->trans('CloneDigiriskElementHelp'),
+			['type' => 'text', 'name' => 'clone_label', 'label' => $langs->trans('Label'), 'value' => dol_escape_htmltag($cloneLabel), 'morecss' => 'minwidth300', 'moreattr' => 'maxlength="255"'],
+			['type' => 'other', 'name' => 'clone_fk_parent', 'label' => $langs->trans('ParentElement'), 'value' => $object->selectDigiriskElementList($cloneParent, 'clone_fk_parent', $parentFilter, '0', 0, [], 0, 0, 'minwidth300 maxwidth300', $object->id)],
+		];
+		foreach (array_keys(array_filter($cloneRights)) as $cloneOption) {
+			$cloneQuestions[] = ['type' => 'checkbox', 'name' => 'clone_' . $cloneOption, 'label' => $langs->trans('CloneDigiriskElement' . ucfirst($cloneOption)), 'value' => $isCloneRetry ? GETPOST('clone_' . $cloneOption, 'alpha') != '' : $cloneOption != 'tasks'];
+		}
+		$formconfirm = $form->formconfirm($_SERVER['PHP_SELF'] . '?id=' . $object->id, $langs->trans('CloneObject', $object->ref), '', 'confirm_clone', $cloneQuestions, 'yes', 1, 420, 640);
+	}
+
 	// Confirmation to unarchive
 	if ($action == 'unarchive') {
 		$formconfirm = $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . $object->id, $langs->trans('UnarchiveObject', $object->ref), $langs->trans('ConfirmUnarchiveDigiriskElement'), 'confirm_unarchive', '', 'yes', 1);
@@ -583,6 +637,13 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 				print '<a class="butAction" id="actionButtonEdit" href="' . $_SERVER["PHP_SELF"] . '?id=' . $object->id . '&action=edit">' . $langs->trans("Modify") . '</a>' . "\n";
 			} else {
 				print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans("NotEnoughPermissions")) . '">' . $langs->trans('Modify') . '</a>' . "\n";
+			}
+
+			// Clone
+			if ($permissiontoadd && $canClone && ! array_key_exists($object->id, $trashList)) {
+				print '<a class="butAction" id="actionButtonClone" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=clone&token=' . newToken() . '">' . $langs->trans('ToClone') . '</a>' . "\n";
+			} else {
+				print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans($permissiontoadd ? 'CanNotDoThis' : 'NotEnoughPermissions')) . '">' . $langs->trans('ToClone') . '</a>' . "\n";
 			}
 
 			// Archive / Unarchive : reversible, unlike the delete button next to it
