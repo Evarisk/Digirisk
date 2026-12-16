@@ -14,6 +14,7 @@ $protectionDescriptions = [];
 foreach ($protections['byElement'][(int) $risk->fk_element] ?? [] as $protectionRiskSign) {
     $protectionDescriptions[(int) $protectionRiskSign->category][] = trim(preg_replace('/\s+/', ' ', (string) $protectionRiskSign->description));
 }
+print '<div class="risk-protection-list">';
 foreach ($protectionDescriptions as $protectionCategoryPosition => $protectionCategoryDescriptions) {
     $protectionCategory = $protections['categories'][$protectionCategoryPosition];
     // The name of the sign, then what its risk signs say about it, on one line
@@ -21,5 +22,6 @@ foreach ($protectionDescriptions as $protectionCategoryPosition => $protectionCa
     $protectionLabel    = $protectionCategory['name'] . ($protectionLabel !== '' ? ' : ' . $protectionLabel : '');
     print '<img class="risk-protection-picto" src="' . dol_buildpath('/digiriskdolibarr/img/' . $protectionCategory['name_thumbnail'], 1) . '" alt="' . dol_escape_htmltag($protectionCategory['name']) . '" title="' . dol_escape_htmltag($protectionLabel) . '" loading="lazy">';
 }
+print '</div>';
 print '</td>';
 if ( ! $i) $totalarray['nbfield']++;
