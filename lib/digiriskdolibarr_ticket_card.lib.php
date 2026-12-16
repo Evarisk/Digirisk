@@ -93,6 +93,26 @@ function digiriskdolibarr_ticket_can_manage(User $user): bool
 }
 
 /**
+ * Tell whether the user may see a ticket, with the rules of the native ticket card
+ *
+ * @param  Ticket $ticket Ticket
+ * @return bool
+ */
+function digiriskdolibarr_ticket_can_read(Ticket $ticket): bool
+{
+    global $user;
+
+    if (!$user->hasRight('ticket', 'read') || $ticket->id <= 0) {
+        return false;
+    }
+    if ($user->socid > 0) {
+        return (int) $ticket->fk_soc === (int) $user->socid;
+    }
+
+    return !getDolGlobalString('TICKET_LIMIT_VIEW_ASSIGNED_ONLY') || (int) $ticket->fk_user_assign === (int) $user->id || digiriskdolibarr_ticket_can_manage($user);
+}
+
+/**
  * Refuse the page of a ticket to whoever may not see it, with the rules of the native ticket card
  *
  * @param  Ticket $ticket Ticket of the page
@@ -111,10 +131,7 @@ function digiriskdolibarr_ticket_check_access(Ticket $ticket): void
 
     restrictedArea($user, 'ticket', $ticket->id);
 
-    if ($user->socid > 0 && (int) $ticket->fk_soc !== (int) $user->socid) {
-        accessforbidden();
-    }
-    if (empty($user->socid) && getDolGlobalString('TICKET_LIMIT_VIEW_ASSIGNED_ONLY') && (int) $ticket->fk_user_assign !== (int) $user->id && !digiriskdolibarr_ticket_can_manage($user)) {
+    if (!digiriskdolibarr_ticket_can_read($ticket)) {
         accessforbidden();
     }
 }

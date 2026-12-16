@@ -36,6 +36,11 @@ class ActionsDigiriskdolibarr
 		'digiriskrisk'           => 'risk',
 	];
 
+    /**
+     * Where Saturne starts adding the third party and the project to the banner of a ticket, see formDolBanner()
+     */
+    private const TICKET_BANNER_MARKER = '<!-- digirisk-ticket-banner -->';
+
 	/**
 	 * @var DoliDB Database handler.
 	 */
@@ -361,6 +366,12 @@ class ActionsDigiriskdolibarr
             // other modules (fromtype) handle their own lists.
             $parameters['morecssonbody'] .= ' digirisk-object-tab digirisk-horizontal-scroll';
         }
+        // The tabs of the other modules carry the banner of the Digirisk card (formDolBanner()), whose third party and
+        // project are edited in place
+        if ($this->isDigiriskTicketModuleTab()) {
+            $bannerJs                = array_map('saturne_htmlhead_asset_url', ['/saturne/js/saturne.min.js', '/digiriskdolibarr/js/digiriskdolibarr.min.js']);
+            $parameters['arrayofjs'] = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $bannerJs)));
+        }
         $themeCss                 = array_map('saturne_htmlhead_asset_url', ['/saturne/css/saturne.min.css', '/digiriskdolibarr/css/digiriskdolibarr.min.css']);
         $parameters['arrayofcss'] = array_values(array_unique(array_merge(is_array($parameters['arrayofcss']) ? $parameters['arrayofcss'] : [], $themeCss)));
 
@@ -481,6 +492,17 @@ class ActionsDigiriskdolibarr
         }
 
         return preg_match('/\b(contactticketcard|documentticketcard|ticketnote|ticketmessaging|ticketagenda)\b/', $context) || GETPOST('fromtype', 'alpha') === 'ticket';
+    }
+
+    /**
+     * Tell whether the current page is the tab another module adds on a ticket browsed with the Digirisk card (DoliLetter
+     * spread, DigiQuali controls and surveys, ReedCRM recordings)
+     *
+     * @return bool
+     */
+    private function isDigiriskTicketModuleTab(): bool
+    {
+        return GETPOST('fromtype', 'alpha') === 'ticket' && $this->isDigiriskTicketTab('');
     }
 
     /**
@@ -2903,6 +2925,40 @@ class ActionsDigiriskdolibarr
             }
             $this->results = [$moreHtmlRef, $moreParams];
         }
+
+        if ($object instanceof Ticket && $this->isDigiriskTicketModuleTab()) {
+            $this->resprints = self::TICKET_BANNER_MARKER;
+        }
+
+        return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Overloading the formDolBanner function : replacing the parent's function with the one below
+     *
+     * The tabs other modules add on a ticket print the banner of Saturne: while the tickets are browsed with the Digirisk
+     * card, they carry the one of the card (#6179), then what the module itself puts under the ref.
+     *
+     * @param  array       $parameters Hook metadata (context, etc...), the parts of the banner by reference
+     * @param  object|null $object     Object of the banner
+     * @return int                     0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function formDolBanner(array $parameters, ?object $object): int
+    {
+        global $db, $langs, $user;
+
+        // The core appends the output of the hook to the ref: what an earlier hook left must not land there
+        $this->resprints = '';
+
+        // These pages check the rights of their own module: the banner of the card tells more about the ticket (who opened it
+        // and from where), so it takes the right to see it
+        if (!$object instanceof Ticket || !$this->isDigiriskTicketModuleTab() || !digiriskdolibarr_ticket_can_read($object)) {
+            return 0;
+        }
+
+        $form               = new Form($db);
+        $ticketBannerMarker = self::TICKET_BANNER_MARKER;
+        require __DIR__ . '/../core/tpl/ticket/ticket_card_banner_module_tab.tpl.php';
 
         return 0; // or return 1 to replace standard code
     }
