@@ -1240,75 +1240,10 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
     protected function ticketSubmittedSubstitutions($object, Translate $langs): array
     {
         dol_include_once('/digiriskdolibarr/lib/digiriskdolibarr_ticket.lib.php');
-        dol_include_once('/digiriskdolibarr/class/digiriskelement.class.php');
-
-        $elementLabels = [];
-        foreach (digiriskdolibarr_ticket_service_ids($object) as $elementId) {
-            // Un objet neuf par element : un fetch en echec laisse les donnees du precedent
-            $digiriskElement = new DigiriskElement($this->db);
-            if ($digiriskElement->fetch($elementId) > 0) {
-                $elementLabels[] = $digiriskElement->ref . ' - ' . $digiriskElement->label;
-            }
-        }
-
-        $lastname  = (string) ($object->array_options['options_digiriskdolibarr_ticket_lastname'] ?? '');
-        $firstname = (string) ($object->array_options['options_digiriskdolibarr_ticket_firstname'] ?? '');
-        $date      = $object->array_options['options_digiriskdolibarr_ticket_date'] ?? 0;
 
         $substitutions = getCommonSubstitutionArray($langs, 0, null, $object);
         complete_substitutions_array($substitutions, $langs, $object);
 
-        $substitutions['__TICKET_REF__']              = (string) $object->ref;
-        $substitutions['__TICKET_TRACK_ID__']         = (string) $object->track_id;
-        $substitutions['__TICKET_SUBJECT__']          = (string) $object->subject;
-        $substitutions['__TICKET_MESSAGE__']          = (string) $object->message;
-        $substitutions['__TICKET_DIGIRISK_ELEMENT__'] = implode(', ', $elementLabels);
-        $substitutions['__TICKET_DECLARANT__']        = trim(dol_strtoupper($lastname) . ' ' . $firstname);
-        $substitutions['__TICKET_DECLARATION_DATE__'] = !empty($date) ? dol_print_date($date, $this->ticketDeclarationDateFormat($date), 'tzuser', $langs) : '';
-        $substitutions['__TICKET_LOCATION__']         = (string) ($object->array_options['options_digiriskdolibarr_ticket_location'] ?? '');
-        $substitutions['__TICKET_TAGS__']             = $this->ticketTags($object);
-        $substitutions['__TICKET_MANAGEMENT_URL__']   = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 2) . '?id=' . $object->id;
-
-        return $substitutions;
-    }
-
-    /**
-     * Format de la date de declaration - issue #5628
-     *
-     * Le formulaire demande l'heure du signalement, et pour un danger grave et imminent elle
-     * compte : elle est donnee avec le jour. Une heure laissee vide au formulaire arrive a
-     * 00:00, qui n'est alors pas une heure de signalement : seul le jour est donne.
-     *
-     * @param  int|string $date Date de declaration
-     * @return string           Format de dol_print_date()
-     */
-    protected function ticketDeclarationDateFormat($date): string
-    {
-        return dol_print_date($date, '%H:%M', 'tzuser') == '00:00' ? 'daytext' : 'dayhourtext';
-    }
-
-    /**
-     * Libelles des tags du ticket, separes par des virgules - issue #5282
-     *
-     * Meme cle et meme rendu que le socle dans ses mails de ticket. C'est elle qui permet a un
-     * modele de nommer le registre, « Danger grave et imminent » compris : le __TICKET_CATEGORY__
-     * du socle rend le dictionnaire c_ticket_category, pas les tags.
-     *
-     * @param  CommonObject $object Ticket declare
-     * @return string               Libelles, vide quand le ticket n'en porte aucun
-     */
-    protected function ticketTags($object): string
-    {
-        require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
-
-        $category = new Categorie($this->db);
-
-        // containing() rend l'entier -1 sur erreur SQL
-        $labels = $category->containing($object->id, Categorie::TYPE_TICKET, 'label');
-        if (!is_array($labels)) {
-            return '';
-        }
-
-        return implode(', ', $labels);
+        return array_merge($substitutions, digiriskdolibarr_ticket_declaration_substitutions($object, $langs));
     }
 }
