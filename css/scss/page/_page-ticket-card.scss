@@ -83,19 +83,9 @@ $dtc-title:       #111827;
 
         @media (max-width: 767px) { display: inline-flex; flex-direction: column; align-items: flex-end; white-space: normal; }
     }
-
-    // ---- Buttons of the native card, between the card and the conversation (#6173) ----
-    .dtc-actions-bar {
-        display: flex;
-        flex-wrap: wrap;
-        justify-content: flex-end;
-        gap: 6px;
-        margin: 14px 0 0;
-        padding: 0;
-
-        .butAction,
-        .butActionDelete,
-        .butActionRefused { margin: 0; }
+    // The core keeps them in 30% of the banner, which they left on a screen under 1500 px (#6186)
+    @media (min-width: 768px) {
+        .arearef .pagination.paginationref { max-width: none; }
     }
 
     // ---- Objects linked to the ticket, link to its public page (#6173) ----
@@ -942,6 +932,31 @@ $dtc-title:       #111827;
         color: $dtc-grey;
         font-style: italic;
     }
+}
+
+// ---- Every button of the ticket, between the card and the conversation (#6173, #6186) ----
+// Its status on a line, its actions on the next one. Scoped as the theme of Saturne, which lays .tabsAction out on one line
+#{$dr-scope} .digirisk-ticket-card .tabsAction.dtc-actions-bar {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+    margin: 22px 0;
+
+    .butAction,
+    .butActionDelete,
+    .butActionRefused { margin: 0 !important; }
+
+    // Printed by ActionsTicket::viewStatusActions() of the core
+    .navBarForStatus > div,
+    .dtc-actions-bar__buttons {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+    .navBarForStatus,
+    .navBarForStatus .inline-block { margin: 0 !important; }
+    .dtc-actions-bar__status > br { display: none; }
 }
 
 // ---- Status action buttons (native .butAction.butStatus) → white pills ----

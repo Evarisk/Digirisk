@@ -218,7 +218,7 @@ function digiriskdolibarr_ticket_extrafield_log_parts(string $key, $value): arra
     if (in_array($type, ['date', 'datetime'], true)) {
         $timestamp = is_numeric($value) ? (int) $value : (int) strtotime((string) $value);
 
-        return [$label, $timestamp > 0 ? dol_print_date($timestamp, $type === 'date' ? 'day' : 'dayhour', 'tzuser') : ''];
+        return [$label, $timestamp > 0 ? dol_print_date($timestamp, $type === 'date' ? 'day' : 'dayhour', 'tzuserrel') : ''];
     }
 
     // Dolibarr prints a boolean as a checkbox and stars as icons: no text once the tags are stripped, the change would

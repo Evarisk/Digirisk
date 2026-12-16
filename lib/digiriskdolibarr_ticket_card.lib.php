@@ -291,6 +291,62 @@ function digiriskdolibarr_ticket_mail_langs(Ticket $ticket): Translate
 }
 
 /**
+ * Values of the variables Digirisk offers to the mail templates of a ticket, in the mail of its declaration (#5282) as
+ * in the ones sent from its card (#6186)
+ *
+ * The __TICKET_* keys are the ones of the core, completed by the fields of the declaration form. The GP/UT is a
+ * chkbxlst: a declaration may carry several ones, all of them are given
+ *
+ * @param  CommonObject $ticket      Ticket
+ * @param  Translate    $outputLangs Language of the mail
+ * @return array                     Value by variable
+ */
+function digiriskdolibarr_ticket_declaration_substitutions(CommonObject $ticket, Translate $outputLangs): array
+{
+    global $db;
+
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+    require_once __DIR__ . '/digiriskdolibarr_ticket.lib.php';
+    require_once __DIR__ . '/../class/digiriskelement.class.php';
+
+    $elementLabels = [];
+    foreach (digiriskdolibarr_ticket_service_ids($ticket) as $elementId) {
+        // A new object for each element: a failed fetch leaves the data of the previous one
+        $digiriskElement = new DigiriskElement($db);
+        if ($digiriskElement->fetch($elementId) > 0) {
+            $elementLabels[] = $digiriskElement->ref . ' - ' . $digiriskElement->label;
+        }
+    }
+
+    $lastname  = (string) ($ticket->array_options['options_digiriskdolibarr_ticket_lastname'] ?? '');
+    $firstname = (string) ($ticket->array_options['options_digiriskdolibarr_ticket_firstname'] ?? '');
+
+    // The form asks for the time, which matters for a serious and imminent danger (#5628). Left empty it comes as 00:00,
+    // which is no time of declaration: only the day is given then. tzuserrel: the card may send the mail months later, in
+    // the other time of the year
+    $date       = $ticket->array_options['options_digiriskdolibarr_ticket_date'] ?? 0;
+    $dateFormat = !empty($date) && dol_print_date($date, '%H:%M', 'tzuserrel') == '00:00' ? 'daytext' : 'dayhourtext';
+
+    // Tags of the ticket, the name of its register among them: __TICKET_CATEGORY__ of the core is the dictionary of the
+    // ticket categories. containing() answers -1 on a SQL error
+    $category = new Categorie($db);
+    $tags     = $category->containing($ticket->id, Categorie::TYPE_TICKET, 'label');
+
+    return [
+        '__TICKET_REF__'              => (string) $ticket->ref,
+        '__TICKET_TRACK_ID__'         => (string) $ticket->track_id,
+        '__TICKET_SUBJECT__'          => (string) $ticket->subject,
+        '__TICKET_MESSAGE__'          => (string) $ticket->message,
+        '__TICKET_DIGIRISK_ELEMENT__' => implode(', ', $elementLabels),
+        '__TICKET_DECLARANT__'        => trim(dol_strtoupper($lastname) . ' ' . $firstname),
+        '__TICKET_DECLARATION_DATE__' => !empty($date) ? dol_print_date($date, $dateFormat, 'tzuserrel', $outputLangs) : '',
+        '__TICKET_LOCATION__'         => (string) ($ticket->array_options['options_digiriskdolibarr_ticket_location'] ?? ''),
+        '__TICKET_TAGS__'             => is_array($tags) ? implode(', ', $tags) : '',
+        '__TICKET_MANAGEMENT_URL__'   => dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 2) . '?id=' . $ticket->id,
+    ];
+}
+
+/**
  * Values of the substitution variables (__REF__, __TICKET_SUBJECT__...) in the mails of a ticket
  *
  * @param  Ticket    $ticket      Ticket
@@ -311,6 +367,11 @@ function digiriskdolibarr_ticket_mail_substitutions(Ticket $ticket, Translate $o
             $substitutions[$variable] = '';
         }
     }
+
+    if (empty($ticket->array_options)) {
+        $ticket->fetch_optionals();
+    }
+    $substitutions = array_merge($substitutions, digiriskdolibarr_ticket_declaration_substitutions($ticket, $outputLangs));
 
     // The mails are in HTML, the signature of a user may be plain text
     if (isset($substitutions['__USER_SIGNATURE__']) && !dol_textishtml($substitutions['__USER_SIGNATURE__'])) {
