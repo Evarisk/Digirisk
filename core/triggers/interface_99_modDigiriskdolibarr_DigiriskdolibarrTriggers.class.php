@@ -167,6 +167,9 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
             }
 		    if (getDolGlobalInt('DIGIRISKDOLIBARR_ADVANCED_TRIGGER') == 1 && !empty($object->fields)) {
                 $actioncomm->note_private = $object->getTriggerDescription();
+            } elseif (strstr($action, '_MODIFY') && method_exists($object, 'getChangesDescription')) {
+                // What changed is told whatever the setting (#4235). A published Saturne may not have the method yet
+                $actioncomm->note_private = $object->getChangesDescription();
             }
 		}
 
@@ -326,7 +329,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 } elseif (isset($object->oldcopy) && (int) $object->oldcopy->ranks != (int) $object->ranks) {
                     $actioncomm->label = $langs->transnoentities('DigiriskElementReorderTrigger', $elementTypeLabel, $object->ref, $object->getPlaceName((int) $object->fk_parent));
                 } else {
-                    $actioncomm->label = $langs->transnoentities('ObjectModifyTrigger', $elementTypeLabel, $object->ref);
+                    $actioncomm->label = $this->getModificationLabel($object, $elementTypeLabel, $langs);
                 }
 
                 $result = $actioncomm->create($user);
@@ -354,7 +357,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
             case 'ACCIDENTINVESTIGATION_MODIFY' :
             case 'FIREPERMIT_MODIFY' :
 			case 'PREVENTIONPLAN_MODIFY' :
-				$actioncomm->label = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 
 				$result = $actioncomm->create($user);
 				break;
@@ -420,7 +423,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'PREVENTIONPLANLINE_MODIFY' :
 				$actioncomm->elementtype = 'preventionplan@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $object->fk_preventionplan;
 
 				$result = $actioncomm->create($user);
@@ -456,7 +459,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'FIREPERMITLINE_MODIFY' :
 				$actioncomm->elementtype = 'firepermit@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $object->fk_firepermit;
 
 				$result = $actioncomm->create($user);
@@ -566,7 +569,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'RISK_MODIFY' :
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(get_class($object)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(get_class($object)), $langs);
 				$actioncomm->fk_element = $object->fk_element;
 
 				$result = $actioncomm->create($user);
@@ -722,7 +725,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $risk->fk_element;
 
 				$result = $actioncomm->create($user);
@@ -769,7 +772,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'EVALUATOR_MODIFY' :
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
                 $actioncomm->fk_element = $object->fk_parent;
 
 				$result = $actioncomm->create($user);
@@ -798,7 +801,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'ACCIDENTWORKSTOP_MODIFY' :
 				$actioncomm->elementtype = 'accident@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $object->fk_accident;
 
 				$result = $actioncomm->create($user);
@@ -902,6 +905,24 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         dol_include_once('/digiriskdolibarr/lib/digiriskdolibarr_firepermit.lib.php');
 
         digiriskRefreshFirePermitDocument($this->db, $permitId, $user, $langs);
+    }
+
+    /**
+     * Label of the event of a modification, followed by what changed (#4235): "Assessment RA54: Comment, Gravity 1 → 3"
+     *
+     * @param  object    $object    Object modified
+     * @param  string    $typeLabel Translated type of the object
+     * @param  Translate $langs     Translation object
+     * @return string               Label, in plain text
+     */
+    private function getModificationLabel($object, string $typeLabel, Translate $langs): string
+    {
+        $label = $langs->transnoentities('ObjectModifyTrigger', $typeLabel, $object->ref);
+
+        // A published Saturne may not have the method yet
+        $changes = method_exists($object, 'getChangesSummary') ? $object->getChangesSummary() : '';
+
+        return $changes === '' ? $label : $label . ' : ' . $changes;
     }
 
     /**
