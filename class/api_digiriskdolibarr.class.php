@@ -34,6 +34,7 @@ require_once __DIR__ . '/riskanalysis/risk.class.php';
 require_once __DIR__ . '/riskanalysis/riskassessment.class.php';
 require_once __DIR__ . '/../lib/digiriskdolibarr_risk.lib.php';
 dol_include_once('/saturne/class/task/saturnetask.class.php');
+require_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
 require_once __DIR__ . '/digiriskdolibarrdocuments/riskassessmentdocument.class.php';
 require_once __DIR__ . '/accident.class.php';
 require_once __DIR__ . '/digiriskresources.class.php';
@@ -1370,6 +1371,16 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(400, 'Expected a JSON object');
 		}
 
+		// A device working offline sends the same risk again when it never got the answer of the
+		// first sending: answer with the risk already created instead of creating it twice
+		$refExt = $this->resolveClientRefExt($data);
+		if ($refExt !== '') {
+			$existingRiskId = $this->findIdByRefExt('digiriskdolibarr_risk', $refExt);
+			if ($existingRiskId > 0) {
+				return $this->formatCreatedRisk($existingRiskId);
+			}
+		}
+
 		foreach (['fk_element', 'category'] as $field) {
 			if (!isset($data[$field]) || !is_int($data[$field])) {
 				throw new RestException(400, $field . ' must be an integer');
@@ -1438,6 +1449,9 @@ class DigiriskDolibarr extends SaturneApi
 			$risk->status      = 1;
 			$risk->fk_projet   = $duProjectId;
 			$risk->ref         = $riskNumbering->getNextValue($risk);
+			if ($refExt !== '') {
+				$risk->ref_ext = $refExt;
+			}
 			if ($risk->create(DolibarrApiAccess::$user) <= 0) {
 				throw new RuntimeException('Risk creation failed');
 			}
@@ -1502,7 +1516,74 @@ class DigiriskDolibarr extends SaturneApi
 			throw new RestException(500, 'Risk creation failed; consult server logs');
 		}
 
-		$savedPhotos = $this->listAssessmentPhotos((string) $assessment->ref);
+		return $this->formatCreatedRisk((int) $risk->id, $assessment);
+	}
+
+	/**
+	 * Read the identifier a device gives to an object it created offline (ref_ext).
+	 *
+	 * @param  array  $data Request body
+	 * @return string       Identifier, empty when none was sent
+	 *
+	 * @throws RestException 400
+	 */
+	private function resolveClientRefExt(array $data): string
+	{
+		if (!isset($data['ref_ext']) || $data['ref_ext'] === '') {
+			return '';
+		}
+		if (!is_string($data['ref_ext']) || !preg_match('/^[A-Za-z0-9:_-]{1,128}$/D', $data['ref_ext'])) {
+			throw new RestException(400, 'ref_ext must be 1 to 128 letters, digits, colons, dashes or underscores');
+		}
+
+		return $data['ref_ext'];
+	}
+
+	/**
+	 * Find the object of the current entity created with the given ref_ext.
+	 *
+	 * @param  string $table  Table name without prefix
+	 * @param  string $refExt Identifier given by the device
+	 * @return int            Row id, 0 when none
+	 */
+	private function findIdByRefExt(string $table, string $refExt): int
+	{
+		global $conf;
+
+		$sql  = 'SELECT rowid FROM ' . $this->db->prefix() . $table;
+		$sql .= " WHERE ref_ext = '" . $this->db->escape($refExt) . "'";
+		$sql .= ' AND entity = ' . ((int) $conf->entity);
+		$sql .= ' ORDER BY rowid ASC';
+
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			return 0;
+		}
+		$obj = $this->db->fetch_object($resql);
+		$this->db->free($resql);
+
+		return $obj ? (int) $obj->rowid : 0;
+	}
+
+	/**
+	 * Answer of a risk creation: the risk and the assessment created with it.
+	 *
+	 * @param  int                 $riskId     Risk ID
+	 * @param  RiskAssessment|null $assessment Assessment just created, null to read the first one of the risk
+	 * @return array
+	 */
+	private function formatCreatedRisk(int $riskId, ?RiskAssessment $assessment = null): array
+	{
+		$risk = new Risk($this->db);
+		$risk->fetch($riskId);
+
+		if ($assessment === null) {
+			$assessment  = new RiskAssessment($this->db);
+			$assessments = $assessment->fetchFromParent($riskId, 0, 'ASC');
+			if (is_array($assessments) && !empty($assessments)) {
+				$assessment = reset($assessments);
+			}
+		}
 
 		return [
 			'id'             => (int) $risk->id,
@@ -1513,7 +1594,7 @@ class DigiriskDolibarr extends SaturneApi
 			'method'         => $assessment->method,
 			'cotation'       => (int) $assessment->cotation,
 			'photo'          => $assessment->photo ?? '',
-			'photos'         => $savedPhotos,
+			'photos'         => $this->listAssessmentPhotos((string) $assessment->ref),
 			'url'            => dol_buildpath('/digiriskdolibarr/view/risk/risk_card.php', 2) . '?id=' . (int) $risk->id,
 		];
 	}
@@ -1748,6 +1829,16 @@ class DigiriskDolibarr extends SaturneApi
 		$this->_validate('riskassessments', $request_data);
 
 		$data = (array) $request_data;
+
+		// Same answer when a device working offline sends the same assessment again (see createRiskWithPhoto)
+		$refExt = $this->resolveClientRefExt($data);
+		if ($refExt !== '') {
+			$existingAssessmentId = $this->findIdByRefExt('digiriskdolibarr_riskassessment', $refExt);
+			if ($existingAssessmentId > 0) {
+				return $existingAssessmentId;
+			}
+		}
+
 		$risk = new Risk($this->db);
 		if ((int) $data['fk_risk'] <= 0 || $risk->fetch((int) $data['fk_risk'], '', ' AND t.entity = ' . ((int) $conf->entity)) <= 0 || ($risk->entity !== null && (int) $risk->entity !== (int) $conf->entity)) {
 			throw new RestException(404, 'Parent risk not found in current entity');
@@ -2022,6 +2113,286 @@ class DigiriskDolibarr extends SaturneApi
 	public function setArchivedRiskAssessment($id)
 	{
 		return $this->_setStatus('riskassessments', $id, 'setArchived');
+	}
+
+	// =================================================================
+	// ACTION PLAN (TASKS OF THE RISKS) API ROUTES
+	// =================================================================
+
+	/**
+	 * List the tasks of the action plan: the project tasks linked to a risk (extrafield fk_risk).
+	 *
+	 * @param int $limit Page size
+	 * @param int $page  Page index, starting at 0
+	 *
+	 * @return array<int, array>
+	 *
+	 * @url GET risktasks
+	 *
+	 * @throws RestException 403, 503
+	 */
+	public function listRiskTasks($limit = 500, $page = 0)
+	{
+		global $conf;
+
+		$this->_checkPermission('risks', 'read');
+
+		$limit = max(1, min(1000, (int) $limit));
+
+		$sql  = 'SELECT t.rowid, t.ref, t.label, t.dateo, t.datee, t.progress, t.budget_amount, t.planned_workload, ef.fk_risk';
+		$sql .= ' FROM ' . $this->db->prefix() . 'projet_task as t';
+		$sql .= ' INNER JOIN ' . $this->db->prefix() . 'projet_task_extrafields as ef ON ef.fk_object = t.rowid';
+		$sql .= ' WHERE t.entity = ' . ((int) $conf->entity) . ' AND ef.fk_risk > 0';
+		$sql .= ' ORDER BY t.rowid ASC';
+		$sql .= $this->db->plimit($limit, $limit * max(0, (int) $page));
+
+		$resql = $this->db->query($sql);
+		if (!$resql) {
+			throw new RestException(503, 'Error when retrieving risk tasks: ' . $this->db->lasterror());
+		}
+
+		$tasks = [];
+		while ($obj = $this->db->fetch_object($resql)) {
+			$tasks[] = [
+				'id'               => (int) $obj->rowid,
+				'ref'              => $obj->ref,
+				'label'            => $obj->label,
+				'fk_risk'          => (int) $obj->fk_risk,
+				'date_start'       => (int) $this->db->jdate($obj->dateo),
+				'date_end'         => (int) $this->db->jdate($obj->datee),
+				'progress'         => (int) $obj->progress,
+				'budget_amount'    => $obj->budget_amount !== null ? (float) $obj->budget_amount : null,
+				'planned_workload' => (int) $obj->planned_workload,
+			];
+		}
+		$this->db->free($resql);
+
+		return $tasks;
+	}
+
+	/**
+	 * Add a task to the action plan of a risk, as the risk list does (addRiskAssessmentTask).
+	 *
+	 * A device working offline sends its identifier as ref_ext: the task table has no such column, the
+	 * identifier is folded into import_key so that a replay returns the task already created.
+	 *
+	 * @param array $request_data JSON body: fk_risk, label, optional date_start (timestamp), date_end (YYYY-MM-DD), budget_amount, progress, ref_ext {@from body}
+	 *
+	 * @return array Created task
+	 *
+	 * @url POST risktasks
+	 *
+	 * @throws RestException 400, 403, 404, 409, 500
+	 */
+	public function createRiskTask($request_data = null)
+	{
+		global $conf;
+
+		$this->_checkPermission('risks', 'write');
+
+		$data = (array) $request_data;
+
+		$importKey = '';
+		$refExt    = $this->resolveClientRefExt($data);
+		if ($refExt !== '') {
+			$importKey = 'off' . substr(md5($refExt), 0, 11);
+			$existingTaskId = $this->findRiskTaskIdByImportKey($importKey);
+			if ($existingTaskId > 0) {
+				return $this->formatRiskTask($existingTaskId);
+			}
+		}
+
+		$risk = new Risk($this->db);
+		if (empty($data['fk_risk']) || $risk->fetch((int) $data['fk_risk'], '', ' AND t.entity = ' . ((int) $conf->entity)) <= 0) {
+			throw new RestException(404, 'Risk not found in current entity');
+		}
+		if (!isset($data['label']) || !is_string($data['label']) || trim($data['label']) === '' || dol_strlen($data['label']) > 255) {
+			throw new RestException(400, 'A label of 1 to 255 characters is required');
+		}
+
+		$projectId = ($risk->type ?? 'risk') === 'riskenvironmental'
+			? getDolGlobalInt('DIGIRISKDOLIBARR_ENVIRONMENT_PROJECT')
+			: getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+		if ($projectId <= 0) {
+			throw new RestException(409, 'DigiRisk DU project is not configured');
+		}
+
+		$task = new SaturneTask($this->db);
+		list($taskNumbering) = saturne_require_objects_mod(['project/task' => getDolGlobalString('PROJECT_TASK_ADDON', 'mod_task_simple')], 'digiriskdolibarr');
+
+		$extrafields = new ExtraFields($this->db);
+		$extrafields->fetch_name_optionals_label($task->table_element);
+
+		$task->ref            = $taskNumbering->getNextValue('', $task);
+		$task->label          = trim($data['label']);
+		$task->fk_project     = $projectId;
+		$task->fk_task_parent = 0;
+		$task->datec          = dol_now();
+		$task->date_start     = !empty($data['date_start']) && is_numeric($data['date_start']) ? (int) $data['date_start'] : dol_now();
+		$dateEnd              = $this->resolveTaskDeadline($data['date_end'] ?? '');
+		if ($dateEnd > 0) {
+			$task->date_end = $dateEnd;
+		}
+		if (isset($data['budget_amount']) && is_numeric($data['budget_amount'])) {
+			$task->budget_amount = (float) $data['budget_amount'];
+		}
+		if (isset($data['progress']) && is_numeric($data['progress'])) {
+			$task->progress = min(100, max(0, (int) $data['progress']));
+		}
+		$task->array_options['options_fk_risk'] = (int) $risk->id;
+
+		$this->db->begin();
+		$result = $task->create(DolibarrApiAccess::$user, 1);
+		// Task::create() does not write import_key
+		if ($result > 0 && $importKey !== '') {
+			$sql = 'UPDATE ' . $this->db->prefix() . "projet_task SET import_key = '" . $this->db->escape($importKey) . "' WHERE rowid = " . ((int) $result);
+			if (!$this->db->query($sql)) {
+				$result = -1;
+			}
+		}
+		if ($result <= 0) {
+			$this->db->rollback();
+			throw new RestException(500, 'Error creating the task', $this->_collectErrors($task));
+		}
+		$this->db->commit();
+		if (getDolGlobalString('DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_CREATE')) {
+			$task->call_trigger('TASK_CREATE', DolibarrApiAccess::$user);
+		}
+
+		return $this->formatRiskTask((int) $result);
+	}
+
+	/**
+	 * Update a task of the action plan: label, deadline, budget, progress.
+	 *
+	 * @param int   $id           Task ID
+	 * @param array $request_data JSON body: optional label, date_end (YYYY-MM-DD, empty to remove), budget_amount, progress {@from body}
+	 *
+	 * @return array Updated task
+	 *
+	 * @url PUT risktasks/{id}
+	 *
+	 * @throws RestException 400, 403, 404, 500
+	 */
+	public function updateRiskTask($id, $request_data = null)
+	{
+		$this->_checkPermission('risks', 'write');
+
+		$task = $this->fetchRiskTask((int) $id);
+		$data = (array) $request_data;
+
+		if (isset($data['label'])) {
+			if (!is_string($data['label']) || trim($data['label']) === '' || dol_strlen($data['label']) > 255) {
+				throw new RestException(400, 'A label of 1 to 255 characters is required');
+			}
+			$task->label = trim($data['label']);
+		}
+		if (array_key_exists('date_end', $data)) {
+			$dateEnd        = $this->resolveTaskDeadline($data['date_end']);
+			$task->date_end = $dateEnd > 0 ? $dateEnd : '';
+		}
+		if (array_key_exists('budget_amount', $data)) {
+			$task->budget_amount = is_numeric($data['budget_amount']) ? (float) $data['budget_amount'] : null;
+		}
+		if (isset($data['progress'])) {
+			if (!is_numeric($data['progress'])) {
+				throw new RestException(400, 'progress must be a number from 0 to 100');
+			}
+			$task->progress = min(100, max(0, (int) $data['progress']));
+		}
+
+		if ($task->update(DolibarrApiAccess::$user, getDolGlobalString('DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_MODIFY') ? 0 : 1) <= 0) {
+			throw new RestException(500, 'Error updating the task', $this->_collectErrors($task));
+		}
+
+		return $this->formatRiskTask((int) $task->id);
+	}
+
+	/**
+	 * Deadline of an action: a timestamp, or a day (YYYY-MM-DD) ending at 23:59:59.
+	 *
+	 * The REST API knows no timezone of the user: a day is ended in the timezone of the server, while
+	 * the risk list ends it in the timezone of the user. A device sends the end of the day at its own
+	 * time as a timestamp, which gives the same value as the risk list.
+	 *
+	 * @param  mixed $value Timestamp, YYYY-MM-DD or empty
+	 * @return int          Timestamp, 0 when none
+	 */
+	private function resolveTaskDeadline($value): int
+	{
+		if (is_numeric($value)) {
+			return max(0, (int) $value);
+		}
+
+		return digiriskTaskDeadlineToTimestamp((string) $value);
+	}
+
+	/**
+	 * Fetch a task of the action plan of the current entity.
+	 *
+	 * @param  int         $id Task ID
+	 * @return SaturneTask
+	 *
+	 * @throws RestException 404
+	 */
+	private function fetchRiskTask(int $id): SaturneTask
+	{
+		global $conf;
+
+		$task = new SaturneTask($this->db);
+		if ($id <= 0 || $task->fetch($id) <= 0 || (int) $task->entity !== (int) $conf->entity) {
+			throw new RestException(404, 'Task not found in current entity');
+		}
+		$task->fetch_optionals();
+		if (empty($task->array_options['options_fk_risk'])) {
+			throw new RestException(404, 'This task is not part of an action plan');
+		}
+
+		return $task;
+	}
+
+	/**
+	 * Find the task of an action plan created with the given import key.
+	 *
+	 * @param  string $importKey Key derived from the ref_ext of the device
+	 * @return int               Task ID, 0 when none
+	 */
+	private function findRiskTaskIdByImportKey(string $importKey): int
+	{
+		global $conf;
+
+		$sql  = 'SELECT rowid FROM ' . $this->db->prefix() . 'projet_task';
+		$sql .= " WHERE import_key = '" . $this->db->escape($importKey) . "'";
+		$sql .= ' AND entity = ' . ((int) $conf->entity);
+		$sql .= ' ORDER BY rowid ASC';
+
+		$resql = $this->db->query($sql);
+		$obj   = $resql ? $this->db->fetch_object($resql) : null;
+
+		return $obj ? (int) $obj->rowid : 0;
+	}
+
+	/**
+	 * Answer describing a task of the action plan.
+	 *
+	 * @param  int   $taskId Task ID
+	 * @return array
+	 */
+	private function formatRiskTask(int $taskId): array
+	{
+		$task = $this->fetchRiskTask($taskId);
+
+		return [
+			'id'               => (int) $task->id,
+			'ref'              => $task->ref,
+			'label'            => $task->label,
+			'fk_risk'          => (int) $task->array_options['options_fk_risk'],
+			'date_start'       => (int) $task->date_start,
+			'date_end'         => (int) $task->date_end,
+			'progress'         => (int) $task->progress,
+			'budget_amount'    => $task->budget_amount !== null && $task->budget_amount !== '' ? (float) $task->budget_amount : null,
+			'planned_workload' => (int) $task->planned_workload,
+		];
 	}
 
 	/**
