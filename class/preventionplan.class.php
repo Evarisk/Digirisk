@@ -523,8 +523,17 @@ class PreventionPlanLine extends SaturneObject
     public $status;
 	public $category;
 	public $description;
-	public $preventionMethod;
-	public $fkPreventionPlan;
+
+	/**
+	 * @var string|null Measures taken against the risk
+	 */
+	public $prevention_method;
+
+	/**
+	 * @var int|string|null Prevention plan of the line
+	 */
+	public $fk_preventionplan;
+
 	public $fk_element;
 
 	/**

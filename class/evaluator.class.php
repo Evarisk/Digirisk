@@ -91,7 +91,12 @@ class Evaluator extends SaturneObject
 	public $status;
 	public $duration;
 	public $assignment_date;
-	public $post;
+
+	/**
+	 * @var string|null Position held by the user when assigned to the evaluation
+	 */
+	public $job;
+
 	public $fk_user_creat;
 	public $fk_user_modif;
 	public $fk_user;
