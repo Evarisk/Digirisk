@@ -79,6 +79,7 @@ $permissiontoread = $user->hasRight('ticket', 'read') && $user->hasRight('projet
 $permissiontoadd  = $user->hasRight('ticket', 'write') && $user->hasRight('projet', 'creer') && !$user->socid;
 
 saturne_check_access($permissiontoread, $object);
+digiriskdolibarr_ticket_check_access($object);
 
 // Traceability (#4885): the changes are logged on the ticket like those made from its card
 $ticketLogConst = 'DIGIRISKDOLIBARR_TICKET_LOG_MODIFICATIONS';
@@ -200,24 +201,10 @@ $helpUrl = 'FR:Module_Digirisk';
 
 saturne_header(0, '', $title, $helpUrl);
 
-$head = digiriskdolibarr_ticket_prepare_head($object);
-print dol_get_fiche_head($head, 'digiriskactions', $langs->trans('Ticket'), -1, 'ticket');
+$ticketTabName = 'digiriskactions';
+require __DIR__ . '/../../core/tpl/ticket/ticket_card_banner.tpl.php';
 
-$morehtmlref  = '<div class="refidno">';
-$morehtmlref .= '<span class="opacitymedium">' . $langs->trans('TicketTrackId') . ' : </span>' . dolPrintLabel($object->track_id);
-if (!empty($object->fk_project)) {
-    $project = new Project($db);
-    if ($project->fetch((int) $object->fk_project) > 0) {
-        $morehtmlref .= '<br>' . $project->getNomUrl(1) . ($project->title ? ' - ' . dol_escape_htmltag($project->title) : '');
-    }
-}
-$morehtmlref .= '</div>';
-
-$linkback = '<a href="' . dol_buildpath('/digiriskdolibarr/view/ticket/ticket_action_card.php', 1) . '"><strong>' . $langs->trans('BackToList') . '</strong></a>';
-
-dol_banner_tab($object, 'ref', $linkback, ($user->socid ? 0 : 1), 'ref', 'ref', $morehtmlref);
-
-print '<div class="fichecenter">';
+print '<div class="fichecenter dtc-tab-content">';
 print '<div class="underbanner clearboth"></div>';
 
 if (empty($object->fk_project)) {
@@ -233,7 +220,7 @@ if (empty($object->fk_project)) {
 
 print '</div>'; // fichecenter
 
-print dol_get_fiche_end();
+require __DIR__ . '/../../core/tpl/ticket/ticket_card_end.tpl.php';
 
 // End of page
 llxFooter();

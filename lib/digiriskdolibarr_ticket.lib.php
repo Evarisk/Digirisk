@@ -21,6 +21,7 @@
  * \brief   Library files with common functions for Ticket
  */
 include_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+require_once __DIR__ . '/digiriskdolibarr_ticket_card.lib.php';
 
 /**
  * Create category
@@ -66,10 +67,9 @@ function createTicketCategory($label, $description, $color, $visible, $type, $fk
 /**
  * Prepare ticket card header — issue #4443.
  *
- * Reuses the native Dolibarr ticket tabs (so the Digirisk hook tabs stay) but rewrites
- * the main "Ticket" tab so it points back to the Digirisk custom card
- * (view/ticket/ticket_card.php) instead of the native /ticket/card.php. This keeps
- * navigation inside the custom UI instead of falling back to native Dolibarr.
+ * Reuses the native Dolibarr ticket tabs (so the Digirisk hook tabs stay) but leads each
+ * of them to its Digirisk page (#6173). This keeps navigation inside the custom UI instead
+ * of falling back to native Dolibarr.
  *
  * @param  Ticket $object Ticket object
  * @return array          Array of tabs
@@ -78,14 +78,8 @@ function digiriskdolibarr_ticket_prepare_head(Ticket $object): array
 {
     require_once DOL_DOCUMENT_ROOT . '/core/lib/ticket.lib.php';
 
-    $head          = ticket_prepare_head($object);
-    $customCardUrl = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 1) . '?id=' . (int) $object->id;
-
-    foreach ($head as $key => $tab) {
-        if (isset($tab[2]) && $tab[2] === 'tabTicket') {
-            $head[$key][0] = $customCardUrl;
-        }
-    }
+    $head = ticket_prepare_head($object);
+    digiriskdolibarr_ticket_rewrite_tabs($head, (int) $object->id);
 
     return $head;
 }
@@ -809,10 +803,10 @@ function digiriskdolibarr_ticket_service_ids($ticket): array
  *
  * @param  Translate $langs Lang object.
  * @param  Conf      $conf  Conf object.
- * @param  stdClass  $m     Normalized message: id(int), type(initial|internal|public),
+ * @param  stdClass  $m     Normalized message: id(int), type(initial|internal|public|received),
  *                          mine(bool), author(string), av_uid, av_first, av_last, av_login,
  *                          av_photo, ts(int), subject(string), body_html(string),
- *                          sent_mail(bool), to(array), cc(array).
+ *                          sent_mail(bool), to(array), cc(array), files([name, url][]).
  * @param  int       $now   Current timestamp (dol_now()).
  * @return string           The <li> HTML.
  */
@@ -839,11 +833,13 @@ function digiriskdolibarr_ticket_conversation_bubble($langs, $conf, stdClass $m,
         $avatar   = '<span class="dtc-msg__avatar">' . dol_escape_htmltag($initials) . '</span>';
     }
 
-    $type = in_array($m->type, ['initial', 'internal', 'public'], true) ? $m->type : 'public';
+    $type = in_array($m->type, ['initial', 'internal', 'public', 'received'], true) ? $m->type : 'public';
     if ($type === 'internal') {
         $typeLabel = '<i class="fas fa-lock"></i> ' . $langs->trans('PrivateMessage');
     } elseif ($type === 'initial') {
         $typeLabel = '<i class="fas fa-flag"></i> ' . $langs->trans('OriginalMessage');
+    } elseif ($type === 'received') {
+        $typeLabel = '<i class="fas fa-inbox"></i> ' . $langs->trans('TicketMailReceived');
     } else {
         $typeLabel = '<i class="fas fa-share"></i> ' . $langs->trans('PublicMessage');
     }
@@ -857,7 +853,7 @@ function digiriskdolibarr_ticket_conversation_bubble($langs, $conf, stdClass $m,
     $out .= '<span class="dtc-msg__type">' . $typeLabel . '</span>';
     $out .= '<span class="dtc-msg__time" title="' . dol_escape_htmltag(dol_print_date((int) $m->ts, 'dayhour', 'tzuser')) . '">' . dol_escape_htmltag($rel) . '</span>';
     $out .= '</div>';
-    if ($type === 'public' && (!empty($m->to) || !empty($m->cc))) {
+    if (in_array($type, ['public', 'received'], true) && (!empty($m->to) || !empty($m->cc))) {
         $out .= '<div class="dtc-msg__to">';
         if (!empty($m->to)) {
             $out .= dol_escape_htmltag($langs->trans('ConvTo')) . ' : ';
@@ -890,8 +886,12 @@ function digiriskdolibarr_ticket_conversation_bubble($langs, $conf, stdClass $m,
         $out .= '<div class="dtc-msg__subject">' . dol_escape_htmltag((string) $m->subject) . '</div>';
     }
     $out .= '<div class="dtc-msg__body" data-msg-body>' . $m->body_html . '</div>';
-    if (!empty($m->file_count)) {
-        $out .= '<a class="dtc-msg__files" href="' . DOL_URL_ROOT . '/comm/action/document.php?id=' . (int) $m->id . '" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> ' . dol_escape_htmltag($langs->trans('NAttachedFiles', (string) (int) $m->file_count)) . '</a>';
+    if (!empty($m->files)) {
+        $out .= '<div class="dtc-msg__files">';
+        foreach ($m->files as $file) {
+            $out .= '<a class="dtc-msg__file" href="' . dol_escape_htmltag($file['url']) . '" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> ' . dol_escape_htmltag($file['name']) . '</a> ';
+        }
+        $out .= '</div>';
     }
     if (!empty($m->sent_mail)) {
         $out .= '<div class="dtc-msg__sent"><i class="fas fa-check"></i> ' . $langs->trans('SentByMail') . '</div>';
