@@ -615,7 +615,8 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      * $rows est une liste de lignes, chaque ligne une liste de cellules. Une cellule est une
      * chaine ou ['text' => string, 'align' => 'L|C|R', 'bold' => bool, 'color' => [r, g, b]],
      * ou encore ['pill' => true, 'text' => string, 'fill' => [r, g, b], 'color' => [r, g, b]]
-     * pour une pastille arrondie centree dans sa colonne.
+     * pour une pastille arrondie centree dans sa colonne. Une ligne marquee '_next' (un intertitre)
+     * ne termine jamais une page : elle passe a la suivante avec la ligne qu'elle annonce.
      *
      * @param  TCPDF $pdf    PDF handler
      * @param  array $header Entetes, chaines ou ['text' => string, 'align' => string]
@@ -634,13 +635,19 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         $textSize   = $size - 1;
         $totalWidth = array_sum($widths);
 
+        $rows = array_values($rows);
+        if (!empty($rows[0]['_next']) && isset($rows[1])) {
+            $this->checkPageBreak($pdf, 7.6 + $this->tableRowHeight($pdf, $rows[0], $widths, $textSize) + $this->tableRowHeight($pdf, $rows[1], $widths, $textSize));
+        }
         if (!empty($header)) {
             $this->drawTableHeader($pdf, $header, $widths, $size);
         }
 
-        $index = 0;
-        foreach ($rows as $cells) {
+        foreach ($rows as $index => $cells) {
             $maxHeight = $this->tableRowHeight($pdf, $cells, $widths, $textSize);
+            if (!empty($cells['_next']) && isset($rows[$index + 1])) {
+                $this->checkPageBreak($pdf, $maxHeight + $this->tableRowHeight($pdf, $rows[$index + 1], $widths, $textSize));
+            }
 
             // Une ligne plus haute que la page ne tiendra nulle part : la laisser deborder plutot
             // que d'ouvrir indefiniment des pages devant elle
@@ -698,8 +705,6 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
             $pdf->SetXY($this->marge_gauche, $y + $maxHeight);
             $this->hairline($pdf, $y + $maxHeight);
-
-            $index++;
         }
 
         $pdf->Ln(3);
@@ -2174,7 +2179,8 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
             $rows[] = [
                 ['text' => (dol_strlen($factor['key']) ? $factor['key'] . ' - ' : '') . $factor['name'], 'bold' => true],
                 $factor['level'] > 0 ? $this->psychosocialPill($factor['level'], $outputLangs) : ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted],
-                $factor['level'] > 0 ? '' : ['text' => $outputLangs->transnoentities('PsychosocialContextFactorHint'), 'color' => $this->inkMuted]
+                $factor['level'] > 0 ? '' : ['text' => $outputLangs->transnoentities('PsychosocialContextFactorHint'), 'color' => $this->inkMuted],
+                '_next' => !empty($factor['answers'])
             ];
             foreach ($factor['answers'] as $answer) {
                 $rows[] = [

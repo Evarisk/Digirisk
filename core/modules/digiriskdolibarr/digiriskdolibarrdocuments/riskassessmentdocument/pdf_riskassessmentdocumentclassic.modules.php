@@ -1674,7 +1674,8 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
                 $rows[] = [
                     ['text' => (dol_strlen($factor['key']) ? $factor['key'] . ' - ' : '') . $factor['name'], 'style' => 'B'],
                     $factor['level'] > 0 ? $this->psychosocialChip($factor['level'], $outputLangs) : ['text' => '-', 'color' => $this->inkMuted],
-                    $factor['level'] > 0 ? '' : ['text' => $outputLangs->transnoentities('PsychosocialContextFactorHint'), 'color' => $this->inkMuted]
+                    $factor['level'] > 0 ? '' : ['text' => $outputLangs->transnoentities('PsychosocialContextFactorHint'), 'color' => $this->inkMuted],
+                    '_next' => !empty($factor['answers'])
                 ];
                 foreach ($factor['answers'] as $answer) {
                     $rows[] = [
@@ -2407,7 +2408,8 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
      * Une colonne : ['width' => mm, 'header' => texte ou cellule (+ 'upper', 'bar' => couleur),
      * 'align' => L|C|R]. Une cellule : un texte, ou ['text' | 'blocks' => [['text', 'style',
      * 'color']], 'style', 'align', 'color', 'size', 'indent', 'image' => chemin, 'chip' => true,
-     * 'chipFill']. Une ligne marquee '_total' est une ligne de totaux.
+     * 'chipFill']. Une ligne marquee '_total' est une ligne de totaux, une ligne marquee '_next' un
+     * intertitre, qui ne termine jamais une page : il passe a la suivante avec la ligne qu'il annonce.
      *
      * @param  TCPDF $pdf     PDF handler
      * @param  array $columns Colonnes
@@ -2453,7 +2455,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
             foreach ($columns as $index => $column) {
                 $layout[$index] = $this->layoutCell($pdf, $row[$index] ?? '', $column, $table);
             }
-            $layouts[] = ['cells' => $layout, 'total' => !empty($row['_total'])];
+            $layouts[] = ['cells' => $layout, 'total' => !empty($row['_total']), 'next' => !empty($row['_next'])];
         }
 
         // L'entete ne termine jamais une page : il garde au moins le debut de la premiere ligne
@@ -2462,6 +2464,9 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $titleSize   = (float) ($options['titleSize'] ?? $size);
         $titleHeight = dol_strlen($title) ? $this->lineHeight($titleSize) + 2 : 0;
         $firstRow    = !empty($layouts) ? min($this->rowHeight($layouts[0]['cells'], $table), 30) : 0;
+        if (!empty($layouts[0]['next']) && isset($layouts[1])) {
+            $firstRow += min($this->rowHeight($layouts[1]['cells'], $table), 30);
+        }
         if ($pdf->GetY() + $titleHeight + ($table['headerHeight'] ?? 0) + $firstRow > $this->pageBottom($pdf)) {
             $this->newPage($pdf);
         }
@@ -2471,6 +2476,17 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         }
 
         foreach ($layouts as $index => $layout) {
+            if ($index > 0 && $layout['next'] && isset($layouts[$index + 1])) {
+                $keptHeight = $this->rowHeight($layout['cells'], $table) + $this->rowHeight($layouts[$index + 1]['cells'], $table);
+                $fullPage   = $this->pageBottom($pdf) - $this->marge_haute - ($table['headerHeight'] ?? 0);
+                if ($keptHeight <= $fullPage && $pdf->GetY() + $keptHeight > $this->pageBottom($pdf)) {
+                    $this->newPage($pdf);
+                    if ($table['header']) {
+                        $this->drawGridHeader($pdf, $columns, $table);
+                    }
+                }
+            }
+
             $rowStyle = ['zebra' => $table['zebra'] && ($index % 2) === 1 && !$layout['total'], 'total' => $layout['total']];
             $this->drawGridRow($pdf, $columns, $layout['cells'], $table, $rowStyle);
         }
