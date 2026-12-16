@@ -971,17 +971,25 @@ $dtc-title:       #111827;
     }
 }
 
+// ---- Banner of the card on the tabs of the other modules (#6179) ----
+// The core prints what it is given for the right of the banner on its left: the links go above the arrows, as on the card
+div.arearef .floatleft:has(> .digirisk-ticket-card > .dtc-back-links) {
+    float: right;
+
+    + .pagination.paginationref { clear: right; }
+
+    a { color: $dr-primary-strong; font-weight: 600; }
+}
+
 // ---- Summary of the corrective and preventive actions, under the status of the banner (#5549) ----
 // One pill per type, its counter grey without action, orange while some are open, green once all are done
+// The title stands above the pills: on one line, the block pushed the ref under the photo as soon as a tab adds to it (#6179)
 .digirisk-ticket-card .dtc-actions-summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 6px;
-    margin-top: 8px;
+    margin: 8px 0 6px;
+    text-align: right;
 
     &__title {
+        display: block;
         color: $dtc-grey;
         font-size: 0.85em;
         font-weight: 600;
@@ -993,6 +1001,7 @@ $dtc-title:       #111827;
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        margin: 4px 0 0 6px;
         padding: 3px 4px 3px 10px;
         border: 1px solid $dtc-border;
         border-radius: 999px;
