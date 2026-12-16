@@ -89,24 +89,14 @@ class FirePermitDocument extends DigiriskDocuments
 		$preventionplanlines = $preventionplanline->fetchAll('', '', 0, 0, array('fk_preventionplan' => $firepermit->fk_preventionplan));
 		$digirisk_resources  = $resources->fetchDigiriskResources();
 
-		$extsociety          = $resources->fetchResourcesFromObject('ExtSociety', $firepermit);
-		if ($extsociety < 1) {
-			$extsociety = new stdClass();
-		}
+		$extsociety          = $resources->fetchSingleResourceFromObject('ExtSociety', $firepermit) ?? new stdClass();
 		// Not the first row returned: a role can hold several rows, in no fixed order
 		$maitreoeuvre          = digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $firepermit->id, 'firepermit');
 		$extsocietyresponsible = digiriskGetCurrentSignatory($signatory, 'ExtSocietyResponsible', (int) $firepermit->id, 'firepermit');
 
 		$extsocietyintervenants = $signatory->fetchSignatory('ExtSocietyAttendant', $firepermit->id, 'firepermit');
-		$labourinspector        = $resources->fetchResourcesFromObject('LabourInspector', $firepermit);
-		if ($labourinspector < 1) {
-			$labourinspector = new stdClass();
-		}
-
-		$labourinspectorcontact = $resources->fetchResourcesFromObject('LabourInspectorAssigned', $firepermit);
-		if ($labourinspectorcontact < 1) {
-			$labourinspectorcontact = new stdClass();
-		}
+		$labourinspector        = $resources->fetchSingleResourceFromObject('LabourInspector', $firepermit) ?? new stdClass();
+		$labourinspectorcontact = $resources->fetchSingleResourceFromObject('LabourInspectorAssigned', $firepermit) ?? new stdClass();
 
 		$json = array();
 

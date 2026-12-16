@@ -22,6 +22,8 @@
  *          digirisk_action_type, grouped under one container task per type.
  */
 
+require_once __DIR__ . '/digiriskdolibarr_task.lib.php';
+
 /**
  * Return the container task of the actions of a type.
  *
@@ -314,6 +316,7 @@ function digiriskdolibarr_update_action_field(Task $task, string $field, User $u
                 return null;
             }
             $change['new'] = $formatTags($task->id);
+            digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
             return $change;
 
         default:
@@ -339,7 +342,7 @@ function digiriskdolibarr_update_action_field(Task $task, string $field, User $u
  */
 function digiriskdolibarr_set_action_assignee(Task $task, int $userId): ?array
 {
-    global $langs;
+    global $db, $langs, $user;
 
     $executives = function () use ($task): array {
         $contacts = $task->liste_contact(-1, 'internal', 0, 'TASKEXECUTIVE');
@@ -371,6 +374,7 @@ function digiriskdolibarr_set_action_assignee(Task $task, int $userId): ?array
             }
         }
     }
+    digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
 
     return $change;
 }
@@ -386,7 +390,7 @@ function digiriskdolibarr_set_action_assignee(Task $task, int $userId): ?array
  */
 function digiriskdolibarr_set_action_contributors(Task $task, array $userIds): ?array
 {
-    global $langs;
+    global $db, $langs, $user;
 
     // Name of each contributor and id of its contact line, by user
     $contributors = function () use ($task): array {
@@ -415,6 +419,9 @@ function digiriskdolibarr_set_action_contributors(Task $task, array $userIds): ?
         }
     }
     $change['new'] = implode(', ', array_column($contributors(), 'name'));
+    if ($change['new'] !== $change['old']) {
+        digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
+    }
 
     return $change;
 }

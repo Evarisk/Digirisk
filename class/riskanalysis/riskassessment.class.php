@@ -142,8 +142,9 @@ class RiskAssessment extends SaturneObject
         $result = $this->createCommon($user, $noTrigger);
 
         if ($result > 0 && $updateStatus > 0) {
+            // The date of modification is kept: it dates the last change of the assessment itself, shown with its author
             $sql = "UPDATE " . MAIN_DB_PREFIX . "digiriskdolibarr_riskassessment";
-            $sql .= " SET status = 0";
+            $sql .= " SET status = 0, tms = tms";
             $sql .= " WHERE fk_risk = " . $this->fk_risk;
             $sql .= " AND rowid != " . $result;
             $this->db->query($sql);
@@ -156,10 +157,7 @@ class RiskAssessment extends SaturneObject
      * Confirm the assessment still holds (#6063): a new validated assessment of its risk, identical to this one and
      * dated now, takes its place. The risk leaves the review of the outdated assessments, its history keeps both.
      *
-     * Cotation, method, criteria, comment and photo are kept: the risk list and the risk assessment document read the
-     * last assessment only. The folder of the assessment (photos, documents of a psychosocial report) is copied, and the
-     * level of each psychosocial criterion of a consolidated assessment with it. The agenda event of the creation names
-     * the assessment it confirms (context stillrelevant).
+     * The agenda event of the creation names the assessment it confirms (context stillrelevant).
      *
      * @param  User   $user User confirming
      * @param  string $ref  Reference of the new assessment
@@ -168,26 +166,45 @@ class RiskAssessment extends SaturneObject
      */
     public function confirmStillRelevant(User $user, string $ref): int
     {
-        global $conf;
+        return $this->copyToRisk($user, $ref, (int) $this->fk_risk, ['stillrelevant' => $this->ref]);
+    }
+
+    /**
+     * Copy the assessment onto a risk, its own or another one: validated and dated now
+     *
+     * Cotation, method, criteria, comment and photo are kept: the risk list and the risk assessment document read the
+     * last assessment only. The folder of the assessment (photos, documents of a psychosocial report) is copied, and the
+     * level of each psychosocial criterion of a consolidated assessment with it.
+     *
+     * @param  User                 $user    User copying
+     * @param  string               $ref     Reference of the new assessment
+     * @param  int                  $riskID  Risk receiving the copy
+     * @param  array<string, mixed> $context Context of the new assessment, read by the triggers
+     * @return int                           ID of the new assessment if OK, < 0 if KO
+     * @throws Exception
+     */
+    public function copyToRisk(User $user, string $ref, int $riskID, array $context = []): int
+    {
+        global $conf, $langs;
 
         require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 
-        $confirmation = new self($this->db);
+        $copy = new self($this->db);
         foreach (['method', 'cotation', 'gravite', 'protection', 'occurrence', 'formation', 'exposition', 'comment', 'photo', 'has_tasks'] as $field) {
-            $confirmation->$field = $this->$field;
+            $copy->$field = $this->$field;
         }
-        $confirmation->ref                      = $ref;
-        $confirmation->fk_risk                  = $this->fk_risk;
-        $confirmation->status                   = self::STATUS_VALIDATED;
-        $confirmation->date_riskassessment      = dol_now();
-        $confirmation->context['stillrelevant'] = $this->ref;
+        $copy->ref                 = $ref;
+        $copy->fk_risk             = $riskID;
+        $copy->status              = self::STATUS_VALIDATED;
+        $copy->date_riskassessment = dol_now();
+        $copy->context             = $context;
 
         $this->db->begin();
 
-        $result = $confirmation->create($user);
+        $result = $copy->create($user);
         if ($result <= 0) {
-            $this->error  = $confirmation->error;
-            $this->errors = $confirmation->errors;
+            $this->error  = $copy->error;
+            $this->errors = $copy->errors;
             $this->db->rollback();
             return -1;
         }
@@ -203,7 +220,8 @@ class RiskAssessment extends SaturneObject
 
         $assessmentDir = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/riskassessment/';
         if (dol_strlen($this->ref) > 0 && dol_is_dir($assessmentDir . $this->ref) && dolCopyDir($assessmentDir . $this->ref, $assessmentDir . $ref, '0', 0) < 0) {
-            $this->error = 'ErrorFailToCopyDir';
+            $langs->load('errors');
+            $this->error = $langs->trans('ErrorFailToCopyDir', $this->ref, $ref);
             $this->db->rollback();
             return -3;
         }

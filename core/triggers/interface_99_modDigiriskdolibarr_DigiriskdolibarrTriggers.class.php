@@ -120,6 +120,13 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         // perime selon une option qui n'a rien a voir avec lui.
         if (isModEnabled('digiriskdolibarr')) {
             $this->refreshPreventionPlanDocumentOnTrigger($action, $object, $user, $langs);
+
+            // Who modified an action, shown next to it in the risk lists (#4327), whatever the agenda settings. A time
+            // spent changes the task too, its date of modification follows
+            if (in_array($action, ['TASK_MODIFY', 'TASK_TIMESPENT_CREATE', 'TASK_TIMESPENT_MODIFY', 'TASK_TIMESPENT_DELETE'], true)) {
+                require_once __DIR__ . '/../../lib/digiriskdolibarr_task.lib.php';
+                digiriskdolibarr_task_set_modifier($this->db, (int) $object->id, $user);
+            }
         }
 
         // Allowed triggers are a list of trigger from other module that should activate this file
@@ -303,6 +310,10 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $actioncomm->elementid   = $object->id;
 
                 $actioncomm->label = $langs->transnoentities('ObjectCreateTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                // A copy names the element it comes from (#4583)
+                if (!empty($object->context['createfromclone'])) {
+                    $actioncomm->label = $langs->transnoentities('ElementCloneTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref, $object->context['createfromclone']);
+                }
 
                 $result = $actioncomm->create($user);
 				break;
