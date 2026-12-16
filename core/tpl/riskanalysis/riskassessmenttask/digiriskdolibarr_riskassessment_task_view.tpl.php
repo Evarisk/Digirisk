@@ -337,7 +337,7 @@ $tasksDone = count(array_filter($taskProgresses, function ($taskProgress) {
 									echo $userAuthor->getNomUrl(-1); ?>
 								</span>
 								<span class="riskassessment-task-date">
-									<i class="fas fa-calendar-alt"></i> <?php echo date('d/m/Y', (($conf->global->DIGIRISKDOLIBARR_SHOW_TASK_START_DATE && ( ! empty($related_task->dateo))) ? $related_task->dateo : $related_task->datec)) . (($conf->global->DIGIRISKDOLIBARR_SHOW_TASK_END_DATE && ( ! empty($related_task->datee))) ? ' - ' . date('d/m/Y', $related_task->datee) : ''); ?>
+									<i class="fas fa-calendar-alt"></i> <?php echo date('d/m/Y', !empty($related_task->dateo) ? $related_task->dateo : $related_task->datec) . (!empty($related_task->datee) ? ' - ' . date('d/m/Y', $related_task->datee) : ''); ?>
 								</span>
 								<span class="riskassessment-total-task-timespent riskassessment-total-task-timespent-<?php echo $related_task->id ?>">
 									<?php
@@ -348,9 +348,9 @@ $tasksDone = count(array_filter($taskProgresses, function ($taskProgress) {
 										}
 									}
 									?>
-									<i class="fas fa-clock"></i> <?php echo $allTimeSpent/60 . '/' . $related_task->planned_workload/60 ?>
+									<i class="fas fa-clock"></i> <?php echo convertSecondToTime((int) $allTimeSpent, 'allhourmin') . '/' . convertSecondToTime((int) $related_task->planned_workload, 'allhourmin'); ?>
 								</span>
-								<span class="riskassessment-task-budget"><i class="fas fa-coins"></i> <?php echo price($related_task->budget_amount, 0, $langs, 1, 0, 0, $conf->currency); ?></span>
+								<span class="riskassessment-task-budget"><i class="fas fa-coins"></i> <?php echo price($related_task->budget_amount, 0, $langs, 1, 0, -1, $conf->currency); ?></span>
 								<span class="riskassessment-task-progress <?php echo $related_task->getTaskProgressColorClass($task_progress); ?>"><?php echo $task_progress ? $task_progress . " %" : 0 . " %" ?></span>
 							</div>
 							<br>

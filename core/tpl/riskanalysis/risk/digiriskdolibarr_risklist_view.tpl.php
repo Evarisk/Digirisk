@@ -1360,3 +1360,10 @@ print '<!-- End form -->';
 print '</div>' . "\n";
 print '<!-- End div class="fichecenter" -->';
 
+// List of the users actions.js copies into the card of a task to edit its responsible or its contributors: outside the
+// form and the list, which the scripts reload
+if ($permissiontoadd && getDolGlobalInt('DIGIRISKDOLIBARR_TASK_MANAGEMENT')) {
+    print '<div id="digirisk-actions-editors" class="hideobject">';
+    print $form->select_dolusers('', 'digirisk_actions_editor_assignee', 1, null, 0, '', '', 0, 0, 0, '', 0, '', 'digirisk-actions-cell__select', 0, 0, false, 1);
+    print '</div>';
+}
