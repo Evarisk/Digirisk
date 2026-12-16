@@ -26,6 +26,7 @@
 						<?php $userAuthor = $usersList[$lastEvaluation->fk_user_creat?:$user->id];
 						echo $userAuthor->getNomUrl(-1); ?>
 					</span>
+					<?php echo digiriskdolibarr_get_modification_badge((int) $lastEvaluation->fk_user_modif, $lastEvaluation->tms, (int) $lastEvaluation->fk_user_creat, getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($lastEvaluation->date_riskassessment) ? $lastEvaluation->date_riskassessment : $lastEvaluation->date_creation, $usersList); ?>
 				</div>
 				<?php // On one line, so that an assessment without comment leaves the block :empty ?>
 				<div class="risk-evaluation-comment wordbreak"><?php print nl2br(dol_trunc($lastEvaluation->comment, 120)); ?></div>

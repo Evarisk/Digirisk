@@ -3196,6 +3196,75 @@ function digirisk_get_user_list(): DigiriskLazyMap
 }
 
 /**
+ * Return the initials of somebody, three at most
+ *
+ * @param  string $name Full name
+ * @return string       Initials, in upper case, escaped for HTML
+ */
+function digiriskdolibarr_get_name_initials(string $name): string
+{
+    return dol_escape_htmltag(dol_strtoupper(dol_substr(dolGetFirstLetters($name), 0, 3)));
+}
+
+/**
+ * Return the link to a user reduced to its initials, its tooltip giving the full name
+ *
+ * getNomUrl() has no such mode: its link and its tooltip are kept, only its name gives way to the initials.
+ *
+ * @param  User   $user   User, fetched
+ * @param  string $option Option of getNomUrl(), 'nolink' for the tooltip alone
+ * @return string         HTML link
+ */
+function digiriskdolibarr_get_user_initials_url(User $user, string $option = ''): string
+{
+    global $langs;
+
+    $userInitials = digiriskdolibarr_get_name_initials($user->getFullName($langs));
+
+    return (string) preg_replace_callback('/(<span class="nopadding usertext[^"]*">)[^<]*(<\/span>)/', function ($userText) use ($userInitials) {
+        return $userText[1] . $userInitials . $userText[2];
+    }, $user->getNomUrl(0, $option), 1);
+}
+
+/**
+ * Return who last modified an assessment or an action, and when, to print after its author and its date (#4327)
+ *
+ * The author and the date of the creation stay what they are: the risk assessment document relies on them. Nothing is
+ * returned for a row never modified, nor when its author modified it on the very day already shown. Another user on that
+ * day is named without the date: it is the one already shown, and the date Saturne kept until #1180 for older rows.
+ *
+ * @param  int                                     $modifierId       User of the last modification, 0 when there was none
+ * @param  int|string|null                         $modificationDate Timestamp of the last modification
+ * @param  int                                     $authorId         User shown as the author
+ * @param  int|string|null                         $shownDate        Timestamp of the date shown next to the author
+ * @param  array<int, User>|ArrayAccess<int, User> $usersList        Users by ID, an array or digirisk_get_user_list()
+ * @return string                                                    HTML, empty when there is nothing to tell
+ */
+function digiriskdolibarr_get_modification_badge(int $modifierId, $modificationDate, int $authorId, $shownDate, $usersList): string
+{
+    global $langs;
+
+    if ($modifierId <= 0 || empty($modificationDate)) {
+        return '';
+    }
+
+    $modificationDay = dol_print_date($modificationDate, 'day');
+    $sameDay         = $modificationDay === dol_print_date($shownDate, 'day');
+    if ($modifierId === $authorId && $sameDay) {
+        return '';
+    }
+
+    $modifier = $usersList[$modifierId] ?? null;
+    if (!is_object($modifier) || empty($modifier->id)) {
+        return '';
+    }
+
+    $title = $sameDay ? $langs->transnoentities('ModifiedByUser', $modifier->getFullName($langs)) : $langs->transnoentities('ModifiedOnBy', $modificationDay, $modifier->getFullName($langs));
+
+    return '<span class="digirisk-modification" title="' . dol_escape_htmltag($title) . '"><i class="fas fa-user-edit"></i> ' . ($sameDay ? '' : $modificationDay . ' ') . digiriskdolibarr_get_user_initials_url($modifier) . '</span>';
+}
+
+/**
  * Get the collection giving the risk assessments of a risk
  *
  * Risk lists are paginated and read this collection by risk id, but used to build it from a

@@ -842,6 +842,10 @@ $rl-badges: (
           color: $rl-faint;
         }
 
+        .digirisk-modification {
+          order: 3;
+        }
+
         .risk-evaluation-date::before,
         .risk-evaluation-reference::before {
           content: '\2022';

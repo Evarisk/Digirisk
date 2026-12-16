@@ -142,8 +142,9 @@ class RiskAssessment extends SaturneObject
         $result = $this->createCommon($user, $noTrigger);
 
         if ($result > 0 && $updateStatus > 0) {
+            // The date of modification is kept: it dates the last change of the assessment itself, shown with its author
             $sql = "UPDATE " . MAIN_DB_PREFIX . "digiriskdolibarr_riskassessment";
-            $sql .= " SET status = 0";
+            $sql .= " SET status = 0, tms = tms";
             $sql .= " WHERE fk_risk = " . $this->fk_risk;
             $sql .= " AND rowid != " . $result;
             $this->db->query($sql);
