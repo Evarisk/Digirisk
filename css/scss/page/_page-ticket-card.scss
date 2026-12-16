@@ -1079,3 +1079,35 @@ div.arearef .floatleft:has(> .digirisk-ticket-card > .dtc-back-links) {
         flex: 1 1 100%;
     }
 }
+
+// ---- Phone: a section never widens the page ----
+@media (max-width: 767px) {
+    .digirisk-ticket-card {
+        // The parent task and the link of a section go under its title
+        table tr > td > .dtc-head {
+            flex-wrap: wrap;
+        }
+
+        // The combo lists (type, group, severity) are 260px wide or more: a grid track may shrink, a table cell may not
+        .dtc-property {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+
+            .select2-container {
+                width: 100% !important;
+            }
+        }
+
+        .kanban-card-tags .kanban-tag {
+            max-width: 100%;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+
+        // The six columns of the actions scroll in their own box
+        table.dtc-tasks-table {
+            display: block;
+            overflow-x: auto;
+        }
+    }
+}

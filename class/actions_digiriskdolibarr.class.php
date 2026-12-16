@@ -290,7 +290,8 @@ class ActionsDigiriskdolibarr
      * agenda, time spent) or pages of other modules: browsed from the Digirisk menu, they keep the look of the card.
      * Its modern theme is scoped to the saturne-theme class saturne_header() puts on the body, which llxHeader() alone
      * does not. So are the native pages the Digirisk menu opens, its left menu beside them: the tags, the project of the
-     * environmental action plan and the company setup, with their tabs.
+     * environmental action plan and the company setup, with their tabs. And so are the pages of the Ticket menu while the
+     * tickets are browsed with the Digirisk card (#6184).
      *
      * The tabs other modules add on the risk assessment document and on the GP/UT open their main area after the GP/UT
      * tree, as the Digirisk tabs of the same object do (#5970).
@@ -332,7 +333,8 @@ class ActionsDigiriskdolibarr
         $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
         $isCategoryPage = $this->isDigiriskCategoryPage();
         $isCompanySetup = $this->isDigiriskCompanySetupTab();
-        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
+        $isTicketPage   = $this->isDigiriskTicketPage($parameters['context']);
+        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$isTicketPage && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
             return 0;
         }
 
@@ -357,6 +359,9 @@ class ActionsDigiriskdolibarr
         } elseif ($isCategoryPage || $isCompanySetup) {
             // The tag pages and the company setup only need the theme: their lists are narrow and the core already
             // bounds them (bodyforlist)
+        } elseif ($isTicketPage) {
+            // The boxes of the ticket area and the form of a new ticket are wider than what the left menu leaves
+            $parameters['morecssonbody'] .= ' digirisk-ticket-page digirisk-horizontal-scroll';
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
@@ -399,30 +404,69 @@ class ActionsDigiriskdolibarr
 
     /**
      * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers),
-     * or from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
-     * by the menu manager while the list is sorted, filtered or paged)
+     * from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
+     * by the menu manager while the list is sorted, filtered or paged), or from anywhere else while the tickets are browsed
+     * with the Digirisk card. The tickets of a third party or of a project are a tab of that object: the hook contexts of
+     * the page are then others
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketList(string $context): bool
     {
+        if (!preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) || !preg_match('/\bticketlist\b/', $context)) {
+            return false;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
         $mainMenu         = $_SESSION['mainmenu'] ?? '';
         $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
 
-        return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+        return $fromDigiriskMenu || digiriskdolibarr_ticket_card_in_use();
+    }
+
+    /**
+     * Tell whether the current page is another page of the Ticket menu, while the tickets are browsed with the Digirisk
+     * card: the ticket area, the creation of a ticket (and the answer of the native card to a form, which is not
+     * redirected to the Digirisk one), the statistics, and the knowledge base the core files in the same menu
+     *
+     * @param  string $context Hook contexts of the page
+     * @return bool
+     */
+    private function isDigiriskTicketPage(string $context): bool
+    {
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        if (!digiriskdolibarr_ticket_card_in_use()) {
+            return false;
+        }
+        if (preg_match('/\/knowledgemanagement\/[a-z_]+\.php$/', $_SERVER['PHP_SELF'])) {
+            return ($_SESSION['mainmenu'] ?? '') === 'ticket';
+        }
+
+        return preg_match('/\b(ticketsindex|ticketstats|ticketcard)\b/', $context) && preg_match('/\/ticket\/(index|card|stats\/index)\.php$/', $_SERVER['PHP_SELF']);
     }
 
     /**
      * Tell whether the current page is a page of the tags (list, card, creation, edition, photos, translation, types)
      * browsed from the Digirisk menu: the entries "Categories" of the risks, prevention plans, fire permits, accidents and
-     * registers open the native list of the tags, and the left menu of Digirisk stays beside them
+     * registers open the native list of the tags, and the left menu of Digirisk stays beside them. Same from the Ticket
+     * menu while the tickets are browsed with the Digirisk card
      *
      * @return bool
      */
     private function isDigiriskCategoryPage(): bool
     {
-        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF']);
+        if (!preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF'])) {
+            return false;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        $mainMenu = $_SESSION['mainmenu'] ?? '';
+
+        return $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && digiriskdolibarr_ticket_card_in_use());
     }
 
     /**

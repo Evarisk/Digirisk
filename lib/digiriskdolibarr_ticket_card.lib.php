@@ -66,13 +66,18 @@ function digiriskdolibarr_ticket_rewrite_tabs(array &$head, int $ticketId): void
 
 /**
  * Tell whether the tickets are browsed with the Digirisk card: from the Digirisk menu, or from any other one once the
- * Digirisk card of a ticket has been opened, until the Dolibarr card is asked for (digiriskcard=0)
+ * Digirisk card of a ticket has been opened or when the setup makes it the default one, until the Dolibarr card is asked
+ * for (digiriskcard=0)
  *
  * @return bool
  */
 function digiriskdolibarr_ticket_card_in_use(): bool
 {
-    return (bool) ($_SESSION['digiriskdolibarr_ticket_card'] ?? ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr');
+    if (isset($_SESSION['digiriskdolibarr_ticket_card'])) {
+        return (bool) $_SESSION['digiriskdolibarr_ticket_card'];
+    }
+
+    return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' || getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_CARD_BY_DEFAULT') > 0;
 }
 
 /**
