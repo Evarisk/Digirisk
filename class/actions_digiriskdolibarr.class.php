@@ -444,6 +444,28 @@ class ActionsDigiriskdolibarr
     }
 
     /**
+     * Tell whether the page is the native card of a ticket, merely displayed, while the tickets are browsed with the
+     * Digirisk one
+     *
+     * @param  Ticket $ticket Ticket of the page
+     * @return bool
+     */
+    private function isNativeTicketCardView(Ticket $ticket): bool
+    {
+        if ($ticket->id <= 0 || substr($_SERVER['PHP_SELF'], -strlen('/ticket/card.php')) !== '/ticket/card.php') {
+            return false;
+        }
+        // A form, an action or a page refreshed in the background is the business of the native card
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || GETPOST('action', 'aZ09') !== '' || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+            return false;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        return digiriskdolibarr_ticket_card_in_use();
+    }
+
+    /**
      * Tell whether the current page is a tab of a ticket browsed with the Digirisk card, other than the Digirisk pages:
      * a native tab, reached by a link of the core, or the tab of another module
      *
@@ -1299,9 +1321,14 @@ class ActionsDigiriskdolibarr
             $permissiontoadd    = 0;
             $permissiontodelete = 0;
 
-            // The Dolibarr card asked for from the Digirisk one: its tabs and the links of the tickets are the native ones again
+            // The Dolibarr card asked for from the Digirisk one: its tabs and the links of the tickets are the native ones again.
+            // Otherwise whoever browses the tickets with the Digirisk card comes back to it, from a link to the native card
+            // or once a ticket has been created
             if (GETPOSTISSET('digiriskcard')) {
-                unset($_SESSION['digiriskdolibarr_ticket_card']);
+                $_SESSION['digiriskdolibarr_ticket_card'] = 0;
+            } elseif ($object instanceof Ticket && $this->isNativeTicketCardView($object)) {
+                header('Location: ' . digiriskdolibarr_ticket_tab_urls((int) $object->id)['tabTicket']);
+                exit;
             }
 
             // btn_add_message only comes from the message form of ticket/card.php

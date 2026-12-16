@@ -72,7 +72,7 @@ function digiriskdolibarr_ticket_rewrite_tabs(array &$head, int $ticketId): void
  */
 function digiriskdolibarr_ticket_card_in_use(): bool
 {
-    return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' || !empty($_SESSION['digiriskdolibarr_ticket_card']);
+    return (bool) ($_SESSION['digiriskdolibarr_ticket_card'] ?? ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr');
 }
 
 /**
