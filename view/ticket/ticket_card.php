@@ -839,7 +839,7 @@ $regPhone     = (string) ($extra['digiriskdolibarr_ticket_phone'] ?? '');
 $regLocation  = (string) ($extra['digiriskdolibarr_ticket_location'] ?? '');
 $regGps       = (string) ($extra['digiriskdolibarr_location_gps'] ?? '');
 $regDateRaw   = $extra['digiriskdolibarr_ticket_date'] ?? null;
-$regDate      = !empty($regDateRaw) ? dol_print_date((int) $regDateRaw, 'day', 'tzuser') : '';
+$regDate      = !empty($regDateRaw) ? dol_print_date((int) $regDateRaw, 'day', 'tzuserrel') : '';
 $regCondition = (string) ($extra['digiriskdolibarr_condition_message'] ?? '');
 
 // GP/UT — linked DigiriskElement (chkbxlst stores comma-separated ids; keep the first).
@@ -1315,17 +1315,6 @@ if (!empty($linkedAccidents)) {
 print '</td></tr>';
 print '</tbody></table>';
 
-// ---- Status change buttons (native ticket navbar) — above recent events ----
-if ($permissionToWrite && isset($object->status) && $object->status < Ticket::STATUS_CLOSED) {
-    $actionobject = new ActionsTicket($db);
-    $actionobject->viewStatusActions($object);
-
-    // Closing, which the status buttons leave out (#5788): confirmed first, as on the native ticket card
-    print '<div class="right digirisk-ticket-close">';
-    print dolGetButtonAction('', '<i class="fas fa-check-circle pictofixedwidth"></i>' . $langs->trans('TicketCardClose'), 'default', $url_page_current . '?action=close&token=' . newToken() . '&track_id=' . urlencode($object->track_id), 'ticket-close-button');
-    print '</div>';
-}
-
 // ---- Recent events (native Dolibarr widget) ----
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.formactions.class.php';
 $formactions = new FormActions($db);
@@ -1338,10 +1327,17 @@ print '</div>'; // fichehalfright
 print '</div>'; // fichecenter
 
 /*
- * Buttons of the native ticket card (#6173). Closing stays with the status buttons, above the recent events
+ * Every button of the ticket in one place (#6186): its status, then the actions of the native ticket card (#6173)
  */
 $ticketButtonUrl = $url_page_current . '?id=' . $id . '&token=' . newToken() . '&action=';
 print '<div class="tabsAction dtc-actions-bar">';
+if ($permissionToWrite && isset($object->status) && $object->status < Ticket::STATUS_CLOSED) {
+    print '<div class="dtc-actions-bar__status">';
+    $actionobject = new ActionsTicket($db);
+    $actionobject->viewStatusActions($object);
+    print '</div>';
+}
+print '<div class="dtc-actions-bar__buttons">';
 print digiriskdolibarr_ticket_module_buttons($object);
 if ($permissionToWrite) {
     // Both open the composer of the conversation, on the spot with js/modules/ticket_conversation.js
@@ -1353,6 +1349,10 @@ if (isModEnabled('intervention') && $user->hasRight('ficheinter', 'creer') && $o
     // The form of the intervention asks for the third party, then forgets the ticket: it needs the one of the ticket
     $interventionUrl = DOL_URL_ROOT . '/fichinter/card.php?action=create&token=' . newToken() . '&socid=' . (int) $object->fk_soc . '&origin=ticket_ticket&originid=' . $id;
     print dolGetButtonAction($object->fk_soc > 0 ? '' : $langs->trans('UnableToCreateInterIfNoSocid'), $langs->trans('TicketAddIntervention'), 'default', $object->fk_soc > 0 ? $interventionUrl : '#', '', $object->fk_soc > 0);
+}
+// Closing, which the status buttons leave out (#5788): confirmed first, as on the native ticket card
+if ($permissionToWrite && isset($object->status) && $object->status < Ticket::STATUS_CLOSED) {
+    print dolGetButtonAction('', '<i class="fas fa-check-circle pictofixedwidth"></i>' . $langs->trans('TicketCardClose'), 'default', $url_page_current . '?action=close&token=' . newToken() . '&track_id=' . urlencode($object->track_id), 'ticket-close-button');
 }
 if ($permissionToWrite && $object->status > Ticket::STATUS_NOT_READ && $object->status < Ticket::STATUS_CLOSED) {
     print dolGetButtonAction('', $langs->trans('AbandonTicket'), 'default', $ticketButtonUrl . 'abandon');
@@ -1366,7 +1366,8 @@ if ($permissionToWrite) {
 if ($permissionToDelete) {
     print dolGetButtonAction('', $langs->trans('Delete'), 'delete', $ticketButtonUrl . 'delete');
 }
-print '</div>';
+print '</div>'; // dtc-actions-bar__buttons
+print '</div>'; // dtc-actions-bar
 
 /*
  * Conversation (full-width) — ticket conversation system.
@@ -1506,7 +1507,7 @@ if ($permissionToWrite) {
     print $form->multiselectarray('dtc_mentions', $convAgents, [], 0, 0, 'dtc-mention-select', 0, 0, '', '', $langs->trans('MentionAgents'));
     print '</div>';
     print '<div class="dtc-composer__editor">';
-    $convEditor = new DolEditor('dtc_body', '', '', 140, 'dolibarr_notes', 'In', false, true, getDolGlobalString('FCKEDITOR_ENABLE_TICKET'), ROWS_4, '100%');
+    $convEditor = new DolEditor('dtc_body', '', '', 320, 'dolibarr_notes', 'In', false, true, getDolGlobalString('FCKEDITOR_ENABLE_TICKET'), ROWS_9, '100%');
     $convEditor->Create();
     print '</div>';
     print '<div class="dtc-composer__attach">';
