@@ -68,6 +68,59 @@ $dtc-title:       #111827;
     }
     .underbanner { display: none; } // decorative native separator, not needed here
 
+    // ---- Other tabs of the ticket (#6173): one column, their lists keep the width of the page ----
+    // One column never wider than the page: a list larger than it scrolls in its own box and leaves the banner whole
+    .fichecenter.dtc-tab-content {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+
+        .div-table-responsive-no-min { overflow-x: auto; }
+    }
+
+    // Both links of the banner on one line, one above the other on a phone
+    .dtc-back-links {
+        white-space: nowrap;
+
+        @media (max-width: 767px) { display: inline-flex; flex-direction: column; align-items: flex-end; white-space: normal; }
+    }
+
+    // ---- Buttons of the native card, between the card and the conversation (#6173) ----
+    .dtc-actions-bar {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 6px;
+        margin: 14px 0 0;
+        padding: 0;
+
+        .butAction,
+        .butActionDelete,
+        .butActionRefused { margin: 0; }
+    }
+
+    // ---- Objects linked to the ticket, link to its public page (#6173) ----
+    // Seven columns in half a page: tighter cells, and the unlink icon stays within reach
+    .dtc-links-box {
+        margin-top: 12px;
+
+        .div-table-responsive-no-min { overflow-x: auto; }
+        .div-table-responsive-no-min table td { padding-left: 4px; padding-right: 4px; }
+    }
+    .dtc-public-link { margin-top: 10px; }
+
+    // ---- Type, group and severity, edited in place (#6173) ----
+    .dtc-property {
+        display: block;
+        max-width: 300px;
+        border-radius: 6px;
+        transition: box-shadow .15s ease;
+
+        &.is-saved { box-shadow: 0 0 0 2px #10b981; }
+
+        // select2 sizes each list on its longest label: three fields, three widths
+        .select2-container { width: 100% !important; }
+    }
+
     // ---- Section cards (tableforfield) ----
     table.tableforfield {
         background: #fff;
@@ -591,6 +644,7 @@ $dtc-title:       #111827;
     .dtc-msg--initial  .dtc-msg__head { background: #e8ecfb; .dtc-msg__type { color: #3730a3; } }
     .dtc-msg--internal .dtc-msg__head { background: #f5f0ff; .dtc-msg__type { color: #6d28d9; } }
     .dtc-msg--public   .dtc-msg__head { background: #eef5ff; .dtc-msg__type { color: #1d4ed8; } }
+    .dtc-msg--received .dtc-msg__head { background: #ecfdf5; .dtc-msg__type { color: #047857; } }
 
     .dtc-msg__to {
         padding: 5px 12px 0;
@@ -753,6 +807,22 @@ $dtc-title:       #111827;
         min-width: 120px;
         padding: 3px;
     }
+    .dtc-mail-sender { font-size: 0.85em; }
+    .dtc-mail-warning { margin: 6px 0; }
+    .dtc-mail-frames {
+        margin: 4px 0;
+        font-size: 0.85em;
+
+        summary { cursor: pointer; color: $dtc-grey; }
+    }
+    .dtc-mail-frame {
+        margin-top: 6px;
+        padding: 6px 10px;
+        border-left: 3px solid $dtc-border;
+        background: #fff;
+        color: $dtc-grey;
+    }
+    .dtc-mail-frame__label { font-weight: 600; }
     .dtc-composer__subject {
         width: 100%;
         box-sizing: border-box;
@@ -820,12 +890,17 @@ $dtc-title:       #111827;
     }
     .dtc-composer--dragover { outline: 2px dashed $dtc-blue; outline-offset: -4px; }
     .dtc-msg__files {
-        display: inline-block;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
         padding: 0 12px 8px;
         font-size: 0.8em;
+    }
+    .dtc-msg__file {
         font-weight: 600;
         color: $dtc-blue;
         text-decoration: none;
+        overflow-wrap: anywhere;
 
         &:hover { text-decoration: underline; }
     }

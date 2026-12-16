@@ -444,14 +444,17 @@ class ActionsDigiriskdolibarr
     }
 
     /**
-     * Tell whether the current page is a tab of a ticket browsed from the Digirisk menu, other than the Digirisk card
+     * Tell whether the current page is a tab of a ticket browsed with the Digirisk card, other than the Digirisk pages:
+     * a native tab, reached by a link of the core, or the tab of another module
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketTab(string $context): bool
     {
-        if (($_SESSION['mainmenu'] ?? '') !== 'digiriskdolibarr' || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        if (!digiriskdolibarr_ticket_card_in_use() || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
             return false;
         }
 
@@ -526,14 +529,13 @@ class ActionsDigiriskdolibarr
         // The hook manager merges $this->results into the tabs: a value left by a previous hook would become a tab
         $this->results = [];
 
-        // Ticket tabs browsed from the Digirisk menu: the "Ticket" tab leads back to the Digirisk ticket card,
-        // not to the native one. Dolibarr 23 does not give the type of the tabs to the hook, the object tells it
+        // Tickets browsed with the Digirisk card: the native tabs lead to their Digirisk page (#6173). Dolibarr 23 does
+        // not give the type of the tabs to the hook, the object tells it
         $tabsType = $parameters['type'] ?? ($parameters['object']->element ?? '');
-        if ($tabsType === 'ticket' && ($parameters['mode'] ?? '') === 'remove' && ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && !empty($parameters['object']->id)) {
-            foreach ($parameters['head'] as $key => $tab) {
-                if (($tab[2] ?? '') === 'tabTicket') {
-                    $parameters['head'][$key][0] = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 1) . '?id=' . (int) $parameters['object']->id;
-                }
+        if ($tabsType === 'ticket' && ($parameters['mode'] ?? '') === 'remove' && !empty($parameters['object']->id)) {
+            require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+            if (digiriskdolibarr_ticket_card_in_use()) {
+                digiriskdolibarr_ticket_rewrite_tabs($parameters['head'], (int) $parameters['object']->id);
             }
         }
 
@@ -1297,6 +1299,11 @@ class ActionsDigiriskdolibarr
             $permissiontoadd    = 0;
             $permissiontodelete = 0;
 
+            // The Dolibarr card asked for from the Digirisk one: its tabs and the links of the tickets are the native ones again
+            if (GETPOSTISSET('digiriskcard')) {
+                unset($_SESSION['digiriskdolibarr_ticket_card']);
+            }
+
             // btn_add_message only comes from the message form of ticket/card.php
             if ($action == 'add_message' && GETPOSTISSET('btn_add_message') && $object instanceof Ticket && $this->addMessageWithTicketFiles($object) > 0) {
                 return 1;
@@ -1623,7 +1630,8 @@ class ActionsDigiriskdolibarr
     {
         global $conf, $langs, $user;
 
-        if (strpos($parameters['context'], 'ticketcard') !== false) {
+        // The Digirisk card has its own button, beside the accidents of the ticket
+        if (strpos($parameters['context'], 'ticketcard') !== false && empty($parameters['digiriskTicketCard'])) {
             // The accident card reads the register itself (subject, message, place, date, #4284): the subject and the
             // message were put in the link unencoded, and an "&" or a long message broke it
             $urlParameters  = '&fk_ticket=' . ((int) $object->id);
@@ -2307,6 +2315,32 @@ class ActionsDigiriskdolibarr
 			return -1;
 		}
 	}
+
+    /**
+     * Overloading the getNomUrl function : replacing the parent's function with the one below
+     *
+     * The links to a ticket lead to its Digirisk card from the list of the registers, and everywhere once the tickets are
+     * browsed with that card (#6173)
+     *
+     * @param  array       $parameters Hook metadata (context, etc...), getnomurl being a reference to the link
+     * @param  object|null $object     The object to process
+     * @return int                     0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function getNomUrl(array $parameters, ?object $object): int
+    {
+        if (!$object instanceof Ticket || $object->id <= 0 || empty($parameters['getnomurl'])) {
+            return 0;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        if (digiriskdolibarr_ticket_card_in_use() || $this->isDigiriskTicketList($parameters['context'])) {
+            $ticketCardUrl           = digiriskdolibarr_ticket_tab_urls((int) $object->id)['tabTicket'];
+            $parameters['getnomurl'] = str_replace('href="' . DOL_URL_ROOT . '/ticket/card.php?id=' . (int) $object->id, 'href="' . $ticketCardUrl, $parameters['getnomurl']);
+        }
+
+        return 0; // or return 1 to replace standard code
+    }
 
     /**
      * Overloading the moreHtmlRef function : replacing the parent's function with the one below

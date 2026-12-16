@@ -54,7 +54,8 @@ if ((int) $object->fk_user_assign > 0) {
 
 $backUrl     = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_action_card.php', 1);
 $ajaxUrl     = dol_buildpath('/digiriskdolibarr/core/ajax/ticket_action_card.php', 1);
-$fullCardUrl = DOL_URL_ROOT . '/ticket/card.php?id=' . (int) $object->id;
+$ticketUrls  = digiriskdolibarr_ticket_tab_urls((int) $object->id);
+$fullCardUrl = $ticketUrls['tabTicket'];
 
 // Build the user dropdown options once, shared by the assignee tap-to-edit and (later) other user pickers.
 // All option labels use transnoentities() because they end up serialized to JSON and rendered by
@@ -1178,7 +1179,7 @@ if (!in_array($severityKey, ['low', 'normal', 'high', 'blocking'], true)) {
                         <li class="tac-list__item tac-list__item--empty">—</li>
                     <?php endif; ?>
                 </ul>
-                <a class="tac-section__edit-link" href="<?php print DOL_URL_ROOT . '/ticket/agenda.php?id=' . (int) $object->id; ?>">
+                <a class="tac-section__edit-link" href="<?php print dol_escape_htmltag($ticketUrls['tabTicketLogs']); ?>">
                     <i class="fas fa-external-link-alt"></i> <?php print $langs->trans('SeeAll'); ?>
                 </a>
             </section>
@@ -1222,8 +1223,8 @@ if (!in_array($severityKey, ['low', 'normal', 'high', 'blocking'], true)) {
     <!-- ====== STICKY ACTION BAR (bar mode) OR KEBAB MENU (menu mode) ====== -->
     <?php
     // Pre-compute the button list once. Each item: ['kind'=>'link'|'button', html-attrs..., 'label', 'icon', 'variant'].
-    $sendMailUrl   = DOL_URL_ROOT . '/ticket/agenda.php?action=presend&mode=init&id=' . (int) $object->id;
-    $addMsgUrl     = DOL_URL_ROOT . '/ticket/messaging.php?action=presend&id=' . (int) $object->id;
+    $sendMailUrl   = $fullCardUrl . '&composer=public';
+    $addMsgUrl     = $fullCardUrl . '&composer=internal';
     $newAccUrl     = dol_buildpath('/digiriskdolibarr/view/accident/accident_card.php?action=create&fk_ticket=' . (int) $object->id, 1);
     $newInterUrl   = DOL_URL_ROOT . '/fichinter/card.php?action=create&origin=ticket&originid=' . (int) $object->id;
 
