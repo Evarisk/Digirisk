@@ -37,6 +37,8 @@
 dol_include_once('/saturne/core/modules/saturne/modules_saturne.php');
 dol_include_once('/saturne/lib/dolibarr.lib.php');
 
+require_once __DIR__ . '/../../../../lib/digiriskdolibarr_digiriskstandard.lib.php';
+
 /**
  * Classe parente des modeles PDF du document unique.
  */
@@ -173,6 +175,27 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      * Hauteur maximale, en mm, d'un picto dessine dans une cellule de tableau.
      */
     const MAX_IMAGE_HEIGHT = 9;
+
+    /**
+     * Marge interne horizontale d'une cellule de tableau, en mm. Sans bordure verticale, c'est
+     * elle qui separe les colonnes.
+     */
+    const GRID_PAD_X = 2.2;
+
+    /**
+     * Marge interne verticale d'une cellule de tableau, en mm.
+     */
+    const GRID_PAD_Y = 1.8;
+
+    /**
+     * Interligne, en multiple du corps de la police.
+     */
+    const LINE_SPACING = 1.3;
+
+    /**
+     * Largeur minimale d'une pastille de tableau, en mm : un "1" seul reste une pastille.
+     */
+    const CHIP_MIN_WIDTH = 7;
 
     /**
      * @var array Couleurs des familles de danger, reprises de la roue des principes de
@@ -1994,6 +2017,71 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /**
+     * Branche d'un element dans l'arborescence a plat : l'element, puis tous ceux en dessous de lui.
+     *
+     * L'arborescence est a plat et en profondeur : les elements en dessous suivent le leur jusqu'au retour a son niveau.
+     *
+     * @param  int   $elementId Groupement ou unite de travail
+     * @param  array $elements  Arborescence a plat (id => ['object', 'depth']), celle de fetchDigiriskElementFlat()
+     * @return array            Elements de la branche, dans l'ordre de l'arborescence ; vide si l'element n'y est pas
+     */
+    protected function elementBranch(int $elementId, array $elements): array
+    {
+        $branch     = [];
+        $startDepth = null;
+        foreach ($elements as $id => $element) {
+            if ($startDepth === null) {
+                if ((int) $id !== $elementId) {
+                    continue;
+                }
+                $startDepth = (int) $element['depth'];
+            } elseif ((int) $element['depth'] <= $startDepth) {
+                break;
+            }
+
+            $branch[$id] = $element;
+        }
+
+        return $branch;
+    }
+
+    /**
+     * Detail RPS a imprimer pour un element : le sien et celui des elements en dessous, dans l'ordre de l'arborescence.
+     * L'evaluation d'un groupement remplace celle des elements qu'elle couvre, et n'est imprimee qu'une fois.
+     *
+     * @param  int       $elementId   Groupement ou unite de travail
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Unites de loadPsychosocialDetail(), par identifiant ; vide sans evaluation
+     * @throws Exception
+     */
+    protected function loadElementPsychosocialDetail(int $elementId, Translate $outputLangs): array
+    {
+        require_once __DIR__ . '/../../../../class/digiriskelement.class.php';
+
+        $digiriskElement = new DigiriskElement($this->db);
+        $elements        = $digiriskElement->fetchDigiriskElementFlat(0, [], 'current');
+        $detail          = $this->loadPsychosocialDetail($elements, $outputLangs);
+
+        // Groupement qui porte l'evaluation de chaque element couvert
+        $coveredBy = [];
+        foreach ($detail as $carrierId => $unit) {
+            foreach (array_keys($unit['covers']) as $coveredId) {
+                $coveredBy[$coveredId] = $carrierId;
+            }
+        }
+
+        $units = [];
+        foreach (array_keys($this->elementBranch($elementId, $elements)) as $id) {
+            $carrierId = isset($detail[$id]) ? (int) $id : (int) ($coveredBy[$id] ?? 0);
+            if ($carrierId > 0) {
+                $units[$carrierId] = $detail[$carrierId];
+            }
+        }
+
+        return $units;
+    }
+
+    /**
      * Detail RPS de chaque unite, d'apres les lignes du bloc RPS : voir loadPsychosocialDetail().
      *
      * @param  array     $elements               Elements du document, dans l'ordre de l'arborescence
@@ -2232,7 +2320,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
                 $row[] = dol_strlen($task['owner']) ? $task['owner'] : ['text' => '-', 'color' => $this->inkMuted];
             }
             if ($showDate) {
-                // Echeance posee par dol_mktime() dans le fuseau de saisie : relue dans ce fuseau, comme taskLines()
+                // Echeance posee par dol_mktime() dans le fuseau de saisie : relue dans ce fuseau, comme taskDetails()
                 $row[] = ['text' => !empty($task['due']) ? dol_print_date($task['due'], 'day', 'auto', $outputLangs) : '-', 'align' => 'C'];
             }
             $row[]  = ['text' => $task['done'] ? $outputLangs->transnoentities('DigiriskDuClassicTaskDone') : $task['progress'] . ' %', 'align' => 'C'];
@@ -2573,5 +2661,821 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         }
 
         return $text;
+    }
+
+    /*
+     * Tableau
+     */
+
+    /**
+     * Bas de la zone de contenu de la page courante.
+     *
+     * @param  TCPDF $pdf PDF handler
+     * @return float      Ordonnee
+     */
+    protected function pageBottom($pdf): float
+    {
+        return $pdf->getPageHeight() - self::FOOTER_BAND;
+    }
+
+    /**
+     * Ouvre une nouvelle page si la hauteur demandee ne tient pas sous la position courante.
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  float $height Hauteur necessaire
+     * @return void
+     */
+    protected function ensureSpace($pdf, float $height)
+    {
+        if ($pdf->GetY() + $height > $this->pageBottom($pdf)) {
+            $this->newPage($pdf);
+        }
+    }
+
+    /**
+     * Hauteur d'une ligne de texte pour un corps donne.
+     *
+     * @param  float $size Taille de police
+     * @return float       Hauteur en mm
+     */
+    protected function lineHeight(float $size): float
+    {
+        return $size * 0.3528 * self::LINE_SPACING;
+    }
+
+    /**
+     * Tableau a la charte des documents du DU : entete en capitales sur un filet d'encre, lignes
+     * separees par un filet fin, une sur deux sur un fond tres clair, pas de bordure verticale.
+     *
+     * Les cellules sont mises en lignes ici plutot que par MultiCell : une ligne de tableau plus
+     * haute que la place restante est alors coupee entre deux lignes de texte et continue sur la
+     * page suivante, sous l'entete repete. Une ligne qui tient sur une page n'est jamais coupee.
+     *
+     * Une colonne : ['width' => mm, 'header' => texte ou cellule (+ 'upper', 'bar' => couleur),
+     * 'align' => L|C|R]. Une cellule : un texte, ou ['text' | 'blocks' => [['text', 'style',
+     * 'color']], 'style', 'align', 'color', 'size', 'indent', 'image' => chemin, 'chip' => true,
+     * 'chipFill']. Une ligne marquee '_total' est une ligne de totaux, une ligne marquee '_next' un
+     * intertitre, qui ne termine jamais une page : il passe a la suivante avec la ligne qu'il annonce.
+     *
+     * @param  TCPDF $pdf     PDF handler
+     * @param  array $columns Colonnes
+     * @param  array $rows    Lignes, chacune une liste de cellules
+     * @param  float $size    Taille de police
+     * @param  array $options header (bool, vrai par defaut), valign (T|M), imageSize (mm), zebra (bool), title (pose
+     *                        au-dessus du tableau, sur la meme page que sa premiere ligne), titleSize
+     * @return void
+     */
+    protected function gridTable($pdf, array $columns, array $rows, float $size, array $options = [])
+    {
+        $table = [
+            'header'    => $options['header'] ?? true,
+            'valign'    => $options['valign'] ?? 'M',
+            'imageSize' => $options['imageSize'] ?? 8,
+            'zebra'     => $options['zebra'] ?? true,
+            'size'      => $size,
+            'lineH'     => $this->lineHeight($size),
+            'width'     => array_sum(array_column($columns, 'width'))
+        ];
+
+        $pdf->SetAutoPageBreak(false);
+
+        if ($table['header']) {
+            $headerCells = [];
+            foreach ($columns as $index => $column) {
+                $headerCell = is_array($column['header'] ?? '') ? $column['header'] : ['text' => (string) ($column['header'] ?? '')];
+                if ($headerCell['upper'] ?? true) {
+                    $headerCell['text'] = dol_strtoupper((string) ($headerCell['text'] ?? ''));
+                }
+                $headerCell = array_merge(['style' => 'B', 'color' => $this->inkMuted, 'size' => max(5, $size - 1.6), 'align' => $column['align'] ?? 'L', 'valign' => 'M', 'fitWords' => true], $headerCell);
+
+                $headerCells[$index]        = $this->layoutCell($pdf, $headerCell, $column, $table);
+                $headerCells[$index]['headerBar'] = $headerCell['bar'] ?? [];
+            }
+            $table['headerCells']  = $headerCells;
+            $table['headerHeight'] = $this->rowHeight($headerCells, $table) + 1.5;
+        }
+
+        $layouts = [];
+        foreach ($rows as $row) {
+            $layout = [];
+            foreach ($columns as $index => $column) {
+                $layout[$index] = $this->layoutCell($pdf, $row[$index] ?? '', $column, $table);
+            }
+            $layouts[] = ['cells' => $layout, 'total' => !empty($row['_total']), 'next' => !empty($row['_next'])];
+        }
+
+        // L'entete ne termine jamais une page : il garde au moins le debut de la premiere ligne
+        // et son titre, quand il en a un, ne reste pas seul au-dessus
+        $title       = (string) ($options['title'] ?? '');
+        $titleSize   = (float) ($options['titleSize'] ?? $size);
+        $titleHeight = dol_strlen($title) ? $this->lineHeight($titleSize) + 2 : 0;
+        $firstRow    = !empty($layouts) ? min($this->rowHeight($layouts[0]['cells'], $table), 30) : 0;
+        if (!empty($layouts[0]['next']) && isset($layouts[1])) {
+            $firstRow += min($this->rowHeight($layouts[1]['cells'], $table), 30);
+        }
+        if ($pdf->GetY() + $titleHeight + ($table['headerHeight'] ?? 0) + $firstRow > $this->pageBottom($pdf)) {
+            $this->newPage($pdf);
+        }
+        $this->text($pdf, $title, $titleSize, 'B', $this->ink);
+        if ($table['header']) {
+            $this->drawGridHeader($pdf, $columns, $table);
+        }
+
+        foreach ($layouts as $index => $layout) {
+            if ($index > 0 && $layout['next'] && isset($layouts[$index + 1])) {
+                $keptHeight = $this->rowHeight($layout['cells'], $table) + $this->rowHeight($layouts[$index + 1]['cells'], $table);
+                $fullPage   = $this->pageBottom($pdf) - $this->marge_haute - ($table['headerHeight'] ?? 0);
+                if ($keptHeight <= $fullPage && $pdf->GetY() + $keptHeight > $this->pageBottom($pdf)) {
+                    $this->newPage($pdf);
+                    if ($table['header']) {
+                        $this->drawGridHeader($pdf, $columns, $table);
+                    }
+                }
+            }
+
+            $rowStyle = ['zebra' => $table['zebra'] && ($index % 2) === 1 && !$layout['total'], 'total' => $layout['total']];
+            $this->drawGridRow($pdf, $columns, $layout['cells'], $table, $rowStyle);
+        }
+
+        $pdf->SetAutoPageBreak(true, self::FOOTER_BAND);
+        $pdf->SetY($pdf->GetY() + 4);
+        $pdf->SetTextColor(0, 0, 0);
+    }
+
+    /**
+     * Met une cellule en lignes a la largeur de sa colonne.
+     *
+     * Chaque ligne porte sa hauteur, sa taille de police et ses ornements : un bloc peut avoir
+     * sa propre taille ('size'), un trait de couleur sur toute sa hauteur ('bar'), une pastille
+     * devant sa premiere ligne ('badge' => ['text', 'fill', 'ink']), ou n'etre qu'un espace
+     * ('gap' => mm).
+     *
+     * @param  TCPDF        $pdf    PDF handler
+     * @param  string|array $cell   Cellule
+     * @param  array        $column Colonne
+     * @param  array        $table  Reglages du tableau
+     * @return array                Cellule mise en lignes
+     */
+    protected function layoutCell($pdf, $cell, array $column, array $table): array
+    {
+        if (!is_array($cell)) {
+            $cell = ['text' => (string) $cell];
+        }
+
+        $size   = (float) ($cell['size'] ?? $table['size']);
+        $indent = (float) ($cell['indent'] ?? 0);
+        $inner  = max(2, $column['width'] - (2 * self::GRID_PAD_X) - $indent);
+        $isChip = !empty($cell['chip']);
+        $blocks = $cell['blocks'] ?? [['text' => (string) ($cell['text'] ?? ''), 'style' => $cell['style'] ?? '', 'color' => $cell['color'] ?? null]];
+
+        // Un entete se replie entre ses mots, jamais au milieu d'un mot : sa police retrecit
+        // jusqu'a ce que son mot le plus long tienne dans la colonne
+        if (!empty($cell['fitWords'])) {
+            foreach ($blocks as $block) {
+                $pdf->SetFont('', (string) ($block['style'] ?? ''), $size);
+                foreach (preg_split('/\s+/', (string) ($block['text'] ?? '')) as $word) {
+                    while ($size > 4.5 && $pdf->GetStringWidth($word) > $inner) {
+                        $size -= 0.25;
+                        $pdf->SetFont('', (string) ($block['style'] ?? ''), $size);
+                    }
+                }
+            }
+        }
+
+        // Une cellule sans couleur imposee ecrit en encre de texte courant, en encre de titre
+        // quand elle est en gras
+        $cellColor = $cell['color'] ?? (strpos((string) ($cell['style'] ?? ''), 'B') !== false ? $this->ink : $this->inkSoft);
+
+        $lines = [];
+        foreach ($blocks as $block) {
+            if (isset($block['gap'])) {
+                $lines[] = ['text' => '', 'gap' => true, 'h' => (float) $block['gap']];
+                continue;
+            }
+
+            $style     = (string) ($block['style'] ?? '');
+            $blockSize = (float) ($block['size'] ?? $size);
+            $color     = $block['color'] ?? (isset($cell['blocks']) ? (strpos($style, 'B') !== false ? $this->ink : $this->inkSoft) : $cellColor);
+            $bar       = $block['bar'] ?? [];
+            $badge     = $block['badge'] ?? [];
+            $height    = $this->lineHeight($blockSize) + ($isChip ? 1.8 : 0);
+
+            // Le trait decale le texte ; la pastille prend la place du debut de la premiere ligne
+            $barOffset   = !empty($bar) ? 2.6 : 0;
+            $badgeWidth  = 0;
+            if (!empty($badge)) {
+                $pdf->SetFont('', 'B', 5.6);
+                $badgeWidth = $pdf->GetStringWidth($badge['text']) + 3.2;
+            }
+            $width      = $inner - $barOffset;
+            $firstWidth = $width - ($badgeWidth > 0 ? $badgeWidth + 1.6 : 0);
+
+            foreach ($this->wrapText($pdf, (string) ($block['text'] ?? ''), $width, $style, $blockSize, $firstWidth) as $index => $line) {
+                $first   = $index === 0;
+                $lines[] = [
+                    'text'   => $line,
+                    'style'  => $style,
+                    'color'  => $color,
+                    'size'   => $blockSize,
+                    'h'      => $height + ($first && $badgeWidth > 0 ? 0.8 : 0),
+                    'bar'    => $bar,
+                    'offset' => $barOffset + ($first && $badgeWidth > 0 ? $badgeWidth + 1.6 : 0),
+                    'badge'  => $first ? $badge : [],
+                    'badgeW' => $badgeWidth
+                ];
+            }
+        }
+
+        // Les lignes vides de debut et de fin ne font qu'allonger la cellule
+        while (!empty($lines) && $lines[0]['text'] === '' && empty($lines[0]['badge'])) {
+            array_shift($lines);
+        }
+        while (!empty($lines) && end($lines)['text'] === '' && empty(end($lines)['badge'])) {
+            array_pop($lines);
+        }
+
+        return [
+            'lines'    => $lines,
+            'align'    => $cell['align'] ?? ($column['align'] ?? 'L'),
+            'valign'   => $cell['valign'] ?? $table['valign'],
+            'indent'   => $indent,
+            'image'    => (!empty($cell['image']) && is_readable($cell['image'])) ? $cell['image'] : '',
+            'chip'     => $isChip,
+            'chipFill' => $cell['chipFill'] ?? $this->surface
+        ];
+    }
+
+    /**
+     * Coupe un texte en lignes qui tiennent dans la largeur donnee, en respectant ses retours a
+     * la ligne. Un mot plus long que la largeur est coupe.
+     *
+     * @param  TCPDF      $pdf        PDF handler
+     * @param  string     $text       Texte
+     * @param  float      $width      Largeur disponible
+     * @param  string     $style      Style de police
+     * @param  float      $size       Taille de police
+     * @param  float|null $firstWidth Largeur de la premiere ligne, plus courte quand une pastille la precede
+     * @return array                  Lignes
+     */
+    protected function wrapText($pdf, string $text, float $width, string $style, float $size, ?float $firstWidth = null): array
+    {
+        $pdf->SetFont('', $style, $size);
+
+        $space = $pdf->GetStringWidth(' ');
+        $lines = [];
+        foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $text)) as $paragraph) {
+            $paragraph = trim($paragraph);
+            if ($paragraph === '') {
+                $lines[] = '';
+                continue;
+            }
+
+            $line      = '';
+            $lineWidth = 0;
+            foreach (preg_split('/ +/', $paragraph) as $word) {
+                $limit     = (empty($lines) && $firstWidth !== null) ? $firstWidth : $width;
+                $wordWidth = $pdf->GetStringWidth($word);
+                if ($line !== '' && $lineWidth + $space + $wordWidth <= $limit) {
+                    $line      .= ' ' . $word;
+                    $lineWidth += $space + $wordWidth;
+                    continue;
+                }
+                if ($line !== '') {
+                    $lines[] = $line;
+                    $limit   = $width;
+                }
+
+                // Mot plus long que la ligne : coupe au caractere
+                while ($wordWidth > $limit && dol_strlen($word) > 1) {
+                    $cut = dol_strlen($word) - 1;
+                    while ($cut > 1 && $pdf->GetStringWidth(dol_substr($word, 0, $cut)) > $limit) {
+                        $cut--;
+                    }
+                    $lines[]   = dol_substr($word, 0, $cut);
+                    $word      = dol_substr($word, $cut);
+                    $wordWidth = $pdf->GetStringWidth($word);
+                    $limit     = $width;
+                }
+
+                $line      = $word;
+                $lineWidth = $wordWidth;
+            }
+            $lines[] = $line;
+        }
+
+        return $lines;
+    }
+
+    /**
+     * Hauteur des lignes d'une cellule, de la ligne donnee jusqu'a la fin.
+     *
+     * @param  array $layout   Cellule mise en lignes
+     * @param  int   $nextLine Premiere ligne comptee
+     * @return float           Hauteur en mm
+     */
+    protected function linesHeight(array $layout, int $nextLine): float
+    {
+        $height = 0;
+        foreach (array_slice($layout['lines'], $nextLine) as $line) {
+            $height += $line['h'];
+        }
+
+        return $height;
+    }
+
+    /**
+     * Hauteur du contenu restant d'une cellule.
+     *
+     * @param  array $layout       Cellule mise en lignes
+     * @param  int   $nextLine     Premiere ligne restant a ecrire
+     * @param  bool  $imagePending Image restant a poser
+     * @param  array $table        Reglages du tableau
+     * @return float               Hauteur en mm, marges comprises
+     */
+    protected function cellHeight(array $layout, int $nextLine, bool $imagePending, array $table): float
+    {
+        $remaining = count($layout['lines']) - $nextLine;
+        $height    = $this->linesHeight($layout, $nextLine);
+        if ($imagePending) {
+            $height += $table['imageSize'] + ($remaining > 0 ? 1 : 0);
+        }
+
+        return $height + (2 * self::GRID_PAD_Y);
+    }
+
+    /**
+     * Hauteur d'une ligne de tableau : celle de sa cellule la plus haute.
+     *
+     * @param  array $layouts Cellules mises en lignes
+     * @param  array $table   Reglages du tableau
+     * @return float          Hauteur en mm
+     */
+    protected function rowHeight(array $layouts, array $table): float
+    {
+        $height = $table['lineH'] + (2 * self::GRID_PAD_Y);
+        foreach ($layouts as $layout) {
+            $height = max($height, $this->cellHeight($layout, 0, !empty($layout['image']), $table));
+        }
+
+        return $height;
+    }
+
+    /**
+     * Entete du tableau, a la position courante : libelles en capitales, la couleur d'un niveau
+     * en trait sous son libelle, un filet d'encre dessous.
+     *
+     * @param  TCPDF $pdf     PDF handler
+     * @param  array $columns Colonnes
+     * @param  array $table   Reglages du tableau
+     * @return void
+     */
+    protected function drawGridHeader($pdf, array $columns, array $table)
+    {
+        $y      = $pdf->GetY();
+        $x      = $this->marge_gauche;
+        $height = $table['headerHeight'];
+        foreach ($columns as $index => $column) {
+            $layout = $table['headerCells'][$index];
+            $this->drawGridCell($pdf, $x, $y, $column['width'], $height - 1.5, $layout, 0, count($layout['lines']), false, 'M', $table);
+
+            if (!empty($layout['headerBar'])) {
+                $barWidth = min(10, $column['width'] - (2 * self::GRID_PAD_X));
+                $pdf->SetFillColor($layout['headerBar'][0], $layout['headerBar'][1], $layout['headerBar'][2]);
+                $pdf->RoundedRect($x + (($column['width'] - $barWidth) / 2), $y + $height - 2.2, $barWidth, 1.1, 0.55, '1111', 'F');
+            }
+            $x += $column['width'];
+        }
+
+        $pdf->SetDrawColor($this->ink[0], $this->ink[1], $this->ink[2]);
+        $pdf->SetLineWidth(0.45);
+        $pdf->Line($this->marge_gauche, $y + $height, $this->marge_gauche + $table['width'], $y + $height);
+        $pdf->SetLineWidth(0.2);
+
+        $pdf->SetY($y + $height + 0.6);
+    }
+
+    /**
+     * Ligne de tableau, coupee entre deux pages si elle est plus haute qu'une page.
+     *
+     * @param  TCPDF $pdf      PDF handler
+     * @param  array $columns  Colonnes
+     * @param  array $layouts  Cellules mises en lignes
+     * @param  array $table    Reglages du tableau
+     * @param  array $rowStyle zebra (fond clair), total (ligne de totaux)
+     * @return void
+     */
+    protected function drawGridRow($pdf, array $columns, array $layouts, array $table, array $rowStyle)
+    {
+        $nextLines     = [];
+        $imagesPending = [];
+        foreach ($layouts as $index => $layout) {
+            $nextLines[$index]     = 0;
+            $imagesPending[$index] = !empty($layout['image']);
+        }
+
+        $whole  = true;
+        $guard  = 0;
+        $header = $table['header'] ? $table['headerHeight'] + 0.6 : 0;
+        while ($guard++ < 200) {
+            $needed = $table['lineH'] + (2 * self::GRID_PAD_Y);
+            foreach ($layouts as $index => $layout) {
+                $needed = max($needed, $this->cellHeight($layout, $nextLines[$index], $imagesPending[$index], $table));
+            }
+
+            $available = $this->pageBottom($pdf) - $pdf->GetY();
+            if ($needed <= $available + 0.01) {
+                $this->drawGridChunk($pdf, $columns, $layouts, $nextLines, $imagesPending, $needed, $whole ? '' : 'T', $table, $rowStyle);
+                return;
+            }
+
+            // Une ligne qui tient sur une page n'est pas coupee : elle passe entiere a la suivante
+            $fullPage = $this->pageBottom($pdf) - $this->marge_haute - $header;
+            if (($whole && $needed <= $fullPage) || $available < (2 * self::GRID_PAD_Y) + (3 * $table['lineH'])) {
+                $this->newPage($pdf);
+                if ($table['header']) {
+                    $this->drawGridHeader($pdf, $columns, $table);
+                }
+                continue;
+            }
+
+            $this->drawGridChunk($pdf, $columns, $layouts, $nextLines, $imagesPending, $available, 'T', $table, $rowStyle);
+            $whole = false;
+            $this->newPage($pdf);
+            if ($table['header']) {
+                $this->drawGridHeader($pdf, $columns, $table);
+            }
+        }
+    }
+
+    /**
+     * Partie d'une ligne de tableau, sur la hauteur donnee : chaque cellule y ecrit les lignes
+     * qui y tiennent et garde les autres pour la page suivante.
+     *
+     * @param  TCPDF  $pdf           PDF handler
+     * @param  array  $columns       Colonnes
+     * @param  array  $layouts       Cellules mises en lignes
+     * @param  array  $nextLines     Premiere ligne restant a ecrire, par cellule (mise a jour)
+     * @param  array  $imagesPending Image restant a poser, par cellule (mise a jour)
+     * @param  float  $height        Hauteur de la partie
+     * @param  string $valign        Alignement vertical impose, vide pour celui des cellules
+     * @param  array  $table         Reglages du tableau
+     * @param  array  $rowStyle      zebra (fond clair), total (ligne de totaux)
+     * @return void
+     */
+    protected function drawGridChunk($pdf, array $columns, array $layouts, array &$nextLines, array &$imagesPending, float $height, string $valign, array $table, array $rowStyle)
+    {
+        $y = $pdf->GetY();
+        $x = $this->marge_gauche;
+
+        if (!empty($rowStyle['zebra'])) {
+            $pdf->SetFillColor($this->surface[0], $this->surface[1], $this->surface[2]);
+            $pdf->Rect($x, $y, $table['width'], $height, 'F');
+        }
+        if (!empty($rowStyle['total'])) {
+            $pdf->SetDrawColor($this->ink[0], $this->ink[1], $this->ink[2]);
+            $pdf->SetLineWidth(0.3);
+            $pdf->Line($x, $y, $x + $table['width'], $y);
+            $pdf->SetLineWidth(0.2);
+        }
+
+        foreach ($columns as $index => $column) {
+            $layout = $layouts[$index];
+            $usable = $height - (2 * self::GRID_PAD_Y);
+
+            $withImage = $imagesPending[$index] && ($table['imageSize'] <= $usable + 0.01);
+            if ($withImage) {
+                $usable -= $table['imageSize'] + 1;
+            }
+
+            // Les lignes qui tiennent, chacune avec sa hauteur
+            $count = 0;
+            $used  = 0;
+            for ($line = $nextLines[$index]; $line < count($layout['lines']); $line++) {
+                if ($used + $layout['lines'][$line]['h'] > $usable + 0.01) {
+                    break;
+                }
+                $used += $layout['lines'][$line]['h'];
+                $count++;
+            }
+
+            $this->drawGridCell($pdf, $x, $y, $column['width'], $height, $layout, $nextLines[$index], $count, $withImage, $valign ?: $layout['valign'], $table);
+
+            $nextLines[$index] += $count;
+            if ($withImage) {
+                $imagesPending[$index] = false;
+            }
+            $x += $column['width'];
+        }
+
+        if (empty($rowStyle['total'])) {
+            $this->hairline($pdf, $y + $height);
+        }
+
+        $pdf->SetY($y + $height);
+    }
+
+    /**
+     * Contenu d'une cellule : image puis lignes de texte, avec leurs traits et leurs pastilles.
+     *
+     * @param  TCPDF  $pdf       PDF handler
+     * @param  float  $x         Abscisse
+     * @param  float  $y         Ordonnee
+     * @param  float  $width     Largeur
+     * @param  float  $height    Hauteur
+     * @param  array  $layout    Cellule mise en lignes
+     * @param  int    $from      Premiere ligne a ecrire
+     * @param  int    $count     Nombre de lignes a ecrire
+     * @param  bool   $withImage Poser l'image de la cellule
+     * @param  string $valign    T ou M
+     * @param  array  $table     Reglages du tableau
+     * @return void
+     */
+    protected function drawGridCell($pdf, float $x, float $y, float $width, float $height, array $layout, int $from, int $count, bool $withImage, string $valign, array $table)
+    {
+        $lines   = array_slice($layout['lines'], $from, $count);
+        $content = array_sum(array_column($lines, 'h')) + ($withImage ? $table['imageSize'] + ($count > 0 ? 1 : 0) : 0);
+        $top     = $y + self::GRID_PAD_Y;
+        if ($valign == 'M') {
+            $top = $y + max(self::GRID_PAD_Y, ($height - $content) / 2);
+        }
+
+        if ($withImage) {
+            $imageSize = $table['imageSize'];
+            $pdf->Image($layout['image'], $x + (($width - $imageSize) / 2), $top, $imageSize, $imageSize, '', '', '', false, 300, '', false, false, 0, 'CM');
+            $top += $imageSize + 1;
+        }
+
+        $left  = $x + self::GRID_PAD_X + $layout['indent'];
+        $inner = $width - (2 * self::GRID_PAD_X) - $layout['indent'];
+        foreach ($lines as $lineData) {
+            if (!empty($lineData['gap'])) {
+                $top += $lineData['h'];
+                continue;
+            }
+
+            $color = $lineData['color'] ?: $this->inkSoft;
+            $pdf->SetFont('', $lineData['style'], $lineData['size']);
+
+            if ($layout['chip']) {
+                // Pastille arrondie, centree dans la cellule
+                $chipHeight = $lineData['h'] - 0.6;
+                $chipWidth  = min($inner, max(self::CHIP_MIN_WIDTH, $pdf->GetStringWidth($lineData['text']) + 4));
+                $chipX      = $left + (($inner - $chipWidth) / 2);
+                $pdf->SetFillColor($layout['chipFill'][0], $layout['chipFill'][1], $layout['chipFill'][2]);
+                $pdf->RoundedRect($chipX, $top + 0.3, $chipWidth, $chipHeight, min($chipHeight / 2, 2.4), '1111', 'F');
+                $pdf->SetTextColor($color[0], $color[1], $color[2]);
+                $pdf->SetXY($chipX, $top + 0.3);
+                $pdf->Cell($chipWidth, $chipHeight, $lineData['text'], 0, 0, 'C');
+                $top += $lineData['h'];
+                continue;
+            }
+
+            // Trait de couleur sur toute la hauteur du bloc : les lignes se suivent, les traits aussi
+            if (!empty($lineData['bar'])) {
+                $pdf->SetFillColor($lineData['bar'][0], $lineData['bar'][1], $lineData['bar'][2]);
+                $pdf->Rect($left, $top, 0.9, $lineData['h'], 'F');
+            }
+
+            if (!empty($lineData['badge'])) {
+                $badge       = $lineData['badge'];
+                $badgeHeight = min(4.2, $lineData['h'] - 0.4);
+                $badgeX      = $left + (!empty($lineData['bar']) ? 2.6 : 0);
+                $badgeY      = $top + (($lineData['h'] - $badgeHeight) / 2);
+                $pdf->SetFillColor($badge['fill'][0], $badge['fill'][1], $badge['fill'][2]);
+                $pdf->RoundedRect($badgeX, $badgeY, $lineData['badgeW'], $badgeHeight, $badgeHeight / 2, '1111', 'F');
+                $pdf->SetFont('', 'B', 5.6);
+                $pdf->SetTextColor($badge['ink'][0], $badge['ink'][1], $badge['ink'][2]);
+                $pdf->SetXY($badgeX, $badgeY);
+                $pdf->Cell($lineData['badgeW'], $badgeHeight, $badge['text'], 0, 0, 'C');
+                $pdf->SetFont('', $lineData['style'], $lineData['size']);
+            }
+
+            $pdf->SetTextColor($color[0], $color[1], $color[2]);
+            $pdf->SetXY($left + $lineData['offset'], $top);
+            $pdf->Cell($inner - $lineData['offset'], $lineData['h'], $lineData['text'], 0, 0, $layout['align']);
+            $top += $lineData['h'];
+        }
+
+        $pdf->SetTextColor(0, 0, 0);
+    }
+
+    /**
+     * Cotation d'un risque, en pastille de la couleur de son niveau.
+     *
+     * @param  string $cotation Cotation, telle que la rend Risk::getCotationLabel()
+     * @param  int    $level    Niveau de 1 a 4
+     * @return array            Cellule
+     */
+    protected function cotationChip(string $cotation, int $level): array
+    {
+        return ['chip' => true, 'text' => $cotation, 'style' => 'B', 'chipFill' => $this->levelBg[$level] ?? $this->levelBg[1], 'color' => $this->levelText[$level] ?? $this->levelText[1]];
+    }
+
+    /**
+     * Paragraphe de texte courant, coupe aux sauts de page par TCPDF.
+     *
+     * @param  TCPDF  $pdf   PDF handler
+     * @param  string $text  Texte
+     * @param  float  $size  Taille de police
+     * @param  string $style Style de police
+     * @param  array  $color Couleur du texte, l'encre courante par defaut
+     * @return void
+     */
+    protected function text($pdf, string $text, float $size, string $style = '', array $color = [])
+    {
+        if (!dol_strlen($text)) {
+            return;
+        }
+
+        $color = $color ?: $this->inkSoft;
+
+        $pdf->SetFont('', $style, $size);
+        $pdf->SetTextColor($color[0], $color[1], $color[2]);
+        $pdf->SetX($this->marge_gauche);
+        $pdf->MultiCell($this->contentWidth($pdf), $this->lineHeight($size), $text, 0, 'L');
+        $pdf->SetTextColor(0, 0, 0);
+        $pdf->Ln(2);
+    }
+
+    /**
+     * Texte brut d'un contenu saisi a l'editeur : les retours a la ligne et les puces sont
+     * gardes, les balises et les entites retirees.
+     *
+     * @param  string $html Contenu
+     * @return string       Texte
+     */
+    protected function plainText(string $html): string
+    {
+        return digiriskstandard_html_to_text($html);
+    }
+
+    /**
+     * Actions d'un risque, chacune lisible d'un coup d'oeil : une pastille d'etat devant son
+     * libelle (en cours avec son avancement, en retard, terminee), un trait de la meme couleur sur
+     * toute sa hauteur, puis ses details sur une ligne plus discrete. Les actions en cours passent
+     * avant les terminees, les plus en retard en tete.
+     *
+     * Les reglages sont ceux du gabarit ODT : reference, responsable, dates et budget masquables,
+     * actions soldees detaillees ou seulement comptees, avancement calcule sur le temps passe.
+     *
+     * @param  array     $tasks       Actions du risque
+     * @param  Translate $outputLangs Lang object
+     * @param  bool      $showDone    Detailler les actions soldees, sinon les compter
+     * @return array                  Blocs d'une cellule de gridTable()
+     * @throws Exception
+     */
+    protected function taskBlocks(array $tasks, Translate $outputLangs, bool $showDone): array
+    {
+        $none = [['text' => $outputLangs->transnoentities('DigiriskDuClassicNoAction'), 'style' => 'I', 'color' => $this->inkMuted]];
+        if (empty($tasks)) {
+            return $none;
+        }
+
+        $now   = dol_now();
+        $items = [];
+        foreach ($tasks as $task) {
+            $progress = (float) $task->progress;
+            if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_TASK_CALCULATED_PROGRESS') && !empty($task->planned_workload)) {
+                $timeSpent = $task->getSummaryOfTimeSpent();
+                if (($timeSpent['total_duration'] ?? 0) > 0) {
+                    $progress = round($timeSpent['total_duration'] / $task->planned_workload * 100, 2);
+                }
+            }
+            $done    = $progress >= 100;
+            $items[] = ['task' => $task, 'progress' => $progress, 'done' => $done, 'late' => !$done && !empty($task->datee) && $task->datee < $now];
+        }
+
+        usort($items, function ($first, $second) {
+            return [$first['done'], $first['task']->datee ?: PHP_INT_MAX] <=> [$second['done'], $second['task']->datee ?: PHP_INT_MAX];
+        });
+
+        $hiddenDone = 0;
+        $blocks     = [];
+        foreach ($items as $item) {
+            if ($item['done'] && !$showDone) {
+                $hiddenDone++;
+                continue;
+            }
+
+            $state = $item['done'] ? 'done' : ($item['late'] ? 'late' : 'ongoing');
+            $badge = $this->taskBadge($state, $outputLangs, $item['done'] ? '' : round($item['progress']) . ' %');
+
+            if (!empty($blocks)) {
+                $blocks[] = ['gap' => 2.2];
+            }
+            $blocks[] = ['text' => (string) $item['task']->label, 'style' => 'B', 'color' => $this->ink, 'bar' => $badge['ink'], 'badge' => $badge];
+
+            $details = $this->taskDetails($item['task'], $outputLangs);
+            if (dol_strlen($details)) {
+                $blocks[] = ['text' => $details, 'size' => 6.6, 'color' => $this->inkMuted, 'bar' => $badge['ink']];
+            }
+            $description = $this->plainText((string) $item['task']->description);
+            if (dol_strlen($description)) {
+                $blocks[] = ['text' => $description, 'size' => 6.6, 'style' => 'I', 'color' => $this->inkSoft, 'bar' => $badge['ink']];
+            }
+        }
+
+        // Actions soldees non detaillees par reglage : leur nombre seulement
+        if ($hiddenDone > 0) {
+            if (!empty($blocks)) {
+                $blocks[] = ['gap' => 2.2];
+            }
+            $badge    = $this->taskBadge('done', $outputLangs);
+            $blocks[] = ['text' => $outputLangs->transnoentities('DigiriskDuClassicDoneHidden', (string) $hiddenDone), 'size' => 6.6, 'color' => $this->inkMuted, 'bar' => $badge['ink'], 'badge' => $badge];
+        }
+
+        return !empty($blocks) ? $blocks : $none;
+    }
+
+    /**
+     * Pastille d'etat d'une action : bleue en cours, rouge en retard, verte terminee.
+     *
+     * @param  string    $state       ongoing, late ou done
+     * @param  Translate $outputLangs Lang object
+     * @param  string    $suffix      Avancement ajoute au libelle
+     * @return array                  ['text', 'fill', 'ink']
+     */
+    protected function taskBadge(string $state, Translate $outputLangs, string $suffix = ''): array
+    {
+        $states = [
+            'ongoing' => ['key' => 'DigiriskDuClassicTaskOngoing', 'color' => $this->accent],
+            'late'    => ['key' => 'DigiriskDuClassicTaskLate', 'color' => $this->accentWarn],
+            'done'    => ['key' => 'DigiriskDuClassicTaskDone', 'color' => $this->accentAlt]
+        ];
+        $state = $states[$state] ?? $states['ongoing'];
+
+        return [
+            'text' => dol_strtoupper($outputLangs->transnoentities($state['key'])) . (dol_strlen($suffix) ? ' · ' . $suffix : ''),
+            'fill' => $this->tint($state['color'], 0.85),
+            'ink'  => $state['color']
+        ];
+    }
+
+    /**
+     * Details d'une action sur une ligne : reference, responsable, dates, budget, contacts.
+     *
+     * @param  object    $task        Tache du plan d'actions
+     * @param  Translate $outputLangs Lang object
+     * @return string                 Details separes par des points, vide s'il n'y en a aucun
+     * @throws Exception
+     */
+    protected function taskDetails($task, Translate $outputLangs): string
+    {
+        global $conf;
+
+        $parts = [];
+        if (!getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_REF_IN_DOCUMENT') && !empty($task->ref)) {
+            $parts[] = $task->ref;
+        }
+
+        // Le responsable d'une tache est son contact interne TASKEXECUTIVE
+        if (!getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_RESPONSIBLE_IN_DOCUMENT')) {
+            $responsibles = [];
+            $contacts     = $task->liste_contact(-1, 'internal');
+            foreach (is_array($contacts) ? $contacts : [] as $contact) {
+                if ($contact['code'] == 'TASKEXECUTIVE') {
+                    $responsibles[] = trim($contact['firstname'] . ' ' . $contact['lastname']);
+                }
+            }
+            if (!empty($responsibles)) {
+                $parts[] = $outputLangs->transnoentities('Responsible') . ' : ' . implode(', ', $responsibles);
+            }
+        }
+
+        if (!getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_DATE_IN_DOCUMENT')) {
+            // Start and deadline typed in the input timezone, read back in it ('auto') as the risk card does (#5827); the
+            // creation date, shown when there is no start, is an instant and stays in the timezone of the user
+            if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_TASK_START_DATE') && !empty($task->dateo)) {
+                $parts[] = $outputLangs->transnoentities('DateStart') . ' : ' . dol_print_date($task->dateo, 'dayreduceformat', 'auto', $outputLangs);
+            } elseif (!empty($task->datec)) {
+                $parts[] = $outputLangs->transnoentities('DateStart') . ' : ' . dol_print_date($task->datec, 'dayreduceformat', 'tzuser', $outputLangs);
+            }
+            if (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_TASK_END_DATE') && !empty($task->datee)) {
+                $parts[] = $outputLangs->transnoentities('Deadline') . ' : ' . dol_print_date($task->datee, 'dayreduceformat', 'auto', $outputLangs);
+            }
+        }
+
+        if (!getDolGlobalInt('DIGIRISKDOLIBARR_TASK_HIDE_BUDGET_IN_DOCUMENT')) {
+            $parts[] = $outputLangs->transnoentities('Budget') . ' : ' . price((float) $task->budget_amount, 0, $outputLangs, 1, 0, 0, $conf->currency);
+        }
+
+        // Initiales des contacts de l'action, comme dans le gabarit. Une personne a la fois responsable et
+        // intervenant figure deux fois dans la liste des contacts : elle n'est comptee qu'une fois
+        $initials   = [];
+        $contactIds = $task->getListContactId();
+        if (is_array($contactIds) && !empty($contactIds)) {
+            $userTmp = new User($this->db);
+            foreach (array_unique($contactIds) as $contactId) {
+                if ($userTmp->fetch($contactId) > 0) {
+                    $initials[] = dol_strtoupper(dol_substr((string) $userTmp->firstname, 0, 1) . dol_substr((string) $userTmp->lastname, 0, 1));
+                }
+            }
+        }
+        $initials = array_filter($initials);
+        if (!empty($initials)) {
+            $parts[] = $outputLangs->transnoentities('ContactsAction') . ' : ' . implode(', ', $initials);
+        }
+
+        return implode('  ·  ', $parts);
     }
 }

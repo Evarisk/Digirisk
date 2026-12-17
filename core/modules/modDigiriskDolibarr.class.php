@@ -2441,11 +2441,13 @@ class modDigiriskdolibarr extends DolibarrModules
 		delDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentcomplete_odt', 'groupmentdocument');
         delDocumentModel('groupmentdocumentrps', 'groupmentdocument');
+        delDocumentModel('groupmentdocumentpdf', 'groupmentdocument');
 		delDocumentModel('workunitdocument_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentinherited_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentshared_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentcomplete_odt', 'workunitdocument');
         delDocumentModel('workunitdocumentrps', 'workunitdocument');
+        delDocumentModel('workunitdocumentpdf', 'workunitdocument');
 		delDocumentModel('listingrisksaction_odt', 'listingrisksdocument');
         delDocumentModel('listingrisksdocument_odt', 'listingrisksdocument');
         delDocumentModel('listingrisksphoto_odt', 'listingrisksdocument');
@@ -2487,11 +2489,13 @@ class modDigiriskdolibarr extends DolibarrModules
 		addDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocumentcomplete_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_ADDON_ODT_PATH');
         addDocumentModel('groupmentdocumentrps', 'groupmentdocument', $langs->transnoentities('DigiriskRpsDetailPDF'));
+        addDocumentModel('groupmentdocumentpdf', 'groupmentdocument', $langs->transnoentities('DigiriskDuPDF'));
 		addDocumentModel('workunitdocument_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENT_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentinherited_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTINHERITED_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentshared_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTSHARED_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentcomplete_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTCOMPLETE_ADDON_ODT_PATH');
         addDocumentModel('workunitdocumentrps', 'workunitdocument', $langs->transnoentities('DigiriskRpsDetailPDF'));
+        addDocumentModel('workunitdocumentpdf', 'workunitdocument', $langs->transnoentities('DigiriskDuPDF'));
         addDocumentModel('listingrisksdocument_odt', 'listingrisksdocument', 'ODT templates', 'DIGIRISKDOLIBARR_LISTINGRISKSDOCUMENT_ADDON_ODT_PATH');
         addDocumentModel('listingrisksaction_odt', 'listingrisksdocument', 'ODT templates', 'DIGIRISKDOLIBARR_LISTINGRISKSACTION_ADDON_ODT_PATH');
         addDocumentModel('listingrisksphoto_odt', 'listingrisksdocument', 'ODT templates', 'DIGIRISKDOLIBARR_LISTINGRISKSPHOTO_ADDON_ODT_PATH');

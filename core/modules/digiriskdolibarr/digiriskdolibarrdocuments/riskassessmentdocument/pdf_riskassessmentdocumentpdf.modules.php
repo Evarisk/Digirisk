@@ -62,6 +62,12 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     protected float $coverSummaryY = 0;
 
     /**
+     * @var int Lignes a partir desquelles le tableau des risques par GP/UT s'imprime : une seule ligne ne compare rien
+     *          dans le document d'une unite de travail
+     */
+    protected int $unitTableMinRows = 1;
+
+    /**
      * Constructor.
      *
      * @param DoliDB $db Database handler
@@ -236,28 +242,11 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     {
         global $mysoc;
 
-        $pageWidth = $pdf->GetPageWidth();
-        $width     = $this->contentWidth($pdf);
-        $white     = [255, 255, 255];
-        $light     = $this->tint($this->accent, 0.62);
+        $width = $this->contentWidth($pdf);
+        $white = [255, 255, 255];
+        $light = $this->tint($this->accent, 0.62);
 
-        $pdf->SetAutoPageBreak(false);
-
-        $pdf->SetFillColor($this->accent[0], $this->accent[1], $this->accent[2]);
-        $pdf->Rect(0, 0, $pageWidth, self::COVER_BAND, 'F');
-
-        $pdf->SetAlpha(0.10);
-        $pdf->SetFillColor(255, 255, 255);
-        $pdf->Circle($pageWidth - 18, 20, 54, 0, 360, 'F');
-        $pdf->Circle($pageWidth - 60, 92, 26, 0, 360, 'F');
-        $pdf->SetAlpha(1);
-
-        $logo = $this->companyLogoPath($object);
-        if (!empty($logo)) {
-            $logoWidth = $this->companyLogoSize($logo, 13, 60)[0];
-            $this->card($pdf, $this->marge_gauche, 14, $logoWidth + 8, 19, $white, 3);
-            $this->companyLogo($pdf, $object, $this->marge_gauche + 4, 17, 13, 60);
-        }
+        $this->coverBand($pdf, $object);
 
         $this->kicker($pdf, $this->marge_gauche, 44, $width, $outputLangs->transnoentities('DigiriskGuideKicker'), $size + 1.5, $light);
 
@@ -316,6 +305,37 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         $pdf->SetTextColor(0, 0, 0);
         $pdf->SetAutoPageBreak(true, self::FOOTER_BAND);
+    }
+
+    /**
+     * Bandeau de la couverture : le fond, ses deux cercles et le logo de la societe. Le titre s'ecrit par-dessus,
+     * la rupture de page automatique reste coupee jusqu'a la fin de la couverture.
+     *
+     * @param  TCPDF  $pdf    PDF handler
+     * @param  object $object Objet imprime
+     * @return void
+     */
+    protected function coverBand($pdf, $object)
+    {
+        $pageWidth = $pdf->GetPageWidth();
+
+        $pdf->SetAutoPageBreak(false);
+
+        $pdf->SetFillColor($this->accent[0], $this->accent[1], $this->accent[2]);
+        $pdf->Rect(0, 0, $pageWidth, self::COVER_BAND, 'F');
+
+        $pdf->SetAlpha(0.10);
+        $pdf->SetFillColor(255, 255, 255);
+        $pdf->Circle($pageWidth - 18, 20, 54, 0, 360, 'F');
+        $pdf->Circle($pageWidth - 60, 92, 26, 0, 360, 'F');
+        $pdf->SetAlpha(1);
+
+        $logo = $this->companyLogoPath($object);
+        if (!empty($logo)) {
+            $logoWidth = $this->companyLogoSize($logo, 13, 60)[0];
+            $this->card($pdf, $this->marge_gauche, 14, $logoWidth + 8, 19, [255, 255, 255], 3);
+            $this->companyLogo($pdf, $object, $this->marge_gauche + 4, 17, 13, 60);
+        }
     }
 
     /**
@@ -597,8 +617,6 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
      */
     protected function sectionDashboards($pdf, Translate $outputLangs, float $size, array $stats)
     {
-        global $mysoc;
-
         if (empty($stats['totalRisks'])) {
             return;
         }
@@ -622,11 +640,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         $cardX = $this->marge_gauche + (2 * $radius) + 88;
         $cardW = $width - (2 * $radius) - 88;
-        $card  = ['kicker' => $outputLangs->transnoentities('DigiriskDuSite'), 'title' => $mysoc->name, 'lines' => array_filter([
-            dol_strlen($mysoc->idprof2) ? $outputLangs->transnoentities('ProfId2FR') . ' : ' . $mysoc->idprof2 : '',
-            $outputLangs->transnoentities('DigiriskDuEmployeesInvolved', (string) $stats['nbEvaluators'])
-        ])];
-        $this->drawCard($pdf, $card, $cardX, $y, $cardW, 2 * $radius, $size, false);
+        $this->drawCard($pdf, $this->dashboardCard($outputLangs, $stats), $cardX, $y, $cardW, 2 * $radius, $size, false);
         $pdf->SetXY($this->marge_gauche, $y + (2 * $radius) + 6);
 
         // Risques par unite : somme des cotations et nombre par niveau
@@ -654,9 +668,11 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             );
         }
 
-        $this->sectionTitle($pdf, $outputLangs->transnoentities('DigiriskDuByUnit'), $size, 50);
-        $this->table($pdf, array_merge([$outputLangs->transnoentities('DigiriskDuUnit'), ['text' => $outputLangs->transnoentities('DigiriskDuSum'), 'align' => 'C']], $this->levelHeaders($outputLangs)),
-            $rows, array_merge([$width * 0.48, $width * 0.12], array_fill(0, 4, $width * 0.10)), $size - 0.5);
+        if (count($rows) >= $this->unitTableMinRows) {
+            $this->sectionTitle($pdf, $outputLangs->transnoentities('DigiriskDuByUnit'), $size, 50);
+            $this->table($pdf, array_merge([$outputLangs->transnoentities('DigiriskDuUnit'), ['text' => $outputLangs->transnoentities('DigiriskDuSum'), 'align' => 'C']], $this->levelHeaders($outputLangs)),
+                $rows, array_merge([$width * 0.48, $width * 0.12], array_fill(0, 4, $width * 0.10)), $size - 0.5);
+        }
 
         // Risques par famille : les familles representees seulement
         $risk     = new Risk($this->db);
@@ -689,6 +705,23 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         $this->dashboardPsychosocial($pdf, $outputLangs, $size, $stats);
         $this->dashboardPsychosocialQuestionnaires($pdf, $outputLangs, $size);
+    }
+
+    /**
+     * Carte a droite de l'anneau des tableaux de bord : l'etablissement et les salaries impliques dans l'evaluation.
+     *
+     * @param  Translate $outputLangs Lang object
+     * @param  array     $stats       Chiffres du document unique
+     * @return array                  Carte de drawCard()
+     */
+    protected function dashboardCard(Translate $outputLangs, array $stats): array
+    {
+        global $mysoc;
+
+        return ['kicker' => $outputLangs->transnoentities('DigiriskDuSite'), 'title' => $mysoc->name, 'lines' => array_filter([
+            dol_strlen($mysoc->idprof2) ? $outputLangs->transnoentities('ProfId2FR') . ' : ' . $mysoc->idprof2 : '',
+            $outputLangs->transnoentities('DigiriskDuEmployeesInvolved', (string) $stats['nbEvaluators'])
+        ])];
     }
 
     /**
@@ -816,7 +849,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_riskoverview.lib.php';
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_rpsquestionnaire.lib.php';
 
-        $questionnaireRows = digiriskRpsQuestionnaireDocumentRows($this->db, $outputLangs);
+        $questionnaireRows = $this->psychosocialQuestionnaireRows($outputLangs);
         if (empty($questionnaireRows)) {
             return;
         }
@@ -859,6 +892,17 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
+     * Lignes des questionnaires RPS du document, celles de toute l'entite.
+     *
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Lignes de digiriskRpsQuestionnaireDocumentRows()
+     */
+    protected function psychosocialQuestionnaireRows(Translate $outputLangs): array
+    {
+        return digiriskRpsQuestionnaireDocumentRows($this->db, $outputLangs);
+    }
+
+    /**
      * Section 4 : les risques hierarchises et le programme de prevention.
      *
      * @param  TCPDF     $pdf         PDF handler
@@ -866,6 +910,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
      * @param  float     $size        Taille de police
      * @param  array     $stats       Chiffres du document unique
      * @return void
+     * @throws Exception
      */
     protected function sectionRisks($pdf, Translate $outputLangs, float $size, array $stats)
     {
@@ -875,17 +920,17 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
 
         $this->section($pdf, 4, $outputLangs, $size, true);
 
+        // Le tableau et les actions du DU complet : cotation en pastille, actions avec leur etat
         $risk     = new Risk($this->db);
         $width    = $this->contentWidth($pdf);
-        $widths   = [$width * 0.10, $width * 0.07, $width * 0.17, $width * 0.30, $width * 0.36];
-        $header   = [
-            ['text' => $outputLangs->transnoentities('RiskCotation'), 'align' => 'C'],
-            '',
-            $outputLangs->transnoentities('DigiriskDuUnit'),
-            $outputLangs->transnoentities('DigiriskDuRiskAndAssessment'),
-            $outputLangs->transnoentities('DigiriskDuActions')
+        $columns  = [
+            ['width' => $width * 0.10, 'header' => ['text' => $outputLangs->transnoentities('RiskCotation'), 'align' => 'C'], 'align' => 'C'],
+            ['width' => $width * 0.07, 'header' => '', 'align' => 'C'],
+            ['width' => $width * 0.17, 'header' => $outputLangs->transnoentities('DigiriskDuUnit')],
+            ['width' => $width * 0.30, 'header' => $outputLangs->transnoentities('DigiriskDuRiskAndAssessment')],
+            ['width' => $width * 0.36, 'header' => $outputLangs->transnoentities('DigiriskDuActions')]
         ];
-        $showDone = getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_SHOW_TASK_DONE');
+        $showDone = (bool) getDolGlobalInt($this->showTaskDoneConst);
 
         foreach ([4, 3, 2, 1] as $level) {
             $riskLines = $stats['riskLevels'][$level] ?? [];
@@ -894,7 +939,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             }
 
             // Bandeau du niveau : sa couleur, son nom, son effectif
-            $this->reserveSpace($pdf, 30);
+            $this->reserveSpace($pdf, 45);
             $pdf->Ln(2);
             $y = $pdf->GetY();
             $this->pill($pdf, $this->marge_gauche, $y, 56, 8, $outputLangs->transnoentities($this->levelLabelKey($level)) . '  -  ' . count($riskLines), $this->levelBg[$level], $this->levelText[$level], $size);
@@ -907,67 +952,32 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
                 $description = $this->riskDescription($riskLine, 400);
                 $comment     = trim(strip_tags((string) ($riskLine->riskAssessmentComment ?? '')));
                 $family      = $this->categoryLabel($risk, (int) $riskLine->category);
-                $text        = $riskLine->ref . ' - ' . $riskLine->riskAssessmentRef . "\n" . $family;
+
+                $blocks = [
+                    ['text' => $riskLine->ref . ' - ' . $riskLine->riskAssessmentRef, 'style' => 'B'],
+                    ['text' => $family, 'color' => $this->inkMuted]
+                ];
                 // Une description qui ne fait que repeter la famille n'apporte rien
                 if (dol_strlen($description) && dol_strtolower($description) !== dol_strtolower($family)) {
-                    $text .= "\n" . $description;
+                    $blocks[] = ['text' => $description];
                 }
                 if (dol_strlen($comment)) {
-                    $date  = !empty($riskLine->riskAssessmentDate) ? $riskLine->riskAssessmentDate : ($riskLine->riskAssessmentDateCreation ?? 0);
-                    $text .= "\n" . ($date ? dol_print_date($date, 'day', 'tzuser', $outputLangs) . ' : ' : '') . $comment;
+                    $date     = !empty($riskLine->riskAssessmentDate) ? $riskLine->riskAssessmentDate : ($riskLine->riskAssessmentDateCreation ?? 0);
+                    $blocks[] = ['gap' => 1.2];
+                    $blocks[] = ['text' => ($date ? dol_print_date($date, 'day', 'tzuser', $outputLangs) . ' : ' : '') . $comment, 'style' => 'I', 'color' => $this->inkSoft];
                 }
 
                 $rows[] = [
-                    $this->cotationCell($risk->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), $level),
-                    $this->pictoCell($this->categoryPictoPath($risk, $riskLine)),
-                    $element ? $this->elementLabel($element, false) : '',
-                    $text,
-                    $this->taskLines((int) $riskLine->id, $stats['riskTasks'], $outputLangs, (bool) $showDone)
+                    $this->cotationChip($risk->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), $level),
+                    ['image' => $this->categoryPictoPath($risk, $riskLine)],
+                    ['text' => $element ? $this->elementLabel($element, false) : '', 'style' => 'B'],
+                    ['blocks' => $blocks],
+                    ['blocks' => $this->taskBlocks($stats['riskTasks'][(int) $riskLine->id] ?? [], $outputLangs, $showDone)]
                 ];
             }
 
-            $this->table($pdf, $header, $rows, $widths, $size - 1);
+            $this->gridTable($pdf, $columns, $rows, $size - 2.5, ['valign' => 'T', 'imageSize' => 9]);
         }
-    }
-
-    /**
-     * Actions d'un risque : en cours puis terminees, une par ligne.
-     *
-     * @param  int       $riskId      Identifiant du risque
-     * @param  array     $riskTasks   Taches du plan d'actions, par identifiant de risque
-     * @param  Translate $outputLangs Lang object
-     * @param  bool      $showDone    Lister aussi les actions terminees
-     * @return string                 Actions, un tiret s'il n'y en a aucune
-     */
-    protected function taskLines(int $riskId, array $riskTasks, Translate $outputLangs, bool $showDone): string
-    {
-        $ongoing = [];
-        $done    = [];
-        foreach ($riskTasks[$riskId] ?? [] as $task) {
-            if ((float) $task->progress >= 100) {
-                $done[] = '- ' . $task->label;
-                continue;
-            }
-            $details   = [((int) $task->progress) . ' %'];
-            // Deadline written by dol_mktime() in the input timezone, at 23:59:59: read back in that timezone ('auto'), as
-            // the risk card does. Read in the browser timezone, it moved to the next day east of the server
-            if (!empty($task->datee)) {
-                $details[] = dol_print_date($task->datee, 'day', 'auto', $outputLangs);
-            }
-            $ongoing[] = '- ' . $task->label . ' (' . implode(', ', $details) . ')';
-        }
-
-        $lines = [];
-        if (!empty($ongoing)) {
-            $lines[] = $outputLangs->transnoentities('DigiriskDuOngoing');
-            $lines   = array_merge($lines, $ongoing);
-        }
-        if ($showDone && !empty($done)) {
-            $lines[] = $outputLangs->transnoentities('DigiriskDuDone');
-            $lines   = array_merge($lines, $done);
-        }
-
-        return !empty($lines) ? implode("\n", $lines) : '-';
     }
 
     /**
@@ -995,11 +1005,19 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             // des cles brutes comme "SolvedClosed". L'avancement a sa propre colonne
             $status = $ticket->labelStatusShort[$ticket->status] ?? '';
 
+            // Le message est du HTML : ses entites (&#39;, &nbsp;) s'imprimaient telles quelles. Un message qui
+            // repete le sujet n'est pas imprime une seconde fois
+            $message = html_entity_decode(strip_tags((string) $ticket->message), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $message = trim((string) preg_replace('/[\s\x{00A0}]+/u', ' ', $message));
+            if (dol_strtolower($message) === dol_strtolower(trim((string) $ticket->subject))) {
+                $message = '';
+            }
+
             $rows[] = [
                 ['text' => $ticket->ref, 'bold' => true],
                 ['text' => dol_print_date($ticket->datec, 'day', 'tzuser', $outputLangs), 'align' => 'C'],
                 $ticket->digiriskElementRefLabel ?? '',
-                $ticket->subject . (dol_strlen(trim(strip_tags((string) $ticket->message))) ? "\n" . dol_trunc(trim(strip_tags((string) $ticket->message)), 160) : ''),
+                $ticket->subject . (dol_strlen($message) ? "\n" . dol_trunc($message, 160) : ''),
                 (string) ($ticket->assignedUserName ?? ''),
                 ['text' => ((int) $ticket->progress) . ' %', 'align' => 'C'],
                 dol_strlen($status) ? $outputLangs->transnoentitiesnoconv($status) : ''
