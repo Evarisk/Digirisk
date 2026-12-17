@@ -351,6 +351,7 @@ print '<div class="ticket-category-config__settings">';
 
 if (!$extraFieldFormMode) {
 $link = img_picto('', 'fa-cog', 'class="paddingrightonly"') . '<a href="' . dol_buildpath('digiriskdolibarr/admin/ticket/ticket.php', 1). '" target="_blank">' . $langs->transnoentities('GeneralConfig') . '</a>';
+$link = '<a class="butAction marginrightonly" href="' . dol_buildpath('digiriskdolibarr/view/ticket/ticket_setup.php', 1) . '?id=' . $id . '"><i class="fas fa-edit pictofixedwidth"></i>' . $langs->transnoentities('TicketSetupGoTo') . '</a>' . $link;
 print load_fiche_titre($langs->transnoentities('CategorieManagement'), $link, '');
 
 print '<form method="POST" action="' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket">';

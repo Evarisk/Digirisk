@@ -1895,6 +1895,22 @@ class modDigiriskdolibarr extends DolibarrModules
             'user'     => 0,
         ];
 
+        // Guided setup of the registers and of the public interface, in place of the tags and their tabs
+        $this->menu[$r++] = [
+            'fk_menu'  => 'fk_mainmenu=digiriskdolibarr,fk_leftmenu=digiriskticket',
+            'type'     => 'left',
+            'titre'    => '<i class="fas fa-edit pictofixedwidth"></i>' . $langs->transnoentities('TicketSetupMenu'),
+            'mainmenu' => 'digiriskdolibarr',
+            'leftmenu' => 'digiriskdolibarr_ticketsetup',
+            'url'      => '/digiriskdolibarr/view/ticket/ticket_setup.php',
+            'langs'    => 'digiriskdolibarr@digiriskdolibarr',
+            'position' => 100 + $r,
+            'enabled'  => 'isModEnabled(\'digiriskdolibarr\') && isModEnabled(\'ticket\') && isModEnabled(\'categorie\')',
+            'perms'    => '$user->rights->categorie->creer && $user->rights->digiriskdolibarr->ticket->categoryconfig',
+            'target'   => '',
+            'user'     => 0,
+        ];
+
         $this->menu[$r++] = [
             'fk_menu'  => 'fk_mainmenu=digiriskdolibarr,fk_leftmenu=digiriskticket',
             'type'     => 'left',
