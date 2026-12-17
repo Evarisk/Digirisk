@@ -25,7 +25,8 @@
  * - $projectId         int         Currently displayed project ID
  * - $duProjectId       int         Document Unique project ID (default project)
  * - $actionPlanFilters array       Criteria from digiriskActionPlanGetFilters(), year resolved
- * - $formproject       FormProjets Dolibarr project form helper
+ * - $switchProjects    array       Projects offered by the switcher, labels by id
+ * - $form              Form        Dolibarr form helper
  * - $view              string      Current view ('kanban' or 'gantt')
  * - $langs             Translate
  */
@@ -65,6 +66,6 @@ $menuId   = GETPOSTINT('idmenu');
             <input type="hidden" name="idmenu" value="<?php echo $menuId; ?>">
         <?php endif; ?>
         <label for="projectid"><i class="fas fa-exchange-alt"></i> <?php echo $langs->trans('ActionPlanChangeProject'); ?></label>
-        <?php $formproject->select_projects(-1, $projectId, 'projectid', 0, 0, 0, 0, 0, 0, 0, '', 0, 1, 'maxwidth300'); ?>
+        <?php print $form->selectarray('projectid', $switchProjects, $projectId, 0, 0, 0, '', 0, 0, 0, '', 'maxwidth300 minwidth100'); ?>
     </form>
 </div>

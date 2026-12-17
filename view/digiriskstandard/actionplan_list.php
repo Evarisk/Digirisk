@@ -34,7 +34,6 @@ if (file_exists('../digiriskdolibarr.main.inc.php')) {
 require_once DOL_DOCUMENT_ROOT . '/projet/class/task.class.php';
 require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
 require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
-require_once DOL_DOCUMENT_ROOT . '/core/class/html.formprojet.class.php';
 
 // Load Saturne libraries
 dol_include_once('/saturne/class/task/saturnetask.class.php');
@@ -67,7 +66,6 @@ $task        = new SaturneTask($db);
 $risk        = new Risk($db);
 $project     = new Project($db);
 $form        = new Form($db);
-$formproject = new FormProjets($db);
 
 $hookmanager->initHooks(['actionplanlist', 'globalcard']);
 
@@ -125,6 +123,9 @@ $actionPlanFilters = digiriskActionPlanGetFilters();
 
 // The Document Unique project and the ones tagged as its action plan are read together: each year often has its own
 $actionPlanProjectIds = digiriskActionPlanGetProjectIds($db, $user, $projectId);
+
+// The switcher offers the projects of the action plan only, the other projects stay reachable from their tasks
+$switchProjects = digiriskActionPlanGetSwitchProjects($db, $user, $projectId);
 
 // Displayed year: the tabs split the running calendar year from the previous ones. The year of
 // every corrective action of the projects is resolved once, it also feeds the history selector.

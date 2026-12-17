@@ -312,6 +312,59 @@ function digiriskActionPlanGetProjectIds(DoliDB $db, User $user, int $projectId)
 }
 
 /**
+ * Return the projects offered by the project switcher of the action plan
+ *
+ * Only the projects of the action plan are offered: the Document Unique one and the ones carrying
+ * the action plan tag. The displayed project stays in the list even outside the plan: a task card
+ * opens the board on the project of its task.
+ *
+ * @param  DoliDB $db        Database handler
+ * @param  User   $user      Current user
+ * @param  int    $projectId Displayed project
+ * @return array             Labels of the projects by id, sorted by ref
+ */
+function digiriskActionPlanGetSwitchProjects(DoliDB $db, User $user, int $projectId): array
+{
+    global $langs;
+
+    $planIds    = digiriskActionPlanGetProjectIds($db, $user, getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT'));
+    $projectIds = array_unique(array_filter(array_merge([$projectId], $planIds)));
+    if (empty($projectIds)) {
+        return [];
+    }
+
+    $sql  = 'SELECT p.rowid, p.ref, p.title, p.fk_statut, s.nom as name, s.name_alias';
+    $sql .= ' FROM ' . MAIN_DB_PREFIX . 'projet as p';
+    $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'societe as s ON s.rowid = p.fk_soc';
+    $sql .= ' WHERE p.rowid IN (' . $db->sanitize(implode(',', $projectIds)) . ')';
+    $sql .= ' ORDER BY p.ref ASC';
+
+    $resql = $db->query($sql);
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ': ' . $db->lasterror(), LOG_ERR);
+        return [];
+    }
+
+    // Same wording as the project selector of Dolibarr
+    $projects = [];
+    while ($obj = $db->fetch_object($resql)) {
+        $label = $obj->ref . ', ' . $obj->title;
+        if (!empty($obj->name)) {
+            $label .= ' - ' . $obj->name . (!empty($obj->name_alias) ? ' (' . $obj->name_alias . ')' : '');
+        }
+        if ($obj->fk_statut == Project::STATUS_DRAFT) {
+            $label .= ' - ' . $langs->trans('Draft');
+        } elseif ($obj->fk_statut == Project::STATUS_CLOSED) {
+            $label .= ' - ' . $langs->trans('Closed');
+        }
+        $projects[(int) $obj->rowid] = $label;
+    }
+    $db->free($resql);
+
+    return $projects;
+}
+
+/**
  * Return the corrective actions of the given projects
  *
  * @param  Task             $task        Task object
