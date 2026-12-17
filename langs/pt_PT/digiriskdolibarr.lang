@@ -1703,9 +1703,15 @@ TicketSheetNotSigned           = Não assinado
 # Modelo ODT
 DigiriskTemplateDocumentProject = Modelos de documento das fichas de projeto do Digirisk
 DocumentModelPapripactA3Paysage = Modelos de documento de relatório previsional sobre as tarefas dos projetos
+DocumentModelPapripactA3Synthesis = PAPRIPACT em A3 horizontal no estilo dos documentos PDF do DU: números-chave, ações por nível de risco e por estado de progresso, tabela das ações agrupadas por nível de risco
 PapripactFullName               = Programa Anual de Prevenção dos Riscos Profissionais e de Melhoria das Condições de Trabalho
 PapripactTaskLabel              = Designação da tarefa
 PapripactRiskDescriptionAssessment = Descrição / avaliação
+PapripactPdfByLevel             = Ações por nível de risco
+PapripactPdfByState             = Ações por estado de progresso
+PapripactPdfActionCount         = %s ação(ões)
+PapripactPdfNoRisk              = Ações sem risco associado
+PapripactPdfContinued           = continuação
 
 # Documento de registo
 

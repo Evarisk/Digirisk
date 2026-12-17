@@ -2468,6 +2468,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		delDocumentModel('auditreportdocument_odt', 'auditreportdocument');
 		delDocumentModel('ticketdocument_odt', 'ticketdocument');
         delDocumentModel('papripact_a3_paysage_projectdocument', 'project');
+        delDocumentModel('papripact_a3_synthesis_projectdocument', 'project');
         delDocumentModel('orque_projectdocument', 'project');
         delDocumentModel('accidentinvestigationdocument_odt', 'accidentinvestigationdocument');
         delDocumentModel('accidentinvestigationdocument', 'accidentinvestigationdocument');
@@ -2510,6 +2511,8 @@ class modDigiriskdolibarr extends DolibarrModules
         addDocumentModel('ticketdocument', 'ticketdocument', $langs->transnoentities('TicketDocumentPDF'));
         addDocumentModel('ticketqqoqcpdocument', 'ticketqqoqcpdocument', $langs->transnoentities('TicketQqoqcpDocumentPDF'));
 		addDocumentModel('papripact_a3_paysage_projectdocument', 'project', 'PAPRIPACT-A3-PAYSAGE');
+        // The new layout of the PAPRIPACT, next to the former one until it replaces it: the default stays the former one
+        addDocumentModel('papripact_a3_synthesis_projectdocument', 'project', 'PAPRIPACT-A3-SYNTHESE');
         addDocumentModel('accidentinvestigationdocument_odt', 'accidentinvestigationdocument', 'ODT templates', 'DIGIRISKDOLIBARR_ACCIDENTINVESTIGATIONDOCUMENT_ADDON_ODT_PATH');
         addDocumentModel('accidentinvestigationdocument', 'accidentinvestigationdocument', $langs->transnoentities('AccidentInvestigationDocumentPDF'));
         addDocumentModel('accidentinvestigationv2', 'accidentinvestigationdocument', $langs->transnoentities('AccidentInvestigationV2PDF'));
