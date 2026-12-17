@@ -608,7 +608,9 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
                 $card.removeClass('kanban-card-saving');
                 if (response.success) {
                     var bgColor = response.color ? '#' + response.color : '#8c8c8c';
-                    var $tag = $('<span class="kanban-tag" data-cat-id="' + response.id + '" style="background:' + bgColor + '">' + response.label + '<span class="kanban-tag-remove" title="Supprimer">&times;</span></span>');
+                    // Label and colour set as text and style, never as HTML (#6213)
+                    var $tag = $('<span class="kanban-tag"></span>').attr('data-cat-id', response.id).css('background', bgColor).text(response.label || '');
+                    $tag.append('<span class="kanban-tag-remove" title="Supprimer">&times;</span>');
                     $tagsRow.find('.kanban-tag-dropdown-wrapper').before($tag);
                     // Mark as assigned
                     $opt.addClass('assigned');
@@ -687,6 +689,7 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
         var $wrapper = $btn.closest('.kanban-initial-wrapper');
         var taskId   = $wrapper.data('task-id');
         var userId   = $wrapper.data('user-id');
+        var source   = $wrapper.attr('data-source') || '';
         var $card    = $wrapper.closest('.kanban-card');
 
         $wrapper.css('opacity', '0.4');
@@ -695,7 +698,8 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
         var sep   = window.saturne.toolbox.getQuerySeparator(document.URL);
 
         $.ajax({
-            url: document.URL + sep + 'action=removeTaskContributor&task_id=' + taskId + '&user_id=' + userId + '&token=' + token,
+            // The source tells a user from a contact of the same id (#6213)
+            url: document.URL + sep + 'action=removeTaskContributor&task_id=' + taskId + '&user_id=' + userId + '&source=' + encodeURIComponent(source) + '&token=' + token,
             type: 'POST',
             dataType: 'json',
             success: function(response) {
@@ -1098,7 +1102,8 @@ window.digiriskdolibarr.actionplanKanban.addContributor = function(taskId, userI
                 var fullname = response.fullname || '';
                 // Add contributor initial chip to the DOM
                 var $wrapper = $('<span class="kanban-initial-wrapper"></span>').attr({'data-task-id': taskId, 'data-user-id': realId, 'data-source': source});
-                var $chip = $('<span class="kanban-initial kanban-initial-contributor" title="' + fullname + '">' + initials + '</span>');
+                // Name and initials set as text, never as HTML (#6213)
+                var $chip = $('<span class="kanban-initial kanban-initial-contributor"></span>').attr('title', fullname).text(initials);
                 var $remove = $('<span class="kanban-remove-contact" title="Supprimer">&times;</span>');
                 $wrapper.append($chip).append($remove);
                 $card.find('.kanban-add-contributor-wrapper').before($wrapper);

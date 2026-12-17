@@ -395,16 +395,20 @@ if ($action == 'removeTaskContributor' && !empty(GETPOSTINT('task_id'))) {
 
     $taskId = GETPOSTINT('task_id');
     $userId = GETPOSTINT('user_id');
+    // A user and a contact of a third party may share the same id: the chip tells which one it is (#6213).
+    // Without it (page loaded before this change), both are searched as before, the users first.
+    $source  = GETPOST('source', 'aZ09');
+    $sources = in_array($source, ['internal', 'external'], true) ? [$source] : ['internal', 'external'];
 
     $taskToUpdate = new SaturneTask($db);
     $result = $taskToUpdate->fetch($taskId);
 
     if ($result > 0 && in_array((int) $taskToUpdate->fk_project, $actionPlanProjectIds, true)) {
-        // Find the contact line ID to delete (check both internal and external)
-        $allContacts = array_merge(
-            (array) $taskToUpdate->liste_contact(-1, 'internal'),
-            (array) $taskToUpdate->liste_contact(-1, 'external')
-        );
+        // Find the contact line ID to delete
+        $allContacts = [];
+        foreach ($sources as $contactSource) {
+            $allContacts = array_merge($allContacts, (array) $taskToUpdate->liste_contact(-1, $contactSource));
+        }
         $deleted = false;
         foreach ($allContacts as $c) {
             if ($c['id'] == $userId && $c['code'] == 'TASKCONTRIBUTOR') {
