@@ -113,6 +113,7 @@ Description : Le plan d'action (PAPRIPACT) a un nouveau PDF à la charte du docu
 * Plus de « N/A » dans les cellules vides de la liste des risques ni dans la description d'une fiche GP/UT.
 * Le pictogramme « Actions en cours » s'affiche dans les PDF produits sur un serveur Linux.
 * Le rapport d'évolution inclut le dernier jour de la période.
+* Dans les PDF, les en-têtes longs des tableaux se replient au lieu de se chevaucher.
 * Les consignes de sécurité par défaut des plans de prévention et permis de feu sont propres, et un texte saisi garde ses puces et ses sauts de ligne.
 * Permis de feu : SIRET et code postal de l'entreprise extérieure imprimés, « Absent » pour un maître d'œuvre ou un responsable absent, heures du PDF dans le fuseau de la fiche.
 
@@ -128,6 +129,7 @@ Description : Le plan d'action (PAPRIPACT) a un nouveau PDF à la charte du docu
 * Un signataire choisi comme destinataire du mail d'un plan de prévention ou d'un permis de feu le reçoit bien, et un envoi en échec garde les signataires choisis.
 * Accidents : modifier un arrêt de travail ou une lésion fonctionne de nouveau sous Dolibarr 24, et un chemin réseau de déclaration d'arrêt de travail s'affiche avec un bouton de copie au lieu d'un lien mort.
 * Sur DoliDroid, les boutons Valider, Réouvrir, Verrouiller, Archiver et Cloner des accidents, enquêtes, permis de feu et plans de prévention ouvrent leur confirmation.
+* RPS : les questionnaires ne proposent que les unités de travail concernées ; la synthèse publique n'affiche « NC » que pour une unité non concernée et donne la moyenne RPS de l'entreprise en tête de son onglet RPS.
 * RPS : confirmation avant de consolider les anciens risques d'une unité, sens contrainte ou ressource réglable sur un critère de l'INRS reformulé.
 * Page Social : la date d'élection n'est plus enregistrée jour et mois inversés quand Dolibarr n'est pas en français.
 
@@ -149,6 +151,9 @@ Description : Le plan d'action (PAPRIPACT) a un nouveau PDF à la charte du docu
 
 ## Comparaison des versions [23.13.0](https://github.com/Evarisk/Digirisk/compare/23.13.0...23.14.0) et 23.14.0
 
+* [#6168] [RiskOverview] fix: NC seulement pour une unité non concernée, moyenne RPS de l'entreprise en tête de l'onglet [`8a98b187`](https://github.com/Evarisk/Digirisk/commit/8a98b187)
+* [#6218] [Document] fix: les en-têtes longs des tableaux PDF se replient au lieu de se chevaucher [`fda46e9c`](https://github.com/Evarisk/Digirisk/commit/fda46e9c)
+* [#6166] [RPS] fix: questionnaires RPS, seules les unités de travail concernées sont proposées [`211d722d`](https://github.com/Evarisk/Digirisk/commit/211d722d)
 * [#6213] [ActionPlan] fix: Kanban, le retrait d'un contact externe ne retire plus l'utilisateur de même numéro ; pastille et étiquette ajoutées échappées [`59bec34d`](https://github.com/Evarisk/Digirisk/commit/59bec34d)
 * [#6196] [ActionPlan] fix: Kanban du plan d'action sans erreur de mémoire quand la base a beaucoup de contacts [`6ea97acd`](https://github.com/Evarisk/Digirisk/commit/6ea97acd)
 * [#6207] [Papripact] feat: nouveau PDF du PAPRIPACT à la charte du DU, proposé à côté de l'actuel [`b35d39b9`](https://github.com/Evarisk/Digirisk/commit/b35d39b9)
