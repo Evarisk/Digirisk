@@ -121,6 +121,7 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
         $dropdown.toggleClass('visible');
         if ($dropdown.hasClass('visible')) {
             $card.addClass('kanban-card-dropdown-open');
+            window.digiriskdolibarr.actionplanKanban.attachOptions($dropdown, 'actionplanResponsibleOptions', [String($wrapper.attr('data-current-user') || '0')]);
             var $search = $dropdown.find('.kanban-responsible-search');
             $search.val('').trigger('input');
             $search.trigger('focus');
@@ -190,6 +191,10 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
         $dropdown.toggleClass('visible');
         if ($dropdown.hasClass('visible')) {
             $card.addClass('kanban-card-dropdown-open');
+            var contributors = $card.find('.kanban-initial-wrapper').map(function() {
+                return (this.getAttribute('data-source') || 'internal') + '_' + this.getAttribute('data-user-id');
+            }).get();
+            window.digiriskdolibarr.actionplanKanban.attachOptions($dropdown, 'actionplanContributorOptions', contributors);
             var $search = $dropdown.find('.kanban-contributor-search');
             $search.val('').trigger('input');
             $search.trigger('focus');
@@ -569,6 +574,7 @@ window.digiriskdolibarr.actionplanKanban.event = function() {
         $dropdown.toggleClass('visible');
         if ($dropdown.hasClass('visible')) {
             $card.addClass('kanban-card-dropdown-open');
+            window.digiriskdolibarr.actionplanKanban.fillTagDropdown($dropdown);
             window.digiriskdolibarr.tagDropdown.open($dropdown);
         } else {
             $card.removeClass('kanban-card-dropdown-open');
@@ -832,6 +838,49 @@ window.digiriskdolibarr.actionplanKanban.loadMore = function(colKey) {
 };
 
 /**
+ * Move a list of people of the page into the dropdown of a card about to open (#6196). The page holds one list
+ * per selector instead of one per card, the people assigned to the opening card being the checked ones.
+ *
+ * @param {jQuery} $dropdown The .kanban-responsible-dropdown or .kanban-contributor-dropdown element of the card
+ * @param {string} listId    Id of the list of the page
+ * @param {Array}  values    Values of the options assigned to the card
+ */
+window.digiriskdolibarr.actionplanKanban.attachOptions = function($dropdown, listId, values) {
+    var $list = $('#' + listId);
+
+    $list.children('.assigned').removeClass('assigned').find('.fa-check').remove();
+    $list.children().filter(function() {
+        return this.hasAttribute('data-value') && values.indexOf(this.getAttribute('data-value')) !== -1;
+    }).addClass('assigned').append('<i class="fas fa-check" style="margin-left:4px;font-size:9px;color:#28a745"></i>');
+
+    $dropdown.append($list);
+    $list.scrollTop(0);
+};
+
+/**
+ * Copy the tags of the page into the tag dropdown of a card, on its first opening (#6196), the tags the card
+ * already carries being checked. The add and remove handlers keep the checks up to date afterwards.
+ *
+ * @param {jQuery} $dropdown The .kanban-tag-dropdown element of the card
+ */
+window.digiriskdolibarr.actionplanKanban.fillTagDropdown = function($dropdown) {
+    if ($dropdown.data('filled')) {
+        return;
+    }
+    var assigned = $dropdown.closest('.kanban-card').find('.kanban-card-tags .kanban-tag').map(function() {
+        return String($(this).data('cat-id'));
+    }).get();
+    var $content = $('#actionplanTagTemplate').children().clone();
+
+    $content.filter('.kanban-tag-option').each(function() {
+        if (assigned.indexOf(String($(this).data('value'))) !== -1) {
+            $(this).addClass('assigned').append('<i class="fas fa-check" style="margin-left:auto;font-size:9px;color:#28a745"></i>');
+        }
+    });
+    $dropdown.empty().append($content).data('filled', true);
+};
+
+/**
  * Update column counters after drag & drop.
  * Live DOM cards + still-deferred (not yet injected) cards = true total.
  */
@@ -1048,7 +1097,7 @@ window.digiriskdolibarr.actionplanKanban.addContributor = function(taskId, userI
                 var initials = response.initials || '??';
                 var fullname = response.fullname || '';
                 // Add contributor initial chip to the DOM
-                var $wrapper = $('<span class="kanban-initial-wrapper" data-task-id="' + taskId + '" data-user-id="' + realId + '"></span>');
+                var $wrapper = $('<span class="kanban-initial-wrapper"></span>').attr({'data-task-id': taskId, 'data-user-id': realId, 'data-source': source});
                 var $chip = $('<span class="kanban-initial kanban-initial-contributor" title="' + fullname + '">' + initials + '</span>');
                 var $remove = $('<span class="kanban-remove-contact" title="Supprimer">&times;</span>');
                 $wrapper.append($chip).append($remove);
