@@ -746,10 +746,13 @@ saturne_header(0, '', $title, $help_url);
 // Hidden token for AJAX requests (normally provided by digirisk_header sidebar, but we use saturne_header for full-width)
 print '<input type="hidden" name="token" value="' . newToken() . '">';
 
+// People offered by the selectors of the Kanban cards, which only an editor of the board opens (#6196)
+$kanbanSelectors = ($view === 'kanban' && $permissiontoedit);
+
 // Load all internal users for responsible dropdown
 $allUsers = [];
 $sqlUsers = "SELECT u.rowid, u.firstname, u.lastname, u.photo FROM " . MAIN_DB_PREFIX . "user u WHERE u.statut = 1 AND u.entity IN (" . getEntity('user') . ") ORDER BY u.lastname, u.firstname";
-$resUsers = $db->query($sqlUsers);
+$resUsers = $kanbanSelectors ? $db->query($sqlUsers) : false;
 if ($resUsers) {
     while ($objU = $db->fetch_object($resUsers)) {
         $photoUrl = '';
@@ -772,7 +775,7 @@ $sqlContacts = "SELECT sp.rowid, sp.firstname, sp.lastname, s.nom as society_nam
 $sqlContacts .= " LEFT JOIN " . MAIN_DB_PREFIX . "societe s ON s.rowid = sp.fk_soc";
 $sqlContacts .= " WHERE sp.statut = 1 AND sp.entity IN (" . getEntity('contact') . ")";
 $sqlContacts .= " ORDER BY sp.lastname, sp.firstname";
-$resContacts = $db->query($sqlContacts);
+$resContacts = $kanbanSelectors ? $db->query($sqlContacts) : false;
 if ($resContacts) {
     while ($objC = $db->fetch_object($resContacts)) {
         $fullname = trim($objC->firstname . ' ' . $objC->lastname);
@@ -1081,6 +1084,7 @@ foreach ($allTasks as $t) {
             'fullname' => trim($c->firstname . ' ' . $c->lastname),
             'initials' => strtoupper(mb_substr($c->firstname, 0, 1) . mb_substr($c->lastname, 0, 1)),
             'photo'    => $photoUrl,
+            'source'   => 'internal',
         ];
         // TASKEXECUTIVE = responsable de la tâche
         if ($c->code == 'TASKEXECUTIVE') {
@@ -1095,6 +1099,7 @@ foreach ($allTasks as $t) {
             'fullname' => trim($c->firstname . ' ' . $c->lastname),
             'initials' => strtoupper(mb_substr($c->firstname, 0, 1) . mb_substr($c->lastname, 0, 1)),
             'photo'    => '',
+            'source'   => 'external',
         ];
         if ($c->code == 'TASKCONTRIBUTOR') {
             $contributors[] = $contactInfo;
