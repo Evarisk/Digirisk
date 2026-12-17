@@ -108,10 +108,11 @@ if ($accessAllowed && $action == 'checkpin') {
 }
 $pinAsked = $accessAllowed && !digiriskRiskOverviewPinGiven();
 
-$overviewRows    = [];
-$overviewColumns = [];
-$overviewCompany = [];
-$overviewDetails = [];
+$overviewRows       = [];
+$overviewColumns    = [];
+$overviewCompany    = [];
+$overviewDetails    = [];
+$overviewRpsSummary = [];
 if ($accessAllowed && !$pinAsked) {
     // Logo, name and SIRET of the company in the header, with the person to notify when the setup shows them
     $overviewCompany = digiriskRiskOverviewCompany($db);
@@ -136,6 +137,8 @@ if ($accessAllowed && !$pinAsked) {
         $overviewColumns[$categoryTab] = digiriskRiskOverviewCategoryColumns($categoryTab);
     }
     $overviewColumns['rps'] = digiriskRiskOverviewFactorColumns($rpsSubCategories);
+    // Rating of the whole company above the psychosocial table, the one of the psychosocial block of the level 0
+    $overviewRpsSummary = digiriskRiskOverviewPsychosocialSummary($rpsLines);
 
     // Assessment of an element question by question, as a PDF: nothing but the ones listed on the page
     if (digiriskRiskOverviewPsychosocialDetailAllowed()) {
@@ -157,7 +160,7 @@ if ($accessAllowed && !$pinAsked) {
 
     // The same tables as an Excel workbook, one sheet per tab, unless the setup keeps them on screen
     if ($action == 'export' && digiriskRiskOverviewExportAllowed()) {
-        digiriskRiskOverviewExportXlsx($overviewRows, $overviewColumns, $rpsScale, in_array('register', $overviewTabNames, true) ? digiriskRiskOverviewRegisterFilterLabel($registerFilters) : '');
+        digiriskRiskOverviewExportXlsx($overviewRows, $overviewColumns, $rpsScale, in_array('register', $overviewTabNames, true) ? digiriskRiskOverviewRegisterFilterLabel($registerFilters) : '', $overviewRpsSummary);
         $db->close();
         exit;
     }
