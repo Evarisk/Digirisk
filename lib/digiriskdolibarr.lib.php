@@ -142,6 +142,23 @@ function digiriskdolibarr_check_admin_write_action(string $action, int $permissi
 }
 
 /**
+ * Read the date posted by a Form::selectDate() field, as the company data constants store it
+ *
+ * Read from the day, month and year fields: the text one follows the date format of the user.
+ *
+ * @param  string $fieldName Prefix given to selectDate()
+ * @return string            Date as Y-m-d, empty when the field is cleared
+ */
+function digiriskdolibarr_get_posted_date(string $fieldName): string
+{
+    $day   = GETPOSTINT($fieldName . 'day');
+    $month = GETPOSTINT($fieldName . 'month');
+    $year  = GETPOSTINT($fieldName . 'year');
+
+    return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
+}
+
+/**
  * Prepare admin pages header
  *
  * @return array

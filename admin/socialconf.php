@@ -85,11 +85,7 @@ if (empty($reshook)) {
 		// Only the bodies shown on the page posted their fields: a body chosen with this save has none yet, and
 		// one left out of the choice keeps its data, found again when it is chosen back
 		foreach (array_keys($activeStaffBodies) as $staffBody) {
-			// An empty date field explodes to a single element: reading [1] and [2] warned, and the
-			// constant was stored as the string '--', which every consumer then has to special-case
-			$electionDate = explode('/', GETPOST('ElectionDate' . $staffBody, 'none'));
-			$electionDate = count($electionDate) == 3 ? $electionDate[2] . '-' . $electionDate[1] . '-' . $electionDate[0] : '';
-			dolibarr_set_const($db, 'DIGIRISKDOLIBARR_' . $staffBody . '_ELECTION_DATE', $electionDate, 'date', 0, '', $conf->entity);
+			dolibarr_set_const($db, 'DIGIRISKDOLIBARR_' . $staffBody . '_ELECTION_DATE', digiriskdolibarr_get_posted_date('ElectionDate' . $staffBody), 'date', 0, '', $conf->entity);
 
 			foreach (['Titulars', 'Alternates'] as $memberType) {
 				// setDigiriskResources concatenates the ids in its INSERT without quoting them: cast them
