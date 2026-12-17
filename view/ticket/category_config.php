@@ -111,6 +111,7 @@ if (empty($resHook)) {
         $data['external_link_new_tab'] = GETPOST('external_link_new_tab') ? 1 : 0;
         $data['validate_text']         = GETPOST('validate_text', 'restricthtml');
         $data['success_message']       = GETPOST('success_message', 'restricthtml');
+        $data['success_title']         = GETPOST('success_title', 'alphanohtml');
 
         // The mail of a category goes out only with a template and recipients (#4595): one without the other is
         // refused rather than saved as a setting that never sends anything. The empty template is posted as -1
@@ -362,12 +363,41 @@ print '<td>' . $langs->trans('Parameters') . '</td>';
 print '<td class="center">' . $langs->trans('Value') . '</td>';
 print '</tr>';
 
-// Use signatory + Validate text
+// Get all categories and their configuration
+$categories = $object->get_all_ways();
+$categoriesConfig = [];
+// The order saved on this category, else the one of its nearest parent that has one (the way runs from the root down).
+// The parents came after it and their order replaced its own: a field moved here was back at its place once the page
+// reloaded (#5984)
+$order          = $ticketCategoryConfig->order ?? [];
+$inheritedOrder = [];
+foreach ($categories[0] as $category) {
+    if ($category->id == $id) {
+        continue;
+    }
+    $categoriesConfig[$category->label] = json_decode($category->array_options['options_ticket_category_config'] ?? '', true);
+    if (isset($categoriesConfig[$category->label]['order'])) {
+        $inheritedOrder = $categoriesConfig[$category->label]['order'];
+    }
+}
+if (empty($order)) {
+    $order = $inheritedOrder;
+}
+
+// A signature asked by a category above is asked for this one too
+$inheritedSignatory = !empty(array_filter($categoriesConfig, function ($categoryConfig) {
+    return !empty($categoryConfig['use_signatory']);
+}));
+
+// Use signatory + Validate text: the conditions to accept are only asked with the signature, their text is out of
+// the way until then (#4510)
+$showValidateText = !empty($ticketCategoryConfig->use_signatory) || $inheritedSignatory;
 print '<tr class="oddeven"><td>';
 print img_picto('', 'fa-signature', 'class="paddingrightonly"') . $form->textwithpicto($langs->transnoentities('PublicInterfaceUseSignatory'), $langs->transnoentities('PublicInterfaceUseSignatoryDescription'), 1, 'info');
 print '</td><td class="center">';
-print '<div style="display:flex;align-items:center;gap:8px;">';
-print '<input type="checkbox" id="use_signatory" name="use_signatory"' . (!empty($ticketCategoryConfig->use_signatory) ? ' checked=""' : '') . '> ';
+print '<input type="checkbox" id="use_signatory" name="use_signatory" data-inherited="' . ($inheritedSignatory ? 1 : 0) . '"' . (!empty($ticketCategoryConfig->use_signatory) ? ' checked=""' : '') . '>';
+print '<div class="ticket-category-config__validate-text"' . ($showValidateText ? '' : ' hidden') . '>';
+print '<label for="validate_text">' . $langs->transnoentities('ValidateText') . '</label>';
 $doleditor = new DolEditor('validate_text', $ticketCategoryConfig->validate_text ?? '', '100%', 120, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_MAIL, ROWS_2, 70);
 $doleditor->Create();
 print '</div>';
@@ -421,27 +451,6 @@ print '<input type="checkbox" id="external_link_new_tab" name="external_link_new
 print '<label for="external_link_new_tab">' . $langs->transnoentities('OpenInNewTab') . '</label>';
 print '</td></tr>';
 
-// Get all categories and their configuration
-$categories = $object->get_all_ways();
-$categoriesConfig = [];
-// The order saved on this category, else the one of its nearest parent that has one (the way runs from the root down).
-// The parents came after it and their order replaced its own: a field moved here was back at its place once the page
-// reloaded (#5984)
-$order          = $ticketCategoryConfig->order ?? [];
-$inheritedOrder = [];
-foreach ($categories[0] as $category) {
-    if ($category->id == $id) {
-        continue;
-    }
-    $categoriesConfig[$category->label] = json_decode($category->array_options['options_ticket_category_config'] ?? '', true);
-    if (isset($categoriesConfig[$category->label]['order'])) {
-        $inheritedOrder = $categoriesConfig[$category->label]['order'];
-    }
-}
-if (empty($order)) {
-    $order = $inheritedOrder;
-}
-
 $parentCategoryIds = [];
 foreach ($categories[0] as $category) {
     if ($category->id != $id) {
@@ -449,21 +458,35 @@ foreach ($categories[0] as $category) {
     }
 }
 
+// The deepest category above this one that sets a message, or a title (#4596), gives it while this one sets none
 $successMessage = $langs->transnoentities('YouMustNotifyYourHierarchy');
+$successTitle   = digiriskdolibarr_ticket_default_success_title();
 foreach ($categoriesConfig as $categoryLabel => $categoryConfig) {
     if (!empty($categoryConfig['success_message'])) {
         $successMessage = $categoryConfig['success_message'];
     }
+    if (!empty($categoryConfig['success_title'])) {
+        $successTitle = $categoryConfig['success_title'];
+    }
 }
 
-// Success Message
-print '<tr class="oddeven">';
-// The success page runs the message through make_substitutions with the ticket created (public/ticket/ticket_success.php,
-// #4396): its help lists those keys (#4595), but those of the user, as the declarant is not logged in
+// The success page runs the title and the message through make_substitutions with the ticket created
+// (public/ticket/ticket_success.php, #4396, #4596): their help lists those keys (#4595), but those of the user, as the
+// declarant is not logged in
 $helpSubstitution = $langs->trans('AvailableVariables') . ' :<br>';
 foreach (getCommonSubstitutionArray($langs, 2, ['user'], new Ticket($db)) as $substitutionKey => $substitutionValue) {
     $helpSubstitution .= $substitutionKey . ' -> ' . dol_escape_htmltag((string) $substitutionValue) . '<br>';
 }
+
+// Success title: plain text, left empty for the one of a category above, else the default one (#4596)
+print '<tr class="oddeven">';
+print '<td>' . $form->textwithpicto($langs->transnoentities('TicketSuccessTitle'), $langs->transnoentities('TicketSuccessTitleHelp') . '<br><br>' . $helpSubstitution, 1, 'help', '', 0, 2, 'substittooltiptitle') . '</td>';
+print '<td class="center">';
+print '<input type="text" name="success_title" id="success_title" class="centpercent" maxlength="255" placeholder="' . dol_escape_htmltag($successTitle) . '" value="' . dol_escape_htmltag($ticketCategoryConfig->success_title ?? '') . '">';
+print '</td></tr>';
+
+// Success Message
+print '<tr class="oddeven">';
 print '<td>' . $form->textwithpicto($langs->transnoentities('TicketSuccessMessage'), $helpSubstitution, 1, 'help', '', 0, 2, 'substittooltip') . '</td>';
 print '<td class="center">';
 $doleditor = new DolEditor('success_message', $ticketCategoryConfig->success_message ?? $successMessage, '100%', 120, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_MAIL, ROWS_2, 70);

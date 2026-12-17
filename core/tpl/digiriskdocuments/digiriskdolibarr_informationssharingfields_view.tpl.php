@@ -86,6 +86,20 @@ if (isset($activeStaffBodies['CSE'])) {
 
 // Staff representative bodies chosen in the social setup (CSE, CHSCT, F3SCT, DP): election date, titulars, alternates
 foreach ($document->staff_bodies ?? [] as $staffBody) {
+	if (!empty($staffBody->deficiency_report_date)) {
+		print '<tr>';
+		print '<td class="titlefield"><i class="fas fa-file-signature"></i> ' . $form->textwithpicto($langs->trans('DeficiencyReport'), $langs->trans('HowToSetDataInformationsSharing')) . '</td>';
+		print '<td>';
+		print '<i class="fas fa-calendar-alt"></i> ' . dol_print_date($staffBody->deficiency_report_date, 'day');
+		require __DIR__ . '/digiriskdolibarr_deficiencyreport_files_view.tpl.php';
+		print '</td></tr>';
+	}
+
+	// Nobody was elected: no election date and no member to show
+	if (!empty($staffBody->is_deficient)) {
+		continue;
+	}
+
 	print '<tr>';
 	print '<td class="titlefield"><i class="fas fa-calendar-alt"></i> ' . $form->textwithpicto($langs->trans('ElectionDate' . $staffBody->code), $langs->trans('HowToSetDataInformationsSharing')) . '</td>';
 	print '<td>';

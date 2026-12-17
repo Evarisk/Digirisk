@@ -131,6 +131,7 @@ window.digiriskdolibarr.ticket.event = function() {
 
   $(document).on( 'change', '.param-table input, .param-table select, .param-table textarea', window.digiriskdolibarr.ticket.handleParamChange);
   $(document).on( 'change', '.param-table input[type="checkbox"][id$="_visible"]', window.digiriskdolibarr.ticket.handleVisibleChange);
+  $(document).on( 'change', '#use_signatory', window.digiriskdolibarr.ticket.handleSignatoryChange);
   // CKEDITOR is only loaded on pages with a rich-text editor. Guard the global
   // so this handler never throws "CKEDITOR is not defined" — an uncaught error
   // here aborts the whole digiriskdolibarr init chain (no try/catch in the
@@ -537,6 +538,20 @@ window.digiriskdolibarr.ticket.handleVisibleChange = function() {
 	} else {
 		$required.prop('checked', false).prop('disabled', true);
 	}
+};
+
+/**
+ * Ticket category config (#4510) — the text of the conditions to accept is shown with the signature that asks for
+ * them: the box of this category checked, or the signature of a category above.
+ *
+ * @since   24.0.0
+ * @version 24.0.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticket.handleSignatoryChange = function() {
+	var $box = $(this);
+	$('.ticket-category-config__validate-text').prop('hidden', !$box.prop('checked') && $box.data('inherited') != 1);
 };
 
 /**

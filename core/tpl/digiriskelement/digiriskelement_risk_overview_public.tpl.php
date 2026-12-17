@@ -25,12 +25,15 @@
  *          on hover (digiriskelement_risk_overview_tooltip.tpl.php), a psychosocial average its
  *          factors (digiriskelement_risk_overview_psychosocial_tooltip.tpl.php). The register tab
  *          counts the tickets of each register (digiriskelement_risk_overview_register_cell.tpl.php).
+ *          The psychosocial tab opens on the rating of the whole company, as the psychosocial block of
+ *          the level 0 gives it, and its empty cells say why, as the block does (#6168).
  *          With a PIN code in the setup, a visitor who has not given it yet only gets its field.
  *          The export button only shows when the setup allows the export ($exportUrl not empty).
  *
  * Variables : $accessAllowed, $pinAsked, $pinError, $key, $tab, $tabUrl, $exportUrl, $overviewTabNames,
- *             $overviewCompany, $overviewRows, $overviewColumns, $rpsScale, $registerFilters, $conf, $langs
- *             (public/digiriskelement/digiriskelement_risk_overview.php)
+ *             $overviewCompany, $overviewRows, $overviewColumns, $overviewDetails (elements with a PDF of their
+ *             psychosocial assessment, as keys), $overviewRpsSummary (digiriskRiskOverviewPsychosocialSummary()),
+ *             $rpsScale, $registerFilters, $conf, $langs (public/digiriskelement/digiriskelement_risk_overview.php)
  */
 
 // The tabs the setup shows
@@ -62,6 +65,7 @@ $emptyCellTitles = [
             <div><?php echo $langs->trans('RiskOverviewPublicClosed'); ?></div>
         </div>
     <?php elseif ($pinAsked) : ?>
+        <?php // csrf-exempt: public page, digiriskelement_risk_overview.php defines NOCSRFCHECK ?>
         <form class="risk-overview__pin" method="POST" action="<?php echo dol_escape_htmltag($_SERVER['PHP_SELF']); ?>">
             <input type="hidden" name="action" value="checkpin">
             <input type="hidden" name="entity" value="<?php echo (int) $conf->entity; ?>">
@@ -145,6 +149,15 @@ $emptyCellTitles = [
             <?php if (empty($overviewRows)) : ?>
                 <div class="risk-overview__empty"><?php echo $langs->trans('RiskOverviewEmpty'); ?></div>
             <?php else : ?>
+                <?php if ($panelTab == 'rps' && !empty($overviewRpsSummary)) :
+                    $summaryTexts = digiriskRiskOverviewPsychosocialSummaryTexts($overviewRpsSummary, $rpsScale); ?>
+                    <div class="risk-overview__summary">
+                        <span class="risk-overview__summary-label"><?php echo dol_escape_htmltag($summaryTexts['label']); ?></span>
+                        <span class="risk-overview__summary-value"><?php echo dol_escape_htmltag($summaryTexts['value']); ?></span>
+                        <span class="risk-overview__summary-level" data-scale="<?php echo (int) $overviewRpsSummary['band']; ?>"><?php echo dol_escape_htmltag($summaryTexts['level']); ?></span>
+                        <span class="risk-overview__summary-units"><?php echo dol_escape_htmltag($summaryTexts['units']); ?></span>
+                    </div>
+                <?php endif; ?>
                 <div class="risk-overview__scroll">
                     <table class="risk-overview__table risk-overview__table--<?php echo $panelTab; ?>">
                         <thead>
@@ -195,6 +208,13 @@ $emptyCellTitles = [
                                     <span class="risk-overview__name">
                                         <span class="risk-overview__ref"><?php echo dol_escape_htmltag($overviewRow['ref']); ?></span>
                                         <span class="risk-overview__label"><?php echo dol_escape_htmltag($overviewRow['label']); ?></span>
+                                        <?php if ($panelTab == 'rps' && isset($overviewDetails[$overviewRow['id']])) : ?>
+                                            <?php // csrf-exempt: public page, digiriskelement_risk_overview.php defines NOCSRFCHECK ?>
+                                            <a class="risk-overview__detail" href="<?php echo dol_escape_htmltag($tabUrl('rps') . '&action=psychosocialdetail&element=' . (int) $overviewRow['id']); ?>" target="_blank" rel="noopener"
+                                               title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewPsychosocialDetailTitle', $overviewRow['ref'])); ?>">
+                                                <i class="fas fa-file-pdf"></i> <?php echo $langs->trans('RiskOverviewPsychosocialDetail'); ?>
+                                            </a>
+                                        <?php endif; ?>
                                     </span>
                                 </th>
 
@@ -239,8 +259,10 @@ $emptyCellTitles = [
                                         $cellTitle = $emptyCellTitles[$cell['state']] ?? '';
                                         if ($cell['state'] == 'notConcerned' && dol_strlen($overviewRow['rps']['reason'])) {
                                             $cellTitle .= ' : ' . $overviewRow['rps']['reason'];
-                                        } ?>
-                                        <td class="<?php echo $totalClass; ?>risk-overview__cell is-empty" title="<?php echo dol_escape_htmltag($cellTitle); ?>"><?php echo $langs->trans('RiskOverviewNotConcerned'); ?></td>
+                                        }
+                                        // A psychosocial cell of a unit concerned or to qualify is no good news: neutral
+                                        $pendingClass = $cell['kind'] == 'level' && $cell['mark'] != 'notConcerned' ? ' is-pending' : ''; ?>
+                                        <td class="<?php echo $totalClass; ?>risk-overview__cell is-empty<?php echo $pendingClass; ?>" title="<?php echo dol_escape_htmltag($cellTitle); ?>"><?php echo dol_escape_htmltag(digiriskRiskOverviewEmptyText($cell)); ?></td>
                                     <?php else :
                                         // A count reads the level of the worst risk, a psychosocial value its level of the scale
                                         // The psychosocial column of the risk tab shows the rounded average: the exact one in its tooltip
@@ -276,7 +298,7 @@ $emptyCellTitles = [
                             <?php foreach ($rpsScale as $rpsLevel => $rpsMeta) : ?>
                                 <span class="risk-overview__key"><i class="risk-overview__swatch" data-scale="<?php echo (int) $rpsLevel; ?>"></i><?php echo $rpsLevel . ' ' . dol_escape_htmltag($rpsMeta['label']); ?></span>
                             <?php endforeach; ?>
-                            <span class="risk-overview__key"><i class="risk-overview__swatch is-empty"></i><?php echo $langs->trans('RiskOverviewNotConcerned') . ' : ' . $langs->trans('RiskOverviewNoRatingHelp'); ?></span>
+                            <span class="risk-overview__key"><i class="risk-overview__swatch is-empty"></i><?php echo $langs->trans('RiskOverviewLegendPsychosocialEmpty'); ?></span>
                         </span>
                     <?php else : ?>
                         <span class="risk-overview__legend-text">

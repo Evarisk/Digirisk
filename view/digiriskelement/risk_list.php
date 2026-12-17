@@ -87,7 +87,7 @@ foreach ($listParameters as $listParameterKey => $listParameter) {
 }
 
 if (isModEnabled('categorie')) {
-    $search_category_array = GETPOST('search_category_risk_list', 'array');
+    $search_category_array = GETPOST('search_category_digiriskrisk_list', 'array:int');
 }
 
 $onPhone = $conf->browser->layout == 'phone';
@@ -135,6 +135,7 @@ foreach ($risk->fields as $key => $val) {
 		$search[$key] = GETPOST('search_' . $key . '_sharedrisk', 'alpha');
 	}
 }
+$search['category'] = Risk::getSearchedDangerCategories();
 
 // List of fields to search into when doing a "search in all"
 $fieldstosearchall = array();
@@ -246,7 +247,8 @@ $form = new Form($db);
 $title    = digirisk_trans_risk_type('', $riskType, 's');
 $helpUrl = 'FR:Module_Digirisk#.C3.89valuation_des_Risques';
 
-if (empty($noheader)) saturne_header(1,'', $title, $helpUrl);
+// digirisk-horizontal-scroll: the list scrolls inside its own .div-table-responsive rather than widening the page
+if (empty($noheader)) saturne_header(1,'', $title, $helpUrl, '', 0, 0, [], [], '', 'digirisk-horizontal-scroll');
 
 // Object card
 // ------------------------------------------------------------

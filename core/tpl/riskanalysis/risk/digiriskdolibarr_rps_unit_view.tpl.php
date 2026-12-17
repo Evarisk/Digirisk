@@ -22,6 +22,10 @@
  *             Les facteurs affiches proviennent de la derniere evaluation consolidee, ou a
  *             defaut des risques psychosociaux deja enregistres sur l'unite.
  *
+ *             Quand la configuration fait evaluer les groupements (#6146), le meme bloc s'affiche
+ *             sur un groupement, et une unite sans evaluation propre montre celle du groupement
+ *             au-dessus d'elle, avec un lien vers lui.
+ *
  * Variables attendues : $rpsUnitLine, $rpsLines, $rpsScale, $rpsScaleLabels, $rpsSubCategories, $rpsUsers,
  *                       $rpsAssessmentByElement, $rpsJsLabels, $object, $langs
  */
@@ -57,14 +61,37 @@ $rpsRootUrl    = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digirisk
 $rpsRootRef    = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
 $rpsEndpoint   = dol_buildpath('/digiriskdolibarr/core/ajax/save_rps_assessment.php', 1);
 
+// Groupement evalue lui-meme, ou element qui reprend l'evaluation du groupement au-dessus de lui (#6146)
+$rpsIsGroupment = $object->element_type == 'groupment';
+$rpsCoveredBy   = $rpsUnitLine['coveredBy'] ?? null;
+$rpsElementUrl  = dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_risk.php', 1) . '?id=';
+$rpsCoveredLink = '';
+if (!empty($rpsCoveredBy)) {
+    $rpsCoveredLink = '<a href="' . $rpsElementUrl . (int) $rpsCoveredBy['id'] . '">' . dol_escape_htmltag($rpsCoveredBy['ref'] . ' - ' . $rpsCoveredBy['label']) . '</a>';
+}
+
+// Unites de travail qui reprennent l'evaluation de ce groupement, faute d'en avoir une a elles
+$rpsCoveredUnits = 0;
+if ($rpsIsGroupment) {
+    foreach ($rpsLines as $rpsLine) {
+        if ((int) ($rpsLine['coveredBy']['id'] ?? 0) === (int) $object->id) {
+            $rpsCoveredUnits++;
+        }
+    }
+}
+
 // La pastille de l'etat devient la liste du niveau 0 avec le droit qu'exige son enregistrement.
-// Une unite evaluee, ou qui porte encore des risques psychosociaux, reste concernee tant qu'elle
-// n'est pas declaree non concernee : "a qualifier" ne lui est pas propose, l'affichage l'ignorerait
-// (digiriskdolibarr_rps_scope_data.tpl.php)
-$rpsCanQualify    = $user->hasRight('digiriskdolibarr', 'risk', 'write');
-$rpsQualifyStates = [1 => $langs->trans('PsychosocialStateConcerned'), 0 => $langs->trans('PsychosocialStateNotConcerned')];
-if (empty($rpsUnitLine['assessed']) && empty($rpsUnitLine['orphans'])) {
-    $rpsQualifyStates[-1] = $langs->trans('PsychosocialStateToQualify');
+// Une unite evaluee, qui porte encore des risques psychosociaux, ou qui reprend l'evaluation de son
+// groupement, reste concernee tant qu'elle n'est pas declaree non concernee : "a qualifier" ne lui
+// est pas propose, l'affichage l'ignorerait (digiriskdolibarr_rps_scope_data.tpl.php)
+$rpsCanQualify  = $user->hasRight('digiriskdolibarr', 'risk', 'write');
+// Un groupement s'accorde au masculin : "Concerne", "Evalue le"
+$rpsStateLabels = $rpsIsGroupment
+    ? [1 => 'PsychosocialGroupmentStateConcerned', 0 => 'PsychosocialGroupmentStateNotConcerned', -1 => 'PsychosocialStateToQualify']
+    : [1 => 'PsychosocialStateConcerned', 0 => 'PsychosocialStateNotConcerned', -1 => 'PsychosocialStateToQualify'];
+$rpsQualifyStates = [1 => $langs->trans($rpsStateLabels[1]), 0 => $langs->trans($rpsStateLabels[0])];
+if (empty($rpsUnitLine['assessed']) && empty($rpsUnitLine['orphans']) && empty($rpsCoveredBy)) {
+    $rpsQualifyStates[-1] = $langs->trans($rpsStateLabels[-1]);
 }
 
 if ($rpsCanQualify) {
@@ -75,8 +102,14 @@ if ($rpsCanQualify) {
     }
     $rpsStateControl .= '</select><i class="fas fa-chevron-down"></i></span>';
 } else {
-    $rpsStateLabels  = [1 => 'PsychosocialStateConcerned', 0 => 'PsychosocialStateNotConcerned', -1 => 'PsychosocialStateToQualify'];
     $rpsStateControl = '<span class="rps-state" data-state="' . $rpsUnitState . '">' . $langs->trans($rpsStateLabels[$rpsUnitState]) . '</span>';
+}
+
+// The toast of a qualification names the state as the select does
+$rpsBlockLabels = $rpsJsLabels;
+if ($rpsIsGroupment) {
+    $rpsBlockLabels['stateConcerned']    = $langs->transnoentities($rpsStateLabels[1]);
+    $rpsBlockLabels['stateNotConcerned'] = $langs->transnoentities($rpsStateLabels[0]);
 }
 
 // Motifs deja donnes aux autres unites, proposes d'un clic par la bulle du motif
@@ -91,7 +124,7 @@ $rpsKnownReasons = array_keys($rpsKnownReasons);
 // Attributs lus par js/modules/psychosocialScope.js pour enregistrer la qualification et l'evaluation
 $rpsBlockData  = ' data-element="' . (int) $object->id . '" data-ref="' . dol_escape_htmltag($object->ref) . '" data-endpoint="' . $rpsEndpoint . '"';
 $rpsBlockData .= ' data-scale-labels="' . dol_escape_htmltag(json_encode($rpsScaleLabels)) . '"';
-$rpsBlockData .= ' data-labels="' . dol_escape_htmltag(json_encode($rpsJsLabels)) . '"';
+$rpsBlockData .= ' data-labels="' . dol_escape_htmltag(json_encode($rpsBlockLabels)) . '"';
 $rpsBlockData .= ' data-reasons="' . dol_escape_htmltag(json_encode($rpsKnownReasons)) . '"';
 
 if ($rpsUnitState !== 1) : ?>
@@ -114,7 +147,7 @@ if ($rpsUnitState !== 1) : ?>
                         <?php echo $rpsReasonText; ?>
                     <?php endif; ?>
                 <?php else : ?>
-                    <?php echo $langs->trans('PsychosocialUnitToQualifyNotice'); ?>
+                    <?php echo $langs->trans($rpsIsGroupment ? 'PsychosocialGroupmentToQualifyNotice' : 'PsychosocialUnitToQualifyNotice'); ?>
                 <?php endif; ?>
             </span>
             <?php foreach ($rpsQuestionnaireNotices as $rpsQuestionnaireNotice) : ?>
@@ -178,6 +211,16 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                 <?php echo $langs->trans('PsychosocialRisks'); ?>
                 <?php echo $rpsStateControl; ?>
             </span>
+            <?php if (!empty($rpsCoveredBy)) : ?>
+                <span class="rps-unit-sub rps-unit-covered">
+                    <?php // The link is HTML: put in place of %s after the translation, which would encode it ?>
+                    <i class="fas fa-sitemap"></i> <?php echo str_replace('%s', $rpsCoveredLink, $langs->trans('PsychosocialInheritedFromGroupment', '%s')); ?>
+                </span>
+            <?php elseif ($rpsCoveredUnits > 0) : ?>
+                <span class="rps-unit-sub rps-unit-covered">
+                    <i class="fas fa-sitemap"></i> <?php echo $langs->trans($rpsCoveredUnits > 1 ? 'PsychosocialGroupmentCoversUnits' : 'PsychosocialGroupmentCoversUnit', $rpsCoveredUnits); ?>
+                </span>
+            <?php endif; ?>
             <?php if ($rpsRootAccess) : ?>
                 <span class="rps-unit-sub">
                     <a href="<?php echo $rpsRootUrl; ?>"><?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialAllUnitsOn', $rpsRootRef)); ?></a>
@@ -204,13 +247,13 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                 <span class="rps-unit-max">/ 4</span>
                 <span class="rps-band" data-scale="<?php echo (int) $rpsUnitLine['band']; ?>"><?php echo $rpsScaleLabels[$rpsUnitLine['band']]; ?></span>
             <?php else : ?>
-                <span class="rps-unit-none"><?php echo $langs->trans('PsychosocialUnitNotAssessed'); ?></span>
+                <span class="rps-unit-none"><?php echo $langs->trans($rpsIsGroupment ? 'PsychosocialGroupmentNotAssessed' : 'PsychosocialUnitNotAssessed'); ?></span>
             <?php endif; ?>
         </div>
 
         <div class="rps-unit-date">
             <?php if (!empty($rpsUnitLine['date'])) : ?>
-                <?php echo $langs->trans('PsychosocialAssessedOn'); ?><br><b><?php echo dol_print_date(strtotime($rpsUnitLine['date']), 'day'); ?></b>
+                <?php echo $langs->trans($rpsIsGroupment ? 'PsychosocialGroupmentAssessedOn' : 'PsychosocialAssessedOn'); ?><br><b><?php echo dol_print_date(strtotime($rpsUnitLine['date']), 'day'); ?></b>
             <?php endif; ?>
             <?php if ($rpsUnitFilled > 0 && $rpsUnitFilled < $rpsUnitTotal) : ?>
                 <br><span class="rps-attention"><?php echo $langs->trans(($rpsUnitTotal - $rpsUnitFilled) > 1 ? 'PsychosocialFactorsToRate' : 'PsychosocialFactorToRate', $rpsUnitTotal - $rpsUnitFilled); ?></span>
@@ -231,7 +274,8 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
             <div class="wpeo-button button-blue modal-open rps-open-eval">
                 <input type="hidden" class="modal-options" data-modal-to-open="rps_eval_modal">
                 <i class="fas fa-clipboard-list"></i>
-                <?php echo $langs->trans($rpsUnitFilled > 0 ? 'PsychosocialReview' : 'PsychosocialAssess'); ?>
+                <?php // An element covered by its groupment gets an assessment of its own, which then prevails (#6146)
+                echo $langs->trans(!empty($rpsCoveredBy) ? ($rpsIsGroupment ? 'PsychosocialAssessThisGroupment' : 'PsychosocialAssessThisUnit') : ($rpsUnitFilled > 0 ? 'PsychosocialReview' : 'PsychosocialAssess')); ?>
             </div>
         </div>
     </div>
@@ -321,8 +365,10 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                     </label>
                     <div class="rps-task-link-results" hidden></div>
                 </div>
+            <?php elseif (!empty($rpsCoveredBy)) : ?>
+                <div class="rps-actions-empty"><?php echo str_replace('%s', $rpsCoveredLink, $langs->trans('PsychosocialCoveredActionsOnGroupment', '%s')); ?></div>
             <?php else : ?>
-                <div class="rps-actions-empty"><?php echo $langs->trans('PsychosocialActionsAfterAssessment'); ?></div>
+                <div class="rps-actions-empty"><?php echo $langs->trans($rpsIsGroupment ? 'PsychosocialGroupmentActionsAfterAssessment' : 'PsychosocialActionsAfterAssessment'); ?></div>
             <?php endif; ?>
         </div>
     </div>
@@ -347,8 +393,8 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
                 <i class="fas fa-info-circle"></i>
                 <?php echo str_replace('%s', dol_escape_htmltag($rpsOrphanRefs), $langs->trans('PsychosocialOrphansNote', count($rpsUnitLine['legacy']), '%s')); ?>
             </span>
-            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>">
-                <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateOneLine'); ?>
+            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>" data-legacy="<?php echo count($rpsUnitLine['legacy']); ?>">
+                <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateOneLine'); ?>…
             </button>
         </div>
     <?php endif; ?>

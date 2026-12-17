@@ -22,8 +22,10 @@
  *          of the RPS-DU grid of the INRS (ED 6403), in the assessment modal of a work unit and in the questionnaires
  *          of the employees. Each one belongs to a factor and counts in its rating as a criterion of the grid: a
  *          factor takes the average of its criteria, or the highest of them when the setup asks for it
- *          (Risk::isPsychosocialRatingWorst()). The criteria of the INRS are not disabled: only their questions may
- *          be reworded in the words of the entity, their number, factor and direction stay those of the ED 6403.
+ *          (Risk::isPsychosocialRatingWorst()). The criteria of the INRS are not disabled: their questions may be
+ *          reworded in the words of the entity, and their direction turned with them when the new wording asks the
+ *          other way round ("Avez-vous les moyens d'agir…" becoming "Devez-vous traiter…"); their number and factor
+ *          stay those of the ED 6403.
  *
  * Table: llx_digiriskdolibarr_rpscriterion. The answers of a criterion carry the number 1000 + its ID, apart from the
  * 26 criteria of the grid and from the 900 range of "Faire le point". A row with inrs_position rewords the INRS
@@ -86,10 +88,10 @@ function digiriskRpsCustomCriteria(DoliDB $db, bool $activeOnly = true): array
 }
 
 /**
- * Questions of the INRS criteria reworded by the entity
+ * Questions of the INRS criteria reworded by the entity, with the direction they are read in
  *
  * @param  DoliDB $db Database handler
- * @return array<int, array{question: string, questionSelf: string}> Wordings by criterion number
+ * @return array<int, array{question: string, questionSelf: string, reversed: bool}> Wordings by criterion number
  */
 function digiriskRpsInrsRewordings(DoliDB $db): array
 {
@@ -97,12 +99,12 @@ function digiriskRpsInrsRewordings(DoliDB $db): array
 
     $rewordings = [];
 
-    $resql = $db->query('SELECT inrs_position, question, question_self FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpscriterion WHERE entity = ' . (int) $conf->entity . ' AND inrs_position > 0');
+    $resql = $db->query('SELECT inrs_position, question, question_self, reversed FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpscriterion WHERE entity = ' . (int) $conf->entity . ' AND inrs_position > 0');
     if (!$resql) {
         return $rewordings;
     }
     while ($obj = $db->fetch_object($resql)) {
-        $rewordings[(int) $obj->inrs_position] = ['question' => (string) $obj->question, 'questionSelf' => (string) $obj->question_self];
+        $rewordings[(int) $obj->inrs_position] = ['question' => (string) $obj->question, 'questionSelf' => (string) $obj->question_self, 'reversed' => (bool) $obj->reversed];
     }
     $db->free($resql);
 
@@ -113,7 +115,9 @@ function digiriskRpsInrsRewordings(DoliDB $db): array
  * The 26 criteria of the INRS, by number, with the questions the entity reworded
  *
  * question is asked to the working group in the assessment modal, questionSelf to the employee in a questionnaire.
- * inrsQuestion and inrsQuestionSelf keep the wordings of the INRS, reworded tells whether one of them changed.
+ * inrsQuestion, inrsQuestionSelf and inrsReversed keep the wordings and the direction of the INRS, reworded tells
+ * whether the entity changed one of them. reversed is the direction of the questions asked: a wording that asks the
+ * other way round turns the colours of the answers with it.
  *
  * @param  DoliDB $db Database handler
  * @return array<int, array> Criteria by number
@@ -126,13 +130,16 @@ function digiriskRpsInrsGrid(DoliDB $db): array
     foreach (Risk::getPsychosocialRiskGrid() as $criterion) {
         $position = (int) $criterion['position'];
 
+        $criterion['reversed']         = !empty($criterion['reversed']);
         $criterion['questionSelf']     = !empty($criterion['questionSelf']) ? $criterion['questionSelf'] : $criterion['question'];
         $criterion['inrsQuestion']     = $criterion['question'];
         $criterion['inrsQuestionSelf'] = $criterion['questionSelf'];
+        $criterion['inrsReversed']     = $criterion['reversed'];
         $criterion['reworded']         = false;
         if (isset($rewordings[$position])) {
             $criterion['question']     = $rewordings[$position]['question'] !== '' ? $rewordings[$position]['question'] : $criterion['question'];
             $criterion['questionSelf'] = $rewordings[$position]['questionSelf'] !== '' ? $rewordings[$position]['questionSelf'] : $criterion['questionSelf'];
+            $criterion['reversed']     = $rewordings[$position]['reversed'];
             $criterion['reworded']     = true;
         }
 
@@ -155,16 +162,20 @@ function digiriskRpsGridWithCustomCriteria(DoliDB $db, bool $activeOnly = true):
 }
 
 /**
- * Reword the questions of an INRS criterion: its number, factor and direction do not change
+ * Reword the questions of an INRS criterion, and turn its direction when they ask the other way round: its number and
+ * factor do not change
  *
- * @param  DoliDB $db           Database handler
- * @param  User   $user         User rewording the criterion
- * @param  int    $position     Number of the criterion in the grid, from 1 to 26
- * @param  string $question     Question asked to the working group
- * @param  string $questionSelf Question asked to the employee in a questionnaire
- * @return int                  1 if OK, -1 on database error, -2 on invalid fields
+ * The answers already given keep the level they were given: only the answers to come read the new direction.
+ *
+ * @param  DoliDB    $db           Database handler
+ * @param  User      $user         User rewording the criterion
+ * @param  int       $position     Number of the criterion in the grid, from 1 to 26
+ * @param  string    $question     Question asked to the working group
+ * @param  string    $questionSelf Question asked to the employee in a questionnaire
+ * @param  bool|null $reversed     True when "never" is the worst answer to the new questions, null to keep the direction
+ * @return int                     1 if OK, -1 on database error, -2 on invalid fields
  */
-function digiriskRpsInrsCriterionReword(DoliDB $db, User $user, int $position, string $question, string $questionSelf): int
+function digiriskRpsInrsCriterionReword(DoliDB $db, User $user, int $position, string $question, string $questionSelf, ?bool $reversed = null): int
 {
     global $conf;
 
@@ -174,9 +185,10 @@ function digiriskRpsInrsCriterionReword(DoliDB $db, User $user, int $position, s
     if (!isset($grid[$position]) || $question === '' || $questionSelf === '') {
         return -2;
     }
+    $reversed = $reversed ?? $grid[$position]['reversed'];
 
-    // Back to both wordings of the INRS: nothing is kept
-    if ($question === $grid[$position]['inrsQuestion'] && $questionSelf === $grid[$position]['inrsQuestionSelf']) {
+    // Back to both wordings and to the direction of the INRS: nothing is kept
+    if ($question === $grid[$position]['inrsQuestion'] && $questionSelf === $grid[$position]['inrsQuestionSelf'] && $reversed === $grid[$position]['inrsReversed']) {
         return digiriskRpsInrsCriterionRestore($db, $position);
     }
 
@@ -184,19 +196,19 @@ function digiriskRpsInrsCriterionReword(DoliDB $db, User $user, int $position, s
     $obj   = $resql ? $db->fetch_object($resql) : false;
     if ($obj) {
         $sql  = 'UPDATE ' . MAIN_DB_PREFIX . "digiriskdolibarr_rpscriterion SET question = '" . $db->escape($question) . "',";
-        $sql .= " question_self = '" . $db->escape($questionSelf) . "', fk_user_modif = " . (int) $user->id . ' WHERE rowid = ' . (int) $obj->rowid;
+        $sql .= " question_self = '" . $db->escape($questionSelf) . "', reversed = " . ($reversed ? 1 : 0) . ', fk_user_modif = ' . (int) $user->id . ' WHERE rowid = ' . (int) $obj->rowid;
     } else {
         $sql  = 'INSERT INTO ' . MAIN_DB_PREFIX . 'digiriskdolibarr_rpscriterion (entity, date_creation, sub_category, label, question, question_self, inrs_position, reversed, active, fk_user_creat)';
         $sql .= ' VALUES (' . (int) $conf->entity . ", '" . $db->idate(dol_now()) . "', " . (int) $grid[$position]['subCategory'] . ", '";
         $sql .= $db->escape(dol_trunc((string) $grid[$position]['name'], 255, 'right', 'UTF-8', 1)) . "', '" . $db->escape($question) . "', '";
-        $sql .= $db->escape($questionSelf) . "', " . $position . ', ' . (!empty($grid[$position]['reversed']) ? 1 : 0) . ', 1, ' . (int) $user->id . ')';
+        $sql .= $db->escape($questionSelf) . "', " . $position . ', ' . ($reversed ? 1 : 0) . ', 1, ' . (int) $user->id . ')';
     }
 
     return $db->query($sql) ? 1 : -1;
 }
 
 /**
- * Give an INRS criterion its own questions back
+ * Give an INRS criterion its own questions and direction back
  *
  * @param  DoliDB $db       Database handler
  * @param  int    $position Number of the criterion in the grid

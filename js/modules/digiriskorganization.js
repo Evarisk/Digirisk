@@ -143,13 +143,15 @@ window.digiriskdolibarr.organization.initSortable = function() {
  * Callback lors d'un dépôt : met à jour les chevrons puis déclenche l'auto-sauvegarde.
  *
  * @since   9.0.0
- * @version 9.0.0
+ * @version 24.0.0
  *
+ * @param  {Event}  event L'événement "stop" du glisser-déposer.
+ * @param  {Object} ui    L'élément déplacé, dans ui.item.
  * @return {void}
  */
-window.digiriskdolibarr.organization.onDrop = function() {
+window.digiriskdolibarr.organization.onDrop = function(event, ui) {
 	window.digiriskdolibarr.organization.updateChevrons();
-	window.digiriskdolibarr.organization.saveOrganization();
+	window.digiriskdolibarr.organization.saveOrganization(ui.item.attr('data-route-id') || ui.item.attr('id'));
 };
 
 /**
@@ -189,11 +191,12 @@ window.digiriskdolibarr.organization.updateChevrons = function() {
  * Sauvegarde l'organisation (ordre et parents) des GP/UT via une requête AJAX.
  *
  * @since   9.0.0
- * @version 9.0.0
+ * @version 24.0.0
  *
+ * @param  {string} movedId L'identifiant de l'élément déplacé, pour l'événement de l'agenda.
  * @return {void}
  */
-window.digiriskdolibarr.organization.saveOrganization = function() {
+window.digiriskdolibarr.organization.saveOrganization = function(movedId) {
 	let config      = window.digiriskdolibarr.organization.getConfig();
 	let token       = window.saturne.toolbox.getToken();
 	// Sans separateur, une page ouverte sans query string donne un chemin et non une requete :
@@ -214,7 +217,7 @@ window.digiriskdolibarr.organization.saveOrganization = function() {
 	}
 
 	$.ajax({
-		url: document.URL + separator + 'action=saveOrganization&ids=' + idArray.toString() + '&parent_ids=' + parentArray + '&token=' + token,
+		url: document.URL + separator + 'action=saveOrganization&ids=' + idArray.toString() + '&parent_ids=' + parentArray + '&moved_id=' + movedId + '&token=' + token,
 		success: function() {
 			if ($indicator.length) {
 				$indicator.addClass('saved');

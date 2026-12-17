@@ -124,6 +124,12 @@ class InformationsSharing extends DigiriskDocuments
 						}
 					}
 				}
+				// Nobody stood for the ESC elections: the report replaces the members, and the date of a round without candidate
+				if ($staffBodyCode == 'CSE') {
+					$staffBody['deficiency_report_date'] = getDolGlobalString('DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE');
+					$staffBody['is_deficient']           = DigiriskResources::isEscDeficient($digirisk_resources);
+					$staffBody['election_date']          = $staffBody['is_deficient'] ? '' : $staffBody['election_date'];
+				}
 				$json['InformationsSharing']['staff_bodies'][$staffBodyCode] = $staffBody;
 			}
 

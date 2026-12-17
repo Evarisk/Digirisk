@@ -21,6 +21,7 @@
  * \brief   Library files with common functions for Ticket
  */
 include_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+require_once __DIR__ . '/digiriskdolibarr_ticket_card.lib.php';
 
 /**
  * Create category
@@ -66,10 +67,9 @@ function createTicketCategory($label, $description, $color, $visible, $type, $fk
 /**
  * Prepare ticket card header — issue #4443.
  *
- * Reuses the native Dolibarr ticket tabs (so the Digirisk hook tabs stay) but rewrites
- * the main "Ticket" tab so it points back to the Digirisk custom card
- * (view/ticket/ticket_card.php) instead of the native /ticket/card.php. This keeps
- * navigation inside the custom UI instead of falling back to native Dolibarr.
+ * Reuses the native Dolibarr ticket tabs (so the Digirisk hook tabs stay) but leads each
+ * of them to its Digirisk page (#6173). This keeps navigation inside the custom UI instead
+ * of falling back to native Dolibarr.
  *
  * @param  Ticket $object Ticket object
  * @return array          Array of tabs
@@ -78,14 +78,8 @@ function digiriskdolibarr_ticket_prepare_head(Ticket $object): array
 {
     require_once DOL_DOCUMENT_ROOT . '/core/lib/ticket.lib.php';
 
-    $head          = ticket_prepare_head($object);
-    $customCardUrl = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 1) . '?id=' . (int) $object->id;
-
-    foreach ($head as $key => $tab) {
-        if (isset($tab[2]) && $tab[2] === 'tabTicket') {
-            $head[$key][0] = $customCardUrl;
-        }
-    }
+    $head = ticket_prepare_head($object);
+    digiriskdolibarr_ticket_rewrite_tabs($head, (int) $object->id);
 
     return $head;
 }
@@ -224,7 +218,7 @@ function digiriskdolibarr_ticket_extrafield_log_parts(string $key, $value): arra
     if (in_array($type, ['date', 'datetime'], true)) {
         $timestamp = is_numeric($value) ? (int) $value : (int) strtotime((string) $value);
 
-        return [$label, $timestamp > 0 ? dol_print_date($timestamp, $type === 'date' ? 'day' : 'dayhour', 'tzuser') : ''];
+        return [$label, $timestamp > 0 ? dol_print_date($timestamp, $type === 'date' ? 'day' : 'dayhour', 'tzuserrel') : ''];
     }
 
     // Dolibarr prints a boolean as a checkbox and stars as icons: no text once the tags are stripped, the change would
@@ -623,6 +617,48 @@ function load_ticket_infos(array $moreParam = []): array
 }
 
 /**
+ * Filter of the registers declared over a period, to append to the one of load_ticket_infos() - issue #2817
+ *
+ * The risk listing and the risk assessment document bound their registers with the same range, chosen when they are
+ * generated. dol_print_date() rather than DoliDB::idate(), that it only wraps: PHPStan does not resolve the method on
+ * the abstract DoliDB it sees
+ *
+ * @param  array  $moreParam More param (registerDateStart, registerDateEnd: timestamps, either may be empty)
+ * @return string            SQL filter, empty without a period
+ */
+function digiriskdolibarr_ticket_period_filter(array $moreParam): string
+{
+    $filter = '';
+    if (!empty($moreParam['registerDateStart'])) {
+        $filter .= " AND t.datec >= '" . dol_print_date($moreParam['registerDateStart'], '%Y-%m-%d %H:%M:%S', 'tzserver') . "'";
+    }
+    if (!empty($moreParam['registerDateEnd'])) {
+        $filter .= " AND t.datec <= '" . dol_print_date($moreParam['registerDateEnd'], '%Y-%m-%d %H:%M:%S', 'tzserver') . "'";
+    }
+
+    return $filter;
+}
+
+/**
+ * Period of the registers of a document, as printed above their table - issue #2817
+ *
+ * The bounds are printed in the time zone of the server, the one dol_mktime() built them in: in the one of the user,
+ * an end of day at 23:59:59 tips over to the next day, as the risk listing found out
+ *
+ * @param  array     $moreParam   More param (registerDateStart, registerDateEnd: timestamps)
+ * @param  Translate $outputLangs Language of the document
+ * @return string                 "Registers declared from ... to ...", empty without a period
+ */
+function digiriskdolibarr_ticket_period_label(array $moreParam, Translate $outputLangs): string
+{
+    if (empty($moreParam['registerDateStart']) || empty($moreParam['registerDateEnd'])) {
+        return '';
+    }
+
+    return $outputLangs->transnoentities('RegistersDeclaredFromTo', dol_print_date($moreParam['registerDateStart'], 'day', 'tzserver', $outputLangs), dol_print_date($moreParam['registerDateEnd'], 'day', 'tzserver', $outputLangs));
+}
+
+/**
  * Mirror the fk_statut column onto the status property of each ticket — issue #5235
  *
  * Ticket declares its status column as fk_statut but reads it from $status everywhere,
@@ -767,10 +803,10 @@ function digiriskdolibarr_ticket_service_ids($ticket): array
  *
  * @param  Translate $langs Lang object.
  * @param  Conf      $conf  Conf object.
- * @param  stdClass  $m     Normalized message: id(int), type(initial|internal|public),
+ * @param  stdClass  $m     Normalized message: id(int), type(initial|internal|public|received),
  *                          mine(bool), author(string), av_uid, av_first, av_last, av_login,
  *                          av_photo, ts(int), subject(string), body_html(string),
- *                          sent_mail(bool), to(array), cc(array).
+ *                          sent_mail(bool), to(array), cc(array), files([name, url][]).
  * @param  int       $now   Current timestamp (dol_now()).
  * @return string           The <li> HTML.
  */
@@ -797,11 +833,13 @@ function digiriskdolibarr_ticket_conversation_bubble($langs, $conf, stdClass $m,
         $avatar   = '<span class="dtc-msg__avatar">' . dol_escape_htmltag($initials) . '</span>';
     }
 
-    $type = in_array($m->type, ['initial', 'internal', 'public'], true) ? $m->type : 'public';
+    $type = in_array($m->type, ['initial', 'internal', 'public', 'received'], true) ? $m->type : 'public';
     if ($type === 'internal') {
         $typeLabel = '<i class="fas fa-lock"></i> ' . $langs->trans('PrivateMessage');
     } elseif ($type === 'initial') {
         $typeLabel = '<i class="fas fa-flag"></i> ' . $langs->trans('OriginalMessage');
+    } elseif ($type === 'received') {
+        $typeLabel = '<i class="fas fa-inbox"></i> ' . $langs->trans('TicketMailReceived');
     } else {
         $typeLabel = '<i class="fas fa-share"></i> ' . $langs->trans('PublicMessage');
     }
@@ -815,7 +853,7 @@ function digiriskdolibarr_ticket_conversation_bubble($langs, $conf, stdClass $m,
     $out .= '<span class="dtc-msg__type">' . $typeLabel . '</span>';
     $out .= '<span class="dtc-msg__time" title="' . dol_escape_htmltag(dol_print_date((int) $m->ts, 'dayhour', 'tzuser')) . '">' . dol_escape_htmltag($rel) . '</span>';
     $out .= '</div>';
-    if ($type === 'public' && (!empty($m->to) || !empty($m->cc))) {
+    if (in_array($type, ['public', 'received'], true) && (!empty($m->to) || !empty($m->cc))) {
         $out .= '<div class="dtc-msg__to">';
         if (!empty($m->to)) {
             $out .= dol_escape_htmltag($langs->trans('ConvTo')) . ' : ';
@@ -848,8 +886,12 @@ function digiriskdolibarr_ticket_conversation_bubble($langs, $conf, stdClass $m,
         $out .= '<div class="dtc-msg__subject">' . dol_escape_htmltag((string) $m->subject) . '</div>';
     }
     $out .= '<div class="dtc-msg__body" data-msg-body>' . $m->body_html . '</div>';
-    if (!empty($m->file_count)) {
-        $out .= '<a class="dtc-msg__files" href="' . DOL_URL_ROOT . '/comm/action/document.php?id=' . (int) $m->id . '" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> ' . dol_escape_htmltag($langs->trans('NAttachedFiles', (string) (int) $m->file_count)) . '</a>';
+    if (!empty($m->files)) {
+        $out .= '<div class="dtc-msg__files">';
+        foreach ($m->files as $file) {
+            $out .= '<a class="dtc-msg__file" href="' . dol_escape_htmltag($file['url']) . '" target="_blank" rel="noopener"><i class="fas fa-paperclip"></i> ' . dol_escape_htmltag($file['name']) . '</a> ';
+        }
+        $out .= '</div>';
     }
     if (!empty($m->sent_mail)) {
         $out .= '<div class="dtc-msg__sent"><i class="fas fa-check"></i> ' . $langs->trans('SentByMail') . '</div>';
@@ -1849,19 +1891,76 @@ function digiriskdolibarr_ticket_public_interface_url(): string
 
     $publicInterfaceTypes = isModEnabled('multicompany') ? ['multicompany', 'current'] : ['current'];
     foreach ($publicInterfaceTypes as $publicInterfaceType) {
-        $constPrefix = 'DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_PUBLIC_INTERFACE_';
-        foreach (['origin', 'short', 'external'] as $urlType) {
-            $url = getDolGlobalString($constPrefix . 'URL_' . dol_strtoupper($urlType));
-            if (getDolGlobalString($constPrefix . 'RADIO') == $urlType . dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL' && dol_strlen($url)) {
-                return $url;
-            }
-        }
-        if (getDolGlobalString($constPrefix . 'URL_ORIGIN')) {
-            return getDolGlobalString($constPrefix . 'URL_ORIGIN');
+        $url = digiriskdolibarr_ticket_public_interface_type_url($publicInterfaceType, false);
+        if ($url !== '') {
+            return $url;
         }
     }
 
     return dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . '?entity=' . $conf->entity;
+}
+
+/**
+ * Address of one public ticket interface, the one its QR code of the configuration of the tickets encodes (#4460)
+ *
+ * The address chosen in the configuration of the tickets (origin, short or external), the origin one when the chosen
+ * one is empty, and the address of this server when nothing was ever saved: with the entity for the interface of the
+ * entity, without for the one shared between entities, that asks for the entity.
+ *
+ * @param  string $publicInterfaceType current for the interface of the entity, multicompany for the shared one
+ * @param  bool   $serverFallback      False to get an empty string when nothing was ever saved
+ * @return string                      Full URL
+ */
+function digiriskdolibarr_ticket_public_interface_type_url(string $publicInterfaceType, bool $serverFallback = true): string
+{
+    global $conf;
+
+    $constPrefix = 'DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_PUBLIC_INTERFACE_';
+    foreach (['origin', 'short', 'external'] as $urlType) {
+        $url = getDolGlobalString($constPrefix . 'URL_' . dol_strtoupper($urlType));
+        if (getDolGlobalString($constPrefix . 'RADIO') == $urlType . dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL' && dol_strlen($url)) {
+            return $url;
+        }
+    }
+    if (getDolGlobalString($constPrefix . 'URL_ORIGIN')) {
+        return getDolGlobalString($constPrefix . 'URL_ORIGIN');
+    }
+    if (!$serverFallback) {
+        return '';
+    }
+
+    return dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . ($publicInterfaceType == 'multicompany' ? '' : '?entity=' . $conf->entity);
+}
+
+/**
+ * What the QR code of a public ticket interface, in the configuration of the tickets, encodes, with a warning when it
+ * is not the URL chosen for that interface: chosen since, or never encoded by a code generated before #4460
+ *
+ * @param  string $publicInterfaceType current for the interface of the entity, multicompany for the shared one
+ * @return string                      HTML
+ */
+function digiriskdolibarr_ticket_qrcode_url_notice(string $publicInterfaceType): string
+{
+    global $conf, $langs;
+
+    $chosenUrl  = digiriskdolibarr_ticket_public_interface_type_url($publicInterfaceType);
+    $encodedUrl = getDolGlobalString('DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_QRCODE_URL');
+
+    $out = '';
+    if ($encodedUrl !== '') {
+        $out .= '<div class="opacitymedium small wordbreak">' . $langs->transnoentities('QRCodeEncodedUrl', dol_escape_htmltag($encodedUrl)) . '</div>';
+        $changedKey = 'QRCodeUrlChanged';
+    } else {
+        // A code generated before #4460 encodes the origin URL of this server, whatever the URL chosen
+        $encodedUrl = dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . ($publicInterfaceType == 'multicompany' ? '' : '?entity=' . $conf->entity);
+        $changedKey = 'QRCodeUrlUnknown';
+    }
+
+    if ($encodedUrl !== $chosenUrl) {
+        $out .= '<div class="warning small wordbreak">' . img_warning('', '', 'pictowarning paddingrightonly') . $langs->transnoentities($changedKey, dol_escape_htmltag($chosenUrl)) . '</div>';
+    }
+
+    return $out;
 }
 
 /**
@@ -2164,6 +2263,45 @@ function digiriskdolibarr_ticket_fill_empty_subjects(DoliDB $db, int $entity): i
 }
 
 /**
+ * Title of the success page of the public interface when no category of the ticket sets one (#4596)
+ *
+ * @return string Title, plain text with its variables
+ */
+function digiriskdolibarr_ticket_default_success_title(): string
+{
+    global $langs;
+
+    return $langs->transnoentities('TicketSuccess') . ' __REF__';
+}
+
+/**
+ * Title of the success page of the public interface (#4596), plain text set on a ticket category: what it holds is
+ * shown as text, its variables as well, but __REF__ that stays the reference of the ticket as the page shows it
+ *
+ * @param  string $titleTemplate     Title set on the category, its variables included, empty for the default one
+ * @param  array  $substitutionArray Variables of the ticket, as getCommonSubstitutionArray() gives them
+ * @param  string $ticketRefDisplay  Reference of the ticket as shown, HTML: a link for a user allowed to read the
+ *                                   tickets (see getNomUrlTicketPublic())
+ * @return string                    Title, HTML
+ */
+function digiriskdolibarr_ticket_success_title(string $titleTemplate, array $substitutionArray, string $ticketRefDisplay): string
+{
+    global $langs;
+
+    if (trim($titleTemplate) === '') {
+        $titleTemplate = digiriskdolibarr_ticket_default_success_title();
+    }
+
+    // A variable of the ticket can hold what the declarant typed: it is shown, never run
+    foreach ($substitutionArray as $substitutionKey => $substitutionValue) {
+        $substitutionArray[$substitutionKey] = is_scalar($substitutionValue) ? dol_escape_htmltag((string) $substitutionValue) : '';
+    }
+    $substitutionArray['__REF__'] = $ticketRefDisplay;
+
+    return make_substitutions(dol_escape_htmltag($titleTemplate), $substitutionArray, $langs);
+}
+
+/**
  * What the preview of the public interface needs to draw a ticket category the way a declarant gets it (#5711)
  *
  * The public interface offers the children of the main category, then the children of the one picked: any
@@ -2181,7 +2319,7 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
     $preview = [
         'offered'     => false,
         'levels'      => [],
-        'inherited'   => ['show_description' => false, 'use_signatory' => false, 'validate_text' => '', 'success_message' => $langs->transnoentities('YouMustNotifyYourHierarchy')],
+        'inherited'   => ['show_description' => false, 'use_signatory' => false, 'validate_text' => '', 'success_message' => $langs->transnoentities('YouMustNotifyYourHierarchy'), 'success_title' => digiriskdolibarr_ticket_default_success_title()],
         'description' => '',
         'url'         => ''
     ];
@@ -2229,7 +2367,7 @@ function digiriskdolibarr_ticket_category_preview(Categorie $category): array
         foreach (['show_description', 'use_signatory'] as $configKey) {
             $preview['inherited'][$configKey] = $preview['inherited'][$configKey] || !empty($parentConfig[$configKey]);
         }
-        foreach (['validate_text', 'success_message'] as $configKey) {
+        foreach (['validate_text', 'success_message', 'success_title'] as $configKey) {
             if (!empty($parentConfig[$configKey])) {
                 $preview['inherited'][$configKey] = $parentConfig[$configKey];
             }

@@ -11,6 +11,9 @@
  * - $langs              Translate
  * - $projectId          int    Displayed project ID
  * - $permissiontoedit   bool   Whether the user may edit the corrective actions, the board is read-only otherwise
+ * - $allUsers           array  Internal users (responsible / contributor selectors)
+ * - $allContacts        array  External contacts (contributor selector)
+ * - $allAvailableCategories array Categories (tag selector)
  */
 
 // Number of cards rendered live per column; the rest are lazy-loaded by the JS module
@@ -103,3 +106,50 @@ $globalColor  = !empty($globalColumn) ? $globalColumn['color'] : '#999999';
         </div>
     <?php endforeach; ?>
 </div>
+
+<?php if ($permissiontoedit) : ?>
+<!-- People and tags offered on the cards, printed once for the page (#6196): printed in every card, the contacts of
+     the third parties made the page weigh tens of megabytes. Each people list moves into the card whose selector
+     opens, the tags are copied into a card on its first use. -->
+<div class="kanban-card-templates" hidden>
+    <div class="kanban-responsible-options" id="actionplanResponsibleOptions">
+        <div class="kanban-responsible-option" data-value="0" data-initial="?" data-search="<?= dol_escape_htmltag(strtolower($langs->trans('Unassigned'))) ?>">
+            <?= dol_escape_htmltag($langs->trans('Unassigned')) ?>
+        </div>
+        <div class="kanban-optgroup-label"><?= dol_escape_htmltag($langs->trans('InternalUsers')) ?></div>
+        <?php foreach ($allUsers as $u) : ?>
+            <div class="kanban-responsible-option" data-value="<?= (int) $u['id'] ?>" data-initial="<?= dol_escape_htmltag($u['initials']) ?>" data-search="<?= dol_escape_htmltag(strtolower($u['fullname'])) ?>">
+                <?= dol_escape_htmltag($u['fullname']) ?>
+            </div>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="kanban-contributor-options" id="actionplanContributorOptions">
+        <div class="kanban-optgroup-label"><?= dol_escape_htmltag($langs->trans('InternalUsers')) ?></div>
+        <?php foreach ($allUsers as $u) : ?>
+            <div class="kanban-contributor-option" data-value="internal_<?= (int) $u['id'] ?>" data-search="<?= dol_escape_htmltag(strtolower($u['fullname'])) ?>">
+                <?= dol_escape_htmltag($u['fullname']) ?>
+            </div>
+        <?php endforeach; ?>
+        <?php if (!empty($allContacts)) : ?>
+            <div class="kanban-optgroup-label"><?= dol_escape_htmltag($langs->trans('ExternalContacts')) ?> (HS)</div>
+            <?php foreach ($allContacts as $c) : ?>
+                <div class="kanban-contributor-option" data-value="external_<?= (int) $c['id'] ?>" data-search="<?= dol_escape_htmltag(strtolower($c['fullname'])) ?>">
+                    <?= dol_escape_htmltag($c['fullname']) ?>
+                </div>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </div>
+
+    <div id="actionplanTagTemplate">
+        <input type="text" class="kanban-tag-search" placeholder="<?= dol_escape_htmltag($langs->trans('Search')) ?>..." autocomplete="off">
+        <?php foreach ($allAvailableCategories as $ac) : ?>
+            <div class="kanban-tag-option" data-value="<?= (int) $ac['id'] ?>" data-color="<?= dol_escape_htmltag($ac['color']) ?>">
+                <span class="kanban-tag-dot" style="background: <?= !empty($ac['color']) ? '#' . dol_escape_htmltag($ac['color']) : '#8c8c8c' ?>"></span>
+                <?= dol_escape_htmltag($ac['label']) ?>
+            </div>
+        <?php endforeach; ?>
+        <div class="kanban-tag-no-result hidden"><?= $langs->trans('NoResults') ?></div>
+    </div>
+</div>
+<?php endif; ?>

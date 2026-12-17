@@ -179,6 +179,22 @@ if (empty($resHook)) {
         $moreparams['uploadDir']  = $upload_dir;
         $moreparams['digiriskElement'] = $digiriskelement;
 
+        // Registers of the document over the period chosen in the options box - issue #2817. The range bounds them only
+        // when it is ticked: unticked, the document takes them all, as before
+        if (GETPOST('registerdaterange')) {
+            $moreparams['registerDateStart'] = dol_mktime(0, 0, 0, GETPOSTINT('registerdatestartmonth'), GETPOSTINT('registerdatestartday'), GETPOSTINT('registerdatestartyear'));
+            $moreparams['registerDateEnd']   = dol_mktime(23, 59, 59, GETPOSTINT('registerdateendmonth'), GETPOSTINT('registerdateendday'), GETPOSTINT('registerdateendyear'));
+            if ($moreparams['registerDateStart'] > $moreparams['registerDateEnd']) {
+                // Nothing generated: a background generation ends on the message, the page generating itself shows it
+                setEventMessages($langs->trans('StartDateCannotBeAfterEndDate'), null, 'errors');
+                if (class_exists('SaturneDocumentGeneration') && SaturneDocumentGeneration::current() !== null) {
+                    SaturneDocumentGeneration::current()->abort($langs->transnoentities('StartDateCannotBeAfterEndDate'));
+                }
+                header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $object->id);
+                exit;
+            }
+        }
+
         // Generation sent to the background by the documents box (Saturne): the sheets of the archive first, a step
         // each, that the user follows and that a generation picked up again does not redo. The archive takes them as
         // they are. A Saturne older than its background generation has not the class: the page generates as before
@@ -352,6 +368,8 @@ if ($object->id > 0) {
             'guide'        => ['label' => $langs->trans('DigiriskGuideHeadline'), 'models' => ['riskassessmentdocumentguide']]
         ];
 
+        // The period of the registers (#2817) is a row of the documents box, added by the formBuilddocOptions hook of
+        // ActionsDigiriskdolibarr: inside its form, the background generation of Saturne posts it
         print saturne_show_documents($object->module . ':RiskAssessmentDocument', $document->element, $fileDir, $urlSource, $permissiontoadd, $permissiontodelete, '', 1, 0, 0, 0, '', '', '', $langs->defaultlang, '', $object, 0, 'remove_file', 1, '', $documentTabs);
     }
 

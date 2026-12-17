@@ -27,12 +27,12 @@ window.digiriskdolibarr.risk_table_common.getModuleUrlRoot = function() {
  * @returns {jQuery} - L'élément cotation
  */
 window.digiriskdolibarr.risk_table_common.createCotationElement = function(cotation) {
-  const scale = cotation <= 47 ? 1 : cotation <= 50 ? 2 : cotation <= 80 ? 3 : 4;
+  const scale = cotation <= 47 ? 1 : cotation <= 50 ? 2 : cotation <= 79 ? 3 : 4;
   const labelMap = {
     1: { value: 0, label: '0-47' },
     2: { value: 48, label: '48-50' },
-    3: { value: 51, label: '51-80' },
-    4: { value: 100, label: '81-100' }
+    3: { value: 51, label: '51-79' },
+    4: { value: 100, label: '80-100' }
   };
 
   const cotationInput = $(`

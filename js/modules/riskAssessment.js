@@ -168,7 +168,7 @@ window.digiriskdolibarr.evaluation.getDynamicScale = function (cotation) {
 			return 1;
 		case (cotation < 51):
 			return 2;
-		case (cotation < 79):
+		case (cotation < 80):
 			return 3;
 		case (cotation < 101):
 			return 4;
@@ -199,14 +199,13 @@ window.digiriskdolibarr.evaluation.createEvaluation = function ( event ) {
 	var date     = single.find('#RiskAssessmentDateCreate0').val();
 	var photo    = single.find('.photo .media-container .file-name').val();
 
+	// Criteria of this modal only: every add modal of the page now opens with the criteria of its risk preselected (#3628)
 	let criteres = [];
-	Object.values($('.table-cell.active.cell-0')).forEach(function(v) {
+	Object.values(single.find('.table-cell.active.cell-0')).forEach(function(v) {
 		if ($(v).data( 'seuil' ) > -1) {
 			criteres[ $(v).data( 'type' )] = $(v).data( 'seuil' )
 		}
 	})
-	console.log(element)
-	console.log(element.find('.modal-risk.modal-active'))
 
 	window.saturne.loader.display($(this));
 	window.saturne.loader.display($('.risk-evaluation-list-container-' + riskToAssign));

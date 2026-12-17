@@ -30,6 +30,9 @@ require_once DOL_DOCUMENT_ROOT . '/core/lib/pdf.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/date.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/functions2.lib.php';
 
+// Load Saturne libraries: a page of the core, such as the project card, does not load them
+dol_include_once('/saturne/lib/dolibarr.lib.php');
+
 require_once __DIR__ . '/../../../../../class/digiriskelement.class.php';
 require_once __DIR__ . '/../../../../../class/riskanalysis/risk.class.php';
 require_once __DIR__ . '/../../../../../class/riskanalysis/riskassessment.class.php';
@@ -418,7 +421,12 @@ class pdf_papripact_a3_paysage_projectdocument
 
 				$extrafields->fetch_name_optionals_label($task->table_element);
 
-				$tasksarray = $task->getTasksArray(0, 0, $object->id, 0, 0, '', '-1', '', 0, 0, $extrafields);
+				// The PAPRIPACT may be spread over several projects, one per year
+				if (!empty($moreParam['actionPlanProjectIds'])) {
+					$tasksarray = digiriskActionPlanGetTasks($task, $moreParam['actionPlanProjectIds'], $extrafields);
+				} else {
+					$tasksarray = $task->getTasksArray(0, 0, $object->id, 0, 0, '', '-1', '', 0, 0, $extrafields);
+				}
 
 				if (!$object->id > 0) {  // Special case when used with object = specimen, we may return all lines
 					$tasksarray = array_slice($tasksarray, 0, min(5, count($tasksarray)));

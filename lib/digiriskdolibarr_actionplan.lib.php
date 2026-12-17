@@ -99,19 +99,326 @@ function digiriskActionPlanCarriesOverLate(): bool
 }
 
 /**
- * Return the year and the progress of every corrective action of a project
+ * Return the action plan tag of the current entity
+ *
+ * Each entity has a tag of its own. The constant may hold the tag of another entity, when the
+ * configuration of a model entity was copied to create this one: it is then not this entity's tag.
+ *
+ * @param  DoliDB $db Database handler
+ * @return int        Tag id, 0 when the entity has none yet
+ */
+function digiriskActionPlanGetProjectTagId(DoliDB $db): int
+{
+    $tagId = getDolGlobalInt('DIGIRISKDOLIBARR_ACTIONPLAN_PROJECT_TAG');
+
+    return $tagId > 0 ? digiriskActionPlanFetchEntityProjectTagId($db, $tagId) : 0;
+}
+
+/**
+ * Return a project tag of the current entity, found by its id or by its name
+ *
+ * The tags shared between entities are left out: the same name may be used by every entity.
+ *
+ * @param  DoliDB $db    Database handler
+ * @param  int    $tagId Tag id, 0 to find the tag by its name
+ * @param  string $label Tag name
+ * @return int           Tag id, 0 when not found
+ */
+function digiriskActionPlanFetchEntityProjectTagId(DoliDB $db, int $tagId, string $label = ''): int
+{
+    global $conf;
+
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+
+    $category = new Categorie($db);
+
+    $sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'categorie';
+    $sql .= ' WHERE entity = ' . ((int) $conf->entity);
+    $sql .= '   AND type = ' . ((int) $category->MAP_ID['project']);
+    $sql .= $tagId > 0 ? ' AND rowid = ' . $tagId : " AND label = '" . $db->escape($label) . "'";
+    $sql .= ' ORDER BY rowid';
+
+    $tagIds = digiriskActionPlanFetchProjectIds($db, $sql . $db->plimit(1));
+
+    return $tagIds[0] ?? 0;
+}
+
+/**
+ * Return the projects of the current entity carrying the action plan tag
+ *
+ * @param  DoliDB $db Database handler
+ * @return array      Project ids, most recent project first
+ */
+function digiriskActionPlanGetTaggedProjectIds(DoliDB $db): array
+{
+    global $conf;
+
+    $tagId = digiriskActionPlanGetProjectTagId($db);
+    if ($tagId <= 0) {
+        return [];
+    }
+
+    // A project shared by another entity belongs to the action plan of that entity
+    $sql  = 'SELECT p.rowid FROM ' . MAIN_DB_PREFIX . 'categorie_project as cp';
+    $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet as p ON p.rowid = cp.fk_project';
+    $sql .= ' WHERE cp.fk_categorie = ' . $tagId;
+    $sql .= '   AND p.entity = ' . ((int) $conf->entity);
+    $sql .= ' ORDER BY p.dateo DESC, p.rowid DESC';
+
+    return digiriskActionPlanFetchProjectIds($db, $sql);
+}
+
+/**
+ * Return the projects of the entity holding corrective actions of the risk assessment document
+ *
+ * A corrective action is written in the Document Unique project of its time, so these projects
+ * are the action plans of the years before the tag existed. The environmental risks have a
+ * project of their own, which is not part of the PAPRIPACT.
+ *
+ * @param  DoliDB $db Database handler
+ * @return array      Project ids
+ */
+function digiriskActionPlanGetDUProjectIds(DoliDB $db): array
+{
+    global $conf;
+
+    $sql  = 'SELECT DISTINCT p.rowid FROM ' . MAIN_DB_PREFIX . 'projet as p';
+    $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task as t ON t.fk_projet = p.rowid';
+    $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task_extrafields as te ON te.fk_object = t.rowid';
+    $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r ON r.rowid = te.fk_risk';
+    $sql .= ' WHERE p.entity = ' . ((int) $conf->entity);
+    $sql .= "   AND r.type = 'risk'";
+
+    return digiriskActionPlanFetchProjectIds($db, $sql);
+}
+
+/**
+ * Return the project ids selected by a query
+ *
+ * @param  DoliDB $db  Database handler
+ * @param  string $sql Query selecting the rowid of the projects
+ * @return array       Project ids
+ */
+function digiriskActionPlanFetchProjectIds(DoliDB $db, string $sql): array
+{
+    $resql = $db->query($sql);
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ': ' . $db->lasterror(), LOG_ERR);
+        return [];
+    }
+
+    $projectIds = [];
+    while ($obj = $db->fetch_object($resql)) {
+        $projectIds[] = (int) $obj->rowid;
+    }
+    $db->free($resql);
+
+    return $projectIds;
+}
+
+/**
+ * Put the action plan tag on projects, the tag is created when it is missing
+ *
+ * The tag is known by its id, so renaming it changes nothing. Each entity has its own tag, even
+ * when the tags are shared between entities. When it is created, the projects of the entity
+ * already holding the corrective actions of the previous years receive it too. A tag of the same
+ * name set up by hand in the entity is taken as it is, its projects were already chosen.
+ *
+ * @param  DoliDB $db         Database handler
+ * @param  User   $user       Current user
+ * @param  array  $projectIds Projects of the action plan
+ * @return int                Id of the tag, 0 on failure
+ */
+function digiriskActionPlanTagProjects(DoliDB $db, User $user, array $projectIds): int
+{
+    global $conf, $langs;
+
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
+    require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+    require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
+
+    $projectTag = new Categorie($db);
+    $tagId      = digiriskActionPlanGetProjectTagId($db);
+    if ($tagId <= 0) {
+        $langs->load('digiriskdolibarr@digiriskdolibarr');
+        $tagLabel = $langs->transnoentities('ActionPlanProjectTag');
+
+        $tagId = digiriskActionPlanFetchEntityProjectTagId($db, 0, $tagLabel);
+        if ($tagId <= 0) {
+            $projectTag->label     = $tagLabel;
+            $projectTag->type      = 'project';
+            $projectTag->fk_parent = digiriskActionPlanFetchEntityProjectTagId($db, 0, 'QHSE');
+
+            $tagId = $projectTag->create($user);
+            if ($tagId <= 0) {
+                dol_syslog(__FUNCTION__ . ': ' . $projectTag->error, LOG_ERR);
+                return 0;
+            }
+            $projectIds = array_merge($projectIds, digiriskActionPlanGetDUProjectIds($db));
+        }
+
+        dolibarr_set_const($db, 'DIGIRISKDOLIBARR_ACTIONPLAN_PROJECT_TAG', $tagId, 'integer', 0, '', $conf->entity);
+    }
+
+    if ($projectTag->fetch($tagId) <= 0) {
+        dol_syslog(__FUNCTION__ . ': ' . $projectTag->error, LOG_ERR);
+        return 0;
+    }
+
+    foreach (array_unique(array_map('intval', $projectIds)) as $projectId) {
+        $project = new Project($db);
+        if ($projectId > 0 && !$projectTag->containsObject('project', $projectId) && $project->fetch($projectId) > 0) {
+            $projectTag->add_type($project, 'project');
+        }
+    }
+
+    return (int) $projectTag->id;
+}
+
+/**
+ * Return the projects whose corrective actions make up the displayed action plan
+ *
+ * The Document Unique is often given a new project every year: the tagged projects are read
+ * together with the Document Unique one, as a single action plan split by year. Any other
+ * project is displayed on its own. The tag gives no access, a project the user may not read is
+ * left out.
  *
  * @param  DoliDB $db        Database handler
+ * @param  User   $user      Current user
  * @param  int    $projectId Displayed project
- * @return array             [task id => ['year' => int, 'progress' => int]]
+ * @return array             Project ids, the displayed one first
  */
-function digiriskActionPlanGetProjectTaskYears(DoliDB $db, int $projectId): array
+function digiriskActionPlanGetProjectIds(DoliDB $db, User $user, int $projectId): array
 {
     if ($projectId <= 0) {
         return [];
     }
 
-    return digiriskActionPlanFetchTaskYears($db, 'fk_projet = ' . $projectId);
+    $duProjectId = getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+    $planIds     = array_unique(array_filter(array_merge([$duProjectId], digiriskActionPlanGetTaggedProjectIds($db))));
+    if (!in_array($projectId, $planIds, true)) {
+        return [$projectId];
+    }
+
+    $projectIds = [$projectId];
+    foreach (array_diff($planIds, [$projectId]) as $planId) {
+        $project = new Project($db);
+        if ($planId == $duProjectId || ($project->fetch($planId) > 0 && $project->restrictedProjectArea($user, 'read') > 0)) {
+            $projectIds[] = $planId;
+        }
+    }
+
+    return $projectIds;
+}
+
+/**
+ * Return the projects offered by the project switcher of the action plan
+ *
+ * Only the projects of the action plan are offered: the Document Unique one and the ones carrying
+ * the action plan tag. The displayed project stays in the list even outside the plan: a task card
+ * opens the board on the project of its task.
+ *
+ * @param  DoliDB $db        Database handler
+ * @param  User   $user      Current user
+ * @param  int    $projectId Displayed project
+ * @return array             Labels of the projects by id, sorted by ref
+ */
+function digiriskActionPlanGetSwitchProjects(DoliDB $db, User $user, int $projectId): array
+{
+    global $langs;
+
+    $planIds    = digiriskActionPlanGetProjectIds($db, $user, getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT'));
+    $projectIds = array_unique(array_filter(array_merge([$projectId], $planIds)));
+    if (empty($projectIds)) {
+        return [];
+    }
+
+    $sql  = 'SELECT p.rowid, p.ref, p.title, p.fk_statut, s.nom as name, s.name_alias';
+    $sql .= ' FROM ' . MAIN_DB_PREFIX . 'projet as p';
+    $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'societe as s ON s.rowid = p.fk_soc';
+    $sql .= ' WHERE p.rowid IN (' . $db->sanitize(implode(',', $projectIds)) . ')';
+    $sql .= ' ORDER BY p.ref ASC';
+
+    $resql = $db->query($sql);
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ': ' . $db->lasterror(), LOG_ERR);
+        return [];
+    }
+
+    // Same wording as the project selector of Dolibarr
+    $projects = [];
+    while ($obj = $db->fetch_object($resql)) {
+        $label = $obj->ref . ', ' . $obj->title;
+        if (!empty($obj->name)) {
+            $label .= ' - ' . $obj->name . (!empty($obj->name_alias) ? ' (' . $obj->name_alias . ')' : '');
+        }
+        if ($obj->fk_statut == Project::STATUS_DRAFT) {
+            $label .= ' - ' . $langs->trans('Draft');
+        } elseif ($obj->fk_statut == Project::STATUS_CLOSED) {
+            $label .= ' - ' . $langs->trans('Closed');
+        }
+        $projects[(int) $obj->rowid] = $label;
+    }
+    $db->free($resql);
+
+    return $projects;
+}
+
+/**
+ * Return the corrective actions of the given projects
+ *
+ * @param  Task             $task        Task object
+ * @param  array            $projectIds  Projects from digiriskActionPlanGetProjectIds()
+ * @param  ExtraFields|null $extrafields Extra fields to load with the tasks
+ * @return array                         Tasks
+ */
+function digiriskActionPlanGetTasks(Task $task, array $projectIds, ?ExtraFields $extrafields = null): array
+{
+    $tasks = [];
+    foreach ($projectIds as $projectId) {
+        $projectTasks = $task->getTasksArray(null, null, (int) $projectId, 0, 0, '', '-1', '', 0, 0, $extrafields);
+        if (is_array($projectTasks)) {
+            $tasks = array_merge($tasks, $projectTasks);
+        }
+    }
+
+    return $tasks;
+}
+
+/**
+ * Return the projects holding the corrective actions of a year
+ *
+ * @param  array $taskYears [task id => ['year', 'progress', 'project']] from digiriskActionPlanGetProjectTaskYears()
+ * @param  int   $year      Calendar year
+ * @return array            Project ids, the one holding most of the actions first
+ */
+function digiriskActionPlanGetYearProjectIds(array $taskYears, int $year): array
+{
+    $projectCounts = [];
+    foreach ($taskYears as $taskYear) {
+        if ($taskYear['year'] == $year) {
+            $projectCounts[$taskYear['project']] = ($projectCounts[$taskYear['project']] ?? 0) + 1;
+        }
+    }
+    arsort($projectCounts);
+
+    return array_keys($projectCounts);
+}
+
+/**
+ * Return the year and the progress of every corrective action of the given projects
+ *
+ * @param  DoliDB $db         Database handler
+ * @param  array  $projectIds Projects from digiriskActionPlanGetProjectIds()
+ * @return array              [task id => ['year' => int, 'progress' => int, 'project' => int]]
+ */
+function digiriskActionPlanGetProjectTaskYears(DoliDB $db, array $projectIds): array
+{
+    if (empty($projectIds)) {
+        return [];
+    }
+
+    return digiriskActionPlanFetchTaskYears($db, 'fk_projet IN (' . implode(',', array_map('intval', $projectIds)) . ')');
 }
 
 /**
@@ -119,7 +426,7 @@ function digiriskActionPlanGetProjectTaskYears(DoliDB $db, int $projectId): arra
  *
  * @param  DoliDB $db      Database handler
  * @param  array  $taskIDs Task ids
- * @return array           [task id => ['year' => int, 'progress' => int]]
+ * @return array           [task id => ['year' => int, 'progress' => int, 'project' => int]]
  */
 function digiriskActionPlanGetTaskYears(DoliDB $db, array $taskIDs): array
 {
@@ -139,11 +446,11 @@ function digiriskActionPlanGetTaskYears(DoliDB $db, array $taskIDs): array
  *
  * @param  DoliDB $db          Database handler
  * @param  string $whereClause Where clause on the task table, built from integers only
- * @return array               [task id => ['year' => int, 'progress' => int]]
+ * @return array               [task id => ['year' => int, 'progress' => int, 'project' => int]]
  */
 function digiriskActionPlanFetchTaskYears(DoliDB $db, string $whereClause): array
 {
-    $sql = 'SELECT rowid, datee, dateo, datec, progress FROM ' . MAIN_DB_PREFIX . 'projet_task WHERE ' . $whereClause;
+    $sql = 'SELECT rowid, fk_projet, datee, dateo, datec, progress FROM ' . MAIN_DB_PREFIX . 'projet_task WHERE ' . $whereClause;
 
     $resql = $db->query($sql);
     if (!$resql) {
@@ -156,6 +463,7 @@ function digiriskActionPlanFetchTaskYears(DoliDB $db, string $whereClause): arra
         $taskYears[(int) $obj->rowid] = [
             'year'     => digiriskActionPlanGetTaskYear((int) $db->jdate($obj->datee), (int) $db->jdate($obj->dateo), (int) $db->jdate($obj->datec)),
             'progress' => (int) $obj->progress,
+            'project'  => (int) $obj->fk_projet,
         ];
     }
     $db->free($resql);

@@ -156,7 +156,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
                 $tmpArray['picto']                  = dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $risk->getDangerCategory($risk, $risk->type) . '.png', 0);
                 $tmpArray['riskCategoryName']       = getDolGlobalInt('DIGIRISKDOLIBARR_DOCUMENT_SHOW_PICTO_NAME') ? $risk->getDangerCategoryName($risk, $risk->type) : ' ';
                 $tmpArray['ref']                    = $risk->ref . ' - ' . $risk->riskAssessmentRef;
-                $tmpArray['riskAssessmentCotation'] = $risk->riskAssessmentCotation ?: 0;
+                $tmpArray['riskAssessmentCotation'] = $risk->getCotationLabel($risk->riskAssessmentCotation, $risk->riskAssessmentMethod);
                 $tmpArray['description']            = $risk->description;
 
                 $tmpArray['riskAssessmentComment'] = '';
@@ -178,6 +178,15 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
                     $fileSmall                        = saturne_get_thumb_name($risk->riskAssessmentPhoto);
                     $image                            = $path . '/thumbs/' . $fileSmall;
                     $tmpArray['riskAssessment_photo'] = $image;
+                }
+
+                // setTmpArrayVars() prints "N/A" for an empty value: a risk without description, comment
+                // or action showed it in every such cell. A space keeps the cell blank, as on the row of a
+                // level without risk above - issue #6139
+                foreach (['description', 'riskAssessmentComment', 'riskAssessmentTrend', 'riskTaskUncompleted', 'riskTaskCompleted'] as $key) {
+                    if ((string) $tmpArray[$key] === '') {
+                        $tmpArray[$key] = ' ';
+                    }
                 }
 
                 SaturneDocumentModel::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
@@ -209,7 +218,8 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
             return $outputLangs->transnoentities('RiskTrendNew');
         }
 
-        $previousCotation = (int) $moreParam['previousRiskAssessmentCotations'][$risk->id];
+        $previousRiskAssessment = $moreParam['previousRiskAssessmentCotations'][$risk->id];
+        $previousCotation       = (int) $previousRiskAssessment['cotation'];
         if ($currentCotation > $previousCotation) {
             $trendKey = 'RiskTrendUp';
         } elseif ($currentCotation < $previousCotation) {
@@ -218,7 +228,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
             $trendKey = 'RiskTrendStable';
         }
 
-        return $outputLangs->transnoentities($trendKey, $previousCotation, $currentCotation);
+        return $outputLangs->transnoentities($trendKey, $risk->getCotationLabel($previousCotation, $previousRiskAssessment['method']), $risk->getCotationLabel($risk->riskAssessmentCotation, $risk->riskAssessmentMethod));
     }
 
     /**

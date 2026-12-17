@@ -8,6 +8,13 @@
 window.digiriskdolibarr.riskassessmenttask = {};
 
 /**
+ * Tasks of a risk sent back while another of their fields is being edited, by risk id.
+ *
+ * @type {Object<string, string>}
+ */
+window.digiriskdolibarr.riskassessmenttask.pendingTasks = {};
+
+/**
  * La méthode appelée automatiquement par la bibliothèque DigiriskDolibarr.
  *
  * @since   1.0.0
@@ -44,6 +51,83 @@ window.digiriskdolibarr.riskassessmenttask.event = function() {
 	$( document ).on( 'click', '.risk-reassess-proposal__dismiss', function() {
 		$(this).closest('.risk-reassess-proposal').remove();
 	});
+	// Fields of the cards edited in place (#6171), by the editors of the actions tabs
+	$( document ).on( 'click', '.riskassessment-tasks .digirisk-actions-cell', window.digiriskdolibarr.actions.editCell );
+	$( document ).on( 'digiriskActionsCellLeft', '.riskassessment-tasks', window.digiriskdolibarr.riskassessmenttask.refreshPendingTasks );
+};
+
+/**
+ * Show a field edited in place in the card of a task, then the tasks of the risk sent back: the dates, the counter of the
+ * tasks done and the edit modal follow the field. A task now done offers to assess the risk again.
+ *
+ * @param  {jQuery}          $cell  Cell of the field.
+ * @param  {string}          riskId Id of the risk.
+ * @param  {number}          taskId Id of the task.
+ * @param  {string}          field  Field saved.
+ * @param  {string|string[]} value  Value saved.
+ * @param  {string}          resp   HTML of the tasks of the risk.
+ * @return {void}
+ */
+window.digiriskdolibarr.riskassessmenttask.fieldSaved = function ( $cell, riskId, taskId, field, value, resp ) {
+	// A task done leaves the list when the setting says so: without its new cell, the old one only stops being edited
+	let newCard = $('<div>').append($.parseHTML(resp)).find('.riskassessment-task-container-' + taskId).first();
+	$cell.removeClass('digirisk-actions-cell--editing digirisk-actions-cell--saving');
+	if (newCard.length) {
+		$cell.replaceWith(newCard.find('[data-field="' + field + '"]').clone());
+	}
+
+	window.digiriskdolibarr.riskassessmenttask.refreshTasks(riskId, resp);
+
+	// The task can be linked to other risks of the list (#5878)
+	if (newCard.length) {
+		$('.riskassessment-task-container-' + taskId).not('.riskassessment-tasks' + riskId + ' *').not(':has(.digirisk-actions-cell--editing)').replaceWith(function() {
+			return newCard.clone();
+		});
+	}
+
+	window.digiriskdolibarr.actions.showSaved($('.riskassessment-task-container-' + taskId + ' [data-field="' + field + '"]').not('.digirisk-actions-cell--editing'));
+
+	if (field === 'progress' && parseInt(value, 10) >= 100) {
+		window.digiriskdolibarr.riskassessmenttask.proposeReassessment(riskId);
+	}
+};
+
+/**
+ * Refresh the tasks of a risk in its row, its modal left open if it was. While one of their fields is being edited, they
+ * wait for it to be saved or left, else what is being typed would be lost with it.
+ *
+ * @param  {string} riskId Id of the risk.
+ * @param  {string} html   HTML of the tasks of the risk.
+ * @return {void}
+ */
+window.digiriskdolibarr.riskassessmenttask.refreshTasks = function ( riskId, html ) {
+	let tasks = $('.riskassessment-tasks' + riskId);
+	if (tasks.find('.digirisk-actions-cell--editing').length) {
+		window.digiriskdolibarr.riskassessmenttask.pendingTasks[riskId] = html;
+		return;
+	}
+	delete window.digiriskdolibarr.riskassessmenttask.pendingTasks[riskId];
+
+	let openModals = tasks.find('.wpeo-modal.modal-active').map(function() {
+		return this.id;
+	}).get();
+
+	tasks.replaceWith(html);
+	openModals.forEach(function(modalId) {
+		$('#' + modalId).addClass('modal-active');
+	});
+};
+
+/**
+ * Refresh the tasks of the risk that were waiting for the field just left.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.riskassessmenttask.refreshPendingTasks = function () {
+	let riskId = $(this).attr('value');
+	if (window.digiriskdolibarr.riskassessmenttask.pendingTasks[riskId]) {
+		window.digiriskdolibarr.riskassessmenttask.refreshTasks(riskId, window.digiriskdolibarr.riskassessmenttask.pendingTasks[riskId]);
+	}
 };
 
 /**

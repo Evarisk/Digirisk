@@ -13,7 +13,10 @@
  * \brief      Template for the INRS psychosocial risk assessment grid modal (RPS-DU tool, ED 6403)
  */
 
-$psychosocialGridCriteria = Risk::getPsychosocialRiskGrid();
+require_once __DIR__ . '/../../../../lib/digiriskdolibarr_rpscriterion.lib.php';
+
+// The questions of the entity, read in their own direction, as in the assessment of the work unit
+$psychosocialGridCriteria = digiriskRpsInrsGrid($db);
 
 // The four answers of the printed grid, in its own reading order
 $psychosocialGridAnswers = ['PsychosocialGridAnswerNever', 'PsychosocialGridAnswerSometimes', 'PsychosocialGridAnswerOften', 'PsychosocialGridAnswerAlways'];

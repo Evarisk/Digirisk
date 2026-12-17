@@ -27,7 +27,7 @@
 global $conf, $db, $form, $hookmanager, $langs, $user;
 
 // The standard method stores the lower bound of the range the risk falls in, the advanced one the computed cotation
-$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
 $cotations       = $object->getCotations();
 $riskType        = $object->type;
 
@@ -124,6 +124,7 @@ if (is_object($lastRiskAssessment)) {
         $userAuthor = $usersList[$lastRiskAssessment->fk_user_creat];
         print ' &nbsp; ' . $userAuthor->getNomUrl(-1);
     }
+    print ' &nbsp; ' . digiriskdolibarr_get_modification_badge((int) $lastRiskAssessment->fk_user_modif, $lastRiskAssessment->tms, (int) $lastRiskAssessment->fk_user_creat, (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($lastRiskAssessment->date_riskassessment)) ? $lastRiskAssessment->date_riskassessment : $lastRiskAssessment->date_creation, $usersList);
     print '</div>';
     print '</div>';
     print '</div>';
@@ -193,7 +194,8 @@ if (!empty($riskAssessments)) {
 
         print '<td class="nowrap">' . dol_print_date((getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($riskAssessmentSingle->date_riskassessment)) ? $riskAssessmentSingle->date_riskassessment : $riskAssessmentSingle->date_creation, 'day') . '</td>';
 
-        print '<td class="nowrap">' . (!empty($usersList[$riskAssessmentSingle->fk_user_creat]) ? $usersList[$riskAssessmentSingle->fk_user_creat]->getNomUrl(-1) : '') . '</td>';
+        $modificationBadge = digiriskdolibarr_get_modification_badge((int) $riskAssessmentSingle->fk_user_modif, $riskAssessmentSingle->tms, (int) $riskAssessmentSingle->fk_user_creat, (getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($riskAssessmentSingle->date_riskassessment)) ? $riskAssessmentSingle->date_riskassessment : $riskAssessmentSingle->date_creation, $usersList);
+        print '<td class="nowrap">' . (!empty($usersList[$riskAssessmentSingle->fk_user_creat]) ? $usersList[$riskAssessmentSingle->fk_user_creat]->getNomUrl(-1) : '') . ($modificationBadge !== '' ? '<br>' . $modificationBadge : '') . '</td>';
 
         // The comment is read in full here, the list truncates it to 120 characters
         print '<td class="wordbreak">' . (dol_strlen($riskAssessmentSingle->comment) > 0 ? dol_nl2br(dol_escape_htmltag($riskAssessmentSingle->comment)) : '') . '</td>';

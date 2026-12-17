@@ -979,6 +979,7 @@ function digiriskMobileGetSpreadPeople(DoliDB $db, CommonObject $object): array
 
     // The spread page generates the sheet again before serving it, with the signatures given so far,
     // and checks the DoliLetter read right itself
+    // csrf-exempt: the spread page of DoliLetter is public, add_spread.php defines NOCSRFCHECK
     $spread['signin_sheet_url'] = dol_buildpath('/doliletter/public/spread/add_spread.php', 1) . '?id=' . ((int) $object->id) . '&object_type=digiriskdolibarr_' . urlencode($object->element) . '&action=download_signin_sheet';
 
     $signatory   = new SaturneSignature($db, 'doliletter', $attendanceSheet->element);

@@ -22,6 +22,18 @@
  */
 
 /**
+ * Duree maximale d'un permis de feu proposee tant que l'administration n'en fixe pas d'autre, en heures :
+ * un permis se delivre pour une intervention, pas plus d'une journee.
+ */
+const DIGIRISK_FIREPERMIT_MAX_DURATION_DEFAULT = 24;
+
+/**
+ * Plafond du reglage, en heures : un mois, la limite que l'interface mobile appliquait avant que la duree
+ * devienne reglable.
+ */
+const DIGIRISK_FIREPERMIT_MAX_DURATION_LIMIT = 744;
+
+/**
  * Prepare fire permit pages header
  *
  * @param  FirePermit $object Fire permit
@@ -30,22 +42,68 @@
  */
 function firepermit_prepare_head(FirePermit $object): array
 {
-    // Global variables definitions
-    global $conf, $langs;
-
     // Load translation files required by the page
     saturne_load_langs();
 
-    // Initialize values
+    // Initialize values: no schedules tab, the start and end dates of a permit give its time slot
     $head = [];
-
-    $head[1][0] = dol_buildpath('/saturne/view/saturne_schedules.php', 1) . '?id=' . $object->id . '&element_type=firepermit&module_name=DigiriskDolibarr';
-    $head[1][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-calendar-times pictofixedwidth"></i> ' . $langs->trans('Schedules') : '<i class="fas fa-calendar-times"></i>';
-    $head[1][2] = 'schedules';
 
     $moreParams['documentType'] = 'FirePermitDocument';
 
     return saturne_object_prepare_head($object, $head, $moreParams, true);
+}
+
+/**
+ * Duree maximale d'un permis de feu, en heures : le reglage de l'administration, 24 h par defaut.
+ *
+ * @return int Duree en heures, entre 1 et DIGIRISK_FIREPERMIT_MAX_DURATION_LIMIT
+ */
+function digiriskFirePermitGetMaxDuration(): int
+{
+    $maxDuration = getDolGlobalInt('DIGIRISKDOLIBARR_FIREPERMIT_MAX_DURATION', DIGIRISK_FIREPERMIT_MAX_DURATION_DEFAULT);
+
+    return min(max($maxDuration, 1), DIGIRISK_FIREPERMIT_MAX_DURATION_LIMIT);
+}
+
+/**
+ * Date de fin proposee pour un nouveau permis de feu : la duree par defaut de l'administration (en jours),
+ * ramenee a la duree maximale quand elle la depasse.
+ *
+ * @param  int $dateStart Date de debut (timestamp)
+ * @return int            Date de fin (timestamp)
+ */
+function digiriskFirePermitGetDefaultDateEnd(int $dateStart): int
+{
+    $defaultEnd = dol_time_plus_duree($dateStart, max(getDolGlobalInt('DIGIRISKDOLIBARR_FIREPERMIT_DEFAULT_DURATION', 1), 1), 'd');
+
+    return min($defaultEnd, $dateStart + digiriskFirePermitGetMaxDuration() * 3600);
+}
+
+/**
+ * Controle la periode d'un permis de feu : fin apres le debut, duree dans le maximum de l'administration.
+ * Une date absente n'est pas controlee ici : chaque formulaire dit lui-meme laquelle manque.
+ *
+ * @param  int|string|null $dateStart Date de debut (timestamp)
+ * @param  int|string|null $dateEnd   Date de fin (timestamp)
+ * @param  Translate       $langs     Objet de traduction
+ * @return string                     Message d'erreur, vide si la periode est acceptee
+ */
+function digiriskFirePermitCheckPeriod($dateStart, $dateEnd, Translate $langs): string
+{
+    if (empty($dateStart) || empty($dateEnd)) {
+        return '';
+    }
+
+    if ($dateEnd < $dateStart) {
+        return $langs->trans('MobilePPErrorEndBeforeStart');
+    }
+
+    $maxDuration = digiriskFirePermitGetMaxDuration();
+    if ($dateEnd - $dateStart > $maxDuration * 3600) {
+        return $langs->trans('ErrorFirePermitMaxDuration', $maxDuration);
+    }
+
+    return '';
 }
 
 /**
