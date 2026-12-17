@@ -2141,8 +2141,10 @@ $rps-actions-width: 200px;
     }
   }
 
+  .rps-dict-reword-hint,
   .rps-dict-reword-original,
-  .rps-dict-reword-original-self {
+  .rps-dict-reword-original-self,
+  .rps-dict-reword-original-direction {
     color: $dr-muted;
     font-size: 12px;
   }
