@@ -1011,8 +1011,9 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         }
 
         $chip = function (array $cell) use ($outputLangs): array {
+            // NC only for a unit out of the scope: a concerned unit not assessed yet reads so (#6168)
             if ($cell['value'] === null) {
-                return ['chip' => true, 'text' => $outputLangs->transnoentities('RiskOverviewNotConcerned'), 'chipFill' => $this->rpsEmpty['fill'], 'color' => $this->rpsEmpty['ink']];
+                return ['chip' => true, 'text' => digiriskRiskOverviewEmptyText($cell, $outputLangs), 'chipFill' => $this->rpsEmpty['fill'], 'color' => $this->rpsEmpty['ink']];
             }
             $scale = (int) $cell['scale'];
 

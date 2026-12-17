@@ -150,12 +150,10 @@ $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use
                 <div class="rps-session-form__field rps-session-form__field--wide">
                     <span><?php echo $langs->trans('PsychosocialQuestionnaireUnits'); ?></span>
                     <?php
-                    $unitOptions = [];
-                    foreach ($workUnits as $unitId => $workUnit) {
-                        $unitOptions[$unitId] = $workUnit->ref . ' - ' . $workUnit->label;
-                    }
-                    print $form->multiselectarray('units', $unitOptions, $sessionForm['units'], 0, 0, 'rps-session-units', 0, '100%');
+                    $unitOptions = array_column($sessionForm['options'], 'label', 'id');
+                    print $form->multiselectarray('units', $sessionForm['options'], $sessionForm['units'], 0, 0, 'rps-session-units', 0, '100%');
                     ?>
+                    <small class="opacitymedium"><?php echo $langs->trans('PsychosocialQuestionnaireUnitsScope'); ?></small>
                     <?php if (!empty($sessionForm['locked'])) : ?>
                         <small class="opacitymedium"><?php echo $langs->trans('PsychosocialQuestionnaireUnitsLocked'); ?></small>
                     <?php endif; ?>
