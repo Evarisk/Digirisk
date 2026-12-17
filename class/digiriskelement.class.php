@@ -1386,6 +1386,8 @@ class DigiriskElement extends SaturneObject
     /**
      * Get the value of a field as a user reads it, for the agenda event telling what a modification changed (#4235)
      *
+     * The people percentage reads as on the card, a whole percentage (#6215).
+     *
      * @param  string $field  Name of the field
      * @param  mixed  $value  Value of the field
      * @param  object $source Object the value comes from: this one, or the one of oldcopy
@@ -1394,7 +1396,16 @@ class DigiriskElement extends SaturneObject
      */
     protected function getReadableFieldValue(string $field, $value, object $source): string
     {
-        return $field == 'fk_parent' ? $this->getPlaceName((int) $value) : parent::getReadableFieldValue($field, $value, $source);
+        global $langs;
+
+        if ($field == 'fk_parent') {
+            return $this->getPlaceName((int) $value);
+        }
+        if ($field == 'people_percentage' && is_numeric($value)) {
+            return price((float) $value, 0, $langs, 1, 0) . ' %';
+        }
+
+        return parent::getReadableFieldValue($field, $value, $source);
     }
 
     /**
