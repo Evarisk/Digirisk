@@ -2227,20 +2227,22 @@ window.digiriskdolibarr.psychosocialScope.toggleCriterion = function() {
 
 /**
  * Ouvre, sous la ligne d'un critère de l'INRS, le formulaire qui reformule ses deux questions : celle de
- * l'évaluation en groupe et celle du questionnaire du salarié. Le texte de l'INRS est rappelé sous chacune.
+ * l'évaluation en groupe et celle du questionnaire du salarié, avec le sens dans lequel elles se lisent. Le texte
+ * et le sens de l'INRS sont rappelés sous chacun.
  *
  * @since   23.12.0
- * @version 23.12.0
+ * @version 23.13.0
  *
  * @return {void}
  */
 window.digiriskdolibarr.psychosocialScope.rewordCriterion = function() {
-  const scope = window.digiriskdolibarr.psychosocialScope;
-  const modal = $('#rps_dict_modal');
-  const row   = $(this).closest('.rps-dict-inrs-row');
-  const form  = modal.find('.rps-dict-reword');
-  const label = String(modal.data('label-original') || '%s');
-  let holder  = modal.find('.rps-dict-reword-row');
+  const scope          = window.digiriskdolibarr.psychosocialScope;
+  const modal          = $('#rps_dict_modal');
+  const row            = $(this).closest('.rps-dict-inrs-row');
+  const form           = modal.find('.rps-dict-reword');
+  const label          = String(modal.data('label-original') || '%s');
+  const labelDirection = String(modal.data('label-original-direction') || '%s');
+  let holder           = modal.find('.rps-dict-reword-row');
 
   scope.closeCriterionForm();
   if (!holder.length) {
@@ -2255,6 +2257,8 @@ window.digiriskdolibarr.psychosocialScope.rewordCriterion = function() {
   form.find('.rps-dict-reword-question-self').val(row.attr('data-question-self'));
   form.find('.rps-dict-reword-original').text(label.replace('%s', row.attr('data-inrs-question')));
   form.find('.rps-dict-reword-original-self').text(label.replace('%s', row.attr('data-inrs-question-self')));
+  form.find('.rps-dict-reword-direction[value="' + (row.attr('data-reversed') === '1' ? '1' : '0') + '"]').prop('checked', true);
+  form.find('.rps-dict-reword-original-direction').text(labelDirection.replace('%s', row.attr('data-inrs-direction')));
   form.find('.rps-dict-restore').prop('hidden', row.attr('data-reworded') !== '1');
 
   holder.prop('hidden', false);
@@ -2264,11 +2268,11 @@ window.digiriskdolibarr.psychosocialScope.rewordCriterion = function() {
 };
 
 /**
- * Enregistre les deux questions reformulées d'un critère de l'INRS. Reprendre les deux textes de l'INRS revient à
- * retirer la reformulation.
+ * Enregistre les deux questions reformulées d'un critère de l'INRS et leur sens. Reprendre les deux textes et le sens
+ * de l'INRS revient à retirer la reformulation.
  *
  * @since   23.12.0
- * @version 23.12.0
+ * @version 23.13.0
  *
  * @return {void}
  */
@@ -2289,7 +2293,8 @@ window.digiriskdolibarr.psychosocialScope.saveRewording = function() {
     action: 'reword',
     position: parseInt(form.find('.rps-dict-reword-position').val(), 10),
     question: question,
-    question_self: questionSelf
+    question_self: questionSelf,
+    reversed: form.find('.rps-dict-reword-direction:checked').val() === '1' ? 1 : 0
   }).then(function(result) {
     if (!result.ok) {
       button.prop('disabled', false);
@@ -2303,7 +2308,7 @@ window.digiriskdolibarr.psychosocialScope.saveRewording = function() {
 };
 
 /**
- * Rend à un critère de l'INRS ses deux questions d'origine.
+ * Rend à un critère de l'INRS ses deux questions et son sens d'origine.
  *
  * @since   23.12.0
  * @version 23.12.0
