@@ -125,6 +125,11 @@ if ($canReadSafetyTalk) {
     ];
 }
 
+// Tiles of the modules that are on (Digirisk > Modules)
+$homeTiles = array_filter($homeTiles, function ($homeTile) {
+    return digiriskdolibarr_feature_url_visible($homeTile['url']);
+});
+
 /*
  * View
  */

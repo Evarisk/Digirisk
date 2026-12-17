@@ -53,6 +53,13 @@ $param       = '';
 // Get list of triggers available
 $triggers = saturne_fetch_dictionary('c_digiriskdolibarr_action_trigger');
 
+// The events of a module that is off (Digirisk > Modules) are left out, of the save as well: it would turn them all off
+if (is_array($triggers)) {
+    $triggers = array_filter($triggers, function ($trigger) {
+        return digiriskdolibarr_feature_object_visible(explode('_', $trigger->ref)[0]);
+    });
+}
+
 /*
  *	Actions
  */

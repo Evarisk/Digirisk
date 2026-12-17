@@ -62,6 +62,17 @@ class DigiriskDolibarrDashboard
             ['type' => 'TicketStatsDashboard',   'classPath' => '/ticketstatsdashboard.class.php'],
             ['type' => 'MeteoVigilance',         'classPath' => '/meteovigilance.class.php']
         ];
+
+        // The blocks of a module that is off (Digirisk > Modules) are not loaded
+        require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+        foreach (digiriskdolibarr_features() as $featureKey => $feature) {
+            if (!empty($feature['dashboard']) && !digiriskdolibarr_feature_enabled($featureKey)) {
+                foreach ($feature['dashboard'] as $dashboardType) {
+                    $moreParams['Load' . $dashboardType] = 0;
+                }
+            }
+        }
+
         foreach ($dashboardDatas as $dashboardData) {
             require_once __DIR__ . $dashboardData['classPath'];
             if ($dashboardData['type'] != 'TicketDashboard') {
