@@ -1567,6 +1567,7 @@ PsychosocialQuestionnaireLimitsNoUnit          = Choose the work units first.
 PsychosocialQuestionnaireNoLimit               = No limit
 PsychosocialQuestionnaireUnits                 = Work units concerned
 PsychosocialQuestionnaireUnitsLocked           = A work unit that already got answers stays in the session.
+PsychosocialQuestionnaireUnitsScope            = Only the work units qualified "Concerned" by psychosocial risks are offered.
 PsychosocialQuestionnaireNoSession             = No session yet: create one to get the link to give to the employees.
 PsychosocialQuestionnaireOpen                  = Open
 PsychosocialQuestionnaireClosed                = Closed
