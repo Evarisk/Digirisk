@@ -190,7 +190,6 @@ PermissionDenied      = Permission denied
 AddUser               = Create a user
 UserCreateEmailHint   = The email address is suggested from the first name and the last name, you can change it.
 QuickUserCreation     = Quick user creation
-TutoUserGroups        = Groups and permissions
 StartDate             = Start date
 EndDate               = End date
 NoPhoneNumber         = No phone number

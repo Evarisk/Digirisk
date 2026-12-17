@@ -50,26 +50,6 @@ function digiriskdolibarr_tuto_image(string $page, string $slug, string $alt = '
 }
 
 /**
- * Return a help button playing a tutorial animation of Digirisk
- *
- * The animation is img/config_tuto/<page>/<slug>.mp4, its first frame <slug>.png. Empty without
- * the animation, and with a Saturne older than Evarisk/Saturne#2084 that cannot play it.
- *
- * @param  string $page  Sub directory of img/config_tuto
- * @param  string $slug  File name, without its extension
- * @param  string $label Text of the button, Saturne's "Watch the animation" when empty
- * @return string        HTML of the button, empty string when it cannot play
- */
-function digiriskdolibarr_tuto_button(string $page, string $slug, string $label = ''): string
-{
-    if (!function_exists('saturne_tuto_button')) {
-        return '';
-    }
-
-    return saturne_tuto_button('digiriskdolibarr', $page, $slug, $label);
-}
-
-/**
  * Print the styles and scripts displaying a tuto image full size when clicked
  *
  * Safe to call several times: only the first call prints something. Nothing to print with a
