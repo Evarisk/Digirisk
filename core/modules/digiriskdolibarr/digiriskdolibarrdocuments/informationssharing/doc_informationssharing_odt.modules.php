@@ -126,6 +126,10 @@ class doc_informationssharing_odt extends SaturneDocumentModel
 		}
 
 		foreach ($moreParam['staffBodies'] ?? [] as $staffBody) {
+			// Nobody was elected: the deficiency report line of the template says it, no empty table
+			if (!empty($staffBody['is_deficient'])) {
+				continue;
+			}
 			$tmpArray = [
 				'staffbody_title'         => dol_strtoupper($outputLangs->transnoentities('StaffBodyMembers' . $staffBody['code'])),
 				'staffbody_election_date' => dol_print_date($staffBody['election_date'], 'day', 'auto', $outputLangs),
