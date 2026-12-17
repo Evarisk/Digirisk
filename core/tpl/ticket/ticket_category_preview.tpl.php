@@ -43,6 +43,7 @@ if (empty($langs) || !isset($categoryPreview)) {
 <aside class="ticket-category-preview"
        data-inherited-description="<?php print $categoryPreview['inherited']['show_description'] ? 1 : 0; ?>"
        data-inherited-signatory="<?php print $categoryPreview['inherited']['use_signatory'] ? 1 : 0; ?>"
+       data-inherited-success-title="<?php print dol_escape_htmltag($categoryPreview['inherited']['success_title']); ?>"
        data-external-link-text="<?php print dol_escape_htmltag($langs->transnoentities('TicketPublicInterfacePreviewExternalLink', '%s')); ?>">
     <div class="ticket-category-preview__head">
         <span class="ticket-category-preview__title"><?php print img_picto('', 'fa-eye', 'class="paddingrightonly"') . $langs->transnoentities('TicketPublicInterfacePreview'); ?></span>
@@ -117,6 +118,7 @@ if (empty($langs) || !isset($categoryPreview)) {
 
         <div class="ticket-category-preview__after">
             <div class="ticket-category-preview__after-title"><?php print $langs->transnoentities('TicketPublicInterfacePreviewAfterSending'); ?></div>
+            <div class="ticket-category-preview__success-title"></div>
             <div class="ticket-category-preview__success"></div>
         </div>
 

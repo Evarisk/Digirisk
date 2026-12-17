@@ -158,6 +158,10 @@ $dr-public-scope: 'body#mainbody.page-public-card';
       border-radius: $dr-radius-sm;
     }
 
+    /* page/_ticket.scss spaces the label from a picture on its left: in a column, it only shifts it off centre */
+    .button-label {
+      margin-left: 0;
+    }
   }
 
   /* "No photo for now" placeholder of the registers without a picture: the label and the colour

@@ -140,6 +140,19 @@
           color: $dr-text;
         }
 
+        /* The name and its last update one under the other, in the height of the photo (#1860) */
+        .element-text {
+          flex: 1 1 auto;
+          min-width: 0;
+        }
+
+        .element-last-update {
+          display: block;
+          font-size: 10px;
+          line-height: 1.3;
+          color: $dr-faint;
+        }
+
         .actions {
           background: $dr-surface-soft;
 

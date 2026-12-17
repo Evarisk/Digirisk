@@ -151,7 +151,7 @@ if (empty($reshook)) {
 		}
 	}
 
-	if (GETPOST('cancelLine')) {
+	if (GETPOST('cancelLine') || GETPOST('cancelLesion')) {
 		// Cancel accident
 		$urltogo = str_replace('__ID__', $result, $backtopage);
 		$urltogo = preg_replace('/--IDFORBACKTOPAGE--/', $id, $urltogo); // New method to autoselect project after a New on another form object creation
@@ -643,6 +643,32 @@ saturne_header(1,'', $title, $helpUrl);
 if ($action == 'create') {
 	print load_fiche_titre($langs->trans("NewAccident"), '', $object->picto);
 
+	// Created from a register (#4284): the accident starts from what the register holds (subject, message, place,
+	// date), and shows next to its fields what the register declares. The victim and the employer responsible are
+	// left to choose: the one who turns the register into an accident is seldom either of them
+	$registerTicket = null;
+	$registerInfos  = [];
+	if ($fkTicket > 0 && $ticket->fetch((int) $fkTicket) > 0) {
+		$registerTicket = $ticket;
+		$registerFields = $ticket->array_options;
+
+		// Plain text: the mentions go through trans(), which escapes them
+		$registerInfos['declarant'] = trim(($registerFields['options_digiriskdolibarr_ticket_firstname'] ?? '') . ' ' . ($registerFields['options_digiriskdolibarr_ticket_lastname'] ?? ''));
+		$registerPlace = [];
+		// An object of its own: the selector of the place below leaves out the element $digiriskelement holds
+		$registerElement = new DigiriskElement($db);
+		if ((int) ($registerFields['options_digiriskdolibarr_ticket_service'] ?? 0) > 0 && $registerElement->fetch((int) $registerFields['options_digiriskdolibarr_ticket_service']) > 0) {
+			$registerPlace[] = $registerElement->ref . ' - ' . $registerElement->label;
+		}
+		if (!empty($registerFields['options_digiriskdolibarr_ticket_location'])) {
+			// Typed by the declarant, or chosen in a dictionary: its label then
+			$extrafields->fetch_name_optionals_label($ticket->table_element);
+			$registerPlace[] = trim(dol_string_nohtmltag($extrafields->showOutputField('digiriskdolibarr_ticket_location', $registerFields['options_digiriskdolibarr_ticket_location'], '', $ticket->table_element)));
+		}
+		$registerInfos['place'] = implode(' - ', array_filter($registerPlace));
+		$registerInfos['date']  = !empty($registerFields['options_digiriskdolibarr_ticket_date']) ? dol_print_date($registerFields['options_digiriskdolibarr_ticket_date'], 'dayhour', 'tzuser') : '';
+	}
+
 	print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '" enctype="multipart/form-data">';
 	print '<input type="hidden" name="token" value="' . newToken() . '">';
 	print '<input type="hidden" name="action" value="add">';
@@ -659,7 +685,7 @@ if ($action == 'create') {
 
 	//Label -- Libellé
 	print '<tr><td class="minwidth400">' . $langs->trans("Label") . '</td><td>';
-	print '<input class="flat" type="text" size="36" name="label" id="label" value="' . GETPOST('label') . '">';
+	print '<input class="flat" type="text" size="36" name="label" id="label" value="' . dol_escape_htmltag(GETPOSTISSET('label') ? GETPOST('label') : ($registerTicket ? $registerTicket->subject : '')) . '">';
 	print '</td></tr>';
 
 	//User Employer -- Utilisateur responsable de la société
@@ -670,7 +696,7 @@ if ($action == 'create') {
 	print '<tr>';
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserEmployer', 'UserEmployer_id', '', $object, 0) . '</td>';
 	print '<td>';
-	print $form->selectarray('fk_user_employer', $userlist, GETPOST('fk_user_employer') ?: ($usertmp->id > 0 ? $usertmp->id : $user->id), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
+	print $form->selectarray('fk_user_employer', $userlist, GETPOST('fk_user_employer') ?: ($usertmp->id > 0 ? $usertmp->id : ($registerTicket ? -1 : $user->id)), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
 	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_employer', $userGroupArgs) : $addUserLink;
 	print '</td></tr>';
 
@@ -679,8 +705,11 @@ if ($action == 'create') {
 	print '<tr>';
 	print '<td class="fieldrequired minwidth400" style="width:10%">' . img_picto('', 'user') . ' ' . $form->editfieldkey('UserVictim', 'UserVictim_id', '', $object, 0) . '</td>';
 	print '<td>';
-	print $form->selectarray('fk_user_victim', $userlist, ( ! empty(GETPOST('fk_user_victim')) ? GETPOST('fk_user_victim') : (! empty(GETPOST('fromiduser')) ? $fromiduser : $user->id)), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
+	print $form->selectarray('fk_user_victim', $userlist, ( ! empty(GETPOST('fk_user_victim')) ? GETPOST('fk_user_victim') : (! empty(GETPOST('fromiduser')) ? $fromiduser : ($registerTicket ? -1 : $user->id))), $langs->trans('SelectUser'), null, null, null, "40%", 0, 0, '', 'minwidth300', 1);
 	print $userQuickCreate ? saturne_get_user_quick_create_html('fk_user_victim', $userGroupArgs) : $addUserLink;
+	if (!empty($registerInfos['declarant'])) {
+		print '<div class="opacitymedium paddingtop">' . $langs->trans('AccidentFromRegister', $registerInfos['declarant']) . '</div>';
+	}
 	print '</td></tr>';
 
 	//AccidentType
@@ -695,7 +724,11 @@ if ($action == 'create') {
 
 	//FkElement -- Lieu de l'accident - DigiriskElement
 	print '<tr class="fk_element_field"'. (GETPOST('external_accident') < 2 ? '' : 'style="display:none"') . '><td class="minwidth300">' . $langs->trans("AccidentLocation") . '</td><td>';
-	print $digiriskelement->selectDigiriskElementList((!empty(GETPOST('fromid')) ? GETPOST('fromid') : $object->fk_element), 'fk_element', ['customsql' => ' t.rowid NOT IN (' . implode(',', $deletedElements) . ')'], 0, 0, [], 0, 0, 'minwidth300 maxwidth300');
+	$registerElementId = $registerTicket ? (int) ($registerTicket->array_options['options_digiriskdolibarr_ticket_service'] ?? 0) : 0;
+	print $digiriskelement->selectDigiriskElementList((!empty(GETPOST('fromid')) ? GETPOST('fromid') : ($registerElementId > 0 ? $registerElementId : $object->fk_element)), 'fk_element', ['customsql' => ' t.rowid NOT IN (' . implode(',', $deletedElements) . ')'], 0, 0, [], 0, 0, 'minwidth300 maxwidth300');
+	if (!empty($registerInfos['place'])) {
+		print '<div class="opacitymedium paddingtop">' . $langs->trans('AccidentFromRegister', $registerInfos['place']) . '</div>';
+	}
 	print '</td></tr>';
 
 	//FkSoc -- Lieu de l'accident - Société extérieure
@@ -719,12 +752,20 @@ if ($action == 'create') {
 	//Accident Date -- Date de l'accident
 	print '<tr><td class="minwidth300"><label for="accident_date">' . $langs->trans("AccidentDate") . '</label></td><td>';
     $dateEo = dol_mktime(GETPOSTINT('dateohour'), GETPOSTINT('dateomin'), GETPOSTINT('dateosec'), GETPOSTINT('dateomonth'), GETPOSTINT('dateoday'), GETPOSTINT('dateoyear'));
+    if (empty($dateEo) && $registerTicket && !empty($registerTicket->array_options['options_digiriskdolibarr_ticket_date'])) {
+        // In the time zone of the user, as the register shows it (and as the link of the ticket card gave it)
+        $registerDate = dol_getdate($registerTicket->array_options['options_digiriskdolibarr_ticket_date'], false, (empty($_SESSION['dol_tz_string']) ? date_default_timezone_get() : $_SESSION['dol_tz_string']));
+        $dateEo       = dol_mktime($registerDate['hours'], $registerDate['minutes'], 0, $registerDate['mon'], $registerDate['mday'], $registerDate['year']);
+    }
     print $form->selectDate(!empty($dateEo) ? $dateEo : dol_now('tzuser'), 'dateo', 1, 1);
+    if (!empty($registerInfos['date'])) {
+        print '<div class="opacitymedium paddingtop">' . $langs->trans('AccidentFromRegister', $registerInfos['date']) . '</div>';
+    }
 	print '</td></tr>';
 
 	//Description -- Description
 	print '<tr class="content_field"><td><label for="content">' . $langs->trans("Description") . '</label></td><td>';
-	$doleditor = new DolEditor('description', GETPOST('description', 'restricthtml'), '', 90, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_SOCIETE, ROWS_3, '90%');
+	$doleditor = new DolEditor('description', GETPOSTISSET('description') ? GETPOST('description', 'restricthtml') : ($registerTicket ? $registerTicket->message : ''), '', 90, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_SOCIETE, ROWS_3, '90%');
 	$doleditor->Create();
 	print '</td></tr>';
 
@@ -1151,7 +1192,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
             // Validate
             $displayButton = $onPhone ? '<i class="fas fa-check fa-2x"></i>' : '<i class="fas fa-check"></i>' . ' ' . $langs->trans('Validate');
             if ($object->status == $object::STATUS_DRAFT) {
-                print '<span class="validateButton butAction" id="actionButtonValidate">' . $displayButton . '</span>';
+                print saturne_get_action_button('actionButtonValidate', $displayButton, 'setValidated', $_SERVER['PHP_SELF'] . '?id=' . $object->id, 'validateButton butAction');
             } else {
                 print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeDraft', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
             }
@@ -1159,7 +1200,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
             // ReOpen
             $displayButton = $onPhone ? '<i class="fas fa-lock-open fa-2x"></i>' : '<i class="fas fa-lock-open"></i>' . ' ' . $langs->trans('ReOpenDoli');
             if ($object->status == $object::STATUS_VALIDATED) {
-                print '<span class="butAction" id="actionButtonReOpen">' . $displayButton . '</span>';
+                print saturne_get_action_button('actionButtonReOpen', $displayButton, 'setReOpen', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
             } else {
                 print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeValidated', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
             }
@@ -1179,7 +1220,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 			// Lock.
 			$displayButton = $onPhone ? '<i class="fas fa-lock fa-2x"></i>' : '<i class="fas fa-lock"></i>' . ' ' . $langs->trans('Lock');
 			if ($object->status == Accident::STATUS_VALIDATED && $allSigned) {
-				print '<span class="butAction" id="actionButtonLock">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonLock', $displayButton, 'lock', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else if ($object->status < Accident::STATUS_VALIDATED) {
                 print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeValidated', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
             } else {
@@ -1196,7 +1237,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 
 			// Clone.
 			$displayButton = $onPhone ? '<i class="fas fa-clone fa-2x"></i>' : '<i class="fas fa-clone"></i>' . ' ' . $langs->trans('ToClone');
-			print '<span class="butAction" id="actionButtonClone" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=clone' . '">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonClone', $displayButton, 'clone', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 
 			// Delete (need delete permission, or if draft, just need create/modify permission).
 			$displayButton = $onPhone ? '<i class="fas fa-trash fa-2x"></i>' : '<i class="fas fa-trash"></i>' . ' ' . $langs->trans('Delete');
@@ -1224,7 +1265,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
         print '<td>' . '<b>' . $langs->trans('WorkStopDays') . '</b><span style="color:red"> *</span>' . '</td>';
         print '<td>' . $langs->trans('DateStartWorkStop') . '</td>';
         print '<td>' . $langs->trans('DateEndWorkStop') . '</td>';
-        print '<td>' . $langs->trans('WorkStopDocument') . '</td>';
+        print '<td>' . $form->textwithpicto($langs->trans('WorkStopDocument'), $langs->trans('WorkStopDocumentHelp')) . '</td>';
         print '<td class="center" colspan="' . $colspan . '">' . $langs->trans('ActionsLine') . '</td>';
         print '</tr>';
 
@@ -1257,7 +1298,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
                     print '</td>';
 
                     print '<td>';
-                    print '<input name="declarationLink" value="'. (GETPOST('declarationLink') ?: $item->declaration_link) .'">';
+                    print '<input name="declarationLink" value="' . dol_escape_htmltag(GETPOST('declarationLink') ?: $item->declaration_link) . '">';
                     print '</td>';
 
                     print '<td class="center" colspan="' . $colspan . '">';
@@ -1285,15 +1326,20 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
                     print '</td>';
 
                     print '<td>';
-                    $is_link = dol_is_url($item->declaration_link);
-                    print ($is_link ? '<a target="_blank" href="'. $item->declaration_link .'">' : '') . $item->declaration_link . ($is_link ? '</a>' : '') ;
+                    // No browser opens a local or network path (P:\, \\server\) from a web page: it is copied instead,
+                    // to be pasted in the file explorer. dol_is_url() can not tell them apart, it accepts any text
+                    if (preg_match('/^https?:\/\//i', (string) $item->declaration_link)) {
+                        print '<a target="_blank" rel="noopener noreferrer" href="' . dol_escape_htmltag($item->declaration_link) . '">' . dol_escape_htmltag($item->declaration_link) . '</a>';
+                    } elseif (dol_strlen($item->declaration_link) > 0) {
+                        print showValueWithClipboardCPButton($item->declaration_link, 0);
+                    }
                     print '</td>';
 
 
                     //Actions buttons
                     if ($object->status == Accident::STATUS_DRAFT) {
                         print '<td class="center">';
-                        print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=editline&amp;lineid=' . $item->id . '" style="padding-right: 20px"><i class="fas fa-pencil-alt" style="color: #666"></i></a>';
+                        print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=editline&amp;lineid=' . $item->id . '&amp;token=' . newToken() . '" style="padding-right: 20px"><i class="fas fa-pencil-alt" style="color: #666"></i></a>';
                         print '<a href="' . $_SERVER["PHP_SELF"] . '?id=' . $id . '&amp;action=deleteline&amp;lineid=' . $item->id . '&amp;token=' . newToken() . '">';
                         print img_delete();
                         print '</a>';
@@ -1334,7 +1380,7 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 			print '</td>';
 
 			print '<td class="maxwidth100">';
-			print '<input name="declarationLink" id="declarationLink" value="'. GETPOST('declarationLink') . '">';
+			print '<input name="declarationLink" id="declarationLink" value="' . dol_escape_htmltag(GETPOST('declarationLink')) . '">';
 			print '</td>';
 
 			print '<td class="center" colspan="' . $colspan . '">';

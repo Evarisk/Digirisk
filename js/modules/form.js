@@ -89,10 +89,15 @@ window.digiriskdolibarr.form.searchForm = function(event) {
     newFormData.append('token', formData.entries()['token']);
   }
 
+	// Dolibarr reads the URL before the form: the criteria a sort or a tile of the dashboard left in it, even empty,
+	// would hide those of the form
+	let url = new URL(document.URL);
+	Array.from(url.searchParams.keys()).filter(key => key === 'limit' || key.startsWith('search_')).forEach(key => url.searchParams.delete(key));
+
 	window.saturne.loader.display($('#' + formId));
 
 	$.ajax({
-		url: document.URL,
+		url: url.href,
 		type: "POST",
 		data: newFormData,
 		processData: false,

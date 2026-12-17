@@ -270,19 +270,16 @@ $constArray[$moduleNameLowerCase] = [
 		'name'        => 'ShowInheritedRisksInDocuments',
 		'description' => 'ShowInheritedRisksInDocumentsDescription',
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_INHERITED_RISKS_IN_DOCUMENTS',
-		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'inherited_risks', $langs->trans('ShowInheritedRisksInDocuments')),
 	],
 	'ShowInheritedRisksInListings' => [
 		'name'        => 'ShowInheritedRisksInListings',
 		'description' => 'ShowInheritedRisksInListingsDescription',
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_INHERITED_RISKS_IN_LISTINGS',
-		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'inherited_risks', $langs->trans('ShowInheritedRisksInListings')),
 	],
 	'ShowSharedRisks' => [
 		'name'        => 'ShowSharedRisks',
 		'description' => $langs->trans('ShowSharedRisksDescription') . (!$areRisksSharable ? '<br>' . img_picto('danger', 'fa-exclamation-triangle') . $langs->trans('DisabledSharedElement') : ''),
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_SHARED_RISKS',
-		'tutoImage'   => digiriskdolibarr_tuto_image('riskassessmentdocument', 'shared_risks', $langs->trans('ShowSharedRisks')),
         'disabled'    => !$areRisksSharable
 	],
     'PsychosocialRiskMethod' => [
@@ -301,12 +298,15 @@ $constArray[$moduleNameLowerCase] = [
         'description' => 'PsychosocialScopeBlockDescription',
         'code'        => 'DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK',
     ],
+    // Off by default: on, a groupment is assessed once for the work units below it without an assessment of their own (#6146)
+    'PsychosocialGroupmentAssessment' => [
+        'name'        => 'PsychosocialGroupmentAssessment',
+        'description' => 'PsychosocialGroupmentAssessmentDescription',
+        'code'        => 'DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT',
+    ],
 ];
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
-
-// Click on a tuto image to display it full size, with a Saturne that does not play the animations
-digiriskdolibarr_tuto_overlay();
 
 // Psychosocial rating: a link rather than the switch of the table, which saves itself without the page, for the
 // action above to rate again the current assessments
@@ -379,6 +379,12 @@ print '<tr class="oddeven"><td><label for="riskAssessmentReviewDelay">' . $langs
 print '<td>' . $langs->trans('RiskAssessmentReviewDelayDescription') . '</td>';
 print '<td class="nowrap"><input type="number" min="1" step="1" class="maxwidth75" id="riskAssessmentReviewDelay" name="riskAssessmentReviewDelay" value="' . Risk::getReviewDelay() . '"' . ($permissiontowrite ? '' : ' disabled') . '> ' . $langs->trans('RiskAssessmentReviewDelayUnit') . '</td>';
 print '<td><input type="submit" class="button smallpaddingimp" value="' . $langs->trans('Save') . '"' . ($permissiontowrite ? '' : ' disabled') . '></td>';
+print '</tr>';
+// A task done no longer offers to assess its risk again (#6110): the offer links here
+print '<tr class="oddeven"><td>' . $langs->trans('RiskAssessmentNoReassessProposal') . '</td>';
+print '<td>' . $langs->trans('RiskAssessmentNoReassessProposalDescription') . '</td>';
+print '<td>' . saturne_constant_onoff('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL', $permissiontowrite) . '</td>';
+print '<td></td>';
 print '</tr>';
 print '</table>';
 print '</form>';
@@ -475,6 +481,14 @@ foreach ($riskOverviewTabSwitches as $riskOverviewTab => $riskOverviewTabLabels)
     print '<td>' . $langs->trans($riskOverviewTabLabels[1]) . '</td>';
     print '<td class="center">' . saturne_constant_onoff(DIGIRISK_RISK_OVERVIEW_TAB_CONSTS[$riskOverviewTab], $permissiontowrite) . '</td>';
     print '</tr>';
+    // Comments and actions for anyone holding the link: off until asked, and only with the psychosocial tab (#6167)
+    if ($riskOverviewTab == 'rps' && in_array('rps', digiriskRiskOverviewTabs(), true)) {
+        print '<tr class="oddeven">';
+        print '<td>' . $langs->trans('RiskOverviewPublicPsychosocialDetail') . '</td>';
+        print '<td>' . $langs->trans('RiskOverviewPublicPsychosocialDetailHelp') . '</td>';
+        print '<td class="center">' . saturne_constant_onoff(DIGIRISK_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL_CONST, $permissiontowrite) . '</td>';
+        print '</tr>';
+    }
 }
 // The same tables as an Excel workbook, for anyone holding the link: on until switched off
 print '<tr class="oddeven">';

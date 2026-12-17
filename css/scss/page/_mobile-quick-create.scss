@@ -1796,49 +1796,6 @@ body.digirisk-mobile-create {
     border-radius: 8px;
   }
 
-  /* Horaires de travail : un tableau qui defile horizontalement plutot que de deborder */
-  .digirisk-mobile-schedules {
-    margin-top: 20px;
-
-    &__head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-
-      label {
-        margin: 0;
-      }
-    }
-
-    &__actions {
-      display: flex;
-      align-items: center;
-      gap: 15px;
-      font-size: 12px;
-
-      a {
-        color: #2b7de9;
-        text-decoration: none;
-      }
-    }
-
-    &__table {
-      margin-top: 10px;
-      overflow-x: auto;
-    }
-  }
-
-  .digirisk-mobile-schedules-copy {
-    padding: 4px 8px;
-    color: #2b7de9;
-    background: none;
-    border: 1px solid #2b7de9;
-    border-radius: 4px;
-    cursor: pointer;
-  }
-
   .digirisk-mobile-table {
     width: 100%;
     /* Sept jours et deux demi-journees ne tiennent pas dans un telephone : le tableau garde une

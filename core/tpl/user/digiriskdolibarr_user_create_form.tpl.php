@@ -18,7 +18,7 @@
 /**
  * \file    core/tpl/user/digiriskdolibarr_user_create_form.tpl.php
  * \ingroup digiriskdolibarr
- * \brief   Quick user creation form shown under the user list.
+ * \brief   Quick user creation form shown above the user list.
  *          The email is filled from the first name and the last name by js/modules/user.js,
  *          which listens to the fields of .digirisk-users.
  *
@@ -27,8 +27,6 @@
  *   $backtopage  string  URL to go back to once the user is created
  *   $group       int     Group selected by default (Digirisk readers group)
  */
-
-require_once __DIR__ . '/../../../lib/digiriskdolibarr.lib.php';
 
 if (empty($conf) || empty($langs) || empty($form)) {
 	print 'Error, missing parameters';
@@ -48,13 +46,8 @@ if (empty($conf) || empty($langs) || empty($form)) {
 	<div class="digirisk-user-create__header">
 		<span class="digirisk-user-create__icon"><i class="fas fa-user-plus"></i></span>
 		<div>
-			<div class="digirisk-user-create__title"><?php echo $langs->trans('NewUser'); ?></div>
+			<div class="digirisk-user-create__title"><?php echo $langs->trans('QuickUserCreation'); ?></div>
 			<div class="digirisk-user-create__hint"><?php echo $langs->trans('UserCreateEmailHint'); ?></div>
-		</div>
-		<?php // Animations of the creation and of the groups, empty with a Saturne that cannot play them (#6065) ?>
-		<div class="digirisk-user-create__help">
-			<?php echo digiriskdolibarr_tuto_button('users', 'create_user'); ?>
-			<?php echo digiriskdolibarr_tuto_button('users', 'user_groups', $langs->trans('TutoUserGroups')); ?>
 		</div>
 	</div>
 

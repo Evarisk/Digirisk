@@ -89,24 +89,14 @@ class FirePermitDocument extends DigiriskDocuments
 		$preventionplanlines = $preventionplanline->fetchAll('', '', 0, 0, array('fk_preventionplan' => $firepermit->fk_preventionplan));
 		$digirisk_resources  = $resources->fetchDigiriskResources();
 
-		$extsociety          = $resources->fetchResourcesFromObject('ExtSociety', $firepermit);
-		if ($extsociety < 1) {
-			$extsociety = new stdClass();
-		}
+		$extsociety          = $resources->fetchSingleResourceFromObject('ExtSociety', $firepermit) ?? new stdClass();
 		// Not the first row returned: a role can hold several rows, in no fixed order
 		$maitreoeuvre          = digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $firepermit->id, 'firepermit');
 		$extsocietyresponsible = digiriskGetCurrentSignatory($signatory, 'ExtSocietyResponsible', (int) $firepermit->id, 'firepermit');
 
 		$extsocietyintervenants = $signatory->fetchSignatory('ExtSocietyAttendant', $firepermit->id, 'firepermit');
-		$labourinspector        = $resources->fetchResourcesFromObject('LabourInspector', $firepermit);
-		if ($labourinspector < 1) {
-			$labourinspector = new stdClass();
-		}
-
-		$labourinspectorcontact = $resources->fetchResourcesFromObject('LabourInspectorAssigned', $firepermit);
-		if ($labourinspectorcontact < 1) {
-			$labourinspectorcontact = new stdClass();
-		}
+		$labourinspector        = $resources->fetchSingleResourceFromObject('LabourInspector', $firepermit) ?? new stdClass();
+		$labourinspectorcontact = $resources->fetchSingleResourceFromObject('LabourInspectorAssigned', $firepermit) ?? new stdClass();
 
 		$json = array();
 
@@ -157,6 +147,7 @@ class FirePermitDocument extends DigiriskDocuments
 			$json['FirePermit']['responsable_exterieur']['email']          = $extsocietyresponsible->email;
 			$json['FirePermit']['responsable_exterieur']['signature']      = $extsocietyresponsible->signature;
 			$json['FirePermit']['responsable_exterieur']['signature_date'] = $extsocietyresponsible->signature_date;
+			$json['FirePermit']['responsable_exterieur']['attendance']     = $extsocietyresponsible->attendance;
 		}
 
 		if (!empty ($extsocietyintervenants) && $extsocietyintervenants > 0) {
@@ -195,9 +186,9 @@ class FirePermitDocument extends DigiriskDocuments
 		$json['FirePermit']['ref']   = $firepermit->ref;
 		$json['FirePermit']['label'] = $firepermit->label;
 
-		$json['FirePermit']['moyen_generaux_mis_disposition'] = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_GENERAL_MEANS, '<br>'));
-		$json['FirePermit']['consigne_generale']              = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_GENERAL_RULES, '<br>'));
-		$json['FirePermit']['premiers_secours']               = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_FIRST_AID, '<br>'));
+		$json['FirePermit']['moyen_generaux_mis_disposition'] = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_GENERAL_MEANS'));
+		$json['FirePermit']['consigne_generale']              = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_GENERAL_RULES'));
+		$json['FirePermit']['premiers_secours']               = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_FIRST_AID'));
 
 		$json['FirePermit']['date']['start']     = $firepermit->date_start;
 		$json['FirePermit']['date']['end']       = $firepermit->date_end;

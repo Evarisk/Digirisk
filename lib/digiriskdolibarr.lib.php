@@ -50,26 +50,6 @@ function digiriskdolibarr_tuto_image(string $page, string $slug, string $alt = '
 }
 
 /**
- * Return a help button playing a tutorial animation of Digirisk
- *
- * The animation is img/config_tuto/<page>/<slug>.mp4, its first frame <slug>.png. Empty without
- * the animation, and with a Saturne older than Evarisk/Saturne#2084 that cannot play it.
- *
- * @param  string $page  Sub directory of img/config_tuto
- * @param  string $slug  File name, without its extension
- * @param  string $label Text of the button, Saturne's "Watch the animation" when empty
- * @return string        HTML of the button, empty string when it cannot play
- */
-function digiriskdolibarr_tuto_button(string $page, string $slug, string $label = ''): string
-{
-    if (!function_exists('saturne_tuto_button')) {
-        return '';
-    }
-
-    return saturne_tuto_button('digiriskdolibarr', $page, $slug, $label);
-}
-
-/**
  * Print the styles and scripts displaying a tuto image full size when clicked
  *
  * Safe to call several times: only the first call prints something. Nothing to print with a
@@ -139,6 +119,23 @@ function digiriskdolibarr_check_admin_write_action(string $action, int $permissi
     setEventMessages($langs->trans('ReadOnlyAdminAccessMessage'), [], 'errors');
 
     return '';
+}
+
+/**
+ * Read the date posted by a Form::selectDate() field, as the company data constants store it
+ *
+ * Read from the day, month and year fields: the text one follows the date format of the user.
+ *
+ * @param  string $fieldName Prefix given to selectDate()
+ * @return string            Date as Y-m-d, empty when the field is cleared
+ */
+function digiriskdolibarr_get_posted_date(string $fieldName): string
+{
+    $day   = GETPOSTINT($fieldName . 'day');
+    $month = GETPOSTINT($fieldName . 'month');
+    $year  = GETPOSTINT($fieldName . 'year');
+
+    return checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '';
 }
 
 /**

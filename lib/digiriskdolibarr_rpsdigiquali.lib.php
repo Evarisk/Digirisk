@@ -241,12 +241,13 @@ function digiriskRpsDigiQualiSurveys(DoliDB $db, int $year = 0): array
  * Answers of the DigiQuali surveys of a year, as answer sets of digiriskRpsAggregate()
  *
  * The position of the answer picked is the frequency, from never to always: it gives the level of the criterion
- * as the public questionnaire does. A comment typed on a question joins the comments of the work unit.
+ * as the public questionnaire does. A comment typed on a question stays the comment of that question.
  *
  * @param  DoliDB $db   Database handler
  * @param  int    $year Year the surveys were created
  * @param  array  $grid Criteria of digiriskRpsQuestionnaireGrid()
- * @return array        Answer sets: element, group, date, answers (level by position), comment, source, sourceId
+ * @return array        Answer sets: element, group, date, answers (level by position), comment, questionComments (comment by
+ *                      position), source, sourceId
  */
 function digiriskRpsDigiQualiAnswerSets(DoliDB $db, int $year, array $grid): array
 {
@@ -265,6 +266,7 @@ function digiriskRpsDigiQualiAnswerSets(DoliDB $db, int $year, array $grid): arr
             'date'     => $survey['date'],
             'answers'  => [],
             'comment'  => '',
+            'questionComments' => [],
             'source'   => 'digiquali',
             'sourceId' => $surveyId,
         ];
@@ -281,7 +283,6 @@ function digiriskRpsDigiQualiAnswerSets(DoliDB $db, int $year, array $grid): arr
         return [];
     }
 
-    $comments = [];
     while ($obj = $db->fetch_object($resql)) {
         $position  = $questionMap[(int) $obj->fk_question];
         $frequency = (int) $obj->answer;
@@ -292,14 +293,10 @@ function digiriskRpsDigiQualiAnswerSets(DoliDB $db, int $year, array $grid): arr
             $answerSets[(int) $obj->fk_survey]['answers'][$position] = digiriskRpsQuestionnaireLevel($grid[$position], $frequency);
         }
         if (trim((string) $obj->comment) !== '') {
-            $comments[(int) $obj->fk_survey][] = $position . '. ' . $grid[$position]['name'] . ' : ' . trim((string) $obj->comment);
+            $answerSets[(int) $obj->fk_survey]['questionComments'][$position] = trim((string) $obj->comment);
         }
     }
     $db->free($resql);
-
-    foreach ($comments as $surveyId => $surveyComments) {
-        $answerSets[$surveyId]['comment'] = implode("\n", $surveyComments);
-    }
 
     // A survey still without any answer is not an answer of the work unit
     return array_values(array_filter($answerSets, function ($answerSet) {

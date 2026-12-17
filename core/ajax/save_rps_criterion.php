@@ -24,8 +24,9 @@
  *          - save: create or update a criterion (id, label, question, sub_category, reversed)
  *          - active: ask it again or no longer (id, active)
  *          - delete: delete a criterion without answers (id)
- *          - reword: reword the questions of an INRS criterion (position, question, question_self)
- *          - restore: give an INRS criterion its own questions back (position)
+ *          - reword: reword the questions of an INRS criterion (position, question, question_self) and give it the
+ *            direction they are read in (reversed, the direction stays when it is missing)
+ *          - restore: give an INRS criterion its own questions and direction back (position)
  */
 
 if (file_exists('../digiriskdolibarr.main.inc.php')) {
@@ -81,7 +82,9 @@ if ($action === 'save') {
 if ($action === 'reword' || $action === 'restore') {
     $position = (int) ($data['position'] ?? 0);
     if ($action === 'reword') {
-        $result = digiriskRpsInrsCriterionReword($db, $user, $position, (string) ($data['question'] ?? ''), (string) ($data['question_self'] ?? ''));
+        // A page loaded before the direction could be changed does not send it: the direction stays
+        $reversed = array_key_exists('reversed', $data) ? !empty($data['reversed']) : null;
+        $result   = digiriskRpsInrsCriterionReword($db, $user, $position, (string) ($data['question'] ?? ''), (string) ($data['question_self'] ?? ''), $reversed);
     } else {
         $result = digiriskRpsInrsCriterionRestore($db, $position);
     }

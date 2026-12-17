@@ -749,7 +749,12 @@ if (empty($reshook)) {
 		$object->thirdparty = $thirdparty;
 	}
 
+	$signatoryReceivers = digirisk_signatory_mail_receivers($signatory, (int) $object->id, 'preventionplan', (string) $action);
+
 	include DOL_DOCUMENT_ROOT . '/core/actions_sendmails.inc.php';
+
+	// A sending that failed shows the form again, with the signatories picked
+	$_POST = array_merge($_POST, $signatoryReceivers);
 }
 
 /*
@@ -1305,7 +1310,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// Validate
 			$displayButton = $onPhone ? '<i class="fas fa-check fa-2x"></i>' : '<i class="fas fa-check"></i>' . ' ' . $langs->trans('Validate');
 			if ($object->status == $object::STATUS_DRAFT) {
-				print '<a class="butAction" id="actionButtonPendingSignature">' . $displayButton . '</a>';
+				print saturne_get_action_button('actionButtonPendingSignature', $displayButton, 'setPendingSignature', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('PreventionPlanMustBeInProgressToValidate')) . '">' . $displayButton . '</span>';
 			}
@@ -1313,7 +1318,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// ReOpen
 			$displayButton = $onPhone ? '<i class="fas fa-lock-open fa-2x"></i>' : '<i class="fas fa-lock-open"></i>' . ' ' . $langs->trans('ReOpenDoli');
 			if ($object->status == $object::STATUS_VALIDATED) {
-				print '<span class="butAction" id="actionButtonInProgress">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonInProgress', $displayButton, 'setInProgress', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('PreventionPlanMustBeValidated')) . '">' . $displayButton . '</span>';
 			}
@@ -1329,7 +1334,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// Lock
 			$displayButton = $onPhone ? '<i class="fas fa-lock fa-2x"></i>' : '<i class="fas fa-lock"></i>' . ' ' . $langs->trans('Lock');
 			if ($object->status == $object::STATUS_VALIDATED && $signatory->checkSignatoriesSignatures($object->id, $object->element)) {
-				print '<span class="butAction" id="actionButtonLock">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonLock', $displayButton, 'setLocked', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('AllSignatoriesMustHaveSigned')) . '">' . $displayButton . '</span>';
 			}
@@ -1355,7 +1360,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 
 			// Clone
 			$displayButton = $onPhone ? '<i class="fas fa-clone fa-2x"></i>' : '<i class="fas fa-clone"></i>' . ' ' . $langs->trans('ToClone');
-			print '<span class="butAction" id="actionButtonClone">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonClone', $displayButton, 'clone', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 		}
 		print '</div>';
 
@@ -1803,6 +1808,9 @@ print '<input type="hidden" name="fk_element" value="0">';
 	// Protections (EPI) and required certifications captured from the mobile quick-creation interface
 	require __DIR__ . "/../../core/tpl/digiriskdolibarr_mobile_protections_view.tpl.php";
 
+	// Fire permits linked to this prevention plan
+	require __DIR__ . '/../../core/tpl/digiriskdolibarr_preventionplan_firepermits_view.tpl.php';
+
 	// Document Generation -- Génération des documents
 	if ($permissiontoadd) {
 		print '<div class=""><div class="preventionplanDocument fichehalfleft">';
@@ -1875,7 +1883,8 @@ print '<input type="hidden" name="fk_element" value="0">';
 
             $ref        = dol_sanitizeFileName($object->ref);
             $fileparams = dol_most_recent_file($diroutput . '/' . $ref, preg_quote($ref, '/') . '[^\-]+');
-            $file       = $fileparams['fullname'];
+            // No document generated yet: nothing to attach
+            $file       = is_array($fileparams) ? $fileparams['fullname'] : '';
         }
 
         // Define output language
@@ -1884,7 +1893,8 @@ print '<input type="hidden" name="fk_element" value="0">';
         if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang) && ! empty($_REQUEST['lang_id'])) {
             $newlang = $_REQUEST['lang_id'];
         }
-        if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang)) {
+        // The third party is the labour inspector's, absent while none is set
+        if (!empty($conf->global->MAIN_MULTILANGS) && empty($newlang) && is_object($object->thirdparty)) {
             $newlang = $object->thirdparty->default_lang;
         }
 
@@ -1944,12 +1954,7 @@ print '<input type="hidden" name="fk_element" value="0">';
             }
         }
 
-        $signatoriesArray = $signatory->fetchSignatories($object->id, 'preventionplan');
-        if (is_array($signatoriesArray) && !empty($signatoriesArray)) {
-            foreach ($signatoriesArray as $objectSignatory) {
-                $liste[$objectSignatory->id] = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname) . (!empty($objectSignatory->email) ? ' <' . $objectSignatory->email . '>' : '');
-            }
-        }
+        $liste = digirisk_signatory_mail_recipients($signatory, (int) $object->id, 'preventionplan');
 
         if (is_object($labourInspectorContact) && !empty($labourInspectorContact->id) && !array_key_exists($labourInspectorContact->id, $liste)) {
             $liste[$labourInspectorContact->id] = $labourInspectorContact->firstname . ' ' . $labourInspectorContact->lastname . (!empty($labourInspectorContact->email) ? ' <' . $labourInspectorContact->email . '>' : '');

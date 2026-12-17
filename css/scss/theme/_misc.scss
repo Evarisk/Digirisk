@@ -80,3 +80,30 @@
     border-radius: $dr-radius;
   }
 }
+
+/* ---- Events: their title tells what a modification changed (#4235), on several lines rather than cut ---- */
+
+.fichehalfright td.tdoverflowmax250:has(> a[href*='/comm/action/card.php']),
+form[name='listactionsfilter'] td.tdoverflowmax300 {
+  max-width: none;
+  white-space: normal;
+}
+
+form[name='listactionsfilter'] td.tdoverflowmax300 {
+  min-width: 280px;
+}
+
+/* Bottom of the card of a GP/UT: beside its tree, half a page is too narrow for the events */
+.digiriskelement-card-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+
+  > .fichehalfleft,
+  > .fichehalfright {
+    flex: 1 1 560px;
+    float: none;
+    width: auto;
+    min-width: 0;
+  }
+}

@@ -27,6 +27,21 @@
 class ActionsDigiriskdolibarr
 {
 	/**
+	 * @var array<string, string> Objects of the module carrying tags: element of the object by type of tag, see constructCategory()
+	 */
+	private const TAGGED_ELEMENTS = [
+		'digiriskaccident'       => 'accident',
+		'digiriskpreventionplan' => 'preventionplan',
+		'digiriskfirepermit'     => 'firepermit',
+		'digiriskrisk'           => 'risk',
+	];
+
+    /**
+     * Where Saturne starts adding the third party and the project to the banner of a ticket, see formDolBanner()
+     */
+    private const TICKET_BANNER_MARKER = '<!-- digirisk-ticket-banner -->';
+
+	/**
 	 * @var DoliDB Database handler.
 	 */
 	public $db;
@@ -129,6 +144,26 @@ class ActionsDigiriskdolibarr
         }
 
         return $error;
+    }
+
+    /**
+     * Overloading the addMoreCategoriesList function : list the objects of the module carrying the tag on its card
+     *
+     * @param  array $parameters Hook metadata (context, type of the tag, etc...)
+     * @return int               0 to let the other modules print their own list
+     * @throws Exception
+     */
+    public function addMoreCategoriesList(array $parameters): int
+    {
+        $taggedElement = self::TAGGED_ELEMENTS[$parameters['type'] ?? ''] ?? '';
+        if ($taggedElement !== '') {
+            require_once dol_buildpath('/saturne/lib/object.lib.php');
+
+            // A risk is created from its GP/UT
+            print saturne_show_object_list_in_category('digiriskdolibarr', $taggedElement, $taggedElement !== 'risk');
+        }
+
+        return 0;
     }
 
     /**
@@ -255,7 +290,8 @@ class ActionsDigiriskdolibarr
      * agenda, time spent) or pages of other modules: browsed from the Digirisk menu, they keep the look of the card.
      * Its modern theme is scoped to the saturne-theme class saturne_header() puts on the body, which llxHeader() alone
      * does not. So are the native pages the Digirisk menu opens, its left menu beside them: the tags, the project of the
-     * environmental action plan and the company setup, with their tabs.
+     * environmental action plan and the company setup, with their tabs. And so are the pages of the Ticket menu while the
+     * tickets are browsed with the Digirisk card (#6184).
      *
      * The tabs other modules add on the risk assessment document and on the GP/UT open their main area after the GP/UT
      * tree, as the Digirisk tabs of the same object do (#5970).
@@ -297,7 +333,8 @@ class ActionsDigiriskdolibarr
         $isTicketList   = $this->isDigiriskTicketList($parameters['context']);
         $isCategoryPage = $this->isDigiriskCategoryPage();
         $isCompanySetup = $this->isDigiriskCompanySetupTab();
-        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
+        $isTicketPage   = $this->isDigiriskTicketPage($parameters['context']);
+        if (!$isTicketList && !$isCategoryPage && !$isCompanySetup && !$isTicketPage && !$this->isDigiriskTicketTab($parameters['context']) && !$this->isDigiriskTaskTab($parameters['context']) && !$this->isDigiriskProjectTab($parameters['context'])) {
             return 0;
         }
 
@@ -322,6 +359,9 @@ class ActionsDigiriskdolibarr
         } elseif ($isCategoryPage || $isCompanySetup) {
             // The tag pages and the company setup only need the theme: their lists are narrow and the core already
             // bounds them (bodyforlist)
+        } elseif ($isTicketPage) {
+            // The boxes of the ticket area and the form of a new ticket are wider than what the left menu leaves
+            $parameters['morecssonbody'] .= ' digirisk-ticket-page digirisk-horizontal-scroll';
         } elseif (GETPOST('fromtype', 'alpha') === '') {
             // The lists of the native pages, as the time spent of a task, are wider than the screen: #id-right is a
             // table-cell, so their own overflow-x never scrolls and the whole page stretches instead.
@@ -330,6 +370,12 @@ class ActionsDigiriskdolibarr
             // floats the left menu, whose background then stops at its last entry on a long page. The pages of the
             // other modules (fromtype) handle their own lists.
             $parameters['morecssonbody'] .= ' digirisk-object-tab digirisk-horizontal-scroll';
+        }
+        // The tabs of the other modules carry the banner of the Digirisk card (formDolBanner()), whose third party and
+        // project are edited in place
+        if ($this->isDigiriskTicketModuleTab()) {
+            $bannerJs                = array_map('saturne_htmlhead_asset_url', ['/saturne/js/saturne.min.js', '/digiriskdolibarr/js/digiriskdolibarr.min.js']);
+            $parameters['arrayofjs'] = array_values(array_unique(array_merge(is_array($parameters['arrayofjs']) ? $parameters['arrayofjs'] : [], $bannerJs)));
         }
         $themeCss                 = array_map('saturne_htmlhead_asset_url', ['/saturne/css/saturne.min.css', '/digiriskdolibarr/css/digiriskdolibarr.min.css']);
         $parameters['arrayofcss'] = array_values(array_unique(array_merge(is_array($parameters['arrayofcss']) ? $parameters['arrayofcss'] : [], $themeCss)));
@@ -358,30 +404,69 @@ class ActionsDigiriskdolibarr
 
     /**
      * Tell whether the current page is the native list of the tickets browsed from the Digirisk menu (list of the registers),
-     * or from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
-     * by the menu manager while the list is sorted, filtered or paged)
+     * from the Digirisk entries of the Ticket menu and the ticket dashboard (leftmenu digiriskticketlist, kept in session
+     * by the menu manager while the list is sorted, filtered or paged), or from anywhere else while the tickets are browsed
+     * with the Digirisk card. The tickets of a third party or of a project are a tab of that object: the hook contexts of
+     * the page are then others
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketList(string $context): bool
     {
+        if (!preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) || !preg_match('/\bticketlist\b/', $context)) {
+            return false;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
         $mainMenu         = $_SESSION['mainmenu'] ?? '';
         $fromDigiriskMenu = $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && ($_SESSION['leftmenu'] ?? '') === 'digiriskticketlist');
 
-        return $fromDigiriskMenu && preg_match('/\/ticket\/list\.php$/', $_SERVER['PHP_SELF']) && preg_match('/\bticketlist\b/', $context);
+        return $fromDigiriskMenu || digiriskdolibarr_ticket_card_in_use();
+    }
+
+    /**
+     * Tell whether the current page is another page of the Ticket menu, while the tickets are browsed with the Digirisk
+     * card: the ticket area, the creation of a ticket (and the answer of the native card to a form, which is not
+     * redirected to the Digirisk one), the statistics, and the knowledge base the core files in the same menu
+     *
+     * @param  string $context Hook contexts of the page
+     * @return bool
+     */
+    private function isDigiriskTicketPage(string $context): bool
+    {
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        if (!digiriskdolibarr_ticket_card_in_use()) {
+            return false;
+        }
+        if (preg_match('/\/knowledgemanagement\/[a-z_]+\.php$/', $_SERVER['PHP_SELF'])) {
+            return ($_SESSION['mainmenu'] ?? '') === 'ticket';
+        }
+
+        return preg_match('/\b(ticketsindex|ticketstats|ticketcard)\b/', $context) && preg_match('/\/ticket\/(index|card|stats\/index)\.php$/', $_SERVER['PHP_SELF']);
     }
 
     /**
      * Tell whether the current page is a page of the tags (list, card, creation, edition, photos, translation, types)
      * browsed from the Digirisk menu: the entries "Categories" of the risks, prevention plans, fire permits, accidents and
-     * registers open the native list of the tags, and the left menu of Digirisk stays beside them
+     * registers open the native list of the tags, and the left menu of Digirisk stays beside them. Same from the Ticket
+     * menu while the tickets are browsed with the Digirisk card
      *
      * @return bool
      */
     private function isDigiriskCategoryPage(): bool
     {
-        return ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF']);
+        if (!preg_match('/\/categories\/[a-z_]+\.php$/', $_SERVER['PHP_SELF'])) {
+            return false;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        $mainMenu = $_SESSION['mainmenu'] ?? '';
+
+        return $mainMenu === 'digiriskdolibarr' || ($mainMenu === 'ticket' && digiriskdolibarr_ticket_card_in_use());
     }
 
     /**
@@ -414,18 +499,54 @@ class ActionsDigiriskdolibarr
     }
 
     /**
-     * Tell whether the current page is a tab of a ticket browsed from the Digirisk menu, other than the Digirisk card
+     * Tell whether the page is the native card of a ticket, merely displayed, while the tickets are browsed with the
+     * Digirisk one
+     *
+     * @param  Ticket $ticket Ticket of the page
+     * @return bool
+     */
+    private function isNativeTicketCardView(Ticket $ticket): bool
+    {
+        if ($ticket->id <= 0 || substr($_SERVER['PHP_SELF'], -strlen('/ticket/card.php')) !== '/ticket/card.php') {
+            return false;
+        }
+        // A form, an action or a page refreshed in the background is the business of the native card
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || GETPOST('action', 'aZ09') !== '' || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+            return false;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        return digiriskdolibarr_ticket_card_in_use();
+    }
+
+    /**
+     * Tell whether the current page is a tab of a ticket browsed with the Digirisk card, other than the Digirisk pages:
+     * a native tab, reached by a link of the core, or the tab of another module
      *
      * @param  string $context Hook contexts of the page
      * @return bool
      */
     private function isDigiriskTicketTab(string $context): bool
     {
-        if (($_SESSION['mainmenu'] ?? '') !== 'digiriskdolibarr' || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        if (!digiriskdolibarr_ticket_card_in_use() || strpos($_SERVER['PHP_SELF'], '/digiriskdolibarr/') !== false) {
             return false;
         }
 
         return preg_match('/\b(contactticketcard|documentticketcard|ticketnote|ticketmessaging|ticketagenda)\b/', $context) || GETPOST('fromtype', 'alpha') === 'ticket';
+    }
+
+    /**
+     * Tell whether the current page is the tab another module adds on a ticket browsed with the Digirisk card (DoliLetter
+     * spread, DigiQuali controls and surveys, ReedCRM recordings)
+     *
+     * @return bool
+     */
+    private function isDigiriskTicketModuleTab(): bool
+    {
+        return GETPOST('fromtype', 'alpha') === 'ticket' && $this->isDigiriskTicketTab('');
     }
 
     /**
@@ -496,14 +617,13 @@ class ActionsDigiriskdolibarr
         // The hook manager merges $this->results into the tabs: a value left by a previous hook would become a tab
         $this->results = [];
 
-        // Ticket tabs browsed from the Digirisk menu: the "Ticket" tab leads back to the Digirisk ticket card,
-        // not to the native one. Dolibarr 23 does not give the type of the tabs to the hook, the object tells it
+        // Tickets browsed with the Digirisk card: the native tabs lead to their Digirisk page (#6173). Dolibarr 23 does
+        // not give the type of the tabs to the hook, the object tells it
         $tabsType = $parameters['type'] ?? ($parameters['object']->element ?? '');
-        if ($tabsType === 'ticket' && ($parameters['mode'] ?? '') === 'remove' && ($_SESSION['mainmenu'] ?? '') === 'digiriskdolibarr' && !empty($parameters['object']->id)) {
-            foreach ($parameters['head'] as $key => $tab) {
-                if (($tab[2] ?? '') === 'tabTicket') {
-                    $parameters['head'][$key][0] = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 1) . '?id=' . (int) $parameters['object']->id;
-                }
+        if ($tabsType === 'ticket' && ($parameters['mode'] ?? '') === 'remove' && !empty($parameters['object']->id)) {
+            require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+            if (digiriskdolibarr_ticket_card_in_use()) {
+                digiriskdolibarr_ticket_rewrite_tabs($parameters['head'], (int) $parameters['object']->id);
             }
         }
 
@@ -745,7 +865,9 @@ class ActionsDigiriskdolibarr
             </script>
             <?php
 		} else if (preg_match('/\bticketcard\b/', $parameters['context'])) {
-            if (GETPOST('action') != 'create') {
+            // $action, not GETPOST('action'): a refused creation posts action=add and ticket/card.php shows the form
+            // again with $action = 'create', on a ticket without id (#6112)
+            if ($action != 'create' && !empty($object->id)) {
 
                 $moduleNameLowerCase = 'digiriskdolibarr';
 
@@ -757,7 +879,7 @@ class ActionsDigiriskdolibarr
                 $fileDir    = $upload_dir . '/' . $dirFiles;
                 $urlSource  = $_SERVER['PHP_SELF'] . '?id=' . $object->id;
 
-                $out = saturne_show_documents('digiriskdolibarr:TicketDocument', $dirFiles, $fileDir, $urlSource, $user->hasRight('ticket', 'write'), $user->hasRight('ticket', 'delete'), getDolGlobalString('DIGIRISKDOLIBARR_TICKETDOCUMENT_DEFAULT_MODEL'), 1, 0, 0, 0, '', '', '', '', '', $object); ?>
+                $out = saturne_show_documents('digiriskdolibarr:TicketDocument', $dirFiles, $fileDir, $urlSource, $user->hasRight('ticket', 'write'), $user->hasRight('ticket', 'delete'), getDolGlobalString('DIGIRISKDOLIBARR_TICKETDOCUMENT_DEFAULT_MODEL'), 1, 0, 0, 0, '', $langs->trans('DigiriskDolibarr'), '', '', '', $object); ?>
 
                 <script>
                     jQuery('.fichehalfleft .div-table-responsive-no-min').first().append(<?php echo json_encode($out); ?>);
@@ -874,7 +996,7 @@ class ActionsDigiriskdolibarr
 				</script>
 				<?php
 			}
-			if (GETPOST('action') == 'create') {
+			if ($action == 'create') {
 				require_once __DIR__ . '/../lib/digiriskdolibarr_function.lib.php';
 				require_once __DIR__ . '/digiriskelement.class.php';
 				$digiriskelement = new DigiriskElement($db);
@@ -937,7 +1059,7 @@ class ActionsDigiriskdolibarr
                 $out .= img_picto('', $user->picto, 'class="pictofixedwidth"') . Form::selectarray('fk_user_assign', $users, $assignedUserID, -1, 0, 0, '', '', 0, 0, '', 'minwidth100imp maxwidth500 widthcentpercentminusxx');
                 $out .= '</td></tr>'; ?>
 
-                <?php if (GETPOST('action') == 'create') : ?>
+                <?php if ($action == 'create') : ?>
                     <script>
                         $('#fk_user_assign').closest('tr').remove();
                         $('#notify_tiers_at_create').closest('tr').after(<?php echo json_encode($out); ?>);
@@ -952,7 +1074,7 @@ class ActionsDigiriskdolibarr
                     </script>
                 <?php endif;
 
-                if (GETPOST('action') == 'create' || GETPOST('set') == 'assign_ticket') {
+                if ($action == 'create' || GETPOST('set') == 'assign_ticket') {
                     ?>
                     <script>
                         $('#user_group').on('change', function () {
@@ -960,7 +1082,7 @@ class ActionsDigiriskdolibarr
 
                             $('#fk_user_assign').empty();
                             $.ajax({
-                                url: document.URL + querySeparator + 'action=get_user_group&user_group=' + $(this).val(),
+                                url: document.URL + querySeparator + 'action=get_user_group&token=' + window.saturne.toolbox.getToken() + '&user_group=' + $(this).val(),
                                 type: 'POST',
                                 success: function (data) {
                                     let usersList = JSON.parse(atob($('<div>').html(data).find('input[name="users_list"]').val()));
@@ -1218,14 +1340,14 @@ class ActionsDigiriskdolibarr
 	/**
 	 *  Overloading the doActions function : replacing the parent's function with the one below
 	 *
-	 * @param Hook $parameters metadatas (context, etc...)
+	 * @param array<string, mixed> $parameters metadatas (context, etc...)
 	 * @param $object current object
 	 * @param $action
-	 * @return int              < 0 on error, 0 on success, 1 to replace standard code
+	 * @return int 0 on success, 1 to replace standard code, negative on error
 	 */
 	public function doActions($parameters, $object, $action)
 	{
-		global $conf, $langs, $db, $user;
+		global $arrayfields, $conf, $langs, $db, $user;
 
         $error = 0;
 
@@ -1234,6 +1356,14 @@ class ActionsDigiriskdolibarr
         if (preg_match('/ticketlist|thirdpartyticket|projectticket/', $parameters['context']) && $action == 'export_xlsx' && $user->hasRight('ticket', 'read') && file_exists(dol_buildpath('/saturne/class/saturnexlsxexport.class.php'))) {
             ob_start();
             $this->ticketXlsxExportBufferLevel = ob_get_level();
+        }
+
+        // Task list: the cotation of the risk is a column of its own, next to the risk in the selector of the columns
+        if ($this->hasTaskRiskCotation($parameters['context'])) {
+            $langs->load('digiriskdolibarr@digiriskdolibarr');
+
+            $arrayfields['digirisk.risk_cotation'] = ['label' => 'TaskRiskCotation', 'position' => $arrayfields['ef.fk_risk']['position'] + 1] + $arrayfields['ef.fk_risk'];
+            $arrayfields = dol_sort_array($arrayfields, 'position');
         }
 
 		/* print_r($parameters); print_r($object); echo "action: " . $action; */
@@ -1256,6 +1386,16 @@ class ActionsDigiriskdolibarr
             // every module of the card (GMAO's ticket documents too): only the branches below grant it the rights
             $permissiontoadd    = 0;
             $permissiontodelete = 0;
+
+            // The Dolibarr card asked for from the Digirisk one: its tabs and the links of the tickets are the native ones again.
+            // Otherwise whoever browses the tickets with the Digirisk card comes back to it, from a link to the native card
+            // or once a ticket has been created
+            if (GETPOSTISSET('digiriskcard')) {
+                $_SESSION['digiriskdolibarr_ticket_card'] = 0;
+            } elseif ($object instanceof Ticket && $this->isNativeTicketCardView($object)) {
+                header('Location: ' . digiriskdolibarr_ticket_tab_urls((int) $object->id)['tabTicket']);
+                exit;
+            }
 
             // btn_add_message only comes from the message form of ticket/card.php
             if ($action == 'add_message' && GETPOSTISSET('btn_add_message') && $object instanceof Ticket && $this->addMessageWithTicketFiles($object) > 0) {
@@ -1300,8 +1440,10 @@ class ActionsDigiriskdolibarr
 
             require dol_buildpath('/saturne/core/tpl/documents/documents_action.tpl.php');
         } else if (strpos($parameters['context'], 'projectcard') !== false) {
-            // The model is the one set as default on the documents configuration page, PAPRIPACT when none is
-            if ($action == 'builddoc' && GETPOST('model') == getDolGlobalString('DIGIRISKDOLIBARR_PROJECTDOCUMENT_DEFAULT_MODEL', 'papripact_a3_paysage_projectdocument')) {
+            // The model set as default on the documents configuration page, PAPRIPACT when none is, and both PAPRIPACT
+            // models: the card offers the one that is not the default too while the new layout replaces the former one
+            $projectDocumentModels = [getDolGlobalString('DIGIRISKDOLIBARR_PROJECTDOCUMENT_DEFAULT_MODEL', 'papripact_a3_paysage_projectdocument'), 'papripact_a3_paysage_projectdocument', 'papripact_a3_synthesis_projectdocument'];
+            if ($action == 'builddoc' && in_array(GETPOST('model'), $projectDocumentModels, true)) {
                 require_once __DIR__ . '/digiriskdolibarrdocuments/projectdocument.class.php';
 
                 $document = new ProjectDocument($this->db);
@@ -1359,6 +1501,15 @@ class ActionsDigiriskdolibarr
             require_once __DIR__ . '/../class/preventionplan.class.php';
             require_once __DIR__ . '/../class/firepermit.class.php';
             require_once __DIR__ . '/../class/accident.class.php';
+            require_once __DIR__ . '/../class/riskanalysis/risk.class.php';
+
+            // Object put on the tag, or taken off it, from the list printed by addMoreCategoriesList()
+            $taggedElement = self::TAGGED_ELEMENTS[$parameters['type'] ?? ''] ?? '';
+            if ($taggedElement !== '' && in_array($action, ['add_object_into_category', 'unlink_object_from_category'], true)) {
+                require_once dol_buildpath('/saturne/lib/object.lib.php');
+
+                saturne_object_action_for_category('digiriskdolibarr', $taggedElement);
+            }
         }
 		if (!$error) {
 			$this->results   = array('myreturn' => 999);
@@ -1574,16 +1725,11 @@ class ActionsDigiriskdolibarr
     {
         global $conf, $langs, $user;
 
-        if (strpos($parameters['context'], 'ticketcard') !== false) {
-            $urlParameters = '&fk_ticket=' . $object->id . '&label=' . $object->subject . '&description=' . $object->message;
-            if (!empty($object->array_options['options_digiriskdolibarr_ticket_service'])) {
-                $urlParameters .= '&fromid=' . $object->array_options['options_digiriskdolibarr_ticket_service'];
-            }
-            if (!empty($object->array_options['options_digiriskdolibarr_ticket_date'])) {
-                $declarationDate = dol_getdate($object->array_options['options_digiriskdolibarr_ticket_date'], false, (empty($_SESSION['dol_tz_string']) ? date_default_timezone_get() : $_SESSION['dol_tz_string']));
-                $urlParameters  .= '&dateoyear=' . $declarationDate['year'] . '&dateomonth=' . $declarationDate['mon'] . '&dateoday=' . $declarationDate['mday'];
-                $urlParameters  .= '&dateohour=' . $declarationDate['hours'] . '&dateomin=' . $declarationDate['minutes'];
-            }
+        // The Digirisk card has its own button, beside the accidents of the ticket
+        if (strpos($parameters['context'], 'ticketcard') !== false && empty($parameters['digiriskTicketCard'])) {
+            // The accident card reads the register itself (subject, message, place, date, #4284): the subject and the
+            // message were put in the link unencoded, and an "&" or a long message broke it
+            $urlParameters  = '&fk_ticket=' . ((int) $object->id);
             $urlParameters .= '&backtopageforcancel=' . urlencode($_SERVER['PHP_SELF'] . '?id=' . $object->id);
 
             $url   = dol_buildpath('digiriskdolibarr/view/accident/accident_card.php?action=create' . $urlParameters, 1);
@@ -1766,7 +1912,47 @@ class ActionsDigiriskdolibarr
             $this->resprints = ', rs.element_id as extsociety';
         }
 
+        if ($this->hasTaskRiskCotation($parameters['context'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $risk = new Risk($this->db);
+
+            $this->resprints  = ', ' . $risk->getLastRiskAssessmentSqlField('cotation', 'ef.fk_risk') . ' as risk_cotation';
+            $this->resprints .= ', ' . $risk->getLastRiskAssessmentSqlField('method', 'ef.fk_risk') . ' as risk_cotation_method';
+        }
+
         return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Check if the page is the native task list, with the cotation of the risk of the tasks
+     *
+     * The cotation is the one of the risk the task is linked to: no cotation without that link, nor without the right
+     * to read the risks.
+     *
+     * @param  string $context Hook context of the page
+     * @return bool            True if the list shows the cotation of the risks
+     */
+    private function hasTaskRiskCotation(string $context): bool
+    {
+        global $arrayfields, $user;
+
+        return in_array('tasklist', explode(':', $context), true) && !empty($arrayfields['ef.fk_risk']) && $user->hasRight('digiriskdolibarr', 'risk', 'read');
+    }
+
+    /**
+     * Get the level of the cotation scale the task list is filtered on
+     *
+     * @return int Level of the scale or Risk::COTATION_NOT_ASSESSED, 0 or -1 when the list is not filtered on it
+     */
+    private function getTaskRiskCotationFilter(): int
+    {
+        // The button removing the filters of the list posts them with it
+        if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')) {
+            return 0;
+        }
+
+        return GETPOSTINT('search_risk_cotation');
     }
 
     /**
@@ -2056,6 +2242,20 @@ class ActionsDigiriskdolibarr
             $this->resprints = $sql;
 		}
 
+        // Task::getTasksArray() runs this hook too, without any object, on a request that does not join the extrafields:
+        // a module calling it on the page of the list got a technical error
+        if ($object instanceof Task && $this->hasTaskRiskCotation($parameters['context'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $cotationLevel = $this->getTaskRiskCotationFilter();
+
+            $this->resprints = (new Risk($this->db))->getCotationSqlFilter($cotationLevel, 'ef.fk_risk');
+            if ($cotationLevel == Risk::COTATION_NOT_ASSESSED) {
+                // A task without any risk has no risk to assess
+                $this->resprints .= ' AND ef.fk_risk > 0';
+            }
+        }
+
         return 0; // or return 1 to replace standard code
 	}
 
@@ -2177,7 +2377,7 @@ class ActionsDigiriskdolibarr
 	/**
 	 *  Overloading the printFieldListSearchParam function : replacing the parent's function with the one below
 	 *
-	 * @param Hook $parameters metadatas (context, etc...)
+	 * @param array<string, mixed> $parameters metadatas (context, etc...)
 	 * @param $object current object
 	 * @return int
 	 */
@@ -2198,6 +2398,10 @@ class ActionsDigiriskdolibarr
 			}
 		}
 
+        if ($this->hasTaskRiskCotation($parameters['context']) && !in_array($this->getTaskRiskCotationFilter(), [0, -1], true)) {
+            $param = '&search_risk_cotation=' . $this->getTaskRiskCotationFilter();
+        }
+
 		if (true) {
 			$this->resprints = $param;
 			return 0; // or return 1 to replace standard code
@@ -2206,6 +2410,32 @@ class ActionsDigiriskdolibarr
 			return -1;
 		}
 	}
+
+    /**
+     * Overloading the getNomUrl function : replacing the parent's function with the one below
+     *
+     * The links to a ticket lead to its Digirisk card from the list of the registers, and everywhere once the tickets are
+     * browsed with that card (#6173)
+     *
+     * @param  array       $parameters Hook metadata (context, etc...), getnomurl being a reference to the link
+     * @param  object|null $object     The object to process
+     * @return int                     0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function getNomUrl(array $parameters, ?object $object): int
+    {
+        if (!$object instanceof Ticket || $object->id <= 0 || empty($parameters['getnomurl'])) {
+            return 0;
+        }
+
+        require_once __DIR__ . '/../lib/digiriskdolibarr_ticket_card.lib.php';
+
+        if (digiriskdolibarr_ticket_card_in_use() || $this->isDigiriskTicketList($parameters['context'])) {
+            $ticketCardUrl           = digiriskdolibarr_ticket_tab_urls((int) $object->id)['tabTicket'];
+            $parameters['getnomurl'] = str_replace('href="' . DOL_URL_ROOT . '/ticket/card.php?id=' . (int) $object->id, 'href="' . $ticketCardUrl, $parameters['getnomurl']);
+        }
+
+        return 0; // or return 1 to replace standard code
+    }
 
     /**
      * Overloading the moreHtmlRef function : replacing the parent's function with the one below
@@ -2226,6 +2456,47 @@ class ActionsDigiriskdolibarr
             $this->resprints .= '<a href="' . dol_escape_htmltag($digiriskCardUrl) . '">' . img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="pictofixedwidth"') . $langs->trans('TicketOpenDigiriskCard') . '</a>';
             $this->resprints .= '</div>';
         }
+
+        return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Overloading the formBuilddocOptions function : options of a generation, in the form of the documents box
+     *
+     * The risk assessment document takes the registers of the period ticked here, all of them otherwise - issue #2817. A
+     * row of the box, so that the background generation of Saturne posts it with the model. The range starts on the
+     * audit dates of the document when they are filled in
+     *
+     * @param  array $parameters Hook metadata (context, colspan, modulepart, etc...)
+     * @return int               0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function formBuilddocOptions(array $parameters): int
+    {
+        global $db, $langs;
+
+        // The page of the risk assessment document only: Saturne passes the module alone as modulepart, the same for the
+        // other documents of the company (legal display, audit report...)
+        if (!preg_match('/\bdigiriskstandardriskassessmentdocument\b/', $parameters['context'] ?? '')) {
+            return 0;
+        }
+
+        $auditStartDate = getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_AUDIT_START_DATE');
+        $auditEndDate   = getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_AUDIT_END_DATE');
+        $registerStart  = dol_strlen($auditStartDate) ? dol_stringtotime($auditStartDate . ' 00:00:00', 0) : dol_get_first_day((int) date('Y'));
+        $registerEnd    = dol_strlen($auditEndDate) ? dol_stringtotime($auditEndDate . ' 00:00:00', 0) : dol_now();
+
+        require_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php';
+
+        $form = new Form($db);
+
+        $this->resprints  = '<tr class="oddeven risk-assessment-document-options">';
+        $this->resprints .= '<td colspan="' . ((int) ($parameters['colspan'] ?? 1)) . '">';
+        $this->resprints .= '<span class="marginrightonly">' . $langs->trans('RiskAssessmentDocumentRegistersDateRange') . '</span>';
+        $this->resprints .= '<input type="checkbox" id="registerdaterange" name="registerdaterange">';
+        $this->resprints .= '<label for="registerdaterange" class="marginrightonly">' . $langs->trans('UseDateRange') . '</label> ';
+        $this->resprints .= $langs->trans('From') . ' ' . $form->selectDate($registerStart, 'registerdatestart');
+        $this->resprints .= ' ' . $langs->trans('At') . ' ' . $form->selectDate($registerEnd, 'registerdateend');
+        $this->resprints .= '</td></tr>';
 
         return 0; // or return 1 to replace standard code
     }
@@ -2381,7 +2652,19 @@ class ActionsDigiriskdolibarr
      */
     public function printFieldListOption(array $parameters, $object): int
     {
-        global $extrafields, $langs;
+        global $extrafields, $form, $langs;
+
+        $this->resprints = '';
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !empty($parameters['arrayfields']['digirisk.risk_cotation']['checked'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $risk                                       = new Risk($this->db);
+            $cotationLabels                             = array_map(static fn (array $cotation): string => $cotation['label'], $risk->getCotations());
+            $cotationLabels[Risk::COTATION_NOT_ASSESSED] = $langs->transnoentities('RisksNotAssessed');
+
+            $this->resprints = '<td class="liste_titre">' . $form->selectarray('search_risk_cotation', $cotationLabels, $this->getTaskRiskCotationFilter(), 1, 0, 0, '', 0, 0, 0, '', 'maxwidth100') . '</td>';
+        }
 
         if (preg_match('/tasklist|projecttaskscard/', $parameters['context'])) {
             $picto            = img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="pictoModule"');
@@ -2399,6 +2682,29 @@ class ActionsDigiriskdolibarr
                 }
                 $extrafields->attributes['ticket']['label'][$key] = $picto . $langs->transnoentities($value);
             }
+        }
+
+        return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Overloading the printFieldListTitle function : replacing the parent's function with the one below
+     *
+     * @param  array        $parameters Hook metadata (context, arrayfields, param, sortfield, sortorder, totalarray, etc...)
+     * @param  CommonObject $object     Current object
+     * @return int                      0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function printFieldListTitle(array $parameters, $object): int
+    {
+        global $langs;
+
+        $this->resprints = '';
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !empty($parameters['arrayfields']['digirisk.risk_cotation']['checked'])) {
+            $picto = img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="pictoModule"');
+
+            $this->resprints = getTitleFieldOfList($picto . $langs->transnoentities('TaskRiskCotation'), 0, $_SERVER['PHP_SELF'], 'risk_cotation', '', $parameters['param'], '', $parameters['sortfield'], $parameters['sortorder']);
+            $parameters['totalarray']['nbfield']++;
         }
 
         return 0; // or return 1 to replace standard code
@@ -2665,6 +2971,40 @@ class ActionsDigiriskdolibarr
             }
             $this->results = [$moreHtmlRef, $moreParams];
         }
+
+        if ($object instanceof Ticket && $this->isDigiriskTicketModuleTab()) {
+            $this->resprints = self::TICKET_BANNER_MARKER;
+        }
+
+        return 0; // or return 1 to replace standard code
+    }
+
+    /**
+     * Overloading the formDolBanner function : replacing the parent's function with the one below
+     *
+     * The tabs other modules add on a ticket print the banner of Saturne: while the tickets are browsed with the Digirisk
+     * card, they carry the one of the card (#6179), then what the module itself puts under the ref.
+     *
+     * @param  array       $parameters Hook metadata (context, etc...), the parts of the banner by reference
+     * @param  object|null $object     Object of the banner
+     * @return int                     0 < on error, 0 on success, 1 to replace standard code
+     */
+    public function formDolBanner(array $parameters, ?object $object): int
+    {
+        global $db, $langs, $user;
+
+        // The core appends the output of the hook to the ref: what an earlier hook left must not land there
+        $this->resprints = '';
+
+        // These pages check the rights of their own module: the banner of the card tells more about the ticket (who opened it
+        // and from where), so it takes the right to see it
+        if (!$object instanceof Ticket || !$this->isDigiriskTicketModuleTab() || !digiriskdolibarr_ticket_can_read($object)) {
+            return 0;
+        }
+
+        $form               = new Form($db);
+        $ticketBannerMarker = self::TICKET_BANNER_MARKER;
+        require __DIR__ . '/../core/tpl/ticket/ticket_card_banner_module_tab.tpl.php';
 
         return 0; // or return 1 to replace standard code
     }
@@ -3123,9 +3463,52 @@ class ActionsDigiriskdolibarr
 		return 0;
 	}
 
+    /**
+     * Company proposed in the add row of an attendant role (Saturne attendants page): the outside company of a
+     * prevention plan or of a fire permit, for its responsible and for its attendants (#4334)
+     *
+     * @param  array        $parameters Hook parameters: signatoryRole, selectedCompany
+     * @param  CommonObject $object     Object whose attendants are listed
+     * @return int                      0, the company is returned in results['socid']
+     */
+    public function saturneAttendantDefaultCompany(array $parameters, $object): int
+    {
+        if (!in_array($parameters['signatoryRole'] ?? '', ['ExtSocietyResponsible', 'ExtSocietyAttendant'], true)) {
+            return 0;
+        }
+        if (!($object instanceof CommonObject) || !in_array($object->element, ['preventionplan', 'firepermit'], true) || empty($object->id)) {
+            return 0;
+        }
+
+        require_once __DIR__ . '/digiriskresources.class.php';
+
+        $extSociety = (new DigiriskResources($this->db))->fetchSingleResourceFromObject('ExtSociety', $object);
+        if ($extSociety !== null && $extSociety->id > 0) {
+            $this->results = ['socid' => (int) $extSociety->id];
+        }
+
+        return 0;
+    }
+
     public function printFieldListValue($parameters, $object, $action)
     {
-        global $db, $user;
+        global $db, $langs, $user;
+
+        if ($this->hasTaskRiskCotation($parameters['context']) && !empty($parameters['arrayfields']['digirisk.risk_cotation']['checked'])) {
+            require_once __DIR__ . '/riskanalysis/risk.class.php';
+
+            $cotation = '';
+            if (isset($parameters['obj']->risk_cotation)) {
+                $cotation = (new Risk($this->db))->getCotationBadge($parameters['obj']->risk_cotation, $parameters['obj']->risk_cotation_method);
+            } elseif (($parameters['obj']->options_fk_risk ?? 0) > 0) {
+                $cotation = '<span class="opacitymedium">' . $langs->trans('RiskNotAssessed') . '</span>';
+            }
+
+            $this->resprints = '<td class="nowrap">' . $cotation . '</td>';
+            if (empty($parameters['i'])) {
+                $parameters['totalarray']['nbfield']++;
+            }
+        }
 
         // List of the registers: the state of an open ticket opens the quick close modal printed by printCommonFooter()
         if ($object instanceof Ticket && $this->isDigiriskTicketList($parameters['context']) && $user->hasRight('ticket', 'write')

@@ -86,26 +86,14 @@ class PreventionPlanDocument extends DigiriskDocuments
 		$preventionplanlines = $preventionplanline->fetchAll('', '', 0, 0, array(), 'AND', GETPOST('id'));
 		$digirisk_resources = $resources->fetchDigiriskResources();
 
-		$extsociety = $resources->fetchResourcesFromObject('ExtSociety', $preventionplan);
-
-		if ($extsociety < 1) {
-			$extsociety = new stdClass();
-		}
+		$extsociety = $resources->fetchSingleResourceFromObject('ExtSociety', $preventionplan) ?? new stdClass();
 
 		// Not the first row returned: a role can hold several rows, in no fixed order
 		$maitreoeuvre          = digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $preventionplan->id, 'preventionplan');
 		$extsocietyresponsible = digiriskGetCurrentSignatory($signatory, 'ExtSocietyResponsible', (int) $preventionplan->id, 'preventionplan');
 		$extsocietyintervenants = $signatory->fetchSignatory('ExtSocietyAttendant', $preventionplan->id, 'preventionplan');
-		$labourinspector = $resources->fetchResourcesFromObject('LabourInspector', $preventionplan);
-		if ($labourinspector < 1) {
-			$labourinspector = new stdClass();
-		}
-
-		$labourinspectorcontact = $resources->fetchResourcesFromObject('LabourInspectorAssigned', $preventionplan);
-		if ($labourinspectorcontact < 1) {
-			$labourinspectorcontact = new stdClass();
-		}
-
+		$labourinspector        = $resources->fetchSingleResourceFromObject('LabourInspector', $preventionplan) ?? new stdClass();
+		$labourinspectorcontact = $resources->fetchSingleResourceFromObject('LabourInspectorAssigned', $preventionplan) ?? new stdClass();
 
 		if (!empty ($digirisk_resources)) {
 			$societe->fetch($digirisk_resources['Pompiers']->id[0]);
@@ -160,7 +148,7 @@ class PreventionPlanDocument extends DigiriskDocuments
 			$json['PreventionPlan']['responsable_exterieur']['email']          = $extsocietyresponsible->email;
 			$json['PreventionPlan']['responsable_exterieur']['signature']      = $extsocietyresponsible->signature;
 			$json['PreventionPlan']['responsable_exterieur']['signature_date'] = $extsocietyresponsible->signature_date;
-            $json['PreventionPlan']['responsable_exterieur']['attendance']     = $maitreoeuvre->attendance;
+            $json['PreventionPlan']['responsable_exterieur']['attendance']     = $extsocietyresponsible->attendance;
         }
 
 		if (!empty ($extsocietyintervenants) && $extsocietyintervenants > 0) {
@@ -197,9 +185,9 @@ class PreventionPlanDocument extends DigiriskDocuments
 		$json['PreventionPlan']['ref']   = $preventionplan->ref;
 		$json['PreventionPlan']['label'] = $preventionplan->label;
 
-		$json['PreventionPlan']['moyen_generaux_mis_disposition'] = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_GENERAL_MEANS, '<br>'));
-		$json['PreventionPlan']['consigne_generale']              = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_GENERAL_RULES, '<br>'));
-		$json['PreventionPlan']['premiers_secours']               = dol_htmlentitiesbr_decode(strip_tags($conf->global->DIGIRISKDOLIBARR_FIRST_AID, '<br>'));
+		$json['PreventionPlan']['moyen_generaux_mis_disposition'] = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_GENERAL_MEANS'));
+		$json['PreventionPlan']['consigne_generale']              = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_GENERAL_RULES'));
+		$json['PreventionPlan']['premiers_secours']               = digiriskdolibarr_html_to_document_text(getDolGlobalString('DIGIRISKDOLIBARR_FIRST_AID'));
 
 		$json['PreventionPlan']['date']['start']      = $preventionplan->date_start;
 		$json['PreventionPlan']['date']['end']        = $preventionplan->date_end;

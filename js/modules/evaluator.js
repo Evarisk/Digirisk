@@ -181,7 +181,7 @@ window.digiriskdolibarr.evaluator.openCreateUser = function( event ) {
 /**
  * Action create user.
  *  @since   21.0.0
- *  @version 21.0.0
+ *  @version 24.0.0
  *  @param  {ClickEvent} event L'état du clic.
  *  @return {void}
  * */
@@ -211,7 +211,7 @@ window.digiriskdolibarr.evaluator.createUser = function( event ) {
 			if ($(resp).find('#actionNewUserId').val() <= 0) {
 				return;
 			}
-			let newOption = new Option(values.lastname + ' ' + values.firstname, $(resp).find('#actionNewUserId').val(), true, true);
+			let newOption = new Option(values.lastname + ' ' + values.firstname + (values.job ? ' - ' + values.job : ''), $(resp).find('#actionNewUserId').val(), true, true);
 			let $select = $('#fk_user_employer');
 
 			$select.append(newOption);

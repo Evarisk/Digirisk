@@ -441,8 +441,7 @@ if ($num == 1 && !headers_sent() && ! empty($conf->global->MAIN_SEARCH_DIRECT_OP
 
 $title    = $langs->trans("ListOfUsers");
 $help_url = 'FR:Module_Digirisk';
-// Saturne's script plays the tutorial animations of the creation form (js/modules/tuto.js)
-$morejs   = array("/saturne/js/saturne.min.js", "/digiriskdolibarr/js/digiriskdolibarr.min.js");
+$morejs   = array("/digiriskdolibarr/js/digiriskdolibarr.min.js");
 $morecss  = array("/saturne/css/saturne.min.css", "/digiriskdolibarr/css/digiriskdolibarr.css", "/digiriskdolibarr/css/digiriskdolibarr.min.css");
 
 // digirisk-horizontal-scroll bounds #id-right to the viewport so the wide user list table
@@ -450,27 +449,33 @@ $morecss  = array("/saturne/css/saturne.min.css", "/digiriskdolibarr/css/digiris
 llxHeader('', $title, $help_url, '', '', '', $morejs, $morecss, '', 'saturne-theme digirisk-horizontal-scroll');
 
 $param                                                                      = '';
-if ( ! empty($contextpage) && $contextpage != $_SERVER["PHP_SELF"]) $param .= '&amp;contextpage=' . urlencode($contextpage);
-if ($limit > 0 && $limit != $conf->liste_limit) $param                     .= '&amp;limit=' . urlencode($limit);
-if ($sall != '') $param                                                    .= '&amp;sall=' . urlencode($sall);
-if ($search_user != '') $param                                             .= "&amp;search_user=" . urlencode($search_user);
-if ($search_login != '') $param                                            .= "&amp;search_login=" . urlencode($search_login);
-if ($search_lastname != '') $param                                         .= "&amp;search_lastname=" . urlencode($search_lastname);
-if ($search_firstname != '') $param                                        .= "&amp;search_firstname=" . urlencode($search_firstname);
-if ($search_gender != '') $param                                           .= "&amp;search_gender=" . urlencode($search_gender);
-if ($search_employee != '') $param                                         .= "&amp;search_employee=" . urlencode($search_employee);
-if ($search_accountancy_code != '') $param                                 .= "&amp;search_accountancy_code=" . urlencode($search_accountancy_code);
-if ($search_email != '') $param                                            .= "&amp;search_email=" . urlencode($search_email);
-if ($search_job != '') $param                                              .= "&amp;search_job=" . urlencode($search_job);
-if ($search_api_key != '') $param                                          .= "&amp;search_api_key=" . urlencode($search_api_key);
-if ($search_supervisor > 0) $param                                         .= "&amp;search_supervisor=" . urlencode($search_supervisor);
-if ($search_fk_usergroup > 0) $param                                       .= "&amp;search_fk_usergroup=" . urlencode($search_fk_usergroup);
-if ($search_statut != '') $param                                           .= "&amp;search_statut=" . urlencode($search_statut);
-if ($optioncss != '') $param                                               .= '&amp;optioncss=' . urlencode($optioncss);
-if ($mode != '')      $param                                               .= '&amp;mode=' . urlencode($mode);
-if ($search_categ > 0) $param                                              .= "&amp;search_categ=" . urlencode($search_categ);
+if ( ! empty($contextpage) && $contextpage != $_SERVER["PHP_SELF"]) $param .= '&contextpage=' . urlencode($contextpage);
+if ($limit > 0 && $limit != $conf->liste_limit) $param                     .= '&limit=' . urlencode($limit);
+if ($sall != '') $param                                                    .= '&sall=' . urlencode($sall);
+if ($search_user != '') $param                                             .= "&search_user=" . urlencode($search_user);
+if ($search_login != '') $param                                            .= "&search_login=" . urlencode($search_login);
+if ($search_lastname != '') $param                                         .= "&search_lastname=" . urlencode($search_lastname);
+if ($search_firstname != '') $param                                        .= "&search_firstname=" . urlencode($search_firstname);
+if ($search_gender != '') $param                                           .= "&search_gender=" . urlencode($search_gender);
+if ($search_employee != '') $param                                         .= "&search_employee=" . urlencode($search_employee);
+if ($search_accountancy_code != '') $param                                 .= "&search_accountancy_code=" . urlencode($search_accountancy_code);
+if ($search_email != '') $param                                            .= "&search_email=" . urlencode($search_email);
+if ($search_job != '') $param                                              .= "&search_job=" . urlencode($search_job);
+if ($search_api_key != '') $param                                          .= "&search_api_key=" . urlencode($search_api_key);
+if ($search_supervisor > 0) $param                                         .= "&search_supervisor=" . urlencode($search_supervisor);
+if ($search_fk_usergroup > 0) $param                                       .= "&search_fk_usergroup=" . urlencode($search_fk_usergroup);
+if ($search_statut != '') $param                                           .= "&search_statut=" . urlencode($search_statut);
+if ($optioncss != '') $param                                               .= '&optioncss=' . urlencode($optioncss);
+if ($mode != '')      $param                                               .= '&mode=' . urlencode($mode);
+if ($search_categ > 0) $param                                              .= "&search_categ=" . urlencode($search_categ);
 // Add $param from extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_param.tpl.php';
+
+// Quick creation above the list, where it is seen without scrolling past every user (#4555)
+if ($permissiontoadd) {
+	include __DIR__ . '/../core/tpl/user/digiriskdolibarr_user_create_form.tpl.php';
+	$action = '';
+}
 
 print '<form method="POST" id="searchFormList" action="' . $_SERVER["PHP_SELF"] . '">' . "\n";
 if ($optioncss != '') print '<input type="hidden" name="optioncss" value="' . $optioncss . '">';
@@ -612,21 +617,21 @@ print '</td>';
 print "</tr>\n";
 
 print '<tr class="liste_titre">';
-if ( ! empty($arrayfields['u.login']['checked']))          print_liste_field_titre("Login", $_SERVER['PHP_SELF'], "u.login", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.lastname']['checked']))       print_liste_field_titre("Lastname", $_SERVER['PHP_SELF'], "u.lastname", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.firstname']['checked']))      print_liste_field_titre("FirstName", $_SERVER['PHP_SELF'], "u.firstname", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.gender']['checked']))         print_liste_field_titre("Gender", $_SERVER['PHP_SELF'], "u.gender", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.employee']['checked']))       print_liste_field_titre("Employee", $_SERVER['PHP_SELF'], "u.employee", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.accountancy_code']['checked'])) print_liste_field_titre("AccountancyCode", $_SERVER['PHP_SELF'], "u.accountancy_code", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.email']['checked']))          print_liste_field_titre("EMail", $_SERVER['PHP_SELF'], "u.email", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.job']['checked']))          print_liste_field_titre("PostOrFunction", $_SERVER['PHP_SELF'], "u.job", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.api_key']['checked']))        print_liste_field_titre("ApiKey", $_SERVER['PHP_SELF'], "u.api_key", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.fk_soc']['checked']))         print_liste_field_titre("Company", $_SERVER['PHP_SELF'], "u.fk_soc", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.entity']['checked']))         print_liste_field_titre("Entity", $_SERVER['PHP_SELF'], "u.entity", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['g.fk_usergroup']['checked']))         print_liste_field_titre("UserGroup", $_SERVER['PHP_SELF'], "", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.fk_user']['checked']))        print_liste_field_titre("HierarchicalResponsible", $_SERVER['PHP_SELF'], "u.fk_user", $param, "", "", $sortfield, $sortorder);
-if ( ! empty($arrayfields['u.datelastlogin']['checked']))  print_liste_field_titre("LastConnexion", $_SERVER['PHP_SELF'], "u.datelastlogin", $param, "", '', $sortfield, $sortorder, 'center ');
-if ( ! empty($arrayfields['u.datepreviouslogin']['checked'])) print_liste_field_titre("PreviousConnexion", $_SERVER['PHP_SELF'], "u.datepreviouslogin", $param, "", '', $sortfield, $sortorder, 'center ');
+if ( ! empty($arrayfields['u.login']['checked']))          print_liste_field_titre("Login", $_SERVER['PHP_SELF'], "u.login", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.lastname']['checked']))       print_liste_field_titre("Lastname", $_SERVER['PHP_SELF'], "u.lastname", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.firstname']['checked']))      print_liste_field_titre("FirstName", $_SERVER['PHP_SELF'], "u.firstname", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.gender']['checked']))         print_liste_field_titre("Gender", $_SERVER['PHP_SELF'], "u.gender", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.employee']['checked']))       print_liste_field_titre("Employee", $_SERVER['PHP_SELF'], "u.employee", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.accountancy_code']['checked'])) print_liste_field_titre("AccountancyCode", $_SERVER['PHP_SELF'], "u.accountancy_code", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.email']['checked']))          print_liste_field_titre("EMail", $_SERVER['PHP_SELF'], "u.email", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.job']['checked']))          print_liste_field_titre("PostOrFunction", $_SERVER['PHP_SELF'], "u.job", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.api_key']['checked']))        print_liste_field_titre("ApiKey", $_SERVER['PHP_SELF'], "u.api_key", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.fk_soc']['checked']))         print_liste_field_titre("Company", $_SERVER['PHP_SELF'], "u.fk_soc", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.entity']['checked']))         print_liste_field_titre("Entity", $_SERVER['PHP_SELF'], "u.entity", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['g.fk_usergroup']['checked']))         print_liste_field_titre("UserGroup", $_SERVER['PHP_SELF'], "", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.fk_user']['checked']))        print_liste_field_titre("HierarchicalResponsible", $_SERVER['PHP_SELF'], "u.fk_user", "", $param, "", $sortfield, $sortorder);
+if ( ! empty($arrayfields['u.datelastlogin']['checked']))  print_liste_field_titre("LastConnexion", $_SERVER['PHP_SELF'], "u.datelastlogin", "", $param, '', $sortfield, $sortorder, 'center ');
+if ( ! empty($arrayfields['u.datepreviouslogin']['checked'])) print_liste_field_titre("PreviousConnexion", $_SERVER['PHP_SELF'], "u.datepreviouslogin", "", $param, '', $sortfield, $sortorder, 'center ');
 // Extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_title.tpl.php';
 // Hook fields
@@ -832,12 +837,11 @@ print $hookmanager->resPrint;
 print "</table>";
 print '</div>';
 
-print "</form>\n";
-
-if ($permissiontoadd) {
-	include __DIR__ . '/../core/tpl/user/digiriskdolibarr_user_create_form.tpl.php';
-	$action = '';
+// Navigation under the list too (#4181), by Saturne: one without it shows the one of the title bar only
+if (function_exists('saturne_print_list_bottom_navigation')) {
+    saturne_print_list_bottom_navigation((int) $page, (string) $param, (string) $sortfield, (string) $sortorder, (int) $num, $nbtotalofrecords, (int) $limit);
 }
+print "</form>\n";
 
 $db->free($result);
 

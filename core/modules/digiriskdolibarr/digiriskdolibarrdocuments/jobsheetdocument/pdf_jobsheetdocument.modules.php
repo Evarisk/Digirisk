@@ -341,7 +341,7 @@ class pdf_jobsheetdocument extends SaturneDocumentModel
         $num  = 0;
         foreach ($data['tasks'] as $task) {
             $num++;
-            $source = $task['source'] == 'product' ? $langs->transnoentities('JobSheetSourceTagMachine') : $langs->transnoentities('JobSheetSourceTagRisk', $task['ref'], $task['cotation'] ?? '-');
+            $source = $task['source'] == 'product' ? $langs->transnoentities('JobSheetSourceTagMachine') : $langs->transnoentities('JobSheetSourceTagRisk', $task['ref'], $task['cotationLabel']);
 
             $measures = [];
             foreach ($task['measures'] as $measure) {

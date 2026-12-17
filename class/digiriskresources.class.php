@@ -86,6 +86,17 @@ class DigiriskResources extends SaturneObject
 	public $status;
 	public $element_type;
 	public $element_id;
+
+	/**
+	 * @var string|null Type of the object the resource is linked to (digiriskelement, preventionplan...)
+	 */
+	public $object_type;
+
+	/**
+	 * @var int|null ID of the object the resource is linked to
+	 */
+	public $object_id;
+
 	public $fk_user_creat;
 
 	/**
@@ -467,6 +478,76 @@ class DigiriskResources extends SaturneObject
         }
 
         return array_intersect_key(self::getStaffRepresentativeBodies(), array_flip($codes));
+    }
+
+    /**
+     * Tell whether the ESC only has a deficiency report: nobody stood for its elections, nobody was elected
+     *
+     * The report is in force as soon as its date is set. A partial one, for a single college, leaves the
+     * members elected by the others: the ESC then keeps its election date and its members
+     *
+     * @param  array $allLinks Resources of the company (fetchDigiriskResources())
+     * @return bool            True when the report replaces the members
+     */
+    public static function isEscDeficient(array $allLinks): bool
+    {
+        return getDolGlobalString('DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE') !== '' && empty($allLinks['TitularsCSE']->id[0]) && empty($allLinks['AlternatesCSE']->id[0]);
+    }
+
+    /**
+     * Check the dates of the ESC elections: the second round and the deficiency report come at least
+     * 30 days after the announcement of the election, the time left to the candidates
+     *
+     * @param  Translate $langs Lang object to use for output
+     * @return string[]         One message per date that comes too early
+     */
+    public static function getEscElectionWarnings(Translate $langs): array
+    {
+        $announcementDate = getDolGlobalString('DIGIRISKDOLIBARR_CSE_ELECTION_ANNOUNCEMENT_DATE');
+        if ($announcementDate === '') {
+            return [];
+        }
+
+        $warnings     = [];
+        $earliestDate = date('Y-m-d', strtotime($announcementDate . ' +30 days'));
+        $checkedDates = [
+            'DIGIRISKDOLIBARR_CSE_SECOND_ROUND_DATE'      => 'SecondRoundTooEarly',
+            'DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE' => 'DeficiencyReportTooEarly',
+        ];
+        foreach ($checkedDates as $constName => $warning) {
+            $checkedDate = getDolGlobalString($constName);
+            if ($checkedDate !== '' && $checkedDate < $earliestDate) {
+                $warnings[] = $langs->trans($warning, dol_print_date($checkedDate, 'day'), dol_print_date($announcementDate, 'day'), dol_print_date($earliestDate, 'day'));
+            }
+        }
+
+        return $warnings;
+    }
+
+    /**
+     * Directory of the deficiency report files, under the documents of the module
+     *
+     * The first level is the right checked by document.php: informationssharing read
+     *
+     * @return string Relative path
+     */
+    public static function getDeficiencyReportDir(): string
+    {
+        return 'informationssharing/deficiencyreport';
+    }
+
+    /**
+     * Deficiency report files dropped in the social setup, one per college when needed
+     *
+     * @return array Files as dol_dir_list() returns them
+     */
+    public static function getDeficiencyReportFiles(): array
+    {
+        global $conf;
+
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
+
+        return dol_dir_list($conf->digiriskdolibarr->multidir_output[$conf->entity] . '/' . self::getDeficiencyReportDir(), 'files', 0, '', '(\.meta|_preview.*\.png)$', 'name');
     }
 
     /**

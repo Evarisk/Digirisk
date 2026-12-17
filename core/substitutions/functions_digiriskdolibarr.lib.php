@@ -133,6 +133,11 @@ function digiriskdolibarr_completesubstitutionarray(array &$substitutionarray, T
             $substitutionarray['referant_harcelement_nom']           = $informationssharing->harassment_officer_cse->name ?? '';
             $substitutionarray['referant_harcelement_telephone']     = $informationssharing->harassment_officer_cse->phone ?? '';
 
+            // Deficiency report of the ESC elections: its date, or the reminder of the form to use without any
+            $deficiencyReportDate = dol_print_date($informationssharing->staff_bodies->CSE->deficiency_report_date ?? '', 'day', 'auto', $outputLangs);
+            $substitutionarray['proces_verbal_carence_date'] = $deficiencyReportDate;
+            $substitutionarray['proces_verbal_carence']      = $deficiencyReportDate !== '' ? $outputLangs->transnoentities('DeficiencyReportDated', $deficiencyReportDate) : $outputLangs->transnoentities('DeficiencyReportForm');
+
             $substitutionarray['membres_du_comite_entreprise_date']       = dol_print_date($informationssharing->membres_du_comite_entreprise_date, 'day');
             $substitutionarray['membres_du_comite_entreprise_titulaires'] = dol_htmlentitiesbr_decode(strip_tags($informationssharing->membres_du_comite_entreprise_titulaires, '<br>'));
             $substitutionarray['membres_du_comite_entreprise_suppleants'] = dol_htmlentitiesbr_decode(strip_tags($informationssharing->membres_du_comite_entreprise_suppleants, '<br>'));

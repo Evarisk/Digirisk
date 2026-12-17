@@ -362,3 +362,6 @@ ALTER TABLE llx_digiriskdolibarr_rpssession ADD method varchar(16) DEFAULT 'grid
 -- 23.13.x - The CSE presentation of the risk assessment document is now its presentation: it is not always meant for a
 -- CSE. The INSERT of 23.5.x only renames the model of the entity 1 (issue #6080)
 UPDATE llx_document_model SET libelle = 'DU-PRESENTATION-16-9' WHERE nom = 'csepresentationdocument' AND type = 'riskassessmentdocument';
+
+-- 23.14.x - RPS questionnaires: comment of the employee on each question (issue #6088)
+ALTER TABLE llx_digiriskdolibarr_rpsresponse ADD question_comments mediumtext NULL AFTER answers;

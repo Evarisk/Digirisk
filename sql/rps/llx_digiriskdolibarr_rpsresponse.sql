@@ -16,7 +16,8 @@
 -- Reponse anonyme d'un salarie a un questionnaire RPS (#5324) : ni nom, ni adresse, ni compte.
 -- answers : JSON {position du critere : palier de 1 a 4}, deja retourne pour un critere qui se lit a
 -- l'envers (une ressource), comme la grille de l'evaluation. fk_exposuregroup : categorie de poste du
--- repondant, celle de la session ou celle qu'il a choisie (0 = non precisee).
+-- repondant, celle de la session ou celle qu'il a choisie (0 = non precisee). question_comments : JSON
+-- {position du critere : commentaire laisse sous la question}, NULL sans commentaire.
 CREATE TABLE llx_digiriskdolibarr_rpsresponse(
   rowid             integer AUTO_INCREMENT PRIMARY KEY NOT NULL,
   entity            integer DEFAULT 1 NOT NULL,
@@ -25,5 +26,6 @@ CREATE TABLE llx_digiriskdolibarr_rpsresponse(
   fk_element        integer NOT NULL,
   fk_exposuregroup  integer DEFAULT 0 NOT NULL,
   answers           text NOT NULL,
+  question_comments mediumtext NULL,
   comment           text
 ) ENGINE=innodb;

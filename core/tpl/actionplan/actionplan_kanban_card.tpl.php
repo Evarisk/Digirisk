@@ -7,11 +7,11 @@
  * Variables expected from calling TPL:
  * - $t                      array  Enriched task data (one entry of $tasksJson)
  * - $kanbanColumns           array  Columns from digiriskActionPlanGetKanbanColumns()
- * - $allUsers               array  Internal users (responsible / contributor selectors)
- * - $allContacts            array  External contacts (contributor selector)
- * - $allAvailableCategories array  Categories (tag selector)
  * - $permissiontoedit       bool   Whether the user may edit the corrective action (selectors and remove buttons)
  * - $langs                  Translate
+ *
+ * The people and tags offered by the selectors are not printed in the card: actionplan_list_kanban.tpl.php
+ * prints them once for the page and the JS module puts them in the card whose selector opens (#6196).
  */
 ?>
 <div class="kanban-card" data-task-id="<?= $t['id'] ?>" data-progress="<?= $t['progress'] ?>">
@@ -135,24 +135,9 @@
                 <?= $respInitial ?: '?' ?>
             </span>
             <?php if ($permissiontoedit) : ?>
-            <!-- Hidden searchable dropdown, shown on click (same UI as contributor selector) -->
+            <!-- Hidden searchable dropdown, shown on click: the options of the page move into it (#6196) -->
             <div class="kanban-responsible-dropdown" data-task-id="<?= $t['id'] ?>">
                 <input type="text" class="kanban-responsible-search" placeholder="<?= dol_escape_htmltag($langs->trans('Search')) ?>..." autocomplete="off">
-                <div class="kanban-responsible-options">
-                    <div class="kanban-responsible-option<?= empty($respId) ? ' assigned' : '' ?>" data-value="0" data-initial="?" data-search="<?= dol_escape_htmltag(strtolower($langs->trans('Unassigned'))) ?>">
-                        <?= dol_escape_htmltag($langs->trans('Unassigned')) ?>
-                        <?php if (empty($respId)) : ?><i class="fas fa-check" style="margin-left:4px;font-size:9px;color:#28a745"></i><?php endif; ?>
-                    </div>
-                    <div class="kanban-optgroup-label"><?= dol_escape_htmltag($langs->trans('InternalUsers')) ?></div>
-                    <?php foreach ($allUsers as $u) :
-                        $isCurrentResp = ($respId == $u['id']);
-                    ?>
-                        <div class="kanban-responsible-option<?= $isCurrentResp ? ' assigned' : '' ?>" data-value="<?= $u['id'] ?>" data-initial="<?= $u['initials'] ?>" data-search="<?= dol_escape_htmltag(strtolower($u['fullname'])) ?>">
-                            <?= dol_escape_htmltag($u['fullname']) ?>
-                            <?php if ($isCurrentResp) : ?><i class="fas fa-check" style="margin-left:4px;font-size:9px;color:#28a745"></i><?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
             </div>
             <?php endif; ?>
         </div>
@@ -162,7 +147,7 @@
         <!-- Contributor initials -->
         <?php if (!empty($t['contributors'])) : ?>
             <?php foreach ($t['contributors'] as $contrib) : ?>
-                <span class="kanban-initial-wrapper" data-task-id="<?= $t['id'] ?>" data-user-id="<?= $contrib['id'] ?>">
+                <span class="kanban-initial-wrapper" data-task-id="<?= $t['id'] ?>" data-user-id="<?= $contrib['id'] ?>" data-source="<?= dol_escape_htmltag($contrib['source']) ?>">
                     <span class="kanban-initial kanban-initial-contributor"
                           title="<?= dol_escape_htmltag($contrib['fullname']) ?>">
                         <?= !empty($contrib['initials']) ? $contrib['initials'] : strtoupper(mb_substr($contrib['fullname'], 0, 2)) ?>
@@ -182,39 +167,6 @@
             </button>
             <div class="kanban-contributor-dropdown" data-task-id="<?= $t['id'] ?>">
                 <input type="text" class="kanban-contributor-search" placeholder="<?= dol_escape_htmltag($langs->trans('Search')) ?>..." autocomplete="off">
-                <div class="kanban-contributor-options">
-                    <div class="kanban-optgroup-label"><?= dol_escape_htmltag($langs->trans('InternalUsers')) ?></div>
-                    <?php
-                    // Build list of already assigned contributor IDs
-                    $assignedIds = [];
-                    if (!empty($t['contributors'])) {
-                        foreach ($t['contributors'] as $contrib) {
-                            $assignedIds[] = 'internal_' . $contrib['id'];
-                        }
-                    }
-                    ?>
-                    <?php foreach ($allUsers as $u) :
-                        $optVal = 'internal_' . $u['id'];
-                        $isAssigned = in_array($optVal, $assignedIds);
-                    ?>
-                        <div class="kanban-contributor-option<?= $isAssigned ? ' assigned' : '' ?>" data-value="<?= $optVal ?>" data-search="<?= dol_escape_htmltag(strtolower($u['fullname'])) ?>">
-                            <?= dol_escape_htmltag($u['fullname']) ?>
-                            <?php if ($isAssigned) : ?><i class="fas fa-check" style="margin-left:4px;font-size:9px;color:#28a745"></i><?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                    <?php if (!empty($allContacts)) : ?>
-                        <div class="kanban-optgroup-label"><?= dol_escape_htmltag($langs->trans('ExternalContacts')) ?> (HS)</div>
-                        <?php foreach ($allContacts as $c) :
-                            $optVal = 'external_' . $c['id'];
-                            $isAssigned = in_array($optVal, $assignedIds);
-                        ?>
-                            <div class="kanban-contributor-option<?= $isAssigned ? ' assigned' : '' ?>" data-value="<?= $optVal ?>" data-search="<?= dol_escape_htmltag(strtolower($c['fullname'])) ?>">
-                                <?= dol_escape_htmltag($c['fullname']) ?>
-                                <?php if ($isAssigned) : ?><i class="fas fa-check" style="margin-left:4px;font-size:9px;color:#28a745"></i><?php endif; ?>
-                            </div>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </div>
             </div>
         </div>
         <?php endif; ?>
@@ -262,30 +214,8 @@
             <button class="kanban-add-tag-btn" title="<?= dol_escape_htmltag($langs->trans('AddCategory')) ?>">
                 <i class="fas fa-tag"></i><i class="fas fa-plus" style="font-size:7px;margin-left:1px"></i>
             </button>
-            <?php
-                $assignedCatIds = [];
-                if (!empty($t['categories'])) {
-                    foreach ($t['categories'] as $cat) {
-                        $assignedCatIds[] = $cat['id'];
-                    }
-                }
-            ?>
-            <div class="kanban-tag-dropdown" data-task-id="<?= $t['id'] ?>">
-                <input type="text" class="kanban-tag-search" placeholder="<?= dol_escape_htmltag($langs->trans('Search')) ?>..." autocomplete="off">
-                <?php foreach ($allAvailableCategories as $ac) :
-                    $isAssigned = in_array($ac['id'], $assignedCatIds);
-                    $dotColor = !empty($ac['color']) ? '#' . dol_escape_htmltag($ac['color']) : '#8c8c8c';
-                ?>
-                    <div class="kanban-tag-option<?= $isAssigned ? ' assigned' : '' ?>" data-value="<?= $ac['id'] ?>" data-color="<?= dol_escape_htmltag($ac['color']) ?>">
-                        <span class="kanban-tag-dot" style="background: <?= $dotColor ?>"></span>
-                        <?= dol_escape_htmltag($ac['label']) ?>
-                        <?php if ($isAssigned) : ?>
-                            <i class="fas fa-check" style="margin-left:auto;font-size:9px;color:#28a745"></i>
-                        <?php endif; ?>
-                    </div>
-                <?php endforeach; ?>
-                <div class="kanban-tag-no-result hidden"><?= $langs->trans('NoResults') ?></div>
-            </div>
+            <?php // Filled with the tags of the page on its first opening (#6196) ?>
+            <div class="kanban-tag-dropdown" data-task-id="<?= $t['id'] ?>"></div>
         </div>
         <?php endif; ?>
     </div>

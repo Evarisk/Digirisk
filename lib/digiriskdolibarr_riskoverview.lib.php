@@ -52,6 +52,11 @@ const DIGIRISK_RISK_OVERVIEW_TAB_CONSTS = [
 const DIGIRISK_RISK_OVERVIEW_EXPORT_CONST = 'DIGIRISKDOLIBARR_RISK_OVERVIEW_EXPORT';
 
 /**
+ * Switch of the setup that gives, on the psychosocial tab, the PDF of the assessment question by question.
+ */
+const DIGIRISK_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL_CONST = 'DIGIRISKDOLIBARR_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL';
+
+/**
  * Risks detailed in the tooltip of a number, the worst ones: beyond, the tooltip only says how many
  * more the number counts.
  */
@@ -122,6 +127,78 @@ function digiriskRiskOverviewTabs(): array
 function digiriskRiskOverviewExportAllowed(): bool
 {
     return getDolGlobalInt(DIGIRISK_RISK_OVERVIEW_EXPORT_CONST, 1) > 0;
+}
+
+/**
+ * Whether the visitor of the overview may open the psychosocial assessment of an element question by question,
+ * with its comments and its prevention actions (#6167). Off until asked: a comment is a free text, written for
+ * the ones who assess. It goes with the psychosocial tab.
+ *
+ * @return bool
+ */
+function digiriskRiskOverviewPsychosocialDetailAllowed(): bool
+{
+    return getDolGlobalInt(DIGIRISK_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL_CONST) > 0 && in_array('rps', digiriskRiskOverviewTabs(), true);
+}
+
+/**
+ * Elements whose psychosocial assessment can be printed question by question: the ones that carry a consolidated
+ * assessment, the ones a groupment covers with its own (#6146), and every groupment above them, whose document
+ * gathers theirs. An element assessed with the former method, a risk per factor, has no answer to print.
+ *
+ * @param  array $rpsLines               Psychosocial lines of the work units, from digiriskdolibarr_rps_scope_data.tpl.php
+ * @param  array $rpsGroupmentLines      Lines of the groupments assessed on their own, from the same template
+ * @param  array $rpsAssessmentByElement Latest consolidated assessment of each element, RpsAnswer::fetchLatestByElement()
+ * @param  array $overviewRows           Rows of digiriskRiskOverviewRows(), in the order of the page
+ * @return array                         Element ids, as keys
+ */
+function digiriskRiskOverviewPsychosocialDetailIds(array $rpsLines, array $rpsGroupmentLines, array $rpsAssessmentByElement, array $overviewRows): array
+{
+    $parents    = array_column($overviewRows, 'parent', 'id');
+    $elementIds = [];
+    foreach (array_merge($rpsLines, array_values($rpsGroupmentLines)) as $line) {
+        if (empty($line['coveredBy']['id']) && (!$line['done'] || empty($rpsAssessmentByElement[$line['id']]))) {
+            continue;
+        }
+
+        // Up to the root, or to a groupment already reached from another element
+        $elementId = (int) $line['id'];
+        while (isset($parents[$elementId]) && !isset($elementIds[$elementId])) {
+            $elementIds[$elementId] = true;
+            $elementId              = (int) $parents[$elementId];
+        }
+    }
+
+    return $elementIds;
+}
+
+/**
+ * Send the psychosocial assessment of an element question by question, as a PDF. It is built on demand, without
+ * the name of the people in charge of the actions, and nothing is kept on the server.
+ *
+ * @param  DoliDB          $db      Database handler
+ * @param  DigiriskElement $element Groupment or work unit
+ * @return void
+ * @throws Exception
+ */
+function digiriskRiskOverviewSendPsychosocialDetail(DoliDB $db, DigiriskElement $element): void
+{
+    global $langs;
+
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/pdf.lib.php';
+
+    $documentType = $element->element_type == 'groupment' ? 'groupmentdocument' : 'workunitdocument';
+    $className    = 'pdf_' . $documentType . 'rps';
+    require_once __DIR__ . '/../core/modules/digiriskdolibarr/digiriskdolibarrdocuments/' . $documentType . '/' . $className . '.modules.php';
+
+    $model   = new $className($db);
+    $content = $model->getPublicContent($element, $langs);
+
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . dol_sanitizeFileName($langs->transnoentities('DigiriskRpsDetailFileName') . '_' . $element->ref) . '.pdf"');
+    header('Content-Length: ' . strlen($content));
+    header('Cache-Control: private, no-store');
+    print $content;
 }
 
 /**
@@ -680,15 +757,16 @@ function digiriskRiskOverviewFactorColumns(array $rpsSubCategories, $outputLangs
  * @param  string $tab      risk, penibility, rps or register
  * @param  int    $position Danger category, factor on the rps tab, register on the register tab; -1 for the total column
  * @param  array  $columns  Columns of the tab, to add up the total
- * @return array            value (null for NC), scale (0 when the cell has no level), kind (count, level,
- *                          total, ticket), decimals shown, state of an empty cell (empty, notConcerned,
- *                          notAssessed, toQualify, noWorkUnit, notRated), link (whether the number opens
- *                          the risk list) and category (the list filter, -1 for the whole list)
+ * @return array            value (null for an empty cell), scale (0 when the cell has no level), kind (count,
+ *                          level, total, ticket), decimals shown, state of an empty cell (empty, notConcerned,
+ *                          notAssessed, toQualify, noWorkUnit, notRated), what an empty cell reads (mark, see
+ *                          digiriskRiskOverviewEmptyText()), link (whether the number opens the risk list) and
+ *                          category (the list filter, -1 for the whole list)
  */
 function digiriskRiskOverviewCell(array $row, string $tab, int $position, array $columns): array
 {
     $rps  = $row['rps'];
-    $cell = ['value' => null, 'scale' => 0, 'kind' => 'count', 'decimals' => 0, 'state' => '', 'link' => false, 'category' => -1];
+    $cell = ['value' => null, 'scale' => 0, 'kind' => 'count', 'decimals' => 0, 'state' => '', 'mark' => 'notConcerned', 'link' => false, 'category' => -1];
 
     // The register ids are ticket categories, unrelated to the danger categories of the other tabs
     if ($tab == 'register') {
@@ -702,13 +780,17 @@ function digiriskRiskOverviewCell(array $row, string $tab, int $position, array 
     // Psychosocial average of the element, or why there is none: it opens the whole list, at the top
     // of which the psychosocial block shows the factors. The psychosocial tab gives it with a decimal;
     // among the counts of the risk tab it reads as a whole number, the average rounded, which is the
-    // level of its colour (the levels change at .5)
+    // level of its colour (the levels change at .5). Without one, it says what the psychosocial block
+    // of the level 0 says: NC only for an element out of the scope, a concerned unit not assessed yet
+    // reads "to assess" (#6168)
     $rpsAverage = function (int $decimals) use ($rps, $cell): array {
         if ($rps['average'] !== null) {
             return array_merge($cell, ['value' => round($rps['average'], $decimals), 'scale' => (int) $rps['band'], 'kind' => 'level', 'decimals' => $decimals, 'link' => true]);
         }
         $states = [0 => 'notConcerned', 1 => 'notAssessed', -1 => 'toQualify'];
-        return array_merge($cell, ['kind' => 'level', 'state' => $states[$rps['state']] ?? 'noWorkUnit']);
+        $marks  = ['notConcerned' => 'notConcerned', 'notAssessed' => 'toAssess', 'toQualify' => 'toQualify'];
+        $state  = $states[$rps['state']] ?? 'noWorkUnit';
+        return array_merge($cell, ['kind' => 'level', 'state' => $state, 'mark' => $marks[$state] ?? 'none']);
     };
 
     if ($tab == 'rps') {
@@ -719,8 +801,11 @@ function digiriskRiskOverviewCell(array $row, string $tab, int $position, array 
             $level = (float) $rps['levels'][$position];
             return array_merge($cell, ['value' => round($level, 1), 'scale' => rps_scope_band($level), 'kind' => 'level', 'decimals' => 1, 'link' => true]);
         }
+        // A factor of an element out of the scope repeats NC; any other factor without a level stays blank,
+        // the average column saying why
         $empty = $rpsAverage(1);
-        return array_merge($cell, ['kind' => 'level', 'state' => $empty['value'] !== null ? 'notRated' : $empty['state']]);
+        $state = $empty['value'] !== null ? 'notRated' : $empty['state'];
+        return array_merge($cell, ['kind' => 'level', 'state' => $state, 'mark' => $state == 'notConcerned' ? 'notConcerned' : 'none']);
     }
 
     if ($position < 0) {
@@ -990,6 +1075,98 @@ function digiriskRiskOverviewFormatLevel(float $value, $outputLangs = null): str
 }
 
 /**
+ * Text of a cell without a number, from its mark (digiriskRiskOverviewCell()): NC for an element out of the scope
+ * of the column, "to assess" or "to qualify" for a psychosocial average not given yet, a dash for a factor not
+ * rated. A unit declared concerned by the psychosocial risks never reads NC (#6168).
+ *
+ * @param  array          $cell        Cell of digiriskRiskOverviewCell()
+ * @param  Translate|null $outputLangs Language of the generated document, the user language when null
+ * @return string                      Text, without HTML
+ */
+function digiriskRiskOverviewEmptyText(array $cell, $outputLangs = null): string
+{
+    global $langs;
+
+    $outputLangs = $outputLangs ?? $langs;
+    $keys        = ['notConcerned' => 'RiskOverviewNotConcerned', 'toAssess' => 'RiskOverviewToAssess', 'toQualify' => 'RiskOverviewToQualifyShort'];
+    $mark        = $cell['mark'] ?? 'notConcerned';
+
+    return isset($keys[$mark]) ? $outputLangs->transnoentities($keys[$mark]) : '-';
+}
+
+/**
+ * Psychosocial rating of the whole company, as the psychosocial block of the level 0 gives it in its head: the
+ * average of the assessed work units (or the most exposed one, Risk::isPsychosocialRatingWorst()), and how many
+ * work units are concerned, assessed, out of the scope or still to qualify (#6168).
+ *
+ * @param  array $rpsLines Psychosocial lines of the work units, from digiriskdolibarr_rps_scope_data.tpl.php
+ * @return array           value (null when no work unit is assessed), band (0 without a value), assessed,
+ *                         concerned, notConcerned and toQualify
+ */
+function digiriskRiskOverviewPsychosocialSummary(array $rpsLines): array
+{
+    $counts = [1 => 0, 0 => 0, -1 => 0];
+    $values = [];
+    foreach ($rpsLines as $rpsLine) {
+        $state = (int) $rpsLine['state'];
+        if (isset($counts[$state])) {
+            $counts[$state]++;
+        }
+        if ($rpsLine['done']) {
+            $values[] = (float) $rpsLine['average'];
+        }
+    }
+
+    $value = Risk::getPsychosocialRatingValue($values);
+
+    return [
+        'value'        => $value,
+        'band'         => $value === null ? 0 : rps_scope_band($value),
+        'assessed'     => count($values),
+        'concerned'    => $counts[1],
+        'notConcerned' => $counts[0],
+        'toQualify'    => $counts[-1],
+    ];
+}
+
+/**
+ * Line of the whole company above the psychosocial table, as the head of the psychosocial block of the level 0
+ * reads: its rating with the decimals of the block, its level, then the assessed units among the concerned ones.
+ *
+ * @param  array          $summary     Of digiriskRiskOverviewPsychosocialSummary()
+ * @param  array          $rpsScale    Psychosocial levels, from digiriskdolibarr_rps_scope_data.tpl.php
+ * @param  Translate|null $outputLangs Language of the generated document, the user language when null
+ * @return array                       label, value (the rating, a dash without one, with its "/ 4"), level
+ *                                     (its range and name, "not rated" without one) and units
+ */
+function digiriskRiskOverviewPsychosocialSummaryTexts(array $summary, array $rpsScale, $outputLangs = null): array
+{
+    global $langs;
+
+    $outputLangs = $outputLangs ?? $langs;
+    // The highest level is a whole level: no decimals, as in the block
+    $decimals    = Risk::isPsychosocialRatingWorst() ? 0 : 2;
+
+    $units = $outputLangs->transnoentities('RiskOverviewPsychosocialSummaryAssessed', $summary['assessed'], $summary['concerned']);
+    if ($summary['notConcerned'] > 0) {
+        $units .= ' · ' . $outputLangs->transnoentities('RiskOverviewPsychosocialSummaryNotConcerned', $summary['notConcerned']);
+    }
+    if ($summary['toQualify'] > 0) {
+        $units .= ' · ' . $outputLangs->transnoentities('RiskOverviewPsychosocialSummaryToQualify', $summary['toQualify']);
+    }
+
+    // The labels of the scale are translated with their HTML entities, for the page
+    $level = isset($rpsScale[$summary['band']]) ? $rpsScale[$summary['band']]['range'] . ' · ' . html_entity_decode($rpsScale[$summary['band']]['label'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : $outputLangs->transnoentities('PsychosocialRatingNone');
+
+    return [
+        'label' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('RiskOverviewPsychosocialSummary')),
+        'value' => ($summary['value'] === null ? '-' : price($summary['value'], 0, $outputLangs, 0, $decimals, $decimals)) . ' / 4',
+        'level' => $level,
+        'units' => $units,
+    ];
+}
+
+/**
  * Send the overview as an Excel workbook, laid out as the single document presentation workbook: one
  * sheet per tab the setup shows, one row per groupment and work unit, the cells coloured as on the page.
  *
@@ -997,9 +1174,11 @@ function digiriskRiskOverviewFormatLevel(float $value, $outputLangs = null): str
  * @param  array  $overviewColumns     Columns of each tab, by tab
  * @param  array  $rpsScale            Psychosocial levels, for the legend
  * @param  string $registerFilterLabel What the filters of the register tab keep, under its legend
+ * @param  array  $rpsSummary          Rating of the whole company, digiriskRiskOverviewPsychosocialSummary(), above
+ *                                     the legend of the psychosocial sheet
  * @return void
  */
-function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColumns, array $rpsScale, string $registerFilterLabel = ''): void
+function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColumns, array $rpsScale, string $registerFilterLabel = '', array $rpsSummary = []): void
 {
     global $langs, $mysoc;
 
@@ -1081,8 +1260,9 @@ function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColu
                 $cell       = digiriskRiskOverviewCell($overviewRow, $tab, (int) $position, $columns);
                 $coordinate = $cellName($index + 3, $rowIndex);
                 if ($cell['value'] === null) {
-                    $sheet->setCellValue($coordinate, $langs->transnoentities('RiskOverviewNotConcerned'));
-                    $sheet->getStyle($coordinate)->applyFromArray($fill($tab == 'rps' ? $rpsEmptyColours : $emptyColours));
+                    // A psychosocial cell of a unit concerned or to qualify is no good news either
+                    $sheet->setCellValue($coordinate, digiriskRiskOverviewEmptyText($cell));
+                    $sheet->getStyle($coordinate)->applyFromArray($fill($tab == 'rps' || ($cell['kind'] == 'level' && $cell['mark'] != 'notConcerned') ? $rpsEmptyColours : $emptyColours));
                 } else {
                     $sheet->setCellValue($coordinate, $cell['value']);
                     // A psychosocial value of the psychosocial sheet keeps its decimal, as on the page: 3,0 rather than 3
@@ -1112,6 +1292,13 @@ function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColu
 
         // Legend under the table, as on the page; a number of tickets has no colour scale
         $rowIndex += 2;
+        // The psychosocial sheet first gives the rating of the whole company, as the page above its table
+        if ($tab == 'rps' && !empty($rpsSummary)) {
+            $summaryTexts = digiriskRiskOverviewPsychosocialSummaryTexts($rpsSummary, $rpsScale);
+            $sheet->setCellValue($cellName(1, $rowIndex), $summaryTexts['label'] . ' : ' . $summaryTexts['value'] . ' · ' . $summaryTexts['level'] . ' · ' . $summaryTexts['units']);
+            $sheet->getStyle($cellName(1, $rowIndex))->getFont()->setBold(true);
+            $rowIndex += 2;
+        }
         $legendTexts = ['risk' => 'RiskOverviewLegendRisks', 'penibility' => 'RiskOverviewLegendRisks', 'rps' => Risk::getPsychosocialRatingLangKey('RiskOverviewLegendPsychosocial'), 'register' => 'RiskOverviewLegendRegisters'];
         $sheet->setCellValue($cellName(1, $rowIndex), $langs->transnoentities($legendTexts[$tab]));
         if ($tab == 'register' && $registerFilterLabel !== '') {
@@ -1121,9 +1308,14 @@ function digiriskRiskOverviewExportXlsx(array $overviewRows, array $overviewColu
         $legend = [];
         if ($tab != 'register') {
             foreach (($tab == 'rps' ? $rpsLevelColours : $levelColours) as $level => $colours) {
-                $legend[] = [$colours, $tab == 'rps' ? $level . ' ' . $rpsScale[$level]['label'] : $langs->transnoentities($levelLabels[$level])];
+                // The labels of the psychosocial scale carry the HTML entities of the page: "Modéré", not "Mod&eacute;r&eacute;"
+                $legend[] = [$colours, $tab == 'rps' ? $level . ' ' . html_entity_decode($rpsScale[$level]['label'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : $langs->transnoentities($levelLabels[$level])];
             }
-            $legend[] = [$tab == 'rps' ? $rpsEmptyColours : $emptyColours, $langs->transnoentities('RiskOverviewNotConcerned') . ' : ' . $langs->transnoentities($tab == 'rps' ? 'RiskOverviewNoRatingHelp' : 'RiskOverviewNotConcernedHelp')];
+            if ($tab == 'rps') {
+                $legend[] = [$rpsEmptyColours, $langs->transnoentities('RiskOverviewLegendPsychosocialEmpty')];
+            } else {
+                $legend[] = [$emptyColours, $langs->transnoentities('RiskOverviewNotConcerned') . ' : ' . $langs->transnoentities('RiskOverviewNotConcernedHelp')];
+            }
         }
         foreach ($legend as $key) {
             $rowIndex++;

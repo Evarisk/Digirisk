@@ -16,6 +16,17 @@
     min-width: 0;
   }
 
+  // The conditions to accept, under the box of the signature that asks for them (#4510)
+  &__validate-text {
+    margin-top: 12px;
+    text-align: left;
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+    }
+  }
+
   &__resizer {
     position: relative;
     align-self: stretch;
@@ -383,6 +394,19 @@
   &__after-title {
     @include dr-label;
     margin-bottom: 6px;
+  }
+
+  // The title of the success page, centered and bold as there (#4596)
+  &__success-title {
+    margin-bottom: 8px;
+    color: $dr-text;
+    font-weight: 700;
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    &:empty {
+      display: none;
+    }
   }
 
   &__success {

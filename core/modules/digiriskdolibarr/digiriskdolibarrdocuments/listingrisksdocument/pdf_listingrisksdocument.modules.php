@@ -1833,7 +1833,7 @@ class pdf_listingrisksdocument extends SaturneDocumentModel
         $cells = [
             $elementLabel,
             $riskLine->ref . "\n" . $riskLine->riskAssessmentRef,
-            ['text' => (string) ($riskLine->riskAssessmentCotation ?: 0), 'align' => 'C', 'bold' => true, 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]],
+            ['text' => $riskLine->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), 'align' => 'C', 'bold' => true, 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]],
             ['text' => $categoryName, 'align' => 'C', 'image' => is_readable($pictoPath) ? $pictoPath : ''],
             saturne_flatten_wysiwyg_blocks($riskLine->description, true),
             $this->riskAssessmentComment($riskLine, $outputLangs),
@@ -2157,18 +2157,8 @@ class pdf_listingrisksdocument extends SaturneDocumentModel
      */
     protected function registersInPerimeter($object, array $moreParam): array
     {
-        // dol_print_date() plutot que DoliDB::idate(), qui n'en est qu'une enveloppe : la methode
-        // n'est pas resolue par PHPStan, qui ne voit que la classe abstraite DoliDB, et chaque
-        // nouvel appel grossirait la baseline
-        $filter = '';
-        if (!empty($moreParam['registerDateStart'])) {
-            $filter .= " AND t.datec >= '" . dol_print_date($moreParam['registerDateStart'], '%Y-%m-%d %H:%M:%S', 'tzserver') . "'";
-        }
-        if (!empty($moreParam['registerDateEnd'])) {
-            $filter .= " AND t.datec <= '" . dol_print_date($moreParam['registerDateEnd'], '%Y-%m-%d %H:%M:%S', 'tzserver') . "'";
-        }
-
-        $ticketInfos = load_ticket_infos(['filterTicket' => $filter]);
+        // Meme plage que le document unique - issue #2817
+        $ticketInfos = load_ticket_infos(['filterTicket' => digiriskdolibarr_ticket_period_filter($moreParam)]);
         $tickets     = $ticketInfos['tickets'];
 
         // Le listing de l'etablissement porte sur toute la societe : un registre declare sans

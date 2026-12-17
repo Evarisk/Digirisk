@@ -379,14 +379,15 @@ class doc_preventionplandocument_odt extends SaturneDocumentModel
             $tmpArray['maitre_oeuvre_signature_date'] = '';
         }
 
-        if (dol_strlen($masterWorker->signature) > 0 && $masterWorker->signature != $langs->transnoentities('FileGenerated')) {
-            $encodedImage = explode(',', $masterWorker->signature)[1];
+        // No master worker or responsible yet: nothing to read, and no "Attempt to read property on null" warning
+        if (!empty($masterWorker) && dol_strlen($masterWorker->signature ?? '') > 0 && $masterWorker->signature != $langs->transnoentities('FileGenerated')) {
+            $encodedImage = explode(',', $masterWorker->signature)[1] ?? '';
             $decodedImage = base64_decode($encodedImage);
             // Names of their own, deleted when the generation ends: signature.png was shared by every generation
             $signaturePath = $this->getTempFilePath($tempDir, 'signature', 'png');
             file_put_contents($signaturePath, $decodedImage);
             $tmpArray['maitre_oeuvre_signature'] = $signaturePath;
-        } elseif ($masterWorker->attendance == $signatory::ATTENDANCE_ABSENT) {
+        } elseif (!empty($masterWorker) && ($masterWorker->attendance ?? null) == $signatory::ATTENDANCE_ABSENT) {
             $tmpArray['maitre_oeuvre_signature'] = $langs->trans('Absent');
         }  else {
             $tmpArray['maitre_oeuvre_signature'] = '';
@@ -408,13 +409,13 @@ class doc_preventionplandocument_odt extends SaturneDocumentModel
             $tmpArray['intervenant_exterieur_signature_date'] = '';
         }
 
-        if (dol_strlen($extSocietyResponsible->signature) > 0 && $extSocietyResponsible->signature != $langs->transnoentities('FileGenerated')) {
-            $encodedImage = explode(',', $extSocietyResponsible->signature)[1];
+        if (!empty($extSocietyResponsible) && dol_strlen($extSocietyResponsible->signature ?? '') > 0 && $extSocietyResponsible->signature != $langs->transnoentities('FileGenerated')) {
+            $encodedImage = explode(',', $extSocietyResponsible->signature)[1] ?? '';
             $decodedImage = base64_decode($encodedImage);
             $signaturePath = $this->getTempFilePath($tempDir, 'signature', 'png');
             file_put_contents($signaturePath, $decodedImage);
             $tmpArray['intervenant_exterieur_signature'] = $signaturePath;
-        } elseif ($extSocietyResponsible->attendance == $signatory::ATTENDANCE_ABSENT) {
+        } elseif (!empty($extSocietyResponsible) && ($extSocietyResponsible->attendance ?? null) == $signatory::ATTENDANCE_ABSENT) {
             $tmpArray['intervenant_exterieur_signature'] = $langs->trans('Absent');
         }  else {
             $tmpArray['intervenant_exterieur_signature'] = '';

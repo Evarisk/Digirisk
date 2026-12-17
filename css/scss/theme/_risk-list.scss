@@ -10,7 +10,6 @@ $rl-head-text: #4b5563;
 $rl-text: #1f2937;
 $rl-muted: #6b7280;
 $rl-faint: #9ca3af;
-$rl-ref: #1e40af;
 $rl-link: #2563eb;
 $rl-done: #10b981;
 $rl-late: #dc2626;
@@ -26,6 +25,11 @@ $rl-badges: (
 
 #{$dr-scope} {
   .risk-list-simplified {
+    /* The title of a list reached by its anchor stays clear of the fixed top bar */
+    .risk-list-anchor {
+      scroll-margin-top: 80px;
+    }
+
     /* ---- Table: a white card, light header, airy rows ---- */
 
     /* No font or line height on the table nor on its cells: the modals of a row sit inside its cells and would
@@ -81,30 +85,15 @@ $rl-badges: (
       background: #fbfcfd !important;
     }
 
-    /* The category filter: a small square instead of the big button of the add modal, its caret beside it rather
-       than wrapped onto a line of its own */
-    tr.liste_titre .category-danger .dropdown-toggle {
-      display: inline-flex;
-      align-items: center;
+    /* ---- Ref: smaller than the description, without picto, the pencil of the edit modal next to it ---- */
 
-      .wpeo-button.button-square-50 {
-        width: 32px;
-        height: 32px;
-        line-height: 32px;
-        border-radius: $dr-radius-sm;
-
-        .button-icon {
-          line-height: 32px;
-        }
-      }
-
-      .danger-category-pic {
-        width: 32px;
-        height: 32px;
-      }
+    /* The search box sets the width of the column: no wider than a ref and its pencil */
+    table.liste > tbody > tr.liste_titre > td.liste_titre > input[name="search_ref"] {
+      box-sizing: border-box;
+      width: 64px;
+      min-width: 0;
+      max-width: 64px;
     }
-
-    /* ---- Ref: bold, without picto, the pencil of the edit modal next to it ---- */
 
     .risk-container > div:first-child,
     td.nowrap > a.classfortooltip {
@@ -116,9 +105,9 @@ $rl-badges: (
 
     .risk-container > div:first-child > a,
     td.nowrap > a.classfortooltip {
-      font-size: 13px;
-      font-weight: 700;
-      color: $rl-ref;
+      font-size: 11px;
+      font-weight: 600;
+      color: $rl-link;
       text-decoration: none;
 
       &:hover {
@@ -480,18 +469,19 @@ $rl-badges: (
 
     /* ---- Protection: the protective equipment signs of the element of the risk ---- */
 
-    td.risk-protection {
-      min-width: 70px;
-      max-width: 140px;
+    /* Four signs a line: the width is set, the table would otherwise squeeze the cell until they pile up */
+    .risk-protection-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      width: 108px;
     }
 
     .risk-protection-picto {
-      width: 30px;
-      height: 30px;
-      margin: 0 4px 4px 0;
+      width: 24px;
+      height: 24px;
       border-radius: 4px;
       object-fit: contain;
-      vertical-align: top;
     }
 
     .risk-protection-none {
@@ -618,6 +608,7 @@ $rl-badges: (
 
     /* A task of the risk just done: under the header of the assessment cell, an offer to assess it again (#5644) */
     .risk-reassess-proposal {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -635,8 +626,11 @@ $rl-badges: (
         color: $rl-done;
       }
 
+      /* The first line for itself, with room for the cross in its corner: the buttons always go under it */
       &__text {
-        flex: 1 1 120px;
+        box-sizing: border-box;
+        flex: 1 1 calc(100% - 24px);
+        padding-right: 18px;
       }
 
       &__open.wpeo-button,
@@ -646,7 +640,22 @@ $rl-badges: (
         line-height: 1.6;
       }
 
+      /* Link to the setting that stops these offers (#6110), quieter than the button */
+      &__setting {
+        font-size: 11px;
+        color: $rl-faint;
+        text-decoration: underline;
+
+        &:hover {
+          color: $rl-text;
+        }
+      }
+
+      /* Out of the flow: as the last item of the wrapped line, the cross fell alone under the buttons */
       &__dismiss {
+        position: absolute;
+        top: 4px;
+        right: 4px;
         padding: 2px 4px;
         border: 0;
         background: none;
@@ -701,7 +710,7 @@ $rl-badges: (
       }
 
       /* Never wider than its column: the photo and the edit button of the line used to cover the end of the longest
-         level, "Risque inacceptable (81-100)". The level is cut there, the cotation always shows in full */
+         level, "Risque inacceptable (80-100)". The level is cut there, the cotation always shows in full */
       > .risk-evaluation-cotation {
         grid-column: 1;
         justify-self: start;
@@ -831,6 +840,10 @@ $rl-badges: (
           order: 2;
           font-weight: 400;
           color: $rl-faint;
+        }
+
+        .digirisk-modification {
+          order: 3;
         }
 
         .risk-evaluation-date::before,
@@ -1106,6 +1119,90 @@ $rl-badges: (
     .riskassessment-task-executive .riskassessment-task-initials {
       background: #dbeafe;
       color: #1d4ed8;
+    }
+
+    /* Role nobody holds or date not set yet: a "+" to fill it in */
+    .riskassessment-task-initials.riskassessment-task-initials-empty {
+      border: 1px dashed $rl-faint;
+      background: none;
+      font-size: 11px;
+      color: $rl-muted;
+    }
+
+    /* Fields of a card edited in place (actions.js): small editors, floating over the value they edit */
+    .riskassessment-task-container .digirisk-actions-cell {
+      position: relative;
+      margin: 0 -2px;
+      padding: 0 2px;
+      border-radius: 4px;
+
+      .digirisk-actions-cell__held {
+        visibility: hidden;
+      }
+
+      .digirisk-actions-cell__editor {
+        position: absolute;
+        z-index: 10;
+        top: 50%;
+        left: -4px;
+        transform: translateY(-50%);
+      }
+
+      &[data-field="assignee"] .digirisk-actions-cell__editor,
+      &[data-field="contributors"] .digirisk-actions-cell__editor {
+        width: 200px;
+      }
+
+      /* On several lines: a block to be covered or ringed as a whole */
+      &.digirisk-actions-cell--saved {
+        display: inline-block;
+      }
+
+      &[data-field="label"].digirisk-actions-cell--editing {
+        display: block;
+
+        .digirisk-actions-cell__editor {
+          top: -4px;
+          right: -4px;
+          display: grid;
+          min-height: calc(100% + 8px);
+          transform: none;
+        }
+      }
+
+      .digirisk-actions-cell__input:is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        display: block;
+        width: 72px;
+        min-width: 0;
+        height: 24px;
+        min-height: 0;
+        padding: 1px 6px;
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.4;
+      }
+
+      .digirisk-actions-cell__input[type="date"]:is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        width: 122px;
+      }
+
+      textarea.digirisk-actions-cell__input:is(#{$dr-input-selector}):not(.select2-search__field):not(.form-field):not(.cke_source) {
+        width: 100%;
+        height: auto;
+        resize: vertical;
+      }
+    }
+
+    /* The editor of the label takes the width of the card, not the one of the label it replaces */
+    .riskassessment-task-container .riskassessment-task-author-label:has(.digirisk-actions-cell--editing) {
+      flex-grow: 1;
+    }
+
+    /* A field of the card just saved: the card is ringed in green, as on the kanban of the action plan */
+    .riskassessment-task-container:has(.digirisk-actions-cell--saved) {
+      outline: 2px solid $dr-success;
+      outline-offset: -1px;
+      box-shadow: 0 0 0 4px $dr-success-soft;
     }
 
     /* No task: a plain line, like the empty states of DigiBoard. Both classes: theme/_risk.scss draws the box of

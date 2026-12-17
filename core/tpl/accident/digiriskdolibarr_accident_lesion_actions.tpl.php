@@ -84,7 +84,7 @@ if ($action == 'deleteLesion' && $permissiontodelete) {
 // Deletion accident lesion OK
         setEventMessages($langs->trans('DeleteAccidentLesion') . ' ' . $object->ref, array());
         $urltogo = str_replace('__ID__', $result, $backtopage);
-        $urltogo = preg_replace('/--IDFORBACKTOPAGE--/', $parent_id, $urltogo); // New method to autoselect project after a New on another form object creation
+        $urltogo = preg_replace('/--IDFORBACKTOPAGE--/', $object->id, $urltogo); // New method to autoselect project after a New on another form object creation
         header("Location: " . $urltogo);
         exit;
     } else {

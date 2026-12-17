@@ -76,6 +76,7 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
 
         try {
             static::setDigiriskElementChangesSegment($odfHandler, $outputLangs, $moreParam);
+            self::setDeletedElementsSegment($odfHandler, $outputLangs, $moreParam);
         } catch (OdfException $e) {
             $this->error = $e->getMessage();
             dol_syslog($this->error, LOG_WARNING);
@@ -132,11 +133,98 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
                 $digiriskElement = $digiriskElementChange['object'];
                 $typeKey         = $digiriskElement->element_type == 'groupment' ? 'Groupment' : 'WorkUnit';
 
+                // DigiriskElementModified and DigiriskElementDeleted already name the agenda events, and
+                // the first definition of a key wins: the state column read "Suppression d'élément
+                // Digirisk" instead of "Supprimé" - issue #4057
                 $tmpArray = [
                     'digiriskElementRefLabel' => 'S' . $digiriskElement->entity . ' - ' . $digiriskElement->ref . ' - ' . $digiriskElement->label,
                     'digiriskElementType'     => $outputLangs->transnoentities($typeKey),
-                    'digiriskElementState'    => $outputLangs->transnoentities('DigiriskElement' . $digiriskElementChange['state']),
+                    'digiriskElementState'    => $outputLangs->transnoentities('DigiriskElementChange' . $digiriskElementChange['state']),
                     'digiriskElementDate'     => dol_print_date($digiriskElementChange['date'], 'day', 'tzuser')
+                ];
+
+                static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
+            }
+            $odfHandler->mergeSegment($listLines);
+        }
+    }
+
+    /**
+     * Set deleted elements segment
+     *
+     * Lists the risks, risk signs, evaluators and accidents deleted over the period, loaded by
+     * AuditReportDocument::loadDeletedElements(). The GP/UT keep their own table, where a deleted
+     * one already shows - issue #4057
+     *
+     * @param Odf       $odfHandler  Object builder odf library
+     * @param Translate $outputLangs Lang object to use for output
+     * @param array     $moreParam   More param (deletedElements)
+     *
+     * @throws OdfException
+     * @throws Exception
+     */
+    private static function setDeletedElementsSegment(Odf $odfHandler, Translate $outputLangs, array $moreParam): void
+    {
+        $foundTagForLines = 1;
+        try {
+            $listLines = $odfHandler->setSegment('deletedElements');
+        } catch (OdfExceptionSegmentNotFound $e) {
+            // We may arrive here if tags for lines not present into template
+            $foundTagForLines = 0;
+            $listLines        = '';
+            dol_syslog($e->getMessage());
+        }
+
+        if ($foundTagForLines) {
+            $deletedElements = $moreParam['deletedElements'] ?? [];
+
+            // Each row: the deleted object, its type and the pieces naming it
+            $rows = [];
+            foreach ($deletedElements['risks'] ?? [] as $risk) {
+                $lastCotation = '';
+                if (is_numeric($risk->riskAssessmentCotation)) {
+                    $lastCotation = $outputLangs->transnoentities('DeletedRiskLastCotation', $risk->getCotationLabel($risk->riskAssessmentCotation, $risk->riskAssessmentMethod));
+                }
+                $rows[] = [$risk, 'Risk', [$risk->ref, $risk->getDangerCategoryName($risk, $risk->type), $risk->description, $lastCotation]];
+            }
+            foreach ($deletedElements['riskSigns'] ?? [] as $riskSign) {
+                $rows[] = [$riskSign, 'RiskSign', [$riskSign->ref, $riskSign->getRiskSignCategory($riskSign, 'name'), $riskSign->description]];
+            }
+            foreach ($deletedElements['evaluators'] ?? [] as $evaluator) {
+                $rows[] = [$evaluator, 'Evaluator', [$evaluator->ref, trim(dol_strtoupper($evaluator->userLastName ?? '') . ' ' . ($evaluator->userFirstName ?? '')), $evaluator->job]];
+            }
+            foreach ($deletedElements['accidents'] ?? [] as $accident) {
+                $rows[] = [$accident, 'Accident', [$accident->ref, $accident->label]];
+            }
+
+            if (empty($rows)) {
+                $tmpArray = [
+                    'deletedElementRefLabel' => ' ',
+                    'deletedElementType'     => ' ',
+                    'deletedElementLabel'    => $outputLangs->transnoentities('NoDeletedElement'),
+                    'deletedElementDate'     => ' '
+                ];
+
+                static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
+                $odfHandler->mergeSegment($listLines);
+                return;
+            }
+
+            foreach ($rows as [$deletedObject, $typeKey, $labelParts]) {
+                // getDangerCategoryName() and getRiskSignCategory() answer -1 for an unknown category
+                $labelParts = array_filter($labelParts, fn($labelPart) => dol_strlen((string) $labelPart) > 0 && $labelPart !== -1);
+
+                // A space, not an empty string: setTmpArrayVars() prints "N/A" for an empty value
+                $digiriskElementRefLabel = ' ';
+                if (!empty($deletedObject->digiriskElementRef)) {
+                    $digiriskElementRefLabel = 'S' . $deletedObject->digiriskElementEntity . ' - ' . $deletedObject->digiriskElementRef . ' - ' . $deletedObject->digiriskElementLabel;
+                }
+
+                $tmpArray = [
+                    'deletedElementRefLabel' => $digiriskElementRefLabel,
+                    'deletedElementType'     => $outputLangs->transnoentities($typeKey),
+                    'deletedElementLabel'    => implode(' - ', $labelParts),
+                    'deletedElementDate'     => dol_print_date($deletedObject->tms, 'day', 'tzuser')
                 ];
 
                 static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
@@ -153,6 +241,9 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
      * carries the dates because the generic filter is dropped before the evaluator segment is
      * built (see ModeleODTDigiriskDolibarrDocument::fillTagsLines) — issue #4459
      *
+     * The bounds keep their time: a date alone is read by MySQL as midnight, which dropped the
+     * whole end day from the report - issue #6134
+     *
      * @param  array $moreParam More param (dateStart, dateEnd)
      * @return array            Same array completed with the filter keys
      */
@@ -160,8 +251,8 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
     {
         global $conf;
 
-        $startDate = dol_print_date($moreParam['dateStart'], 'dayrfc');
-        $endDate   = dol_print_date($moreParam['dateEnd'], 'dayrfc');
+        $startDate = $this->db->idate($moreParam['dateStart']);
+        $endDate   = $this->db->idate($moreParam['dateEnd']);
 
         $filter       = " AND (t.date_creation BETWEEN '$startDate' AND '$endDate' OR t.tms BETWEEN '$startDate' AND '$endDate')";
         $filterRisk   = " AND (t.date_creation BETWEEN '$startDate' AND '$endDate' OR t.tms BETWEEN '$startDate' AND '$endDate'";
@@ -200,6 +291,7 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
         require_once __DIR__ . '/../../../../../class/evaluator.class.php';
         require_once __DIR__ . '/../../../../../class/accident.class.php';
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_ticket.lib.php';
+        require_once __DIR__ . '/../../../../../class/digiriskdolibarrdocuments/auditreportdocument.class.php';
 
         $digiriskElement = new DigiriskElement($this->db);
         $risk            = new Risk($this->db);
@@ -252,7 +344,15 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
         $tmpArray['nb_new_or_edit_accidents']  = $loadAccidentInfos['nbAccidents'];
         $tmpArray['nb_new_or_edit_tickets']    = $loadTicketInfos['nbTickets'];
 
-        $moreParam['tmparray'] = $tmpArray;
+        $deletedElements = AuditReportDocument::loadDeletedElements($this->db, $moreParam);
+
+        $tmpArray['nb_deleted_risks']      = count($deletedElements['risks']);
+        $tmpArray['nb_deleted_risksigns']  = count($deletedElements['riskSigns']);
+        $tmpArray['nb_deleted_evaluators'] = count($deletedElements['evaluators']);
+        $tmpArray['nb_deleted_accidents']  = count($deletedElements['accidents']);
+
+        $moreParam['tmparray']        = $tmpArray;
+        $moreParam['deletedElements'] = $deletedElements;
 
         return parent::write_file($objectDocument, $outputLangs, $srcTemplatePath, $hideDetails, $hideDesc, $hideRef, $moreParam);
     }

@@ -5,7 +5,7 @@
 #{$dr-scope} .digirisk-user-create {
   @include dr-card;
   container-type: inline-size;
-  margin-top: 16px;
+  margin-bottom: 16px;
   padding: 16px 20px 20px;
 
   &__header {
@@ -38,14 +38,6 @@
     margin-top: 2px;
     font-size: 12.5px;
     color: $dr-muted;
-  }
-
-  // Tutorial animations (Saturne buttons), on the right of the title; an empty box without them
-  &__help {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-left: auto;
   }
 
   &__fields {

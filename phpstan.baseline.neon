@@ -981,7 +981,7 @@ parameters:
 		-
 			message: '#^Access to offset ''context'' on an unknown class Hook\.$#'
 			identifier: class.notFound
-			count: 11
+			count: 3
 			path: class/actions_digiriskdolibarr.class.php
 
 		-
@@ -1147,12 +1147,6 @@ parameters:
 			path: class/actions_digiriskdolibarr.class.php
 
 		-
-			message: '#^PHPDoc tag @return has invalid value \(int              \< 0 on error, 0 on success, 1 to replace standard code\)\: Unexpected token "on", expected ''\>'' at offset 243 on line 7$#'
-			identifier: phpDoc.parseError
-			count: 1
-			path: class/actions_digiriskdolibarr.class.php
-
-		-
 			message: '#^PHPDoc tag @return has invalid value \(int              \< 0 on error, 0 on success, 1 to replace standard code\)\: Unexpected token "on", expected ''\>'' at offset 282 on line 7$#'
 			identifier: phpDoc.parseError
 			count: 1
@@ -1183,19 +1177,7 @@ parameters:
 			path: class/actions_digiriskdolibarr.class.php
 
 		-
-			message: '#^Parameter \$parameters of method ActionsDigiriskdolibarr\:\:doActions\(\) has invalid type Hook\.$#'
-			identifier: class.notFound
-			count: 1
-			path: class/actions_digiriskdolibarr.class.php
-
-		-
 			message: '#^Parameter \$parameters of method ActionsDigiriskdolibarr\:\:printFieldListFrom\(\) has invalid type Hook\.$#'
-			identifier: class.notFound
-			count: 1
-			path: class/actions_digiriskdolibarr.class.php
-
-		-
-			message: '#^Parameter \$parameters of method ActionsDigiriskdolibarr\:\:printFieldListSearchParam\(\) has invalid type Hook\.$#'
 			identifier: class.notFound
 			count: 1
 			path: class/actions_digiriskdolibarr.class.php

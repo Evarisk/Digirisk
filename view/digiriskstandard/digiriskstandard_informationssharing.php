@@ -84,6 +84,7 @@ $companyDataDates = [];
 // Only the fields shown are saved: the ESC harassment officer goes with the ESC, then each chosen body
 if (isset($activeStaffBodies['CSE'])) {
 	$companyDataResources['HarassmentOfficerCSE'] = 'user';
+	$companyDataDates['DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE'] = 'DeficiencyReportDateCSE';
 }
 foreach (array_keys($activeStaffBodies) as $staffBody) {
 	$companyDataResources['Titulars' . $staffBody]   = 'societe';
@@ -150,6 +151,10 @@ print '<div class="notice-content"><div class="notice-subtitle">';
 print $langs->trans('InformationsSharingCompanyDataNotice', '<a href="' . dol_buildpath('/digiriskdolibarr/admin/socialconf.php', 1) . '">' . $langs->transnoentitiesnoconv('CompanySocialData') . '</a>', '<a href="' . dol_buildpath('/digiriskdolibarr/admin/securityconf.php', 1) . '">' . $langs->transnoentitiesnoconv('CompanySecurityData') . '</a>');
 print '</div></div>';
 print '</div>';
+
+if (isset($activeStaffBodies['CSE'])) {
+	require __DIR__ . '/../../core/tpl/digiriskdocuments/digiriskdolibarr_escelection_notice.tpl.php';
+}
 
 $form = new Form($db);
 

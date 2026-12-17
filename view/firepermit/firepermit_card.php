@@ -231,6 +231,13 @@ if (empty($reshook)) {
 			$error++;
 		}
 
+		// A fire permit covers one intervention: end after start, within the maximum duration of the setup
+		$periodError = digiriskFirePermitCheckPeriod($date_start, $date_end, $langs);
+		if (dol_strlen($periodError)) {
+			setEventMessages($periodError, null, 'errors');
+			$error++;
+		}
+
 		if ( ! $error) {
 			$result = $object->create($user, true);
 			if ($result > 0) {
@@ -343,6 +350,13 @@ if (empty($reshook)) {
 
 		if ($fkPreventionPlan < 0) {
 			setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('PreventionPlanLinked')), null, 'errors');
+			$error++;
+		}
+
+		// Same period rule as on creation
+		$periodError = digiriskFirePermitCheckPeriod($date_start, $date_end, $langs);
+		if (dol_strlen($periodError)) {
+			setEventMessages($periodError, null, 'errors');
 			$error++;
 		}
 
@@ -639,10 +653,9 @@ if (empty($reshook)) {
 		$options['clone_label']     = GETPOST('clone_label');
 		$options['firepermit_risk'] = GETPOST('clone_firepermit_risk');
 		$options['attendants']      = GETPOST('clone_attendants');
-		$options['schedule']        = GETPOST('clone_schedule');
         $options['categories']      = GETPOST('clone_categories');
 
-		if (1 == 0 && ! GETPOST('clone_firepermit_risk') && ! GETPOST('clone_attendants') && ! GETPOST('clone_schedule')) {
+		if (1 == 0 && ! GETPOST('clone_firepermit_risk') && ! GETPOST('clone_attendants')) {
 			setEventMessages($langs->trans("NoCloneOptionsSpecified"), null, 'errors');
 		} else {
 			if ($object->id > 0) {
@@ -668,7 +681,12 @@ if (empty($reshook)) {
 		$object->thirdparty = $thirdparty;
 	}
 
+	$signatoryReceivers = digirisk_signatory_mail_receivers($signatory, (int) $object->id, 'firepermit', (string) $action);
+
 	include DOL_DOCUMENT_ROOT . '/core/actions_sendmails.inc.php';
+
+	// A sending that failed shows the form again, with the signatories picked
+	$_POST = array_merge($_POST, $signatoryReceivers);
 }
 
 /*
@@ -711,14 +729,20 @@ if ($action == 'create') {
 	print '<input class="flat minwidth100imp widthcentpercentminusxx maxwidth400" type="text" size="36" name="label" id="label" value="' . GETPOST('label') . '">';
 	print '</td></tr>';
 
+	// Dates typed before a refused creation are shown again; otherwise now, and the default duration capped
+	// to the maximum duration of the setup
+	$createDateStart = GETPOSTISSET('dateoday') ? dol_mktime(GETPOSTINT('dateohour'), GETPOSTINT('dateomin'), 0, GETPOSTINT('dateomonth'), GETPOSTINT('dateoday'), GETPOSTINT('dateoyear')) : dol_now('tzuser');
+	$createDateEnd   = GETPOSTISSET('dateeday') ? dol_mktime(GETPOSTINT('dateehour'), GETPOSTINT('dateemin'), 0, GETPOSTINT('dateemonth'), GETPOSTINT('dateeday'), GETPOSTINT('dateeyear')) : digiriskFirePermitGetDefaultDateEnd((int) $createDateStart);
+
 	//Start Date -- Date début
 	print '<tr><td class="minwidth400"><label for="date_debut">' . $langs->trans("StartDate") . '</label></td><td>';
-	print $form->selectDate(dol_now('tzuser'), 'dateo', 1, 1, 0, '', 1);
+	print $form->selectDate($createDateStart, 'dateo', 1, 1, 0, '', 1);
 	print '</td></tr>';
 
 	//End Date -- Date fin
 	print '<tr class="oddeven"><td class="minwidth400"><label for="date_fin">' . $langs->trans("EndDate") . '</label></td><td>';
-	print $form->selectDate(dol_time_plus_duree(dol_now('tzuser'), 1, 'y'), 'datee', 1, 1, 0, '', 1);
+	print $form->selectDate($createDateEnd, 'datee', 1, 1, 0, '', 1);
+	print '<div class="opacitymedium">' . $langs->trans('FirePermitMaxDurationHint', digiriskFirePermitGetMaxDuration()) . '</div>';
 	print '</td></tr>';
 
 	//Maitre d'oeuvre
@@ -859,6 +883,7 @@ if (($id || $ref) && $action == 'edit') {
 	//End Date -- Date fin
 	print '<tr class="oddeven"><td><label for="date_fin">' . $langs->trans("EndDate") . '</label></td><td>';
 	print $form->selectDate($object->date_end, 'datee', 1, 1, 0, '', 1);
+	print '<div class="opacitymedium">' . $langs->trans('FirePermitMaxDurationHint', digiriskFirePermitGetMaxDuration()) . '</div>';
 	print '</td></tr>';
 
 	//Maitre d'oeuvre
@@ -1012,7 +1037,6 @@ if (($action == 'clone' && (empty($conf->use_javascript_ajax) || ! empty($conf->
 		['type' => 'text',     'name' => 'clone_label',           'label' => $langs->trans("NewLabelForCloneFirePermit"), 'value' => empty($tmpcode) ? $langs->trans("CopyOf") . ' ' . $object->ref : $tmpcode, 'size' => 24],
 		['type' => 'checkbox', 'name' => 'clone_firepermit_risk', 'label' => $langs->trans("CloneFirePermitRisk"),        'value' => 1],
 		['type' => 'checkbox', 'name' => 'clone_attendants',      'label' => $langs->trans("CloneAttendantsFirePermit"),  'value' => 1],
-		['type' => 'checkbox', 'name' => 'clone_schedule',        'label' => $langs->trans("CloneScheduleFirePermit"),    'value' => 1],
         ['type' => 'checkbox', 'name' => 'clone_categories',      'label' => $langs->trans('CloneCategories'),            'value' => 1]
     ];
 
@@ -1167,7 +1191,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// Validate
 			$displayButton = $onPhone ? '<i class="fas fa-check fa-2x"></i>' : '<i class="fas fa-check"></i>' . ' ' . $langs->trans('Validate');
 			if ($object->status == $object::STATUS_DRAFT) {
-				print '<a class="butAction" id="actionButtonPendingSignature">' . $displayButton . '</a>';
+				print saturne_get_action_button('actionButtonPendingSignature', $displayButton, 'setPendingSignature', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('PreventionPlanMustBeInProgressToValidate')) . '">' . $displayButton . '</span>';
 			}
@@ -1175,7 +1199,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// ReOpen
 			$displayButton = $onPhone ? '<i class="fas fa-lock-open fa-2x"></i>' : '<i class="fas fa-lock-open"></i>' . ' ' . $langs->trans('ReOpenDoli');
 			if ($object->status == $object::STATUS_VALIDATED) {
-				print '<span class="butAction" id="actionButtonInProgress">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonInProgress', $displayButton, 'setInProgress', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('PreventionPlanMustBeValidated')) . '">' . $displayButton . '</span>';
 			}
@@ -1191,7 +1215,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			// Lock
 			$displayButton = $onPhone ? '<i class="fas fa-lock fa-2x"></i>' : '<i class="fas fa-lock"></i>' . ' ' . $langs->trans('Lock');
 			if ($object->status == $object::STATUS_VALIDATED && $signatory->checkSignatoriesSignatures($object->id, $object->element)) {
-				print '<span class="butAction" id="actionButtonLock">' . $displayButton . '</span>';
+				print saturne_get_action_button('actionButtonLock', $displayButton, 'setLocked', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 			} else {
 				print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('AllSignatoriesMustHaveSigned')) . '">' . $displayButton . '</span>';
 			}
@@ -1223,7 +1247,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 
 			// Clone
 			$displayButton = $onPhone ? '<i class="fas fa-clone fa-2x"></i>' : '<i class="fas fa-clone"></i>' . ' ' . $langs->trans('ToClone');
-			print '<span class="butAction" id="actionButtonClone">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonClone', $displayButton, 'clone', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 		}
 		print '</div>';
 
@@ -1628,7 +1652,8 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 
             $ref        = dol_sanitizeFileName($object->ref);
             $fileparams = dol_most_recent_file($diroutput . '/' . $ref, preg_quote($ref, '/') . '[^\-]+');
-            $file       = $fileparams['fullname'];
+            // No document generated yet: nothing to attach
+            $file       = is_array($fileparams) ? $fileparams['fullname'] : '';
         }
 
         // Define output language
@@ -1637,7 +1662,8 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
         if (getDolGlobalInt('MAIN_MULTILANGS') && empty($newlang) && ! empty($_REQUEST['lang_id'])) {
             $newlang = $_REQUEST['lang_id'];
         }
-        if (getDolGlobalInt('MAIN_MULTILANGS') && empty($newlang)) {
+        // The third party is the labour inspector's, absent while none is set
+        if (getDolGlobalInt('MAIN_MULTILANGS') && empty($newlang) && is_object($object->thirdparty)) {
             $newlang = $object->thirdparty->default_lang;
         }
 
@@ -1697,12 +1723,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
             }
         }
 
-        $signatoriesArray = $signatory->fetchSignatories($object->id, 'preventionplan');
-        if (is_array($signatoriesArray) && !empty($signatoriesArray)) {
-            foreach ($signatoriesArray as $objectSignatory) {
-                $liste[$objectSignatory->id] = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname) . (!empty($objectSignatory->email) ? ' <' . $objectSignatory->email . '>' : '');
-            }
-        }
+        $liste = digirisk_signatory_mail_recipients($signatory, (int) $object->id, 'firepermit');
 
         if (is_object($labourInspectorContact) && !empty($labourInspectorContact->id) && !array_key_exists($labourInspectorContact->id, $liste)) {
             $liste[$labourInspectorContact->id] = $labourInspectorContact->firstname . ' ' . $labourInspectorContact->lastname . (!empty($labourInspectorContact->email) ? ' <' . $labourInspectorContact->email . '>' : '');
@@ -1711,7 +1732,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
         $formmail->withto              = $liste;
         $formmail->withtofree          = (GETPOSTISSET('sendto') ? (GETPOST('sendto', 'alphawithlgt') ? GETPOST('sendto', 'alphawithlgt') : '1') : '1');
         $formmail->withtocc            = $liste;
-        $formmail->withtoccc           = $conf->global->MAIN_EMAIL_USECCC;
+        $formmail->withtoccc           = getDolGlobalString('MAIN_EMAIL_USECCC');
         $formmail->withtopic           = $topicmail;
         $formmail->withfile            = 2;
         $formmail->withbody            = 1;
