@@ -441,8 +441,7 @@ if ($num == 1 && !headers_sent() && ! empty($conf->global->MAIN_SEARCH_DIRECT_OP
 
 $title    = $langs->trans("ListOfUsers");
 $help_url = 'FR:Module_Digirisk';
-// Saturne's script plays the tutorial animations of the creation form (js/modules/tuto.js)
-$morejs   = array("/saturne/js/saturne.min.js", "/digiriskdolibarr/js/digiriskdolibarr.min.js");
+$morejs   = array("/digiriskdolibarr/js/digiriskdolibarr.min.js");
 $morecss  = array("/saturne/css/saturne.min.css", "/digiriskdolibarr/css/digiriskdolibarr.css", "/digiriskdolibarr/css/digiriskdolibarr.min.css");
 
 // digirisk-horizontal-scroll bounds #id-right to the viewport so the wide user list table

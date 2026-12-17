@@ -192,7 +192,6 @@ PermissionDenied      = Permission refusée
 AddUser               = Créer un utilisateur
 UserCreateEmailHint   = L'adresse e-mail est proposée à partir du prénom et du nom, vous pouvez la modifier.
 QuickUserCreation     = Création rapide d'utilisateurs
-TutoUserGroups        = Groupes et droits
 StartDate             = Date de début
 EndDate               = Date de fin
 NoPhoneNumber         = Pas de numéro de téléphone
