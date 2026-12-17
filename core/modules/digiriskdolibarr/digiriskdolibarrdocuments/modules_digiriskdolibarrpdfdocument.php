@@ -660,7 +660,11 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
         $rows = array_values($rows);
         if (!empty($rows[0]['_next']) && isset($rows[1])) {
-            $this->checkPageBreak($pdf, 7.6 + $this->tableRowHeight($pdf, $rows[0], $widths, $textSize) + $this->tableRowHeight($pdf, $rows[1], $widths, $textSize));
+            $this->checkPageBreak($pdf, $this->tableHeaderHeight($pdf, $header, $widths, $size) + $this->tableRowHeight($pdf, $rows[0], $widths, $textSize) + $this->tableRowHeight($pdf, $rows[1], $widths, $textSize));
+        } elseif (!empty($header)) {
+            // L'entete ne termine jamais une page : il passe a la suivante avec sa premiere ligne, dans la limite d'une
+            // ligne raisonnable, au lieu d'y etre repete
+            $this->checkPageBreak($pdf, $this->tableHeaderHeight($pdf, $header, $widths, $size) + min($this->tableRowHeight($pdf, $rows[0], $widths, $textSize), 30));
         }
         if (!empty($header)) {
             $this->drawTableHeader($pdf, $header, $widths, $size);
@@ -815,37 +819,138 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      */
     protected function drawTableHeader($pdf, array $header, array $widths, float $size)
     {
-        $y = $pdf->GetY();
+        $y      = $pdf->GetY();
+        $layout = $this->tableHeaderLayout($pdf, $header, $widths, $size);
+        $height = $layout['height'];
 
         $pdf->setFontSpacing(0.2);
         $pdf->SetTextColor($this->inkMuted[0], $this->inkMuted[1], $this->inkMuted[2]);
 
         $x = $this->marge_gauche;
-        foreach ($header as $column => $label) {
-            $isArray = is_array($label);
-            $text    = dol_strtoupper($isArray ? ($label['text'] ?? '') : $label);
-            $align   = ($isArray && !empty($label['align'])) ? $label['align'] : 'L';
-            $inner   = $widths[$column] - (2 * self::CELL_PAD);
+        foreach ($layout['cells'] as $column => $cell) {
+            $inner = $widths[$column] - (2 * self::CELL_PAD);
+            $pdf->SetFont('', 'B', $cell['size']);
 
-            // Sans bordure verticale, rien n'arrete un entete trop long : Cell le laisse
-            // deborder sur la colonne suivante. La police retrecit donc jusqu'a ce qu'il tienne
-            $fontSize = $size - 3;
-            $pdf->SetFont('', 'B', $fontSize);
-            while ($fontSize > 4.5 && $pdf->GetStringWidth($text) > $inner) {
-                $fontSize -= 0.5;
-                $pdf->SetFont('', 'B', $fontSize);
+            if (count($cell['lines']) === 1) {
+                $pdf->SetXY($x + self::CELL_PAD, $y);
+                $pdf->Cell($inner, $height, $cell['lines'][0], 0, 0, $cell['align']);
+            } else {
+                // Les lignes d'un entete replie sont centrees, ensemble, dans la hauteur de l'entete
+                $lineHeight = $this->tableHeaderLineHeight($cell['size']);
+                $top        = $y + (($height - (count($cell['lines']) * $lineHeight)) / 2);
+                foreach ($cell['lines'] as $index => $line) {
+                    $pdf->SetXY($x + self::CELL_PAD, $top + ($index * $lineHeight));
+                    $pdf->Cell($inner, $lineHeight, $line, 0, 0, $cell['align'], false, '', 0, true);
+                }
             }
-
-            $pdf->SetXY($x + self::CELL_PAD, $y);
-            $pdf->Cell($inner, 6.5, $text, 0, 0, $align);
             $x += $widths[$column];
         }
 
         $pdf->setFontSpacing(0);
         $pdf->SetTextColor(0, 0, 0);
 
-        $this->hairline($pdf, $y + 6.8, 0.45, $this->ink);
-        $pdf->SetXY($this->marge_gauche, $y + 7.6);
+        $this->hairline($pdf, $y + $height + 0.3, 0.45, $this->ink);
+        $pdf->SetXY($this->marge_gauche, $y + $height + 1.1);
+    }
+
+    /**
+     * Place prise par la ligne d'entete d'un tableau de table(), filet compris.
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  array $header Entetes
+     * @param  array $widths Largeurs de colonnes
+     * @param  float $size   Taille de police
+     * @return float         Hauteur en mm, 0 pour un tableau sans entete
+     */
+    protected function tableHeaderHeight($pdf, array $header, array $widths, float $size): float
+    {
+        if (empty($header)) {
+            return 0;
+        }
+
+        return $this->tableHeaderLayout($pdf, $header, $widths, $size)['height'] + 1.1;
+    }
+
+    /**
+     * Met en lignes les entetes d'un tableau de table().
+     *
+     * Sans bordure verticale, rien n'arrete un entete trop long : Cell le laisserait deborder sur les colonnes
+     * voisines. Un entete tient sur une ligne tant que sa police, en retrecissant jusqu'a 4,5 points, l'y fait
+     * tenir. Un entete plus long, le nom d'une unite de travail en tete de colonne par exemple, se replie entre
+     * ses mots, jamais au milieu d'un mot, dans sa taille de depart : sa police ne retrecit que si son mot le plus
+     * long ne tient pas dans la colonne.
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  array $header Entetes, chaines ou ['text' => string, 'align' => string]
+     * @param  array $widths Largeurs de colonnes
+     * @param  float $size   Taille de police
+     * @return array         ['cells' => [colonne => ['lines' => string[], 'size' => float, 'align' => string]], 'height' => mm,
+     *                       sans le filet]
+     */
+    protected function tableHeaderLayout($pdf, array $header, array $widths, float $size): array
+    {
+        $pdf->setFontSpacing(0.2);
+
+        $cells      = [];
+        $textHeight = 0;
+        foreach ($header as $column => $label) {
+            $isArray = is_array($label);
+            $text    = dol_strtoupper((string) ($isArray ? ($label['text'] ?? '') : $label));
+            $inner   = ($widths[$column] ?? 0) - (2 * self::CELL_PAD);
+            $start   = $size - 3;
+
+            $fontSize = $start;
+            $pdf->SetFont('', 'B', $fontSize);
+            while ($fontSize > 4.5 && $pdf->GetStringWidth($text) > $inner) {
+                $fontSize -= 0.5;
+                $pdf->SetFont('', 'B', $fontSize);
+            }
+
+            $lines = [$text];
+            if ($pdf->GetStringWidth($text) > $inner) {
+                $words    = preg_split('/\s+/', trim($text));
+                $fontSize = $start;
+                $pdf->SetFont('', 'B', $fontSize);
+                foreach ($words as $word) {
+                    while ($fontSize > 4.5 && $pdf->GetStringWidth($word) > $inner) {
+                        $fontSize -= 0.25;
+                        $pdf->SetFont('', 'B', $fontSize);
+                    }
+                }
+
+                $lines = [];
+                $line  = '';
+                foreach ($words as $word) {
+                    $candidate = ($line === '') ? $word : $line . ' ' . $word;
+                    if ($line !== '' && $pdf->GetStringWidth($candidate) > $inner) {
+                        $lines[] = $line;
+                        $line    = $word;
+                    } else {
+                        $line = $candidate;
+                    }
+                }
+                $lines[] = $line;
+            }
+
+            $cells[$column] = ['lines' => $lines, 'size' => $fontSize, 'align' => ($isArray && !empty($label['align'])) ? $label['align'] : 'L'];
+            $textHeight     = max($textHeight, count($lines) * $this->tableHeaderLineHeight($fontSize));
+        }
+
+        $pdf->setFontSpacing(0);
+
+        // Un entete d'une ligne garde la hauteur de toujours, un entete replie l'agrandit
+        return ['cells' => $cells, 'height' => max(6.5, $textHeight + 2.2)];
+    }
+
+    /**
+     * Hauteur d'une ligne d'un entete replie.
+     *
+     * @param  float $fontSize Taille de police de l'entete
+     * @return float           Hauteur en mm
+     */
+    protected function tableHeaderLineHeight(float $fontSize): float
+    {
+        return $fontSize * 0.3528 * 1.25;
     }
 
     /**
@@ -2346,7 +2451,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
         // Le titre ne termine jamais une page : il garde sous lui l'entete du tableau et sa premiere ligne, dans la
         // limite d'une ligne raisonnable
-        $firstRow = empty($rows) ? $this->height : min($this->tableRowHeight($pdf, $rows[0], $widths, $size - 2), 40) + 7.6;
+        $firstRow = empty($rows) ? $this->height : min($this->tableRowHeight($pdf, $rows[0], $widths, $size - 2), 40) + $this->tableHeaderHeight($pdf, $header, $widths, $size - 1);
         $this->checkPageBreak($pdf, $this->height + 1.5 + $firstRow);
         $this->paragraph($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), $size, 'B', $this->ink);
 
