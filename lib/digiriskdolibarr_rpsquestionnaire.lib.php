@@ -1308,7 +1308,7 @@ function digiriskRpsUnitAssessments(DoliDB $db, array $elementIds): array
  *
  * @param  DoliDB    $db          Database handler
  * @param  Translate $outputLangs Language of the document
- * @return array                  Rows: element (ref - label), group, session, count, answers (n, or n / max), period, average
+ * @return array                  Rows: elementId, element (ref - label), group, session, count, answers (n, or n / max), period, average
  *                                (null when no level), band, status (label), recorded (whether the average was recorded), common
  *                                (whether the row repeats the answers of the others as the common average of the year)
  */
@@ -1367,6 +1367,7 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
                 }
 
                 $rows[] = [
+                    'elementId' => (int) $elementId,
                     'element'  => $elements[$elementId]->ref . ' - ' . $elements[$elementId]->label,
                     'group'    => $group,
                     'session'  => $session['label'] . ($session['method'] === DIGIRISK_RPS_METHOD_POINT ? ' (' . $pointName . ')' : ''),
@@ -1392,6 +1393,7 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
             if (!empty($digiQualiResults[$elementId]['count'])) {
                 $result = $digiQualiResults[$elementId];
                 $rows[] = [
+                    'elementId' => (int) $elementId,
                     'element'  => $label,
                     'group'    => $outputLangs->transnoentities('PsychosocialQuestionnaireAllGroups'),
                     'session'  => $outputLangs->transnoentities('PsychosocialQuestionnaireDigiQualiSurveys'),
@@ -1412,6 +1414,7 @@ function digiriskRpsQuestionnaireDocumentRows(DoliDB $db, Translate $outputLangs
                     continue;
                 }
                 $rows[] = [
+                    'elementId' => (int) $elementId,
                     'element'  => $label,
                     'group'    => $outputLangs->transnoentities('PsychosocialQuestionnaireAllGroups'),
                     'session'  => $outputLangs->transnoentities('PsychosocialQuestionnaireCommonAverage', (string) $year) . ($method === DIGIRISK_RPS_METHOD_POINT ? ' (' . $pointName . ')' : ''),
