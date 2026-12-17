@@ -35,6 +35,7 @@ global $conf, $db, $langs, $user, $hookmanager;
 // Libraries
 require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/company.lib.php';
+require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/functions2.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/core/class/doleditor.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.formother.class.php';
@@ -45,7 +46,7 @@ require_once __DIR__ . '/../class/digiriskresources.class.php';
 require_once __DIR__ . '/../lib/digiriskdolibarr.lib.php';
 
 // Translations
-saturne_load_langs(["admin", "companies"]);
+saturne_load_langs(["admin", "companies", "errors", "other"]);
 
 // Parameters
 $action = GETPOST('action', 'aZ09');
@@ -58,6 +59,14 @@ $allLinks = $resources->fetchDigiriskResources();
 
 // Staff representative bodies shown on the page: code => translation key of its name
 $activeStaffBodies = $resources->getActiveStaffRepresentativeBodies();
+
+// ESC elections: constant => field name of a selectDate, the election date being the one of every body
+$escElectionDates = [
+	'DIGIRISKDOLIBARR_CSE_ELECTION_ANNOUNCEMENT_DATE' => 'ElectionAnnouncementDateCSE',
+	'DIGIRISKDOLIBARR_CSE_SECOND_ROUND_DATE'          => 'SecondRoundDateCSE',
+	'DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE'     => 'DeficiencyReportDateCSE',
+];
+$deficiencyReportDir = $conf->digiriskdolibarr->multidir_output[$conf->entity] . '/' . DigiriskResources::getDeficiencyReportDir();
 
 $hookmanager->initHooks(array('admincompany', 'globaladmin'));
 
@@ -107,6 +116,14 @@ if (empty($reshook)) {
 		if (isset($activeStaffBodies['CSE'])) {
 			$harassmentOfficerCSE = GETPOST('HarassmentOfficerCSE', 'int');
 			$resources->setDigiriskResources($db, $user->id, 'HarassmentOfficerCSE', 'user', array($harassmentOfficerCSE), $conf->entity);
+
+			foreach ($escElectionDates as $constName => $fieldName) {
+				dolibarr_set_const($db, $constName, digiriskdolibarr_get_posted_date($fieldName), 'date', 0, '', $conf->entity);
+			}
+
+			if (getDolGlobalInt('MAIN_UPLOAD_DOC') && !empty($_FILES['DeficiencyReportFiles']['name'][0])) {
+				dol_add_file_process($deficiencyReportDir, 0, -1, 'DeficiencyReportFiles', '', null, '', 0);
+			}
 		}
 
 		if (! $error && GETPOSTINT('addUser') > 0) {
@@ -121,6 +138,18 @@ if (empty($reshook)) {
 			header("Location: " . $_SERVER["PHP_SELF"]);
 			exit;
 		}
+	}
+
+	if ($action == 'confirm_delete_deficiency_report' && GETPOST('confirm', 'alpha') == 'yes') {
+		// Only a file of the list can be removed, whatever the name sent
+		$fileName = GETPOST('file', 'alphanohtml');
+		if (in_array($fileName, array_column(DigiriskResources::getDeficiencyReportFiles(), 'name'), true) && dol_delete_file($deficiencyReportDir . '/' . $fileName, 1)) {
+			setEventMessages($langs->trans('FileWasRemoved', $fileName), []);
+		} else {
+			setEventMessages($langs->trans('ErrorFailToDeleteFile', $fileName), [], 'errors');
+		}
+		header('Location: ' . $_SERVER['PHP_SELF']);
+		exit;
 	}
 }
 
@@ -142,6 +171,11 @@ $activeStaffBodies = $resources->getActiveStaffRepresentativeBodies();
 $socialResources = array();
 $socialConsts    = array("DIGIRISKDOLIBARR_PARTICIPATION_AGREEMENT_INFORMATION_PROCEDURE", "DIGIRISKDOLIBARR_DEROGATION_SCHEDULE_PERMANENT", "DIGIRISKDOLIBARR_DEROGATION_SCHEDULE_OCCASIONAL");
 foreach (array_keys($activeStaffBodies) as $staffBody) {
+	// Nobody was elected: the deficiency report stands for the election date and the members
+	if ($staffBody == 'CSE' && DigiriskResources::isEscDeficient($allLinks)) {
+		$socialConsts[] = 'DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE';
+		continue;
+	}
 	$socialResources[] = 'Titulars' . $staffBody;
 	$socialResources[] = 'Alternates' . $staffBody;
 	$socialConsts[]    = 'DIGIRISKDOLIBARR_' . $staffBody . '_ELECTION_DATE';
@@ -178,10 +212,19 @@ $addUserLink = ' <a class="add-user-link" href="#"><span class="fa fa-plus-circl
 
 $allLinks = $resources->fetchDigiriskResources();
 
+if ($action == 'delete_deficiency_report') {
+	$fileName = GETPOST('file', 'alphanohtml');
+	print $form->formconfirm($_SERVER['PHP_SELF'] . '?file=' . urlencode($fileName), $langs->trans('DeleteFile'), $langs->trans('ConfirmDeleteFile', $fileName), 'confirm_delete_deficiency_report', '', 'yes', 1);
+}
+
 print '<span class="opacitymedium">' . $langs->trans("DigiriskMenu") . "</span><br>\n";
 print "<br>";
 
-print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '" name="social_form">';
+if (isset($activeStaffBodies['CSE'])) {
+	require __DIR__ . '/../core/tpl/digiriskdocuments/digiriskdolibarr_escelection_notice.tpl.php';
+}
+
+print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '" name="social_form" enctype="multipart/form-data">';
 print '<input type="hidden" name="token" value="' . newToken() . '">';
 print '<input type="hidden" name="action" value="update">';
 print '<input type="hidden" name="addUser" id="addUser" value="0">'; ?>
@@ -280,9 +323,30 @@ foreach ($activeStaffBodies as $staffBody => $staffBodyLabel) {
 
 	print '<tr class="liste_titre"><th class="titlefield wordbreak">' . $langs->trans($staffBodyLabel) . '</th><th>' . $langs->trans("") . '</th></tr>' . "\n";
 
+	if ($staffBody == 'CSE') {
+		print '<tr class="oddeven"><td><label for="ElectionAnnouncementDateCSE">' . $form->textwithpicto($langs->trans('ElectionAnnouncementDateCSE'), $langs->trans('ElectionAnnouncementDateCSEHelp')) . '</label></td><td>';
+		print $form->selectDate(getDolGlobalString('DIGIRISKDOLIBARR_CSE_ELECTION_ANNOUNCEMENT_DATE') ?: -1, 'ElectionAnnouncementDateCSE', 0, 0, 1, 'social_form', 1, 1);
+		print '</td></tr>';
+	}
+
 	print '<tr class="oddeven"><td><label for="ElectionDate' . $staffBody . '">' . $langs->trans('ElectionDate' . $staffBody) . '</label></td><td>';
 	print $form->selectDate(strtotime($electionDate) ? $electionDate : -1, 'ElectionDate' . $staffBody, 0, 0, 0, 'social_form', 1, 1);
 	print '</td></tr>';
+
+	if ($staffBody == 'CSE') {
+		print '<tr class="oddeven"><td><label for="SecondRoundDateCSE">' . $langs->trans('SecondRoundDateCSE') . '</label></td><td>';
+		print $form->selectDate(getDolGlobalString('DIGIRISKDOLIBARR_CSE_SECOND_ROUND_DATE') ?: -1, 'SecondRoundDateCSE', 0, 0, 1, 'social_form', 1, 1);
+		print '</td></tr>';
+
+		print '<tr class="oddeven"><td><label for="DeficiencyReportDateCSE">' . $form->textwithpicto($langs->trans('DeficiencyReport'), $langs->trans('DeficiencyReportHelp')) . '</label></td><td>';
+		print $form->selectDate(getDolGlobalString('DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE') ?: -1, 'DeficiencyReportDateCSE', 0, 0, 1, 'social_form', 1, 1);
+		if ($permissiontowrite && getDolGlobalInt('MAIN_UPLOAD_DOC')) {
+			print ' <input type="file" class="flat maxwidth300" name="DeficiencyReportFiles[]" aria-label="' . dol_escape_htmltag($langs->trans('DeficiencyReport')) . '" accept=".pdf,.jpg,.jpeg,.png,.odt,.doc,.docx" multiple>';
+		}
+		$deficiencyReportDeleteUrl = $permissiontowrite ? $_SERVER['PHP_SELF'] . '?action=delete_deficiency_report&token=' . newToken() : '';
+		require __DIR__ . '/../core/tpl/digiriskdocuments/digiriskdolibarr_deficiencyreport_files_view.tpl.php';
+		print '</td></tr>';
+	}
 
 	foreach (['Titulars', 'Alternates'] as $memberType) {
 		print '<tr>';

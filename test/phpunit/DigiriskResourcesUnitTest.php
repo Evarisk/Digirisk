@@ -437,5 +437,72 @@ class DigiriskResourcesUnitTest extends PHPUnit\Framework\TestCase
 
 		return $result;
 	}
+
+	/**
+	 * testIsEscDeficient
+	 *
+	 * @covers DigiriskResources::isEscDeficient
+	 *
+	 * @return void
+	 */
+	public function testIsEscDeficient()
+	{
+		global $conf;
+		$conf      = $this->savconf;
+		$constName = 'DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE';
+		$savedDate = getDolGlobalString($constName);
+		$elected   = (object) ['id' => [1]];
+
+		$conf->global->$constName = '';
+		$this->assertFalse(DigiriskResources::isEscDeficient([]), 'No report, no member filled in');
+
+		$conf->global->$constName = '2026-12-09';
+		$this->assertTrue(DigiriskResources::isEscDeficient([]), 'Report and nobody elected');
+		$this->assertFalse(DigiriskResources::isEscDeficient(['TitularsCSE' => $elected]), 'Partial report: a titular is elected');
+		$this->assertFalse(DigiriskResources::isEscDeficient(['AlternatesCSE' => $elected]), 'Partial report: an alternate is elected');
+
+		$conf->global->$constName = $savedDate;
+	}
+
+	/**
+	 * testGetEscElectionWarnings
+	 *
+	 * @covers DigiriskResources::getEscElectionWarnings
+	 *
+	 * @return void
+	 */
+	public function testGetEscElectionWarnings()
+	{
+		global $conf, $langs;
+		$conf  = $this->savconf;
+		$langs = $this->savlangs;
+
+		$announcement = 'DIGIRISKDOLIBARR_CSE_ELECTION_ANNOUNCEMENT_DATE';
+		$secondRound  = 'DIGIRISKDOLIBARR_CSE_SECOND_ROUND_DATE';
+		$report       = 'DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE';
+		$savedDates   = [];
+		foreach ([$announcement, $secondRound, $report] as $constName) {
+			$savedDates[$constName] = getDolGlobalString($constName);
+		}
+
+		// [announcement, second round, report, number of warnings]
+		$cases = [
+			['', '2026-11-03', '2026-11-03', 0],
+			['2026-11-02', '', '', 0],
+			['2026-11-02', '2026-12-01', '2026-12-02', 1],
+			['2026-11-02', '2026-12-02', '2026-12-02', 0],
+			['2026-11-02', '2026-11-20', '2026-11-21', 2],
+			// 29 days in a leap February
+			['2028-02-01', '', '2028-03-01', 1],
+			['2028-02-01', '', '2028-03-02', 0],
+		];
+		foreach ($cases as list($conf->global->$announcement, $conf->global->$secondRound, $conf->global->$report, $expected)) {
+			$this->assertCount($expected, DigiriskResources::getEscElectionWarnings($langs));
+		}
+
+		foreach ($savedDates as $constName => $savedDate) {
+			$conf->global->$constName = $savedDate;
+		}
+	}
 }
 
