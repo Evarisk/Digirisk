@@ -132,15 +132,17 @@ $object = new AccidentLesion($db);
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-print load_fiche_titre('<i class="fas fa-user-injured"></i> ' . $langs->trans("AccidentInvestigationManagement"), '', '');
+if (digiriskdolibarr_feature_enabled('accidentinvestigation')) {
+	print load_fiche_titre('<i class="fas fa-user-injured"></i> ' . $langs->trans("AccidentInvestigationManagement"), '', '');
 
-print '<hr>';
+	print '<hr>';
 
-$object = new AccidentInvestigation($db);
+	$object = new AccidentInvestigation($db);
 
-$objectModSubdir = '';
+	$objectModSubdir = '';
 
-require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
+	require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
+}
 
 // Project
 if (isModEnabled('project')) {

@@ -1445,12 +1445,16 @@ class DigiriskElement extends SaturneObject
         $dashboardConfig = json_decode(getDolUserString($confName));
         $array = ['graphs' => [], 'disabledGraphs' => []];
 
+        // No risk is shown when their module is off (Digirisk > Modules)
+        require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+        $areRisksShown = digiriskdolibarr_feature_enabled('riskassessment');
+
         $digiriskElements = $this->fetchDigiriskElementFlat(GETPOSTISSET('id') ? GETPOST('id') : 0);
 
         // Information tab of a GP/UT: the risks of the element come first. The home dashboard has no id and
         // already shows the risks of the whole company
         $currentDigiriskElement = new DigiriskElement($this->db);
-        if (GETPOSTINT('id') > 0 && $currentDigiriskElement->fetch(GETPOSTINT('id')) > 0) {
+        if (GETPOSTINT('id') > 0 && $currentDigiriskElement->fetch(GETPOSTINT('id')) > 0 && $areRisksShown) {
             require_once __DIR__ . '/riskanalysis/risk.class.php';
 
             $risk  = new Risk($this->db);
@@ -1464,7 +1468,7 @@ class DigiriskElement extends SaturneObject
         }
         if (empty($dashboardConfig->graphs->RisksRepartitionByDigiriskElement->hide)) {
             // A work unit contains nothing: its pie had a single part, itself at 100 %
-            if ($currentDigiriskElement->element_type != 'workunit') {
+            if ($currentDigiriskElement->element_type != 'workunit' && $areRisksShown) {
                 $array['graphs'][] = $this->getRisksByDigiriskElement('risk', $digiriskElements);
             }
         } else {

@@ -690,6 +690,9 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
     $riskType    = GETPOSTISSET('risk_type') && !empty(GETPOST('risk_type')) ? GETPOST('risk_type') : 'risk';
     $lastUpdates = digirisk_element_last_updates();
 
+    require_once __DIR__ . '/digiriskdolibarr_feature.lib.php';
+    $areRisksShown = digiriskdolibarr_feature_url_visible('/digiriskdolibarr/view/digiriskelement/digiriskelement_risk.php?risk_type=' . $riskType);
+
     foreach ($digiriskElementTree as $element) {
         $obj         = $element['object'];
         $type        = $obj->element_type;
@@ -701,7 +704,8 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
         // An element sitting in the bin is already deleted: it can only be dragged back out
         $isTrashed   = ((int) $obj->status === DigiriskElement::STATUS_TRASHED);
 
-        $navLink = $user->hasRight('digiriskdolibarr', 'risk', 'read')
+        // Without the risks, by right or because their module is off, the element opens on its card
+        $navLink = $user->hasRight('digiriskdolibarr', 'risk', 'read') && $areRisksShown
             ? dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_risk.php?id=' . $obj->id . '&risk_type=' . $riskType, 1)
             : dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php?id=' . $obj->id, 1);
         ?>

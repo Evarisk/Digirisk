@@ -175,6 +175,18 @@ $digiriskSettings = [
     'DIGIRISKDOLIBARR_SHOW_PATCH_NOTE'              => ['ShowPatchNoteAgain', 'ShowPatchNoteAgainDescription', 'patch_note'],
 ];
 
+// The settings of a module that is off are left out: captcha of the public ticket, import, accident rates
+$featureSettings = [
+    'DIGIRISKDOLIBARR_USE_CAPTCHA'                  => 'register',
+    'DIGIRISKDOLIBARR_TOOLS_ADVANCED_IMPORT'        => 'tools',
+    'DIGIRISKDOLIBARR_MANUAL_INPUT_NB_WORKED_HOURS' => 'accident',
+];
+foreach ($featureSettings as $constName => $featureKey) {
+    if (!digiriskdolibarr_feature_enabled($featureKey)) {
+        unset($digiriskSettings[$constName]);
+    }
+}
+
 foreach ($digiriskSettings as $constName => $transKeys) {
     print '<tr class="oddeven"><td>';
     print $langs->trans($transKeys[0]);
@@ -196,53 +208,11 @@ print '</table>';
 // Click on a tuto image to display it full size
 digiriskdolibarr_tuto_overlay();
 
-print load_fiche_titre($langs->trans("MenuVisibility"), '', '');
+print load_fiche_titre($langs->trans("FeatureModules"), '', '');
 
-print '<table class="noborder centpercent">';
-print '<tr class="liste_titre">';
-print '<td>' . $langs->trans("Name") . '</td>';
-print '<td>' . $langs->trans("Description") . '</td>';
-print '<td class="center">' . $langs->trans("Status") . '</td>';
-print '</tr>';
-
-// Each entry: constant => [label key, description key]
-// The constant stores the hidden state: an absent constant means the menu entries are shown, so an
-// installation upgraded without reactivating the module keeps every entry visible.
-// The environment constant is named after riskenvironmental on purpose: dol_eval() rejects the whole
-// menu condition as soon as it contains the _ENV substring, which DIGIRISKDOLIBARR_ENVIRONMENT_ has.
-$digiriskMenuSettings = [
-    'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_MENU_HIDDEN' => ['RiskAssessmentDocument', 'RiskAssessmentDocumentMenuVisibilityDescription'],
-    'DIGIRISKDOLIBARR_RISKENVIRONMENTAL_MENU_HIDDEN'      => ['Environment', 'EnvironmentMenuVisibilityDescription'],
-    'DIGIRISKDOLIBARR_PREVENTIONPLAN_MENU_HIDDEN'         => ['PreventionPlan', 'PreventionPlanMenuVisibilityDescription'],
-    'DIGIRISKDOLIBARR_FIREPERMIT_MENU_HIDDEN'             => ['FirePermit', 'FirePermitMenuVisibilityDescription'],
-    'DIGIRISKDOLIBARR_ACCIDENT_MENU_HIDDEN'               => ['Accident', 'AccidentMenuVisibilityDescription'],
-    'DIGIRISKDOLIBARR_ACCIDENTINVESTIGATION_MENU_HIDDEN'  => ['AccidentInvestigation', 'AccidentInvestigationMenuVisibilityDescription'],
-    'DIGIRISKDOLIBARR_TOOLS_MENU_HIDDEN'                  => ['Tools', 'ToolsMenuVisibilityDescription'],
-];
-
-foreach ($digiriskMenuSettings as $constName => $transKeys) {
-    print '<tr class="oddeven"><td>';
-    print $langs->trans($transKeys[0]);
-    print '</td><td>';
-    print $langs->trans($transKeys[1]);
-    print '</td>';
-    print '<td class="center">';
-    // Revert the switch: the constant holds the hidden state, the switch shows the visible one
-    // The reverted switch has no saturne_constant_onoff equivalent, so the zero instead of the deletion is asked here.
-    // The core ajax component only answers to administrators: the others get the link that saturne_constant_onoff()
-    // would give, handled by admin_conf_actions.tpl.php
-    if (empty($user->admin) && $permissiontowrite) {
-        $menuHidden = getDolGlobalString($constName);
-        print '<a class="reposition inline-block" href="' . $_SERVER['PHP_SELF'] . '?action=' . ($menuHidden ? 'del_' : 'set_') . $constName . '&token=' . newToken() . '">';
-        print $menuHidden ? img_picto($langs->trans('Disabled'), 'switch_off') : img_picto($langs->trans('Enabled'), 'switch_on');
-        print '</a>';
-    } else {
-        print ajax_constantonoff($constName, [], null, 1, 0, 0, 2, 0, 1, '', '', 'inline-block', 0, '', $permissiontowrite ? 0 : 1);
-    }
-    print '</td>';
-    print '</tr>';
-}
-print '</table>';
+// The switches of the menu entries are now the ones of the modules, on their own page
+print '<p>' . $langs->trans('FeatureModulesHelp') . '</p>';
+print '<p><a class="butAction" href="' . dol_buildpath('/digiriskdolibarr/admin/modules.php', 1) . '">' . $langs->trans('FeatureSeeModules') . '</a></p>';
 
 print load_fiche_titre($langs->trans("MediaData"), '', '');
 
