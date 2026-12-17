@@ -114,7 +114,6 @@ window.digiriskdolibarr.mobilequickcreate.event = function() {
     $(document).on('change', '.digirisk-mobile-preventionplan-select', window.digiriskdolibarr.mobilequickcreate.selectPreventionPlan);
     $(document).on('change', '.digirisk-mobile-sign-with-plan input[type="checkbox"]', window.digiriskdolibarr.mobilequickcreate.checkSignWithPlan);
     $(document).on('change', '.digirisk-mobile-date-start, .digirisk-mobile-date-end', window.digiriskdolibarr.mobilequickcreate.checkDates);
-    $(document).on('click', '.digirisk-mobile-schedules-copy', window.digiriskdolibarr.mobilequickcreate.copyCompanyHours);
     $(document).on('click', '.digirisk-mobile-risk-add', window.digiriskdolibarr.mobilequickcreate.openRiskModal);
     $(document).on('click', '.digirisk-mobile-risk-modal-close, .digirisk-mobile-risk-modal__overlay', window.digiriskdolibarr.mobilequickcreate.closeRiskModal);
     $(document).on('click', '.digirisk-mobile-risk-option', window.digiriskdolibarr.mobilequickcreate.addRisk);
@@ -562,7 +561,16 @@ window.digiriskdolibarr.mobilequickcreate.selectPreventionPlan = function() {
                 $('.digirisk-mobile-date-start').val(resp.date_start);
             }
             if (resp.date_end && !$('.digirisk-mobile-date-end').val()) {
-                $('.digirisk-mobile-date-end').val(resp.date_end);
+                // A plan runs much longer than a permit: past the maximum duration, the latest accepted end is offered
+                var planEnd     = resp.date_end;
+                var permitStart = $('.digirisk-mobile-date-start').val();
+                if (permitStart) {
+                    var latestEnd = window.digiriskdolibarr.mobilequickcreate.getMaxEnd(new Date(permitStart));
+                    if (new Date(planEnd) > latestEnd) {
+                        planEnd = window.digiriskdolibarr.mobilequickcreate.formatForInput(latestEnd, true);
+                    }
+                }
+                $('.digirisk-mobile-date-end').val(planEnd);
             }
             window.digiriskdolibarr.mobilequickcreate.checkDates();
         }
@@ -607,27 +615,32 @@ window.digiriskdolibarr.mobilequickcreate.checkSignWithPlan = function() {
 };
 
 /**
- * Fill the work schedules with the opening hours of the company, as a starting point.
- *
- * @return {void}
- */
-window.digiriskdolibarr.mobilequickcreate.copyCompanyHours = function() {
-    var hours = $(this).data('company-hours') || {};
-
-    $.each(hours, function(day, value) {
-        var parts = String(value || '').trim().split(' ');
-        $('input[name="schedule_' + day + '_am"]').val(parts[0] || '');
-        $('input[name="schedule_' + day + '_pm"]').val(parts[1] || '');
-    });
-};
-
-/**
  * Maximum accepted span between the start and the end date, in days.
  *
  * @return {number} Span in days
  */
 window.digiriskdolibarr.mobilequickcreate.getMaxSpanDays = function() {
     return parseInt($('.digirisk-mobile-form').data('max-span-days'), 10) || 31;
+};
+
+/**
+ * Latest accepted end date for a start date: the span in hours when the form gives one (fire permit,
+ * maximum duration of the setup), in days otherwise (prevention plan).
+ *
+ * @param  {Date} start Start date
+ * @return {Date}       Latest accepted end date
+ */
+window.digiriskdolibarr.mobilequickcreate.getMaxEnd = function(start) {
+    var maxEnd = new Date(start);
+    var hours  = parseInt($('.digirisk-mobile-form').data('max-span-hours'), 10);
+
+    if (hours > 0) {
+        maxEnd.setTime(maxEnd.getTime() + hours * 3600 * 1000);
+    } else {
+        maxEnd.setDate(maxEnd.getDate() + window.digiriskdolibarr.mobilequickcreate.getMaxSpanDays());
+    }
+
+    return maxEnd;
 };
 
 /**
@@ -664,8 +677,7 @@ window.digiriskdolibarr.mobilequickcreate.checkDates = function() {
     }
 
     var start  = new Date(startVal);
-    var maxEnd = new Date(start);
-    maxEnd.setDate(maxEnd.getDate() + window.digiriskdolibarr.mobilequickcreate.getMaxSpanDays());
+    var maxEnd = window.digiriskdolibarr.mobilequickcreate.getMaxEnd(start);
 
     // Native min/max on the end input so the picker itself refuses out-of-range values.
     var withTime = endEl.attr('type') === 'datetime-local';
@@ -721,8 +733,7 @@ window.digiriskdolibarr.mobilequickcreate.validateDatesForSubmit = function() {
     } else {
         var start  = new Date(startVal);
         var end    = new Date(endVal);
-        var maxEnd = new Date(start);
-        maxEnd.setDate(maxEnd.getDate() + window.digiriskdolibarr.mobilequickcreate.getMaxSpanDays());
+        var maxEnd = window.digiriskdolibarr.mobilequickcreate.getMaxEnd(start);
         if (end < start) {
             message = form.data('end-before-start-label') || '';
             endEl.addClass('digirisk-mobile-field-error');

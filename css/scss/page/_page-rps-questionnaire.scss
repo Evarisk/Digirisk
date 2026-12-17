@@ -260,6 +260,11 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
     background: #ffffff;
     font: inherit;
     font-size: 14px;
+
+    // Under 16px, an iPhone zooms on the field
+    @media (max-width: $rps-questionnaire-phone) {
+      font-size: 16px;
+    }
   }
 
   .rps-questionnaire__family {
@@ -325,6 +330,57 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
       @media (max-width: $rps-questionnaire-phone) {
         grid-template-columns: repeat(3, minmax(0, 1fr));
       }
+    }
+  }
+
+  // Comment of a question, folded under its answers
+  .rps-questionnaire__question-comment {
+    margin-top: 4px;
+    padding-left: 36px;
+
+    @media (max-width: $rps-questionnaire-phone) {
+      padding-left: 0;
+    }
+
+    summary {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 36px;
+      border-radius: $dr-radius-sm;
+      color: $dr-muted;
+      font-size: 13px;
+      cursor: pointer;
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+
+      .fas {
+        color: $dr-faint;
+      }
+
+      &:hover,
+      &:hover .fas {
+        color: $dr-primary;
+      }
+
+      &:focus-visible {
+        box-shadow: $dr-ring;
+        outline: none;
+      }
+    }
+
+    &.is-filled summary,
+    &.is-filled summary .fas {
+      color: $dr-primary;
+      font-weight: 600;
+    }
+
+    textarea {
+      display: block;
+      margin: 2px 0 0;
     }
   }
 
@@ -889,6 +945,18 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
         display: block;
         margin-top: 2px;
         color: $dr-faint;
+      }
+
+      // The comments of a question, folded under it, or those of an answer in the list of the answers
+      &--question {
+        margin-top: 4px;
+
+        > summary {
+          color: $dr-primary;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+        }
       }
     }
 

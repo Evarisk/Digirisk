@@ -23,6 +23,7 @@ window.digiriskdolibarr.ticketConversation = {};
  */
 window.digiriskdolibarr.ticketConversation.init = function() {
   window.digiriskdolibarr.ticketConversation.event();
+  $(window.digiriskdolibarr.ticketConversation.openAskedComposer);
 };
 
 /**
@@ -33,7 +34,12 @@ window.digiriskdolibarr.ticketConversation.init = function() {
 window.digiriskdolibarr.ticketConversation.event = function() {
   $(document).on('click',   '.dtc-conversation .dtc-composer__tab', window.digiriskdolibarr.ticketConversation.switchMode);
   $(document).on('click',   '.dtc-conversation [data-thread-send]', window.digiriskdolibarr.ticketConversation.send);
+  $(document).on('click',   '.digirisk-ticket-card [data-dtc-composer]', window.digiriskdolibarr.ticketConversation.openComposerButton);
   $(document).on('keydown', '.dtc-conversation .dtc-chip-input',    window.digiriskdolibarr.ticketConversation.chipKeydown);
+  $(document).on('change',  '.dtc-conversation .dtc-chip-input',    window.digiriskdolibarr.ticketConversation.chipChange);
+  $(document).on('change',  '.dtc-conversation .dtc-model-select',  window.digiriskdolibarr.ticketConversation.changeTemplate);
+  $(document).on('change',  '.digirisk-ticket-card .dtc-property-select', window.digiriskdolibarr.ticketConversation.saveProperty);
+  $(document).on('saturne:ticketCardRefreshed',                     window.digiriskdolibarr.ticketConversation.reloadCard);
   $(document).on('click',   '.dtc-conversation [data-chip-remove]', window.digiriskdolibarr.ticketConversation.chipRemove);
   $(document).on('click',   '.dtc-conversation .dtc-attach-btn',    window.digiriskdolibarr.ticketConversation.openFilePicker);
   $(document).on('change',  '.dtc-conversation .dtc-file-input',    window.digiriskdolibarr.ticketConversation.onFileInput);
@@ -239,27 +245,135 @@ window.digiriskdolibarr.ticketConversation.removeFile = function() {
 };
 
 /**
- * Add a recipient chip on Enter / comma.
+ * Open the composer asked for by the page: by the address (composer=public|internal), or on the mail by the setup.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.openAskedComposer = function() {
+  var $form = $('.dtc-conversation .dtc-composer');
+  if (!$form.length) {
+    return;
+  }
+  if ($form.attr('data-dtc-asked')) {
+    window.digiriskdolibarr.ticketConversation.openComposer($form.attr('data-dtc-asked'));
+  } else if ($form.attr('data-mode') === 'public') {
+    window.digiriskdolibarr.ticketConversation.loadDefaultTemplate($form);
+  }
+};
+
+/**
+ * Open the composer from a button of the card.
+ *
+ * @param  {Object} event Click event.
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.openComposerButton = function(event) {
+  if (!$('.dtc-conversation .dtc-composer').length) {
+    return;
+  }
+  event.preventDefault();
+  window.digiriskdolibarr.ticketConversation.openComposer($(this).attr('data-dtc-composer'));
+};
+
+/**
+ * Switch the composer to a mode, bring it on screen and put the cursor in the message.
+ *
+ * @param  {string} mode 'internal' or 'public'.
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.openComposer = function(mode) {
+  var $form = $('.dtc-conversation .dtc-composer');
+  $form.find('.dtc-composer__tab[data-mode="' + mode + '"]').trigger('click');
+  $form[0].scrollIntoView({ block: 'center' });
+
+  var editor = window.digiriskdolibarr.ticketConversation.getEditor();
+  if (editor && editor.status === 'ready') {
+    editor.focus();
+  } else if (editor) {
+    editor.on('instanceReady', function() { editor.focus(); });
+  } else {
+    $('#dtc_body').trigger('focus');
+  }
+};
+
+/**
+ * Bare address of a recipient typed "Name <address>" or "address".
+ *
+ * @param  {string} recipient Recipient.
+ * @return {string}           Address, empty when it does not look like one.
+ */
+window.digiriskdolibarr.ticketConversation.recipientAddress = function(recipient) {
+  var match   = /<([^<>]+)>\s*$/.exec(recipient);
+  var address = $.trim(match ? match[1] : recipient);
+  return /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(address) ? address : '';
+};
+
+/**
+ * Add a recipient to a field, unless it is already there.
+ *
+ * @param  {jQuery} $field    Recipient field (.dtc-recipients).
+ * @param  {string} recipient Recipient, "Name <address>" or "address".
+ * @return {boolean}          False when the recipient is not a valid address.
+ */
+window.digiriskdolibarr.ticketConversation.addChip = function($field, recipient) {
+  var address = window.digiriskdolibarr.ticketConversation.recipientAddress(recipient);
+  if (address === '') {
+    return false;
+  }
+  var isKnown = $field.find('.dtc-chip').filter(function() {
+    return String($(this).attr('data-value')).toLowerCase() === address.toLowerCase();
+  }).length > 0;
+  if (!isKnown) {
+    var $chip = $('<span class="dtc-chip"></span>').attr({ 'data-value': address, title: address }).text(recipient + ' ');
+    $chip.append('<button type="button" data-chip-remove>&times;</button>');
+    $field.find('.dtc-chips').append($chip);
+  }
+  return true;
+};
+
+/**
+ * Turn what is typed in a recipient field into chips, the ones that are no address stay in the field.
+ *
+ * @param  {jQuery}  $input Recipient input.
+ * @return {boolean}        False when something typed is not a valid address.
+ */
+window.digiriskdolibarr.ticketConversation.flushChipInput = function($input) {
+  var invalid = [];
+  String($input.val() || '').split(/[,;]/).forEach(function(recipient) {
+    recipient = $.trim(recipient);
+    if (recipient !== '' && !window.digiriskdolibarr.ticketConversation.addChip($input.closest('.dtc-recipients'), recipient)) {
+      invalid.push(recipient);
+    }
+  });
+  $input.val(invalid.join(', '));
+  if (invalid.length) {
+    var message = String($input.closest('.dtc-composer').attr('data-dtc-invalid-recipient')) + ' ' + invalid.join(', ');
+    $.jnotify($('<div>').text(message).html(), 'error');
+  }
+  return invalid.length === 0;
+};
+
+/**
+ * Add the recipient typed on Enter, comma or semicolon.
  *
  * @param  {Object} event Keydown event.
  * @return {void}
  */
 window.digiriskdolibarr.ticketConversation.chipKeydown = function(event) {
-  if (event.key === 'Enter' || event.keyCode === 13 || event.key === ',' || event.keyCode === 188) {
+  if (event.key === 'Enter' || event.key === ',' || event.key === ';') {
     event.preventDefault();
     event.stopPropagation();
-    var $input = $(this);
-    var val = $.trim(($input.val() || '').replace(/,+$/, ''));
-    if (val === '') {
-      return;
-    }
-    var $chips = $input.closest('.dtc-recipients').find('.dtc-chips');
-    var safe = $('<div>').text(val).html();
-    if ($chips.find('.dtc-chip').filter(function() { return $(this).data('value') === val; }).length === 0) {
-      $chips.append('<span class="dtc-chip" data-value="' + safe + '">' + safe + ' <button type="button" data-chip-remove>&times;</button></span>');
-    }
-    $input.val('');
+    window.digiriskdolibarr.ticketConversation.flushChipInput($(this));
   }
+};
+
+/**
+ * Add the recipient picked in the suggestions, or typed, when the field is left.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.chipChange = function() {
+  window.digiriskdolibarr.ticketConversation.flushChipInput($(this));
 };
 
 /**
@@ -280,8 +394,125 @@ window.digiriskdolibarr.ticketConversation.chipRemove = function() {
  */
 window.digiriskdolibarr.ticketConversation.collectRecipients = function($form, target) {
   return $form.find('.dtc-recipients[data-target="' + target + '"] .dtc-chip').map(function() {
-    return $(this).data('value');
+    return $(this).attr('data-value');
   }).get();
+};
+
+/**
+ * Template picked in the list of the composer.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.changeTemplate = function() {
+  var $select    = $(this);
+  var $form      = $select.closest('.dtc-composer');
+  var templateId = parseInt($select.val(), 10) || 0;
+  // The text of the last template, left as it was, is replaced without asking
+  var isOwnText  = !window.digiriskdolibarr.ticketConversation.isBodyEmpty() && window.digiriskdolibarr.ticketConversation.getBody() !== $form.data('dtcTemplateBody');
+  if (templateId > 0 && isOwnText && !window.confirm($form.attr('data-dtc-replace-by-template'))) {
+    $select.val(String($form.data('dtcTemplateId') || 0));
+    return;
+  }
+  window.digiriskdolibarr.ticketConversation.loadTemplate($form, templateId);
+};
+
+/**
+ * Fill an empty message with the template marked as default, as the native mail form does.
+ *
+ * @param  {jQuery} $form Composer form.
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.loadDefaultTemplate = function($form) {
+  var templateId = parseInt($form.attr('data-dtc-default-template'), 10) || 0;
+  if (templateId <= 0 || $form.data('dtcDefaultLoaded') || !window.digiriskdolibarr.ticketConversation.isBodyEmpty()) {
+    return;
+  }
+  $form.data('dtcDefaultLoaded', true);
+  $form.find('.dtc-model-select').val(String(templateId));
+  window.digiriskdolibarr.ticketConversation.loadTemplate($form, templateId);
+};
+
+/**
+ * Read a template, its variables replaced by the values of the ticket, and fill the mail with it.
+ *
+ * @param  {jQuery} $form      Composer form.
+ * @param  {number} templateId Template, 0 for none.
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.loadTemplate = function($form, templateId) {
+  // A template brings its own introduction, the one of the setup is left out of the mail
+  $form.data('dtcTemplateId', templateId);
+  $form.find('.dtc-mail-frame--intro').toggle(templateId === 0);
+  if (templateId === 0) {
+    return;
+  }
+
+  var $card = $form.closest('.dtc-conversation');
+  $.ajax({
+    url: $card.data('url') + '?action=load_mail_model_ajax&id=' + $card.data('ticket-id') + '&token=' + window.saturne.toolbox.getToken(),
+    type: 'POST',
+    dataType: 'json',
+    data: { model_id: templateId },
+    success: function(resp) {
+      if (!resp || !resp.success) {
+        $.jnotify((resp && resp.message) || 'Error', 'error');
+        return;
+      }
+      if (resp.subject) {
+        $form.find('[name="subject"]').val(resp.subject);
+      }
+      (resp.cc || []).forEach(function(address) {
+        window.digiriskdolibarr.ticketConversation.addChip($form.find('.dtc-recipients[data-target="cc"]'), address);
+      });
+      window.digiriskdolibarr.ticketConversation.setBody(resp.body, function() {
+        $form.data('dtcTemplateBody', window.digiriskdolibarr.ticketConversation.getBody());
+      });
+    },
+    error: function() {
+      $.jnotify('Error', 'error');
+    }
+  });
+};
+
+/**
+ * Save the type, the group or the severity picked on the card.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.saveProperty = function() {
+  var $select   = $(this);
+  var $property = $select.closest('.dtc-property');
+  $select.prop('disabled', true);
+  $.ajax({
+    url: $property.attr('data-url') + '&action=setproperty_ajax&token=' + window.saturne.toolbox.getToken(),
+    type: 'POST',
+    dataType: 'json',
+    data: { property: $property.attr('data-property'), value: $select.val() },
+    success: function(resp) {
+      $select.prop('disabled', false);
+      if (!resp || !resp.success) {
+        $.jnotify((resp && resp.message) || 'Error', 'error');
+        return;
+      }
+      $property.addClass('is-saved');
+      window.setTimeout(function() { $property.removeClass('is-saved'); }, 1200);
+    },
+    error: function() {
+      $select.prop('disabled', false);
+      $.jnotify('Error', 'error');
+    }
+  });
+};
+
+/**
+ * Read the card again once Saturne has traced a quick event: the conversation and the recent events show it.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.reloadCard = function() {
+  if ($('.digirisk-ticket-card .dtc-conversation').length) {
+    window.location.reload();
+  }
 };
 
 /**
@@ -302,6 +533,18 @@ window.digiriskdolibarr.ticketConversation.switchMode = function() {
   $form.find('.dtc-composer__mentions').toggle(mode === 'internal');
   var label = (mode === 'public') ? ($form.data('lang-send') || 'Send') : ($form.data('lang-savenote') || 'Save');
   $form.find('.dtc-composer__send-label').text(label);
+  if (mode === 'public') {
+    window.digiriskdolibarr.ticketConversation.loadDefaultTemplate($form);
+  }
+};
+
+/**
+ * Rich text editor of the message.
+ *
+ * @return {Object|null} CKEditor instance, null when the message is a plain textarea.
+ */
+window.digiriskdolibarr.ticketConversation.getEditor = function() {
+  return (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances && CKEDITOR.instances.dtc_body) || null;
 };
 
 /**
@@ -310,10 +553,35 @@ window.digiriskdolibarr.ticketConversation.switchMode = function() {
  * @return {string} HTML body.
  */
 window.digiriskdolibarr.ticketConversation.getBody = function() {
-  if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances && CKEDITOR.instances.dtc_body) {
-    return CKEDITOR.instances.dtc_body.getData();
+  var editor = window.digiriskdolibarr.ticketConversation.getEditor();
+  return editor ? editor.getData() : ($('#dtc_body').val() || '');
+};
+
+/**
+ * Replace the body.
+ *
+ * @param  {string}   body     HTML body.
+ * @param  {Function} callback Called once the editor has it, optional.
+ * @return {void}
+ */
+window.digiriskdolibarr.ticketConversation.setBody = function(body, callback) {
+  var editor = window.digiriskdolibarr.ticketConversation.getEditor();
+  $('#dtc_body').val(body);
+  if (editor) {
+    editor.setData(body, { callback: callback });
+  } else if (callback) {
+    callback();
   }
-  return $('#dtc_body').val() || '';
+};
+
+/**
+ * Tell whether the message holds neither text nor image.
+ *
+ * @return {boolean}
+ */
+window.digiriskdolibarr.ticketConversation.isBodyEmpty = function() {
+  var $body = $('<div>').append($.parseHTML(window.digiriskdolibarr.ticketConversation.getBody()));
+  return $.trim($body.text()) === '' && $body.find('img').length === 0;
 };
 
 /**
@@ -322,10 +590,7 @@ window.digiriskdolibarr.ticketConversation.getBody = function() {
  * @return {void}
  */
 window.digiriskdolibarr.ticketConversation.clearBody = function() {
-  if (typeof CKEDITOR !== 'undefined' && CKEDITOR.instances && CKEDITOR.instances.dtc_body) {
-    CKEDITOR.instances.dtc_body.setData('');
-  }
-  $('#dtc_body').val('');
+  window.digiriskdolibarr.ticketConversation.setBody('');
 };
 
 /**
@@ -341,12 +606,22 @@ window.digiriskdolibarr.ticketConversation.send = function() {
   }
   var mode = $form.attr('data-mode');
   var body = window.digiriskdolibarr.ticketConversation.getBody();
-  if ($.trim($('<div>').html(body).text()) === '') {
+  if (window.digiriskdolibarr.ticketConversation.isBodyEmpty() || $form.find('[data-thread-send]').prop('disabled')) {
     return;
+  }
+  if (mode === 'public') {
+    // A recipient typed but not confirmed is one of the mail, an address mistyped stops it
+    var isValid = $form.find('.dtc-chip-input').map(function() {
+      return window.digiriskdolibarr.ticketConversation.flushChipInput($(this));
+    }).get().every(Boolean);
+    if (!isValid || (!$form.find('.dtc-recipients .dtc-chip').length && !window.confirm($form.attr('data-dtc-no-recipient')))) {
+      return;
+    }
   }
   var data = {
     body: body,
-    subject: $form.find('[name="subject"]').val() || '',
+    // The subject belongs to the mail: a note keeps the one of the ticket
+    subject: (mode === 'public') ? ($form.find('[name="subject"]').val() || '') : '',
     private: (mode === 'public') ? 0 : 1
   };
   if (mode === 'public') {
@@ -366,6 +641,11 @@ window.digiriskdolibarr.ticketConversation.send = function() {
     type: 'POST',
     dataType: 'json',
     success: function(resp) {
+      if (resp && resp.success && resp.reload) {
+        // The answer changed the status of the ticket: its message waits in the page read again
+        window.location.href = $card.data('url') + '?id=' + $card.data('ticket-id');
+        return;
+      }
       $btn.prop('disabled', false);
       if (!resp || !resp.success) {
         $.jnotify((resp && resp.message) || 'Error', 'error');
@@ -378,8 +658,14 @@ window.digiriskdolibarr.ticketConversation.send = function() {
       window.digiriskdolibarr.ticketConversation.renderFiles($form);
       $form.find('#dtc_linked_files').val(null).trigger('change');
       $form.find('#dtc_linked_files_as_links').prop('checked', false);
+      $form.find('.dtc-model-select').val('0');
+      window.digiriskdolibarr.ticketConversation.loadTemplate($form, 0);
       window.digiriskdolibarr.ticketConversation.scrollBottom();
-      $.jnotify(resp.message, 'success');
+      if (resp.type === 'errors') {
+        $.jnotify(resp.message, 'error', true);
+      } else {
+        $.jnotify(resp.message, resp.type === 'warnings' ? 'warning' : 'success');
+      }
     },
     error: function() {
       $btn.prop('disabled', false);

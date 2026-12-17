@@ -471,7 +471,7 @@ class DigiriskDolibarr extends SaturneApi
 	/**
 	 * Validate and resolve the risk assessment method, 0-100 cotation, and 5 advanced criteria.
 	 * Enforces mutual exclusivity between:
-	 * - Simple evaluation ('standard'): 4 thresholds (0 [0-47], 48 [48-50], 51 [51-80], 100 [81-100] or scale 1..4), no advanced criteria allowed.
+	 * - Simple evaluation ('standard'): 4 thresholds (0 [0-47], 48 [48-50], 51 [51-79], 100 [80-100] or scale 1..4), no advanced criteria allowed.
 	 * - Advanced evaluation ('advanced'): 5 criteria (gravite 0..4, exposition/frequence 0..4, occurrence/historique 1..4, formation/maitrise 1..4, protection/milieu 1..4) transferred to 0..100 via default.json matrix.
 	 *
 	 * @param array               $data     Request payload
@@ -567,7 +567,7 @@ class DigiriskDolibarr extends SaturneApi
 			}
 
 			if (!in_array($cotation, [0, 48, 51, 100], true)) {
-				throw new RestException(400, 'Invalid standard cotation: must be one of the 4 thresholds (0 [0-47], 48 [48-50], 51 [51-80], 100 [81-100])');
+				throw new RestException(400, 'Invalid standard cotation: must be one of the 4 thresholds (0 [0-47], 48 [48-50], 51 [51-79], 100 [80-100])');
 			}
 
 			return [
@@ -1112,8 +1112,8 @@ class DigiriskDolibarr extends SaturneApi
 			'cotation_scales'    => [
 				1 => ['scale' => 1, 'cotation' => 0,   'min' => 0,  'max' => 47,  'color' => 'grey'],
 				2 => ['scale' => 2, 'cotation' => 48,  'min' => 48, 'max' => 50,  'color' => 'orange'],
-				3 => ['scale' => 3, 'cotation' => 51,  'min' => 51, 'max' => 80,  'color' => 'red'],
-				4 => ['scale' => 4, 'cotation' => 100, 'min' => 81, 'max' => 100, 'color' => 'black'],
+				3 => ['scale' => 3, 'cotation' => 51,  'min' => 51, 'max' => 79,  'color' => 'red'],
+				4 => ['scale' => 4, 'cotation' => 100, 'min' => 80, 'max' => 100, 'color' => 'black'],
 			],
 			'advanced_criteria'  => [
 				'gravite'    => ['min' => 0, 'max' => 4, 'values' => $advancedConfig['risk_variable']['gravite'] ?? []],

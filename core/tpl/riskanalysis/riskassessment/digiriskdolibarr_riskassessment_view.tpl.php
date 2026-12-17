@@ -8,7 +8,7 @@ $lastRiskAssessment = array_filter($allRiskAssessment, function($riskAssessment)
 // below reads it either way, and an empty array left there raised a warning on every one of its properties
 $lastRiskAssessment = !empty($lastRiskAssessment) ? array_shift($lastRiskAssessment) : new RiskAssessment($db);
 
-$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+$defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
 
 if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 	usort($allRiskAssessment, function ($riskAssessmentComparer, $riskAssessmentCompared) {
@@ -151,6 +151,7 @@ if (is_array($allRiskAssessment) && !empty($allRiskAssessment)) :
 													<?php $userAuthor = $usersList[$lastEvaluation->fk_user_creat?:$user->id];
 													echo $userAuthor->getNomUrl(-1); ?>
 												</span>
+												<?php echo digiriskdolibarr_get_modification_badge((int) $lastEvaluation->fk_user_modif, $lastEvaluation->tms, (int) $lastEvaluation->fk_user_creat, getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($lastEvaluation->date_riskassessment) ? $lastEvaluation->date_riskassessment : $lastEvaluation->date_creation, $usersList); ?>
 											</div>
 											<div class="risk-evaluation-comment">
 												<?php echo dol_trunc($lastEvaluation->comment, 120); ?>
@@ -228,6 +229,10 @@ else : ?>
 <div class="risk-evaluation-none"><?php echo $langs->trans('RiskNotAssessed'); ?></div>
 <?php endif;
 $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
+
+// A new assessment starts from the choices of the last one (#3628): its simple cotation or its criteria are preselected,
+// so that only what changed needs a click. The comment, the date and the photos stay blank, they describe the new one.
+$prefillAssessment = $lastRiskAssessment->id > 0 && $lastRiskAssessment->cotation !== null && $lastRiskAssessment->cotation !== '';
 ?>
 <!-- RISK EVALUATION ADD MODAL-->
 <div class="risk-evaluation-add-modal">
@@ -297,12 +302,12 @@ $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
                                                      data-variable-id="<?php echo 152 + $cotation; ?>"
                                                      data-seuil="<?php echo  $evaluation->getEvaluationScale(); ?>"
                                                      data-scale="<?php echo  $evaluation->getEvaluationScale(); ?>"
-                                                     class="risk-evaluation-cotation cotation"><?php echo $shownCotation; ?></div>
+                                                     class="risk-evaluation-cotation cotation<?php echo ($prefillAssessment && $lastRiskAssessment->method == 'standard' && (int) $lastRiskAssessment->cotation === (int) $cotation) ? ' selected-cotation' : ''; ?>"><?php echo $shownCotation; ?></div>
                                             <?php endforeach;
                                         endif; ?>
 									</div>
 								</div>
-								<input class="risk-evaluation-seuil" type="hidden">
+								<input class="risk-evaluation-seuil" type="hidden" value="<?php echo $prefillAssessment ? (int) $lastRiskAssessment->cotation : ''; ?>">
 								<?php $evaluationMethod  = $advancedCotationMethodArray[0];
 								$evaluationMethodSurvey  = $evaluationMethod['option'][$risk->type . '_variable']; ?>
 								<div class="wpeo-gridlayout cotation-advanced" style="<?php echo ($lastRiskAssessment->method == "advanced") ? " display:block" : " display:none" ?>">
@@ -322,11 +327,16 @@ $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
 										</div>
 										<?php $l = 0; ?>
 										<?php foreach ($evaluationMethodSurvey as $critere) :
-											$name = strtolower($critere['name']); ?>
+											$name = strtolower($critere['name']);
+											$key  = $lastRiskAssessment->advancedCotation[$critere['key']] ?? ''; ?>
 											<div class="table-row">
 												<div class="table-cell"><?php echo $critere['name'] ; ?></div>
 												<?php foreach ($critere['option']['survey']['request'] as $request) : ?>
-													<div class="table-cell can-select cell-<?php echo  !empty($evaluationId) ? $evaluationId : 0 ; ?>"
+													<div class="table-cell can-select cell-<?php echo  !empty($evaluationId) ? $evaluationId : 0 ;
+													// Same test as the edit modal: level 0 is a real choice, an unset criterion is not
+													if ($prefillAssessment && $lastRiskAssessment->method == 'advanced' && $key !== '' && isset($request['seuil'], $lastRiskAssessment->$key) && (int) $request['seuil'] === (int) $lastRiskAssessment->$key) {
+														echo ' active';
+													} ?>"
 														 data-type="<?php echo $name ?>"
 														 data-id="<?php echo  $risk->id ? $risk->id : 0 ; ?>"
 														 data-evaluation-id="<?php echo !empty($evaluationId) ? $evaluationId : 0 ; ?>"
@@ -343,8 +353,9 @@ $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
 						</div>
 						<div class="risk-evaluation-calculated-cotation" style="<?php echo ($lastRiskAssessment->method == "advanced") ? " display:block" : " display:none" ?>">
 							<span class="title"><i class="fas fa-chart-line"></i> <?php echo $langs->trans('CalculatedEvaluation'); ?><required>*</required></span>
-							<div data-scale="1" class="risk-evaluation-cotation cotation">
-								<span><?php echo 0 ?></span>
+							<?php $prefillAdvanced = $prefillAssessment && $lastRiskAssessment->method == 'advanced'; ?>
+							<div data-scale="<?php echo $prefillAdvanced ? $lastRiskAssessment->getEvaluationScale() : 1; ?>" class="risk-evaluation-cotation cotation">
+								<span><?php echo $prefillAdvanced ? (int) $lastRiskAssessment->cotation : 0; ?></span>
 							</div>
 						</div>
 						<div class="risk-evaluation-comment">
@@ -390,6 +401,7 @@ $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
 											<?php $userAuthor = $usersList[$lastRiskAssessment->fk_user_creat?:$user->id];
 											echo $userAuthor->getNomUrl(-1); ?>
 										</span>
+										<?php echo digiriskdolibarr_get_modification_badge((int) $lastRiskAssessment->fk_user_modif, $lastRiskAssessment->tms, (int) $lastRiskAssessment->fk_user_creat, getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE') && !empty($lastRiskAssessment->date_riskassessment) ? $lastRiskAssessment->date_riskassessment : $lastRiskAssessment->date_creation, $usersList); ?>
 									</div>
 									<div class="risk-evaluation-comment">
 										<?php echo dol_trunc($lastRiskAssessment->comment, 120); ?>
@@ -406,7 +418,7 @@ $evaluation->method = $lastRiskAssessment->method ?: "standard" ;
 					<span><?php echo $langs->trans('CloseModal'); ?></span>
 				</div>
 				<?php if ($permissiontoadd) : ?>
-					<div class="risk-evaluation-create wpeo-button button-blue button-disable modal-close" value="<?php echo $risk->id ?>">
+					<div class="risk-evaluation-create wpeo-button button-blue<?php echo $prefillAssessment ? '' : ' button-disable'; ?> modal-close" value="<?php echo $risk->id ?>">
 						<i class="fas fa-plus"></i> <span><?php echo $langs->trans('Add'); ?></span>
 					</div>
 				<?php else : ?>

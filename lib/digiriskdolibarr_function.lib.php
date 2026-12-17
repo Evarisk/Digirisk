@@ -54,6 +54,8 @@ function digirisk_organization_actions()
         if (!empty($arrayIds)) {
             $trashElement = new DigiriskElement($db);
             $trashID      = $trashElement->getTrashID();
+            // Element dragged: the only one whose new place among the same siblings is told in the agenda
+            $movedID      = GETPOSTINT('moved_id');
             // Ranks count among the siblings of a parent, not along the whole list sent: the navigation panel
             // only renders its open branches, the elements of the others are not sent and keep their ranks.
             // A branch is rendered in one piece, so the siblings sent are always all the siblings (#5063)
@@ -63,6 +65,7 @@ function digirisk_organization_actions()
                 if ($digiriskelement->fetch((int) $elementId) <= 0) {
                     continue;
                 }
+                $digiriskelement->oldcopy   = dol_clone($digiriskelement, 2);
                 $parentID                   = (int) $arrayParentIds[$position];
                 $rankByParent[$parentID]    = ($rankByParent[$parentID] ?? 0) + 1;
                 $digiriskelement->ranks     = $rankByParent[$parentID];
@@ -76,7 +79,14 @@ function digirisk_organization_actions()
                         $digiriskelement->status = DigiriskElement::STATUS_VALIDATED;
                     }
                 }
-                $digiriskelement->update($user);
+
+                $hasMoved   = (int) $digiriskelement->oldcopy->fk_parent != $parentID || (int) $digiriskelement->oldcopy->status != (int) $digiriskelement->status;
+                $hasNewRank = (int) $digiriskelement->oldcopy->ranks != $digiriskelement->ranks;
+                // The whole tree is sent at each drop: an element left where it was is not written again, and one
+                // whose rank is only shifted by the drop of another gets no event in the agenda (#4313)
+                if ($hasMoved || $hasNewRank) {
+                    $digiriskelement->update($user, (int) (!$hasMoved && $digiriskelement->id != $movedID));
+                }
             }
         }
 
@@ -597,6 +607,49 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
 }
 
 /**
+ * Last update of each GP/UT of the entity, shown next to its ref in the navigation tree - issue #1860
+ *
+ * What updates the risk assessment of an element: a risk added or changed, and its assessments, its actions, the
+ * evaluators and the signs of the element. Not the element itself, whose tms moves when the tree is only reordered.
+ * Its creation is the date of an element left as it was created. One request for the whole tree, kept for the
+ * branches the page renders later (navigation.js loads a folded groupment when it is unfolded)
+ *
+ * @return array<int, int> Timestamp of the last update, by element id
+ */
+function digirisk_element_last_updates(): array
+{
+    global $conf, $db;
+
+    static $lastUpdates = null;
+    if ($lastUpdates !== null) {
+        return $lastUpdates;
+    }
+
+    $entity = (int) $conf->entity;
+    $risk   = MAIN_DB_PREFIX . 'digiriskdolibarr_risk';
+
+    $sql  = 'SELECT u.fk_element, MAX(u.tms) AS lastupdate FROM (';
+    $sql .= ' SELECT r.fk_element, r.tms FROM ' . $risk . ' AS r WHERE r.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT r.fk_element, ra.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS ra INNER JOIN ' . $risk . ' AS r ON r.rowid = ra.fk_risk WHERE r.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT r.fk_element, t.tms FROM ' . MAIN_DB_PREFIX . 'projet_task AS t INNER JOIN ' . MAIN_DB_PREFIX . 'projet_task_extrafields AS te ON te.fk_object = t.rowid INNER JOIN ' . $risk . ' AS r ON r.rowid = te.fk_risk WHERE r.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT ev.fk_parent, ev.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_evaluator AS ev WHERE ev.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT rs.fk_element, rs.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risksign AS rs WHERE rs.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT d.rowid, d.date_creation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS d WHERE d.entity = ' . $entity;
+    $sql .= ') AS u GROUP BY u.fk_element';
+
+    $lastUpdates = [];
+    $resql       = $db->query($sql);
+    if ($resql) {
+        while ($obj = $db->fetch_object($resql)) {
+            $lastUpdates[(int) $obj->fk_element] = (int) $db->jdate($obj->lastupdate);
+        }
+        $db->free($resql);
+    }
+
+    return $lastUpdates;
+}
+
+/**
  *	Display Recursive tree process for the left GP/UT navigation panel.
  *  Keeps the navigation hooks (.unit / #unit / #menu / data-object-id / .sub-list / .toggled)
  *  used by saturneElement.js and adds the organization interactions: drag & drop reorder,
@@ -634,7 +687,8 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
         return;
     }
 
-    $riskType = GETPOSTISSET('risk_type') && !empty(GETPOST('risk_type')) ? GETPOST('risk_type') : 'risk';
+    $riskType    = GETPOSTISSET('risk_type') && !empty(GETPOST('risk_type')) ? GETPOST('risk_type') : 'risk';
+    $lastUpdates = digirisk_element_last_updates();
 
     foreach ($digiriskElementTree as $element) {
         $obj         = $element['object'];
@@ -686,7 +740,12 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
                     <a id="slider" class="linkElement id<?php echo $obj->id; ?>" value="<?php echo $obj->id; ?>" href="<?php echo $navLink; ?>"><?php echo $obj->ref; ?></a>
                 </div>
 
-                <?php echo digirisk_element_label($obj, 'name'); ?>
+                <div class="element-text">
+                    <?php echo digirisk_element_label($obj, 'name'); ?>
+                    <?php if (!$isTrash && !empty($lastUpdates[(int) $obj->id])) : ?>
+                    <span class="element-last-update" title="<?php echo dol_escape_htmltag($langs->trans('DigiriskElementLastUpdateHelp')); ?>"><?php echo $langs->trans('DigiriskElementLastUpdate', dol_print_date($lastUpdates[(int) $obj->id], 'day', 'tzuser')); ?></span>
+                    <?php endif; ?>
+                </div>
 
                 <div class="actions">
                     <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $type == 'groupment' && !$isTrash && !$isTrashed) : ?>
@@ -3137,6 +3196,75 @@ function digirisk_get_user_list(): DigiriskLazyMap
 }
 
 /**
+ * Return the initials of somebody, three at most
+ *
+ * @param  string $name Full name
+ * @return string       Initials, in upper case, escaped for HTML
+ */
+function digiriskdolibarr_get_name_initials(string $name): string
+{
+    return dol_escape_htmltag(dol_strtoupper(dol_substr(dolGetFirstLetters($name), 0, 3)));
+}
+
+/**
+ * Return the link to a user reduced to its initials, its tooltip giving the full name
+ *
+ * getNomUrl() has no such mode: its link and its tooltip are kept, only its name gives way to the initials.
+ *
+ * @param  User   $user   User, fetched
+ * @param  string $option Option of getNomUrl(), 'nolink' for the tooltip alone
+ * @return string         HTML link
+ */
+function digiriskdolibarr_get_user_initials_url(User $user, string $option = ''): string
+{
+    global $langs;
+
+    $userInitials = digiriskdolibarr_get_name_initials($user->getFullName($langs));
+
+    return (string) preg_replace_callback('/(<span class="nopadding usertext[^"]*">)[^<]*(<\/span>)/', function ($userText) use ($userInitials) {
+        return $userText[1] . $userInitials . $userText[2];
+    }, $user->getNomUrl(0, $option), 1);
+}
+
+/**
+ * Return who last modified an assessment or an action, and when, to print after its author and its date (#4327)
+ *
+ * The author and the date of the creation stay what they are: the risk assessment document relies on them. Nothing is
+ * returned for a row never modified, nor when its author modified it on the very day already shown. Another user on that
+ * day is named without the date: it is the one already shown, and the date Saturne kept until #1180 for older rows.
+ *
+ * @param  int                                     $modifierId       User of the last modification, 0 when there was none
+ * @param  int|string|null                         $modificationDate Timestamp of the last modification
+ * @param  int                                     $authorId         User shown as the author
+ * @param  int|string|null                         $shownDate        Timestamp of the date shown next to the author
+ * @param  array<int, User>|ArrayAccess<int, User> $usersList        Users by ID, an array or digirisk_get_user_list()
+ * @return string                                                    HTML, empty when there is nothing to tell
+ */
+function digiriskdolibarr_get_modification_badge(int $modifierId, $modificationDate, int $authorId, $shownDate, $usersList): string
+{
+    global $langs;
+
+    if ($modifierId <= 0 || empty($modificationDate)) {
+        return '';
+    }
+
+    $modificationDay = dol_print_date($modificationDate, 'day');
+    $sameDay         = $modificationDay === dol_print_date($shownDate, 'day');
+    if ($modifierId === $authorId && $sameDay) {
+        return '';
+    }
+
+    $modifier = $usersList[$modifierId] ?? null;
+    if (!is_object($modifier) || empty($modifier->id)) {
+        return '';
+    }
+
+    $title = $sameDay ? $langs->transnoentities('ModifiedByUser', $modifier->getFullName($langs)) : $langs->transnoentities('ModifiedOnBy', $modificationDay, $modifier->getFullName($langs));
+
+    return '<span class="digirisk-modification" title="' . dol_escape_htmltag($title) . '"><i class="fas fa-user-edit"></i> ' . ($sameDay ? '' : $modificationDay . ' ') . digiriskdolibarr_get_user_initials_url($modifier) . '</span>';
+}
+
+/**
  * Get the collection giving the risk assessments of a risk
  *
  * Risk lists are paginated and read this collection by risk id, but used to build it from a
@@ -3466,6 +3594,52 @@ function digiriskPreventionPlanDocumentTexts(): array
 }
 
 /**
+ * Text of a content written in the HTML editor, for a document that takes plain text: a line per block, the items of
+ * the lists set back behind a dash.
+ *
+ * strip_tags() alone left the items of a list without dash, or glued together, as soon as the text had been saved once
+ * from the editor: the default texts carried the dashes and the line breaks themselves, next to the bullets of the
+ * editor (#3683). Both ways of writing a list give the same lines here.
+ *
+ * @param  string $html Content of the editor, or plain text
+ * @return string       Plain text, with line feeds
+ */
+function digiriskdolibarr_html_to_document_text(string $html): string
+{
+    if (!preg_match('/<(?:br|p|div|li|h[1-6])\b/i', $html)) {
+        return dol_html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5);
+    }
+
+    // The line feeds and tabs between the tags only lay out the source
+    $text = str_replace(["\r", "\n", "\t"], ' ', $html);
+    $text = (string) preg_replace([
+        '/ {2,}/',
+        // A paragraph opening an item or following a title goes on the same line, or right under it
+        '/(<li\b[^>]*>|<\/h[1-6]>) *<p\b[^>]*>/i',
+        '/ *<li\b[^>]*> *(?:- +)?/i',
+        '/ *<h[1-6]\b[^>]*> */i',
+        '/ *<(?:br\b[^>]*|\/?(?:p|div|ul|ol|table|tr)\b[^>]*|\/(?:h[1-6]|li))> */i',
+    ], [' ', '$1', "\n - ", "\n\n", "\n"], $text);
+    $text = dol_html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5);
+
+    $lines = [];
+    foreach (explode("\n", str_replace("\xC2\xA0", ' ', $text)) as $line) {
+        $isItem = strpos($line, ' - ') === 0;
+        $line   = $isItem ? rtrim($line) : trim($line);
+        // Never more than one empty line in a row, and none before an item
+        if ($line === '' && (empty($lines) || end($lines) === '')) {
+            continue;
+        }
+        if ($isItem && end($lines) === '') {
+            array_pop($lines);
+        }
+        $lines[] = $line;
+    }
+
+    return trim(implode("\n", $lines), "\n");
+}
+
+/**
  * Parts of the prevention plan document that can carry images, in the order of the document.
  *
  * Each part is printed with the translation key of its title. "Circulation sur le site" has no text
@@ -3654,4 +3828,131 @@ function digirisk_delete_import_archive(string $dir, string $archiveName): void
     }
 
     dol_delete_file($dir . $archiveName, 1);
+}
+
+/**
+ * List the signatories of an object for the recipient lists (To, Cc) of its mail form
+ *
+ * Their key is "signatory_<id>": core/actions_sendmails.inc.php reads a numeric key as the id of a contact, and the id
+ * of a signature is not one. digirisk_signatory_mail_receivers() turns the key back into an address before the sending
+ *
+ * @param  SaturneSignature      $signatory  Signature object the fetch runs on
+ * @param  int                   $objectId   Id of the signed object
+ * @param  string                $objectType Element of the signed object: preventionplan, firepermit
+ * @return array<string, string>             Labels "LASTNAME Firstname <email>", indexed by key
+ * @throws Exception
+ */
+function digirisk_signatory_mail_recipients(SaturneSignature $signatory, int $objectId, string $objectType): array
+{
+    $recipients  = [];
+    $signatories = $signatory->fetchSignatories($objectId, $objectType);
+    if (is_array($signatories)) {
+        foreach ($signatories as $objectSignatory) {
+            $recipients['signatory_' . $objectSignatory->id] = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname) . (!empty($objectSignatory->email) ? ' <' . $objectSignatory->email . '>' : '');
+        }
+    }
+
+    return $recipients;
+}
+
+/**
+ * Turn the signatories picked in the mail form into addresses, before core/actions_sendmails.inc.php reads the form
+ *
+ * Each "signatory_<id>" leaves receiver[] (receivercc[]) and its address joins the free field sendto (sendtocc), which
+ * the core sends as it is. A signatory without a valid email is left out, with a warning. Runs only when the form is
+ * sent, not when a file is attached or a template picked: the form shown again keeps the signatories selected
+ *
+ * The values replaced are returned: put them back in $_POST after the core, so that a form shown again after a failed
+ * sending keeps the signatories picked instead of their addresses in the free fields
+ *
+ * @param  SaturneSignature     $signatory  Signature object the fetch runs on
+ * @param  int                  $objectId   Id of the signed object
+ * @param  string               $objectType Element of the signed object: preventionplan, firepermit
+ * @param  string               $action     Action of the page
+ * @return array<string, mixed>             Values of $_POST replaced, indexed by field
+ * @throws Exception
+ */
+function digirisk_signatory_mail_receivers(SaturneSignature $signatory, int $objectId, string $objectType, string $action): array
+{
+    global $langs;
+
+    $replaced = [];
+    if ($action != 'send' || GETPOST('addfile') || GETPOST('removeAll') || GETPOST('removAll') || GETPOST('removedfile') || GETPOST('cancel') || GETPOST('modelselected')) {
+        return $replaced;
+    }
+
+    $signatoriesByKey = [];
+    $signatories      = $signatory->fetchSignatories($objectId, $objectType);
+    if (is_array($signatories)) {
+        foreach ($signatories as $objectSignatory) {
+            $signatoriesByKey['signatory_' . $objectSignatory->id] = $objectSignatory;
+        }
+    }
+
+    foreach (['receiver' => 'sendto', 'receivercc' => 'sendtocc'] as $listField => $freeField) {
+        $picked = GETPOST($listField, 'alphawithlgt');
+        if (!is_array($picked)) {
+            $picked = [$picked];
+        }
+
+        $kept      = [];
+        $addresses = [];
+        foreach ($picked as $key) {
+            if (!isset($signatoriesByKey[$key])) {
+                $kept[] = $key;
+                continue;
+            }
+
+            $objectSignatory = $signatoriesByKey[$key];
+            $name            = dol_strtoupper($objectSignatory->lastname) . ' ' . ucfirst($objectSignatory->firstname);
+            if (isValidEmail($objectSignatory->email)) {
+                $addresses[] = dol_string_nospecial($name, ' ', [',']) . ' <' . $objectSignatory->email . '>';
+            } else {
+                setEventMessages($langs->trans('NoEmailSet', $name), [], 'warnings');
+            }
+        }
+
+        if (count($kept) == count($picked)) {
+            continue;
+        }
+
+        $replaced[$listField] = $_POST[$listField] ?? null;
+        $replaced[$freeField] = $_POST[$freeField] ?? null;
+        $_POST[$listField]    = $kept;
+        $_POST[$freeField]    = implode(', ', array_filter(array_merge([trim(GETPOST($freeField, 'alphawithlgt'))], $addresses)));
+    }
+
+    return $replaced;
+}
+
+/**
+ * Extrafields of an object that its copy can take over
+ *
+ * A unique value cannot be held twice. The id of the element in the former WordPress version and the short link of
+ * EasyURL name the source: the copy carrying them would be taken for it.
+ *
+ * @param  CommonObject         $object Source object, with its extrafields loaded
+ * @return array<string, mixed>         Extrafields indexed by options_<name>
+ */
+function digiriskdolibarr_get_cloneable_extrafields(CommonObject $object): array
+{
+    global $db;
+
+    $arrayOptions = is_array($object->array_options) ? $object->array_options : [];
+    if (empty($arrayOptions)) {
+        return [];
+    }
+
+    $extraFields = new ExtraFields($db);
+    $extraFields->fetch_name_optionals_label($object->table_element);
+    $uniqueFields = $extraFields->attributes[$object->table_element]['unique'] ?? [];
+
+    foreach (array_keys($arrayOptions) as $key) {
+        $name = preg_replace('/^options_/', '', $key);
+        if (!empty($uniqueFields[$name]) || in_array($name, ['wp_digi_id', 'easy_url_all_link'], true)) {
+            unset($arrayOptions[$key]);
+        }
+    }
+
+    return $arrayOptions;
 }

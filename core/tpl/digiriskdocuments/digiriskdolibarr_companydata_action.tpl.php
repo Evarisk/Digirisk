@@ -37,6 +37,8 @@ if (empty($conf) || ! is_object($conf)) {
 
 require_once DOL_DOCUMENT_ROOT . '/core/lib/admin.lib.php';
 
+require_once __DIR__ . '/../../../lib/digiriskdolibarr.lib.php';
+
 if ($action == 'update' && GETPOST('cancel', 'alpha')) {
 	$action = '';
 }
@@ -59,11 +61,7 @@ if ($action == 'update' && $permissiontoeditcompanydata) {
 	}
 
 	foreach ($companyDataDates as $constName => $fieldName) {
-		$day   = GETPOSTINT($fieldName . 'day');
-		$month = GETPOSTINT($fieldName . 'month');
-		$year  = GETPOSTINT($fieldName . 'year');
-		// Same Y-m-d string as the social configuration page, empty when the date is cleared
-		dolibarr_set_const($db, $constName, checkdate($month, $day, $year) ? sprintf('%04d-%02d-%02d', $year, $month, $day) : '', 'date', 0, '', $conf->entity);
+		dolibarr_set_const($db, $constName, digiriskdolibarr_get_posted_date($fieldName), 'date', 0, '', $conf->entity);
 	}
 
 	if (!$error) {

@@ -51,6 +51,49 @@ function digiriskdolibarr_task_get_nom_url(Task $task, int $withpicto = 0, int $
 }
 
 /**
+ * Store the user who modifies a task (#4327): Task::update() and the time spent leave the fk_user_modif of the task alone
+ *
+ * The date is set too: it would stay the same for a user changing again only the people or the tags of the task.
+ *
+ * @param  DoliDB $db     Database handler
+ * @param  int    $taskId Task ID
+ * @param  User   $user   User modifying the task
+ * @return bool           false on a database error
+ */
+function digiriskdolibarr_task_set_modifier(DoliDB $db, int $taskId, User $user): bool
+{
+    if ($taskId <= 0 || $user->id <= 0) {
+        return true;
+    }
+
+    return (bool) $db->query('UPDATE ' . MAIN_DB_PREFIX . 'projet_task SET fk_user_modif = ' . ((int) $user->id) . ", tms = '" . $db->idate(dol_now()) . "' WHERE rowid = " . $taskId);
+}
+
+/**
+ * Return the last modification of the tasks digiriskdolibarr_task_set_modifier() went through
+ *
+ * One query for the whole page: the risk lists print many tasks, each of them twice.
+ *
+ * @param  DoliDB $db Database handler
+ * @return array      ['user' => user ID, 'date' => timestamp] by task ID
+ */
+function digiriskdolibarr_task_get_modifications(DoliDB $db): array
+{
+    static $modifications = null;
+
+    if ($modifications === null) {
+        $modifications = [];
+
+        $resql = $db->query('SELECT rowid, tms, fk_user_modif FROM ' . MAIN_DB_PREFIX . 'projet_task WHERE fk_user_modif > 0');
+        while ($resql && ($obj = $db->fetch_object($resql))) {
+            $modifications[(int) $obj->rowid] = ['user' => (int) $obj->fk_user_modif, 'date' => $db->jdate($obj->tms)];
+        }
+    }
+
+    return $modifications;
+}
+
+/**
  * Prepare the tabs of the Digirisk card of a task
  *
  * The native tabs of the task, with the "Task" one leading back to the Digirisk card instead of /projet/tasks/task.php,

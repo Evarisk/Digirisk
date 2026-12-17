@@ -381,7 +381,7 @@ if ($action == 'create') {
 		// Validate.
 		$displayButton = $onPhone ? '<i class="fas fa-check fa-2x"></i>' : '<i class="fas fa-check"></i>' . ' ' . $langs->trans('Validate');
 		if ($object->status == AccidentInvestigation::STATUS_DRAFT) {
-			print '<span class="butAction" id="actionButtonValidate" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=set_validate&token=' . newToken() . '">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonValidate', $displayButton, 'set_validate', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 		} else {
 			print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeDraft', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
 		}
@@ -389,7 +389,7 @@ if ($action == 'create') {
 		// Re-Open.
 		$displayButton = $onPhone ? '<i class="fas fa-lock-open fa-2x"></i>' : '<i class="fas fa-lock-open"></i>' . ' ' . $langs->trans('ReOpenDoli');
 		if ($object->status == AccidentInvestigation::STATUS_VALIDATED && !$allSigned) {
-			print '<span class="butAction" id="actionButtonInProgress" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=set_draft&token=' . newToken() . '">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonInProgress', $displayButton, 'set_draft', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 		} else {
 			print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeValidated', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
 		}
@@ -405,7 +405,7 @@ if ($action == 'create') {
         // Lock.
         $displayButton = $onPhone ?  '<i class="fas fa-lock fa-2x"></i>' : '<i class="fas fa-lock"></i>' . ' ' . $langs->trans('Lock');
         if ($object->status == AccidentInvestigation::STATUS_VALIDATED && $allSigned) {
-            print '<span class="butAction" id="actionButtonLock" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=lock&token=' . newToken() . '">' . $displayButton . '</span>';
+            print saturne_get_action_button('actionButtonLock', $displayButton, 'lock', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
         }  else if ($object->status < AccidentInvestigation::STATUS_VALIDATED) {
             print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeValidated', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
         } else {
@@ -423,14 +423,14 @@ if ($action == 'create') {
 		// Archive.
 		$displayButton = $onPhone ? '<i class="fas fa-archive fa-2x"></i>' : '<i class="fas fa-archive"></i>' . ' ' . $langs->trans('Archive');
 		if ($object->status == AccidentInvestigation::STATUS_LOCKED) {
-			print '<span class="butAction" id="actionButtonArchive" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=set_archive&token=' . newToken() . '">' . $displayButton . '</span>';
+			print saturne_get_action_button('actionButtonArchive', $displayButton, 'set_archive', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 		} else {
 			print '<span class="butActionRefused classfortooltip" title="' . dol_escape_htmltag($langs->trans('ObjectMustBeLockedToArchive', ucfirst($langs->transnoentities('The' . ucfirst($object->element))))) . '">' . $displayButton . '</span>';
 		}
 
 		// Clone.
 		$displayButton = $onPhone ? '<i class="fas fa-clone fa-2x"></i>' : '<i class="fas fa-clone"></i>' . ' ' . $langs->trans('ToClone');
-		print '<span class="butAction" id="actionButtonClone">' . $displayButton . '</span>';
+		print saturne_get_action_button('actionButtonClone', $displayButton, 'clone', $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 
 		// Delete (need delete permission, or if draft, just need create/modify permission).
 		$displayButton = $onPhone ? '<i class="fas fa-trash fa-2x"></i>' : '<i class="fas fa-trash"></i>' . ' ' . $langs->trans('Delete');

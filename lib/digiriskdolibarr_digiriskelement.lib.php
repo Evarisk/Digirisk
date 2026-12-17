@@ -168,3 +168,35 @@ function digiriskelement_prepare_head(DigiriskElement $object): array
 
     return $head;
 }
+
+/**
+ * Add the job of each user to a list of users, after the name
+ *
+ * @param  array<int|string, string> $userList Label by user ID, as select_dolusers() gives it with $outputmode = 1
+ * @return array<int|string, string>           The same list, "Name - job" for the users who have one
+ */
+function digiriskdolibarr_user_list_with_jobs(array $userList): array
+{
+    global $db;
+
+    $userIds = array_filter(array_map('intval', array_keys($userList)), function ($userId) {
+        return $userId > 0;
+    });
+    if (empty($userIds)) {
+        return $userList;
+    }
+
+    $sql   = 'SELECT rowid, job FROM ' . MAIN_DB_PREFIX . 'user WHERE rowid IN (' . implode(',', $userIds) . ") AND job <> ''";
+    $resql = $db->query($sql);
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ': ' . $db->lasterror(), LOG_ERR);
+        return $userList;
+    }
+
+    while ($obj = $db->fetch_object($resql)) {
+        $userList[(int) $obj->rowid] .= ' - ' . $obj->job;
+    }
+    $db->free($resql);
+
+    return $userList;
+}

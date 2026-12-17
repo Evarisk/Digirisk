@@ -20,7 +20,8 @@
  * \brief   JavaScript of the actions tabs (accident investigation, ticket): the view switches between condensed and
  *          detailed, the add button of the header of each section opens the add-action form of that section, a
  *          click on a field of an action edits it in place, the progress of an action is dragged on its slider, both
- *          saved at once, and the Gantt of the actions is laid out.
+ *          saved at once, and the Gantt of the actions is laid out. The cards of the tasks of the risk list are edited
+ *          with the same editors, bound and refreshed by task.js.
  */
 
 'use strict';
@@ -109,7 +110,8 @@ window.digiriskdolibarr.actions.switchView = function(event) {
 
 /**
  * Turn a cell of an action into the editor of its field, filled with its raw value: a text, number or date field, or
- * a copy of the list of the users or of the tags. Leaving the editor saves the new value, Escape gives the cell back.
+ * a copy of the list of the users or of the tags. Leaving the editor saves the new value, Escape gives the cell back,
+ * which the event digiriskActionsCellLeft tells.
  *
  * @param  {Event} event Click on the cell.
  * @return {void}
@@ -124,15 +126,18 @@ window.digiriskdolibarr.actions.editCell = function(event) {
     // attr() rather than data(): data() would turn "12" into a number and "" into undefined
     const value   = String($cell.attr('data-value') || '');
     const content = $cell.html();
-    const taskId  = $cell.closest('tr').data('taskId');
+    const taskId  = $cell.closest('[data-task-id]').data('taskId');
+
+    // Several users or tags are picked in a row, a single assignee
+    const isMultiple = field === 'tags' || field === 'contributors';
 
     const restore = function() {
-        $cell.removeClass('digirisk-actions-cell--editing').html(content);
+        $cell.removeClass('digirisk-actions-cell--editing').html(content).trigger('digiriskActionsCellLeft');
     };
     const save = function(newValue) {
         // Nothing changed: no need for a round trip
         const normalized = Array.isArray(newValue) ? newValue.slice().sort().join(',') : String(newValue);
-        const initial    = field === 'tags' ? value.split(',').filter(Boolean).sort().join(',') : value;
+        const initial    = isMultiple ? value.split(',').filter(Boolean).sort().join(',') : value;
         if (normalized === initial) {
             restore();
             return;
@@ -140,27 +145,55 @@ window.digiriskdolibarr.actions.editCell = function(event) {
         window.digiriskdolibarr.actions.saveField($cell, field, newValue, restore);
     };
 
+    // In a card, the editor is wider than the value it edits: it floats over it, so that the rest of the card stays in place
+    const showEditor = function($editor) {
+        if ($cell.is('td')) {
+            $cell.empty().append($editor);
+            return;
+        }
+        const $floating = $('<span class="digirisk-actions-cell__editor">').append($editor);
+        $cell.html($('<span class="digirisk-actions-cell__held">').html(content)).append($floating);
+
+        const excess = $floating[0].getBoundingClientRect().right - $cell.closest('[data-task-id]')[0].getBoundingClientRect().right;
+        if (excess > 0) {
+            $floating.css('margin-left', -excess);
+        }
+    };
+
+    // Escape and Enter are for the editor: a modal around it would take them as well, and close (keyEvents.js of Saturne)
+    const keepKeys = function(keyEvent) {
+        if (keyEvent.key === 'Escape' || keyEvent.key === 'Enter') {
+            keyEvent.stopPropagation();
+        }
+    };
+
     $cell.addClass('digirisk-actions-cell--editing');
 
-    // Assignee and tags: a copy of the list rendered once under the sections, searchable with select2
-    if (field === 'assignee' || field === 'tags') {
-        const $select = $('#digirisk_actions_editor_' + field).clone().attr('id', 'digirisk-actions-editor-' + field + '-' + taskId);
-        $cell.empty().append($select);
-        $select.val(field === 'tags' ? value.split(',').filter(Boolean) : (parseInt(value, 10) > 0 ? value : '-1'));
+    // Users and tags: a copy of the list rendered once in the page, searchable with select2
+    if (field === 'assignee' || isMultiple) {
+        const $select = $('#digirisk_actions_editor_' + (field === 'tags' ? 'tags' : 'assignee')).clone().attr('id', 'digirisk-actions-editor-' + field + '-' + taskId);
+        if (field === 'contributors') {
+            $select.prop('multiple', true).find('option[value="-1"]').remove();
+        }
+        showEditor($select);
+        $select.val(isMultiple ? value.split(',').filter(Boolean) : (parseInt(value, 10) > 0 ? value : '-1'));
 
         const selected = function() {
-            if (field === 'tags') {
+            if (isMultiple) {
                 return $select.val() || [];
             }
             return parseInt($select.val(), 10) > 0 ? $select.val() : '0';
         };
 
         if ($.fn.select2) {
-            // Several tags are picked in a row: the list stays open until the user clicks away
-            $select.select2({width: '100%', dropdownAutoWidth: true, closeOnSelect: field !== 'tags'});
+            // Several values are picked in a row: the list stays open until the user clicks away. In a modal, the list
+            // belongs to it, else it would open behind
+            const $modal = $cell.closest('.modal-container');
+            $select.select2({width: '100%', dropdownAutoWidth: true, closeOnSelect: !isMultiple, dropdownParent: $modal.length ? $modal : $(document.body)});
             $select.on('select2:close', function() {
                 save(selected());
             });
+            $select.data('select2').$container.add($select.data('select2').$dropdown).on('keydown', keepKeys);
             $select.select2('open');
         } else {
             // A change is followed by a blur: only the first one saves
@@ -173,17 +206,27 @@ window.digiriskdolibarr.actions.editCell = function(event) {
         return;
     }
 
-    const type    = field === 'label' ? 'text' : (field === 'budget' ? 'number' : 'date');
-    const $input  = $('<input class="digirisk-actions-cell__input">').attr('type', type).val(value);
+    const types   = {label: 'text', planned_workload: 'text', budget: 'number', progress: 'number'};
+    const type    = types[field] || 'date';
+    // In a card, too narrow for one line, the label is edited on several
+    const isArea  = field === 'label' && !$cell.is('td');
+    const $input  = (isArea ? $('<textarea rows="3">') : $('<input>').attr('type', type)).addClass('digirisk-actions-cell__input').val(value);
     let isDone      = false; // blur still fires after Enter or Escape
     let isTyping    = false; // a date typed with the keyboard is only saved once left
     let typingTimer = null;
 
-    if (type === 'number') {
+    if (field === 'progress') {
+        $input.attr({min: 0, max: 100, step: 1});
+    } else if (type === 'number') {
         $input.attr({min: 0, step: 'any'});
+    } else if (field === 'planned_workload') {
+        $input.attr('placeholder', '0:00');
     }
-    $cell.empty().append($input);
+    showEditor($input);
     $input.trigger('focus');
+    if (type !== 'date') {
+        $input.trigger('select');
+    }
 
     const leave = function(keep) {
         if (isDone) {
@@ -203,6 +246,7 @@ window.digiriskdolibarr.actions.editCell = function(event) {
     $input.on('blur', function() {
         leave(true);
     });
+    $input.on('keydown', keepKeys);
     $input.on('keydown', function(keyEvent) {
         if (keyEvent.key === 'Escape' || keyEvent.key === 'Enter') {
             keyEvent.preventDefault();
@@ -233,13 +277,16 @@ window.digiriskdolibarr.actions.editCell = function(event) {
  * cell given back as it was.
  *
  * @param  {jQuery}          $cell   Cell of the field.
- * @param  {string}          field   Field of the action: label, assignee, date_start, date_end, budget or tags.
+ * @param  {string}          field   Field of the action, see digiriskdolibarr_update_action_field().
  * @param  {string|string[]} value   New value.
  * @param  {Function}        restore Gives the cell back as it was.
  * @return {void}
  */
 window.digiriskdolibarr.actions.saveField = function($cell, field, value, restore) {
-    const $row = $cell.closest('tr');
+    const $row   = $cell.closest('[data-task-id]');
+    const taskId = $row.data('taskId');
+    // Card of the risk list: the tasks of the risk are sent back, not the page
+    const riskId = $cell.closest('.riskassessment-tasks').attr('value');
 
     $cell.addClass('digirisk-actions-cell--saving');
 
@@ -249,12 +296,18 @@ window.digiriskdolibarr.actions.saveField = function($cell, field, value, restor
         data: {
             token: window.saturne.toolbox.getToken(),
             action: 'updateActionField',
-            taskid: $row.data('taskId'),
+            taskid: taskId,
+            riskid: riskId,
             field: field,
             value: value
         },
         success: function(resp) {
+            if (riskId) {
+                window.digiriskdolibarr.riskassessmenttask.fieldSaved($cell, riskId, taskId, field, value, resp);
+                return;
+            }
             window.digiriskdolibarr.actions.refreshFromPage(resp, $row.attr('id'));
+            window.digiriskdolibarr.actions.showSaved($('#' + $row.attr('id')).find('[data-field="' + field + '"]'));
         },
         error: function(xhr) {
             $cell.removeClass('digirisk-actions-cell--saving');
@@ -264,6 +317,19 @@ window.digiriskdolibarr.actions.saveField = function($cell, field, value, restor
             }
         }
     });
+};
+
+/**
+ * Tell that a field is saved: its new value turns green with a check for two seconds.
+ *
+ * @param  {jQuery} $cells Cells showing the new value.
+ * @return {void}
+ */
+window.digiriskdolibarr.actions.showSaved = function($cells) {
+    $cells.addClass('digirisk-actions-cell--saved');
+    setTimeout(function() {
+        $cells.removeClass('digirisk-actions-cell--saved');
+    }, 2000);
 };
 
 /**

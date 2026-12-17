@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../../../../lib/digiriskdolibarr_risk.lib.php';
+require_once __DIR__ . '/../../../../lib/digiriskdolibarr_task.lib.php';
 
 // Photos of the risk modals, posted by their Saturne media block
 if ( ! $error && $permissiontoadd) {
@@ -15,7 +16,7 @@ if ( ! $error && $action == 'add' && $permissiontoadd) {
 	$cotation    = $data['cotation'];
 	$method      = $data['method'];
 	$category    = $data['category'];
-	$photo       = $data['photo'];
+	$photo       = $data['photo'] ?? null;
 
 	if ($riskComment !== 'undefined') {
 		$risk->description = $riskComment;
@@ -39,7 +40,7 @@ if ( ! $error && $action == 'add' && $permissiontoadd) {
             }
 
 			$evaluationComment  = $data['comment'];
-			$riskAssessmentDate = $data['date'];
+			$riskAssessmentDate = $data['date'] ?? '';
 
 			$evaluation->photo               = $photo;
 			$evaluation->cotation            = $cotation;
@@ -491,6 +492,10 @@ if ( ! $error && $action == 'saveRiskAssessmentTask' && $permissiontoadd) {
 	}
 
 	$result = $task->update($user, empty($conf->global->DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_MODIFY));
+	if ($result > 0) {
+		// Here too: the trigger doing it is not called when its agenda event is turned off
+		digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
+	}
 
 	if ($result > 0 && isset($executiveUser)) {
 		$existingContacts = $task->liste_contact(-1, 'internal', 0, 'TASKEXECUTIVE');
@@ -515,6 +520,41 @@ if ( ! $error && $action == 'saveRiskAssessmentTask' && $permissiontoadd) {
 		header('HTTP/1.1 500 Internal Server Booboo');
 		die(json_encode(array('message' => html_entity_decode($langs->transnoentities($task->errorsToString())), 'code' => '1338')));
 	}
+}
+
+// A field of a task edited in place in its card (actions.js). Only the tasks of its risk are sent back, so the answer
+// depends neither on the page nor on the filters of the list. A refusal is told in plain text
+if ( ! $error && $action == 'updateActionField' && $permissiontoadd) {
+	require_once __DIR__ . '/../../../../lib/digiriskdolibarr_action.lib.php';
+	require_once __DIR__ . '/../../../../lib/digiriskdolibarr_task.lib.php';
+
+	$taskId = GETPOSTINT('taskid');
+	$riskId = GETPOSTINT('riskid');
+
+	// The task must be one of the risk, its own or linked to it (#5878): any other one is not the business of this page
+	$isTaskOfRisk = $risk->fetch($riskId) > 0 && $risk->entity == $conf->entity && $task->fetch($taskId) > 0
+		&& (($task->array_options['options_fk_risk'] ?? 0) == $riskId || in_array($taskId, Risk::getLinkedTaskIdsByRisk($db, [$riskId])[$riskId] ?? []));
+
+	$change = $isTaskOfRisk ? digiriskdolibarr_update_action_field($task, GETPOST('field', 'aZ09'), $user) : null;
+	if ($change === null) {
+		http_response_code(400);
+		print dol_escape_htmltag($isTaskOfRisk ? $task->errorsToString() : $langs->trans('ErrorRecordNotFound'));
+		exit;
+	}
+	digiriskdolibarr_task_log_field_change($task, null, $change['label'], $change['old'], $change['new']);
+
+	// Read by digiriskdolibarr_riskassessment_task_view.tpl.php, as digiriskdolibarr_risklist_view.tpl.php sets them
+	$form      = new Form($db);
+	$DUProject = new Project($db);
+	$DUProject->fetch($risk->type == 'risk' ? getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT') : getDolGlobalInt('DIGIRISKDOLIBARR_ENVIRONMENT_PROJECT'));
+	$contextpage            = 'risklist';
+	$riskAssessmentTaskList = $risk->getTasksWithFkRisk();
+	$taskNextValue          = $refTaskMod->getNextValue('', new Task($db));
+	$timeSpentSortedByTasks = $task->fetchAllTimeSpentAllUsers('AND fk_element > 0', 'element_datehour', 'DESC', 1);
+	$usersList              = digirisk_get_user_list();
+
+	require __DIR__ . '/../riskassessmenttask/digiriskdolibarr_riskassessment_task_view.tpl.php';
+	exit;
 }
 
 if ( ! $error && $action == "deleteRiskAssessmentTask" && $permissiontodelete) {
@@ -658,6 +698,9 @@ if ( ! $error && $action == 'checkTaskProgress' && $permissiontoadd) {
 	}
 
 	$result = $task->update($user, empty($conf->global->DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_TIMESPENT_DELETE));
+	if ($result > 0) {
+		digiriskdolibarr_task_set_modifier($db, (int) $task->id, $user);
+	}
 
 	if ($result > 0) {
 		// Update task OK

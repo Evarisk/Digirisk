@@ -72,7 +72,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 		$this->name        = preg_replace('/^Interface/i', '', get_class($this));
 		$this->family      = "demo";
 		$this->description = "Digiriskdolibarr triggers.";
-		$this->version     = '23.13.0';
+		$this->version     = '23.14.0';
 		$this->picto       = 'digiriskdolibarr_color@digiriskdolibarr';
 	}
 
@@ -120,6 +120,13 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         // perime selon une option qui n'a rien a voir avec lui.
         if (isModEnabled('digiriskdolibarr')) {
             $this->refreshPreventionPlanDocumentOnTrigger($action, $object, $user, $langs);
+
+            // Who modified an action, shown next to it in the risk lists (#4327), whatever the agenda settings. A time
+            // spent changes the task too, its date of modification follows
+            if (in_array($action, ['TASK_MODIFY', 'TASK_TIMESPENT_CREATE', 'TASK_TIMESPENT_MODIFY', 'TASK_TIMESPENT_DELETE'], true)) {
+                require_once __DIR__ . '/../../lib/digiriskdolibarr_task.lib.php';
+                digiriskdolibarr_task_set_modifier($this->db, (int) $object->id, $user);
+            }
         }
 
         // Allowed triggers are a list of trigger from other module that should activate this file
@@ -160,6 +167,9 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
             }
 		    if (getDolGlobalInt('DIGIRISKDOLIBARR_ADVANCED_TRIGGER') == 1 && !empty($object->fields)) {
                 $actioncomm->note_private = $object->getTriggerDescription();
+            } elseif (strstr($action, '_MODIFY') && method_exists($object, 'getChangesDescription')) {
+                // What changed is told whatever the setting (#4235). A published Saturne may not have the method yet
+                $actioncomm->note_private = $object->getChangesDescription();
             }
 		}
 
@@ -300,6 +310,10 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $actioncomm->elementid   = $object->id;
 
                 $actioncomm->label = $langs->transnoentities('ObjectCreateTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                // A copy names the element it comes from (#4583)
+                if (!empty($object->context['createfromclone'])) {
+                    $actioncomm->label = $langs->transnoentities('ElementCloneTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref, $object->context['createfromclone']);
+                }
 
                 $result = $actioncomm->create($user);
 				break;
@@ -308,7 +322,15 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
                 $actioncomm->elementid   = $object->id;
 
-                $actioncomm->label = $langs->transnoentities('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                // The element left its parent, or took another place among its siblings: the agenda tells where (#4313)
+                $elementTypeLabel = $langs->transnoentities(ucfirst($object->element_type));
+                if (isset($object->oldcopy) && (int) $object->oldcopy->fk_parent != (int) $object->fk_parent) {
+                    $actioncomm->label = $langs->transnoentities('DigiriskElementMoveTrigger', $elementTypeLabel, $object->ref, $object->getPlaceName((int) $object->oldcopy->fk_parent), $object->getPlaceName((int) $object->fk_parent));
+                } elseif (isset($object->oldcopy) && (int) $object->oldcopy->ranks != (int) $object->ranks) {
+                    $actioncomm->label = $langs->transnoentities('DigiriskElementReorderTrigger', $elementTypeLabel, $object->ref, $object->getPlaceName((int) $object->fk_parent));
+                } else {
+                    $actioncomm->label = $this->getModificationLabel($object, $elementTypeLabel, $langs);
+                }
 
                 $result = $actioncomm->create($user);
                 break;
@@ -335,7 +357,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
             case 'ACCIDENTINVESTIGATION_MODIFY' :
             case 'FIREPERMIT_MODIFY' :
 			case 'PREVENTIONPLAN_MODIFY' :
-				$actioncomm->label = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 
 				$result = $actioncomm->create($user);
 				break;
@@ -401,7 +423,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'PREVENTIONPLANLINE_MODIFY' :
 				$actioncomm->elementtype = 'preventionplan@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $object->fk_preventionplan;
 
 				$result = $actioncomm->create($user);
@@ -437,7 +459,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'FIREPERMITLINE_MODIFY' :
 				$actioncomm->elementtype = 'firepermit@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $object->fk_firepermit;
 
 				$result = $actioncomm->create($user);
@@ -547,7 +569,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'RISK_MODIFY' :
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(get_class($object)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(get_class($object)), $langs);
 				$actioncomm->fk_element = $object->fk_element;
 
 				$result = $actioncomm->create($user);
@@ -703,7 +725,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $risk->fk_element;
 
 				$result = $actioncomm->create($user);
@@ -750,7 +772,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'EVALUATOR_MODIFY' :
 				$actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
                 $actioncomm->fk_element = $object->fk_parent;
 
 				$result = $actioncomm->create($user);
@@ -779,7 +801,7 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 			case 'ACCIDENTWORKSTOP_MODIFY' :
 				$actioncomm->elementtype = 'accident@digiriskdolibarr';
 
-				$actioncomm->label      = $langs->trans('ObjectModifyTrigger', $langs->transnoentities(ucfirst($object->element)), $object->ref);
+				$actioncomm->label      = $this->getModificationLabel($object, $langs->transnoentities(ucfirst($object->element)), $langs);
 				$actioncomm->fk_element = $object->fk_accident;
 
 				$result = $actioncomm->create($user);
@@ -883,6 +905,24 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         dol_include_once('/digiriskdolibarr/lib/digiriskdolibarr_firepermit.lib.php');
 
         digiriskRefreshFirePermitDocument($this->db, $permitId, $user, $langs);
+    }
+
+    /**
+     * Label of the event of a modification, followed by what changed (#4235): "Assessment RA54: Comment, Gravity 1 → 3"
+     *
+     * @param  object    $object    Object modified
+     * @param  string    $typeLabel Translated type of the object
+     * @param  Translate $langs     Translation object
+     * @return string               Label, in plain text
+     */
+    private function getModificationLabel($object, string $typeLabel, Translate $langs): string
+    {
+        $label = $langs->transnoentities('ObjectModifyTrigger', $typeLabel, $object->ref);
+
+        // A published Saturne may not have the method yet
+        $changes = method_exists($object, 'getChangesSummary') ? $object->getChangesSummary() : '';
+
+        return $changes === '' ? $label : $label . ' : ' . $changes;
     }
 
     /**
@@ -1225,75 +1265,10 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
     protected function ticketSubmittedSubstitutions($object, Translate $langs): array
     {
         dol_include_once('/digiriskdolibarr/lib/digiriskdolibarr_ticket.lib.php');
-        dol_include_once('/digiriskdolibarr/class/digiriskelement.class.php');
-
-        $elementLabels = [];
-        foreach (digiriskdolibarr_ticket_service_ids($object) as $elementId) {
-            // Un objet neuf par element : un fetch en echec laisse les donnees du precedent
-            $digiriskElement = new DigiriskElement($this->db);
-            if ($digiriskElement->fetch($elementId) > 0) {
-                $elementLabels[] = $digiriskElement->ref . ' - ' . $digiriskElement->label;
-            }
-        }
-
-        $lastname  = (string) ($object->array_options['options_digiriskdolibarr_ticket_lastname'] ?? '');
-        $firstname = (string) ($object->array_options['options_digiriskdolibarr_ticket_firstname'] ?? '');
-        $date      = $object->array_options['options_digiriskdolibarr_ticket_date'] ?? 0;
 
         $substitutions = getCommonSubstitutionArray($langs, 0, null, $object);
         complete_substitutions_array($substitutions, $langs, $object);
 
-        $substitutions['__TICKET_REF__']              = (string) $object->ref;
-        $substitutions['__TICKET_TRACK_ID__']         = (string) $object->track_id;
-        $substitutions['__TICKET_SUBJECT__']          = (string) $object->subject;
-        $substitutions['__TICKET_MESSAGE__']          = (string) $object->message;
-        $substitutions['__TICKET_DIGIRISK_ELEMENT__'] = implode(', ', $elementLabels);
-        $substitutions['__TICKET_DECLARANT__']        = trim(dol_strtoupper($lastname) . ' ' . $firstname);
-        $substitutions['__TICKET_DECLARATION_DATE__'] = !empty($date) ? dol_print_date($date, $this->ticketDeclarationDateFormat($date), 'tzuser', $langs) : '';
-        $substitutions['__TICKET_LOCATION__']         = (string) ($object->array_options['options_digiriskdolibarr_ticket_location'] ?? '');
-        $substitutions['__TICKET_TAGS__']             = $this->ticketTags($object);
-        $substitutions['__TICKET_MANAGEMENT_URL__']   = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 2) . '?id=' . $object->id;
-
-        return $substitutions;
-    }
-
-    /**
-     * Format de la date de declaration - issue #5628
-     *
-     * Le formulaire demande l'heure du signalement, et pour un danger grave et imminent elle
-     * compte : elle est donnee avec le jour. Une heure laissee vide au formulaire arrive a
-     * 00:00, qui n'est alors pas une heure de signalement : seul le jour est donne.
-     *
-     * @param  int|string $date Date de declaration
-     * @return string           Format de dol_print_date()
-     */
-    protected function ticketDeclarationDateFormat($date): string
-    {
-        return dol_print_date($date, '%H:%M', 'tzuser') == '00:00' ? 'daytext' : 'dayhourtext';
-    }
-
-    /**
-     * Libelles des tags du ticket, separes par des virgules - issue #5282
-     *
-     * Meme cle et meme rendu que le socle dans ses mails de ticket. C'est elle qui permet a un
-     * modele de nommer le registre, « Danger grave et imminent » compris : le __TICKET_CATEGORY__
-     * du socle rend le dictionnaire c_ticket_category, pas les tags.
-     *
-     * @param  CommonObject $object Ticket declare
-     * @return string               Libelles, vide quand le ticket n'en porte aucun
-     */
-    protected function ticketTags($object): string
-    {
-        require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
-
-        $category = new Categorie($this->db);
-
-        // containing() rend l'entier -1 sur erreur SQL
-        $labels = $category->containing($object->id, Categorie::TYPE_TICKET, 'label');
-        if (!is_array($labels)) {
-            return '';
-        }
-
-        return implode(', ', $labels);
+        return array_merge($substitutions, digiriskdolibarr_ticket_declaration_substitutions($object, $langs));
     }
 }

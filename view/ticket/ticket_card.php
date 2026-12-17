@@ -31,24 +31,27 @@ require_once DOL_DOCUMENT_ROOT . '/ticket/class/ticket.class.php';
 require_once DOL_DOCUMENT_ROOT . '/ticket/class/actions_ticket.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/lib/ticket.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket_card.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_action.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_task.lib.php';
 require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
 require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.formprojet.class.php';
+require_once DOL_DOCUMENT_ROOT . '/core/class/html.formticket.class.php';
 require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
 require_once DOL_DOCUMENT_ROOT . '/comm/action/class/actioncomm.class.php';
 require_once DOL_DOCUMENT_ROOT . '/societe/class/societe.class.php';
 
 global $conf, $db, $hookmanager, $langs, $moduleNameLowerCase, $user;
 
-saturne_load_langs(['ticket', 'companies', 'projects', 'categories', 'other']);
+saturne_load_langs(['ticket', 'companies', 'projects', 'categories', 'interventions', 'mails', 'other']);
 
-$id      = GETPOSTINT('id');
+$action  = GETPOST('action', 'aZ09');
+// The progress of a task is sent under the id of that task, the ticket of the page comes next to it
+$id      = $action === 'set_task_progress_ajax' ? GETPOSTINT('ticket_id') : GETPOSTINT('id');
 $ref     = GETPOST('ref', 'alpha');
 $trackId = GETPOST('track_id', 'alpha');
-$action  = GETPOST('action', 'aZ09');
 
 $now = dol_now();
 
@@ -61,12 +64,15 @@ if ($id > 0 || !empty($ref) || !empty($trackId)) {
     }
 }
 
-// Security
-if (!$user->hasRight('ticket', 'read')) {
-    accessforbidden();
-}
+// Every action below works on the ticket of the page, whether it was opened by its id, its ref or its track id
+$id = (int) $object->id;
 
-$permissionToWrite = $user->hasRight('ticket', 'write') && !$user->socid;
+// Security
+digiriskdolibarr_ticket_check_access($object);
+
+$permissionToWrite  = $user->hasRight('ticket', 'write') && !$user->socid;
+$permissionToReopen = digiriskdolibarr_ticket_can_manage($user) && !$user->socid;
+$permissionToDelete = $user->hasRight('ticket', 'delete') && !$user->socid;
 // Same right as the actions tab (view/ticket/ticket_actions.php), which saves the actions added from this card
 $permissionToAddAction = $permissionToWrite && isModEnabled('project') && $user->hasRight('projet', 'creer');
 $url_page_current  = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 1);
@@ -292,20 +298,78 @@ if ($action === 'set_task_progress_ajax' && $permissionToWrite) {
     exit;
 }
 
-// AJAX: post a conversation message (note interne here; public recipients + email in later steps)
-if ($action === 'post_message_ajax' && $permissionToWrite) {
-    $body    = trim(GETPOST('body', 'restricthtml'));
-    $subject = trim(GETPOST('subject', 'alphanohtml'));
-    $private = GETPOSTINT('private');
-    $toList  = GETPOST('to', 'array') ?: [];
-    $ccList  = GETPOST('cc', 'array') ?: [];
-    if ($body === '') {
-        header('Content-Type: application/json');
+// AJAX: inline (on-the-fly) type, group or severity save
+if ($action === 'setproperty_ajax' && $permissionToWrite) {
+    // Property => prefix of the labels of its dictionary, name of the property on the card
+    $ticketProperties = [
+        'type_code'     => ['TicketTypeShort', 'c_ticket_type', 'Type'],
+        'category_code' => ['TicketCategoryShort', 'c_ticket_category', 'TicketCategory'],
+        'severity_code' => ['TicketSeverityShort', 'c_ticket_severity', 'TicketSeverity'],
+    ];
+    $property = GETPOST('property', 'aZ09');
+    $newCode  = GETPOST('value', 'aZ09');
+    header('Content-Type: application/json');
+    if (!isset($ticketProperties[$property])) {
+        http_response_code(400);
         print json_encode(['success' => 0, 'message' => $langs->trans('ErrorBadParameters')]);
         exit;
     }
-    $object->fetch($id);
-    $willMail = (!$private && (!empty($toList) || !empty($ccList)));
+
+    [$labelPrefix, $dictionary, $propertyLabel] = $ticketProperties[$property];
+    $codeLabel = static function (string $code) use ($db, $dictionary, $labelPrefix, $langs): string {
+        return $code === '' ? '' : (string) $langs->getLabelFromKey($db, $labelPrefix . $code, $dictionary, 'code', 'label', $code);
+    };
+
+    $oldCode           = (string) $object->$property;
+    $object->$property = $newCode;
+    $result            = $object->update($user);
+    if ($result > 0) {
+        digiriskdolibarr_ticket_log_field_change($object, $langs->transnoentities($propertyLabel), $codeLabel($oldCode), $codeLabel($newCode), $ticketLogConst);
+    }
+    print json_encode(['success' => ($result > 0 ? 1 : 0), 'message' => (string) $object->error]);
+    exit;
+}
+
+// AJAX: mail template picked in the composer, its variables replaced: it fills the subject, the text and the copy
+if ($action === 'load_mail_model_ajax' && $permissionToWrite) {
+    $mailTemplate = digiriskdolibarr_ticket_mail_template($object, GETPOSTINT('model_id'));
+    header('Content-Type: application/json');
+    print json_encode($mailTemplate !== null ? ['success' => 1] + $mailTemplate : ['success' => 0, 'message' => $langs->trans('ErrorRecordNotFound')]);
+    exit;
+}
+
+// AJAX: post a conversation message, an internal note or a public answer sent by mail to the recipients
+if ($action === 'post_message_ajax' && $permissionToWrite) {
+    header('Content-Type: application/json');
+
+    $body    = trim(GETPOST('body', 'restricthtml'));
+    $subject = trim(GETPOST('subject', 'alphanohtml'));
+    $private = GETPOSTINT('private');
+    if ($body === '') {
+        print json_encode(['success' => 0, 'message' => $langs->trans('ErrorFieldRequired', $langs->transnoentities('Message'))]);
+        exit;
+    }
+
+    // An address mistyped stops the message: it was dropped, and the mail left without it
+    $mailRecipients = ['to' => [], 'cc' => []];
+    foreach (array_keys($mailRecipients) as $recipientField) {
+        foreach ($private ? [] : (GETPOST($recipientField, 'array') ?: []) as $recipient) {
+            $recipientAddress = digiriskdolibarr_ticket_mail_address((string) $recipient);
+            if ($recipientAddress === '') {
+                $langs->load('errors');
+                print json_encode(['success' => 0, 'message' => $langs->trans('ErrorBadEMail', dol_escape_htmltag((string) $recipient))]);
+                exit;
+            }
+            $mailRecipients[$recipientField][] = $recipientAddress;
+        }
+        $mailRecipients[$recipientField] = array_values(array_unique($mailRecipients[$recipientField]));
+    }
+    // A copy alone is a mail without recipient
+    if (empty($mailRecipients['to']) && !empty($mailRecipients['cc'])) {
+        $mailRecipients = ['to' => $mailRecipients['cc'], 'cc' => []];
+    }
+
+    $willMail = !empty($mailRecipients['to']) && !getDolGlobalString('TICKET_DISABLE_ALL_MAILS');
     // Files of the ticket picked in the composer (#4650): attached to the mail, or sent as download links. The
     // links go in the message itself, so the thread keeps them.
     $linkedFiles      = $willMail ? digiriskdolibarr_ticket_linked_files($object, GETPOST('linked_files', 'array') ?: []) : [];
@@ -313,178 +377,109 @@ if ($action === 'post_message_ajax' && $permissionToWrite) {
     if ($linkedFilesLinks) {
         $body .= digiriskdolibarr_ticket_files_share_block($linkedFiles, digiriskdolibarr_ticket_files_share_links($object, $linkedFiles));
     }
-    $object->subject = $subject ?: ($object->subject ?? '');
-    $object->message = $body;
-    $object->private = $private;
-    $newMsgId = $object->createTicketMessage($user, 0, [], [], [], $willMail);
-    if (!$newMsgId || $newMsgId <= 0) {
-        header('Content-Type: application/json');
-        print json_encode(['success' => 0, 'message' => $object->error ?: $langs->trans('Error')]);
+
+    // On a ticket of its own: the core records the subject and the message of the ticket it is given
+    $messageTicket = new Ticket($db);
+    $messageTicket->fetch($object->id);
+    $messageTicket->subject = $subject ?: (string) $object->subject;
+    $messageTicket->message = $body;
+    $messageTicket->private = $private;
+
+    $newMsgId = (int) $messageTicket->createTicketMessage($user, 0, [], [], [], $willMail);
+    if ($newMsgId <= 0) {
+        print json_encode(['success' => 0, 'message' => $messageTicket->error ?: $langs->trans('Error')]);
         exit;
     }
-    // Process uploaded attachments: move into the ticket dir + index in ecm_files (linked to the message).
-    $fileNameList     = [];
-    $mimeTypeList     = [];
-    $mimeFileNameList = [];
-    if (!empty($_FILES['files']) && !empty($_FILES['files']['name'])) {
-        require_once DOL_DOCUMENT_ROOT . '/ecm/class/ecmfiles.class.php';
-        $ticketDir = $conf->ticket->dir_output . '/' . dol_sanitizeFileName($object->ref);
-        dol_mkdir($ticketDir);
-        $relDir    = 'ticket/' . dol_sanitizeFileName($object->ref);
-        $fileNames = (array) $_FILES['files']['name'];
-        $fileTmps  = (array) $_FILES['files']['tmp_name'];
-        $nbFiles   = count($fileNames);
-        for ($fi = 0; $fi < $nbFiles; $fi++) {
-            if (empty($fileNames[$fi]) || empty($fileTmps[$fi])) {
-                continue;
-            }
-            $safeName = dol_sanitizeFileName($fileNames[$fi]);
-            $destFile = $ticketDir . '/' . $safeName;
-            if (dol_move_uploaded_file($fileTmps[$fi], $destFile, 1) > 0) {
-                $fileNameList[]     = $destFile;
-                $mimeTypeList[]     = dol_mimetype($destFile);
-                $mimeFileNameList[] = $safeName;
-                $ecmFile  = new EcmFiles($db);
-                // Label is NOT NULL: the core fills it with the checksum of the file (addFileIntoDatabaseIndex()).
-                // Without it the index was never created, and the message lost its files on reload (#5568).
-                $checksum = (string) md5_file(dol_osencode($destFile));
-                // A file uploaded under the name of a file of the ticket replaces it: its index already exists.
-                if ($ecmFile->fetch(0, '', $relDir . '/' . $safeName) > 0) {
-                    $ecmFile->label     = $checksum;
-                    $ecmFile->agenda_id = (int) $newMsgId;
-                    $ecmResult          = $ecmFile->update($user);
-                } else {
-                    $ecmFile->filepath        = $relDir;
-                    $ecmFile->filename        = $safeName;
-                    $ecmFile->fullpath_orig   = $safeName;
-                    $ecmFile->label           = $checksum;
-                    $ecmFile->gen_or_uploaded = 'uploaded';
-                    $ecmFile->entity          = $conf->entity;
-                    $ecmFile->src_object_type = 'ticket';
-                    $ecmFile->src_object_id   = (int) $object->id;
-                    $ecmFile->agenda_id       = (int) $newMsgId;
-                    $ecmResult                = $ecmFile->create($user);
-                }
-                if ($ecmResult <= 0) {
-                    dol_syslog('ticket conversation: ecm index failed for ' . $destFile . ': ' . implode(', ', $ecmFile->errors), LOG_WARNING);
-                }
+
+    $uploads     = digiriskdolibarr_ticket_attach_uploads($object, $newMsgId);
+    $notice      = $langs->transnoentities('MessagePosted');
+    $noticeType  = 'mesgs';
+    $isMailSent  = false;
+    if ($willMail) {
+        // Files of the ticket attached to the mail (#4650): they already live in the ticket directory, they only
+        // travel with the mail. One uploaded under the same name has just replaced it: already in the list.
+        $mailFiles       = $uploads;
+        $linkedFileNames = [];
+        foreach ($linkedFilesLinks ? [] : $linkedFiles as $ticketFile) {
+            if (!in_array($ticketFile['name'], $mailFiles['names'], true)) {
+                $mailFiles['paths'][] = $ticketFile['fullname'];
+                $mailFiles['mimes'][] = dol_mimetype($ticketFile['name']);
+                $mailFiles['names'][] = $ticketFile['name'];
+                $linkedFileNames[]    = $ticketFile['name'];
             }
         }
+
+        $mailResult = digiriskdolibarr_ticket_send_message($object, $newMsgId, [
+            'subject'     => $subject,
+            'body'        => $body,
+            'to'          => $mailRecipients['to'],
+            'cc'          => $mailRecipients['cc'],
+            'files'       => $mailFiles['paths'],
+            'mimes'       => $mailFiles['mimes'],
+            'names'       => $mailFiles['names'],
+            'hasTemplate' => GETPOSTINT('model_id') > 0,
+        ]);
+        $isMailSent = $mailResult['sent'] > 0;
+        // The files of the ticket are not attached to the message itself: the thread keeps their names in an event.
+        if ($isMailSent && !empty($linkedFileNames)) {
+            digiriskdolibarr_ticket_log_event($object, $langs->transnoentities('TicketFilesSentByMail', implode(', ', $linkedFileNames)), implode("\n", $linkedFileNames), $ticketLogConst);
+        }
+        if ($isMailSent) {
+            $notice .= ' — ' . $langs->transnoentities('MailSentToNRecipients', (string) $mailResult['sent']);
+        }
+        if (!$isMailSent || !empty($mailResult['errors'])) {
+            $notice    .= ' — ' . $langs->transnoentities('MailNotSent') . (empty($mailResult['errors']) ? '' : ' : ' . implode(' ', $mailResult['errors']));
+            $noticeType = 'errors';
+        }
+    } elseif (!empty($mailRecipients['to'])) {
+        $notice    .= ' — ' . $langs->transnoentities('TicketMailsDisabled');
+        $noticeType = 'warnings';
+    } elseif (!$private) {
+        $notice    .= ' — ' . $langs->transnoentities('NoRecipientFound');
+        $noticeType = 'warnings';
     }
-    $mailNotice = '';
-    if ($willMail && !getDolGlobalString('TICKET_DISABLE_ALL_MAILS')) {
-        $sendto   = [];
-        $sendtocc = [];
-        foreach ($toList as $recipient) {
-            $recipient = trim((string) $recipient);
-            if (filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
-                $sendto[$recipient] = $recipient;
-            }
-        }
-        foreach ($ccList as $recipient) {
-            $recipient = trim((string) $recipient);
-            if (filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
-                $sendtocc[$recipient] = $recipient;
-            }
-        }
-        if (!empty($sendto)) {
-            global $mysoc;
-            $modelId       = GETPOSTINT('model_id');
-            $mailSubject   = $subject;
-            $mailBodyInner = $body;
-            $hasTemplate   = false;
-            if ($modelId > 0) {
-                require_once DOL_DOCUMENT_ROOT . '/core/class/html.formmail.class.php';
-                $formmailTpl = new FormMail($db);
-                $tpl = $formmailTpl->getEMailTemplate($db, 'ticket_send', $user, $langs, $modelId);
-                if (is_object($tpl)) {
-                    if ($mailSubject === '' && !empty($tpl->topic)) {
-                        $mailSubject = $tpl->topic;
-                    }
-                    if (!empty($tpl->content)) {
-                        $mailBodyInner = $tpl->content . '<br><br>' . $body;
-                        $hasTemplate   = true;
-                    }
-                }
-            }
-            $appli = getDolGlobalString('MAIN_APPLICATION_TITLE', !empty($mysoc->name) ? $mysoc->name : 'Dolibarr');
-            if ($mailSubject === '') {
-                $mailSubject = '[' . $appli . ' - ' . $langs->transnoentities('Ticket') . ' #' . $object->track_id . '] ' . $langs->transnoentities('TicketNewMessage');
-            }
-            // Le preambule du coeur - « Bonjour, une nouvelle reponse a ete ajoutee a un
-            // ticket que vous suivez. Voici le message : » - sert a introduire un message
-            // brut. Quand un modele d'email fournit son propre contenu, c'est lui
-            // l'introduction : mettre les deux donnait deux « Bonjour » a la suite,
-            // l'un au-dessus de l'autre. Issue #5281
-            $intro     = $hasTemplate ? '' : getDolGlobalString('TICKET_MESSAGE_MAIL_INTRO', $langs->transnoentities('TicketMessageMailIntroText'));
-            $signature = getDolGlobalString('TICKET_MESSAGE_MAIL_SIGNATURE');
-            $urlTicket = dol_buildpath('/ticket/card.php', 2) . '?track_id=' . $object->track_id;
-            $mailBody  = ($intro !== '' ? $intro . '<br><br>' : '') . $mailBodyInner . '<br><br>'
-                . $langs->transnoentities('TicketNotificationEmailBodyInfosTrackUrlinternal') . ' : <a href="' . $urlTicket . '">' . $object->track_id . '</a>'
-                . (!empty($signature) ? '<br><br>' . $signature : '');
-            // Files of the ticket attached to the mail (#4650): they already live in the ticket directory,
-            // they only travel with the mail.
-            $mailFileList    = $fileNameList;
-            $mailMimeList    = $mimeTypeList;
-            $mailFileNames   = $mimeFileNameList;
-            $linkedFileNames = [];
-            foreach ($linkedFilesLinks ? [] : $linkedFiles as $ticketFile) {
-                // A file uploaded under the same name has just replaced it: already in the list.
-                if (!in_array($ticketFile['name'], $mailFileNames, true)) {
-                    $mailFileList[]    = $ticketFile['fullname'];
-                    $mailMimeList[]    = dol_mimetype($ticketFile['name']);
-                    $mailFileNames[]   = $ticketFile['name'];
-                    $linkedFileNames[] = $ticketFile['name'];
-                }
-            }
-            $from    = getDolGlobalString('TICKET_NOTIFICATION_EMAIL_FROM');
-            $replyto = getDolGlobalString('TICKET_NOTIFICATION_EMAIL_REPLYTO');
-            $sentOk  = $object->sendTicketMessageByEmail($mailSubject, $mailBody, 0, $sendto, $mailFileList, $mailMimeList, $mailFileNames, $sendtocc, $from, $replyto);
-            // Persist recipients on the actioncomm so past public messages show To/Cc chips.
-            $db->query('UPDATE ' . MAIN_DB_PREFIX . "actioncomm SET email_to = '" . $db->escape(implode(',', array_keys($sendto))) . "', email_tocc = '" . $db->escape(implode(',', array_keys($sendtocc))) . "' WHERE id = " . (int) $newMsgId);
-            // The files of the ticket are not attached to the message itself: the thread keeps their names in an event.
-            if ($sentOk && !empty($linkedFileNames)) {
-                digiriskdolibarr_ticket_log_event($object, $langs->transnoentities('TicketFilesSentByMail', implode(', ', $linkedFileNames)), implode("\n", $linkedFileNames), $ticketLogConst);
-            }
-            $mailNotice = $sentOk
-                ? ' — ' . $langs->transnoentities('MailSentToNRecipients', (string) count($sendto))
-                : ' — ' . $langs->transnoentities('MailNotSent');
-        } else {
-            $mailNotice = ' — ' . $langs->trans('NoRecipientFound');
-        }
-    }
+
     // Notify mentioned agents (@mentions on internal notes) + record them on the message.
-    $mentions     = GETPOST('mentions', 'array') ?: [];
     $mentionNames = [];
-    if (!empty($mentions)) {
+    if ($private) {
         require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
         $ticketUrlAbs = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_card.php', 2) . '?id=' . (int) $object->id;
         $mentionFrom  = getDolGlobalString('TICKET_NOTIFICATION_EMAIL_FROM', getDolGlobalString('MAIN_MAIL_EMAIL_FROM'));
-        foreach ($mentions as $mentionUid) {
-            $mentionUid = (int) $mentionUid;
-            if ($mentionUid <= 0) {
-                continue;
-            }
+        foreach (GETPOST('mentions', 'array') ?: [] as $mentionUid) {
             $mentionUser = new User($db);
-            if ($mentionUser->fetch($mentionUid) <= 0) {
+            if ((int) $mentionUid <= 0 || $mentionUser->fetch((int) $mentionUid) <= 0) {
                 continue;
             }
             $mentionNames[] = $mentionUser->getFullName($langs) ?: $mentionUser->login;
-            if ($mentionUid !== (int) $user->id && !empty($mentionUser->email) && !getDolGlobalString('TICKET_DISABLE_ALL_MAILS')) {
-                $mentionSubject = $langs->trans('YouWereMentionedOnTicket', $object->ref);
+            if ((int) $mentionUid !== (int) $user->id && !empty($mentionUser->email) && !getDolGlobalString('TICKET_DISABLE_ALL_MAILS')) {
+                $mentionSubject = $langs->transnoentities('YouWereMentionedOnTicket', $object->ref);
                 $mentionBody    = $langs->trans('YouWereMentionedOnTicketBody', $user->getFullName($langs), $object->ref) . '<br><br>' . $body . '<br><br><a href="' . $ticketUrlAbs . '">' . dol_escape_htmltag($object->ref) . '</a>';
-                $mentionMail    = new CMailFile($mentionSubject, $mentionUser->email, $mentionFrom, $mentionBody, [], [], [], '', '', 0, 1);
-                $mentionMail->sendfile();
+                $mentionMail    = new CMailFile($mentionSubject, $mentionUser->email, $mentionFrom, $mentionBody, $uploads['paths'], $uploads['mimes'], $uploads['names'], '', '', 0, 1);
+                if (!$mentionMail->sendfile()) {
+                    $notice    .= ' — ' . $langs->transnoentities('ErrorFailedToSendMail', $mentionFrom, $mentionUser->email);
+                    $noticeType = 'errors';
+                }
             }
         }
         // Record the mentioned names on the private note (email_to is free for notes).
-        if ($private && !empty($mentionNames)) {
-            $db->query('UPDATE ' . MAIN_DB_PREFIX . "actioncomm SET email_to = '" . $db->escape(implode(', ', $mentionNames)) . "' WHERE id = " . (int) $newMsgId);
+        if (!empty($mentionNames)) {
+            $db->query('UPDATE ' . MAIN_DB_PREFIX . "actioncomm SET email_to = '" . $db->escape(dol_substr(implode(', ', $mentionNames), 0, 255)) . "' WHERE id = " . $newMsgId);
         }
     }
+
+    // The answer moves the ticket on: the page is read again, its status, its dates and its buttons have changed
+    $oldStatus = $object->getLibStatut(1);
+    if (!$private && digiriskdolibarr_ticket_set_answered($object, $user)) {
+        $object->fetch($object->id);
+        digiriskdolibarr_ticket_log_field_change($object, $langs->transnoentities('Status'), $oldStatus, $object->getLibStatut(1), $ticketLogConst);
+        setEventMessages($notice, [], $noticeType);
+        print json_encode(['success' => 1, 'reload' => 1]);
+        exit;
+    }
+
     // Build the V2 bubble via the shared lib helper so it matches the initial render.
     $bubbleItem            = new stdClass();
-    $bubbleItem->id        = (int) $newMsgId;
+    $bubbleItem->id        = $newMsgId;
     $bubbleItem->type      = $private ? 'internal' : 'public';
     $bubbleItem->mine      = true;
     $bubbleItem->author    = $user->getFullName($langs) ?: $user->login;
@@ -496,14 +491,18 @@ if ($action === 'post_message_ajax' && $permissionToWrite) {
     $bubbleItem->ts        = (int) dol_now();
     $bubbleItem->subject   = $subject;
     $bubbleItem->body_html = dolPrintHTML($body);
-    $bubbleItem->sent_mail  = (bool) $willMail;
-    $bubbleItem->to         = $private ? [] : $toList;
-    $bubbleItem->cc         = $private ? [] : $ccList;
-    $bubbleItem->mentions   = $private ? $mentionNames : [];
-    $bubbleItem->file_count = count($fileNameList);
-    $bubble = digiriskdolibarr_ticket_conversation_bubble($langs, $conf, $bubbleItem, (int) dol_now());
-    header('Content-Type: application/json');
-    print json_encode(['success' => 1, 'message' => $langs->trans('MessagePosted') . $mailNotice, 'message_id' => (int) $newMsgId, 'bubble' => $bubble]);
+    $bubbleItem->sent_mail = $isMailSent;
+    $bubbleItem->to        = $isMailSent ? $mailRecipients['to'] : [];
+    $bubbleItem->cc        = $isMailSent ? $mailRecipients['cc'] : [];
+    $bubbleItem->mentions  = $mentionNames;
+    $bubbleItem->files     = digiriskdolibarr_ticket_message_files($object, [$newMsgId])[$newMsgId] ?? [];
+    print json_encode([
+        'success'    => 1,
+        'message'    => $notice,
+        'type'       => $noticeType,
+        'message_id' => $newMsgId,
+        'bubble'     => digiriskdolibarr_ticket_conversation_bubble($langs, $conf, $bubbleItem, (int) dol_now()),
+    ]);
     exit;
 }
 
@@ -591,10 +590,10 @@ if ($action === 'set_read' && $permissionToWrite) {
 
 // Action: change ticket status (native status navbar buttons)
 if ($action === 'confirm_set_status' && $permissionToWrite && !GETPOST('cancel')) {
-    $object->fetch(GETPOSTINT('id'), GETPOST('track_id', 'alpha'));
     $newStatus = GETPOSTINT('new_status');
     $oldStatus = $object->getLibStatut(1);
     if ($object->setStatut($newStatus, null, '', 'TICKET_MODIFY')) {
+        digiriskdolibarr_ticket_sync_read_date($object, $newStatus);
         $object->fetch($object->id);
         digiriskdolibarr_ticket_log_field_change($object, $langs->transnoentities('Status'), $oldStatus, $object->getLibStatut(1), $ticketLogConst);
         header('Location: ' . $url_page_current . '?track_id=' . urlencode($object->track_id));
@@ -605,13 +604,13 @@ if ($action === 'confirm_set_status' && $permissionToWrite && !GETPOST('cancel')
 
 // Action: close the ticket as the native ticket card does it (#5788): closing date, progress 100, TICKET_CLOSE trigger with
 // its notifications, the third party told as chosen in the confirmation. The status buttons leave this status out, as it
-// needs Ticket::close()
-if ($action === 'confirm_close' && GETPOST('confirm', 'alpha') === 'yes' && $permissionToWrite && $object->id > 0 && $object->status < Ticket::STATUS_CLOSED) {
+// needs Ticket::close(). Abandoning it (#6173) is the same closing, under the status "Canceled"
+if (in_array($action, ['confirm_close', 'confirm_abandon'], true) && GETPOST('confirm', 'alpha') === 'yes' && $permissionToWrite && $object->id > 0 && $object->status < Ticket::STATUS_CLOSED) {
     if (GETPOSTISSET('contactid')) {
         $object->context['contact_id'] = GETPOSTINT('contactid');
     }
     $oldStatus = $object->getLibStatut(1);
-    if ($object->close($user) > 0) {
+    if ($object->close($user, $action === 'confirm_abandon' ? 1 : 0) > 0) {
         $object->fetch($object->id);
         digiriskdolibarr_ticket_log_field_change($object, $langs->transnoentities('Status'), $oldStatus, $object->getLibStatut(1), $ticketLogConst);
         setEventMessages($langs->trans('TicketMarkedAsClosed'), []);
@@ -620,6 +619,43 @@ if ($action === 'confirm_close' && GETPOST('confirm', 'alpha') === 'yes' && $per
     }
     setEventMessages($object->error, $object->errors, 'errors');
 }
+
+// Action: reopen a closed or abandoned ticket (#6173), as the native ticket card does: assigned again when it has an
+// assignee, not read otherwise
+if ($action === 'confirm_reopen' && GETPOST('confirm', 'alpha') === 'yes' && $permissionToReopen && $object->id > 0 && $object->status >= Ticket::STATUS_CLOSED) {
+    $oldStatus = $object->getLibStatut(1);
+    if ($object->setStatut((int) $object->fk_user_assign > 0 ? Ticket::STATUS_ASSIGNED : Ticket::STATUS_NOT_READ, null, '', 'TICKET_MODIFY') > 0) {
+        $object->fetch($object->id);
+        digiriskdolibarr_ticket_log_field_change($object, $langs->transnoentities('Status'), $oldStatus, $object->getLibStatut(1), $ticketLogConst);
+        header('Location: ' . $url_page_current . '?id=' . $id);
+        exit;
+    }
+    setEventMessages($object->error, $object->errors, 'errors');
+}
+
+// Action: clone the ticket (#6173), the card of the copy opens
+if ($action === 'confirm_clone' && GETPOST('confirm', 'alpha') === 'yes' && $permissionToWrite && $object->id > 0) {
+    $cloneId = $object->createFromClone($user, $id);
+    if ($cloneId > 0) {
+        header('Location: ' . $url_page_current . '?id=' . $cloneId);
+        exit;
+    }
+    setEventMessages($object->error, $object->errors, 'errors');
+}
+
+// Action: delete the ticket (#6173), back to the action plan of the tickets
+if ($action === 'confirm_delete_ticket' && GETPOST('confirm', 'alpha') === 'yes' && $permissionToDelete && $object->id > 0) {
+    if ($object->delete($user) > 0) {
+        setEventMessages($langs->trans('TicketDeletedSuccess'), []);
+        header('Location: ' . $kanbanAjaxUrl);
+        exit;
+    }
+    setEventMessages($object->error, $object->errors, 'errors');
+}
+
+// Objects linked to the ticket (#6173): "Link to" and the removal of a link
+$permissiondellink = $permissionToWrite ? 1 : 0;
+include DOL_DOCUMENT_ROOT . '/core/actions_dellink.inc.php';
 
 // Ticket attached-files boxes, as on the native ticket card: the native one (files of the ticket) and the Digirisk one (TicketDocument, #5593).
 $permissiontoadd     = $permissionToWrite ? 1 : 0;
@@ -679,14 +715,6 @@ if ($isDigiriskDocument) {
  * View
  */
 
-if ($object->id <= 0) {
-    saturne_header(0, '', $langs->trans('Ticket'), '');
-    print '<div class="error">' . $langs->trans('ErrorRecordNotFound') . '</div>';
-    llxFooter();
-    $db->close();
-    exit;
-}
-
 // Load thirdparty if linked
 if ($object->socid > 0) {
     $object->fetch_thirdparty();
@@ -699,12 +727,8 @@ $title   = $langs->trans('Ticket') . ' ' . $object->ref;
 $helpUrl = 'FR:Module_Digirisk';
 saturne_header(0, '', $title, $helpUrl);
 
-print '<div class="digirisk-ticket-card">';
-
-// Ticket tabs — same as native (incl. Digirisk hook tabs) but the "Ticket" tab returns
-// to this custom card instead of the native /ticket/card.php.
-$head = digiriskdolibarr_ticket_prepare_head($object);
-print dol_get_fiche_head($head, 'tabTicket', $langs->trans('Ticket'), -1, 'ticket');
+$ticketTabName = 'tabTicket';
+require __DIR__ . '/../../core/tpl/ticket/ticket_card_banner.tpl.php';
 
 // Confirmation of the closing, as on the native ticket card: whom of the third party to tell
 if ($action === 'close' && $permissionToWrite && $object->status < Ticket::STATUS_CLOSED) {
@@ -727,111 +751,17 @@ if ($action === 'close' && $permissionToWrite && $object->status < Ticket::STATU
     print $form->formconfirm($url_page_current . '?track_id=' . urlencode($object->track_id), $langs->trans('CloseATicket'), $langs->trans('ConfirmCloseAticket'), 'confirm_close', $formQuestion, '', 1);
 }
 
-// ---- Build morehtmlref (native Dolibarr banner style) ----
-$morehtmlref = '<div class="refidno">';
-
-// Tracking id
-$morehtmlref .= '<span class="opacitymedium">' . $langs->trans('TicketTrackId') . ' : </span>' . dolPrintLabel($object->track_id);
-
-// Author
-if ($object->fk_user_create > 0) {
-    $morehtmlref .= '<br>';
-    $fuser = new User($db);
-    $fuser->fetch($object->fk_user_create);
-    $morehtmlref .= $fuser->getNomUrl(-1);
+// Confirmations of the other buttons of the native ticket card (#6173)
+$ticketConfirms = [
+    'abandon' => [$permissionToWrite && $object->status < Ticket::STATUS_CLOSED, 'AbandonTicket', $langs->trans('ConfirmAbandonTicket'), 'confirm_abandon'],
+    'reopen'  => [$permissionToReopen && $object->status >= Ticket::STATUS_CLOSED, 'ReOpen', $langs->trans('ConfirmReOpenTicket'), 'confirm_reopen'],
+    'clone'   => [$permissionToWrite, 'ToClone', $langs->trans('ConfirmCloneAsk', $object->ref), 'confirm_clone'],
+    'delete'  => [$permissionToDelete, 'Delete', $langs->trans('ConfirmDeleteTicket'), 'confirm_delete_ticket'],
+];
+if (!empty($ticketConfirms[$action][0])) {
+    [, $confirmTitle, $confirmQuestion, $confirmAction] = $ticketConfirms[$action];
+    print $form->formconfirm($url_page_current . '?id=' . $id, $langs->trans($confirmTitle), $confirmQuestion, $confirmAction, '', '', 1);
 }
-
-// Thirdparty (reedcrm-style inline badge: logo + nav icon + editable name + hidden select2)
-if (isModEnabled('societe')) {
-    $morehtmlref .= '<br>';
-    $hasSoc    = ($object->socid > 0 && is_object($object->thirdparty));
-    $socUrl    = $hasSoc ? DOL_URL_ROOT . '/societe/card.php?socid=' . (int) $object->socid : '#';
-    $histUrl   = $hasSoc ? DOL_URL_ROOT . '/ticket/list.php?socid=' . (int) $object->socid . '&sortfield=t.datec&sortorder=desc' : '';
-    $emptyLabel = $langs->trans('SetThirdParty');
-    $morehtmlref .= '<span class="dtc-inline-badge dtc-thirdparty" data-ticket-id="' . (int) $object->id . '" data-url="' . dol_escape_htmltag($url_page_current) . '" data-empty-label="' . dol_escape_htmltag($emptyLabel) . '">';
-    $morehtmlref .= img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="dtc-badge-logo"');
-    $morehtmlref .= '<a class="dtc-badge-nav" href="' . dol_escape_htmltag($socUrl) . '" title="' . dol_escape_htmltag($langs->trans('ThirdParty')) . '"' . ($hasSoc ? '' : ' style="display:none;"') . '><i class="fas fa-building"></i></a>';
-    $nameClass = 'dtc-thirdparty-name dtc-badge-name' . ($permissionToWrite ? ' dtc-inline-edit' : '') . ($hasSoc ? '' : ' is-empty');
-    $nameText  = $hasSoc ? dol_escape_htmltag($object->thirdparty->name) : dol_escape_htmltag($emptyLabel);
-    $nameTitle = $permissionToWrite ? $langs->trans('SetThirdParty') : $langs->trans('ThirdParty');
-    $morehtmlref .= '<a class="' . $nameClass . '" href="' . dol_escape_htmltag($socUrl) . '" title="' . dol_escape_htmltag($nameTitle) . '">' . $nameText . '</a>';
-    $morehtmlref .= '<a class="dtc-badge-history" href="' . dol_escape_htmltag($histUrl) . '" title="' . dol_escape_htmltag($langs->trans('TicketHistory')) . '"' . ($hasSoc ? '' : ' style="display:none;"') . '><i class="fas fa-ticket-alt"></i></a>';
-    if ($permissionToWrite) {
-        $morehtmlref .= '<span class="dtc-thirdparty-selector dtc-inline-selector" style="display:none;">';
-        $morehtmlref .= $form->select_company((int) $object->socid, 'dtc_thirdparty_select', '', 1, 0, 1, [], 0, 'dtc-inline-select minwidth200');
-        $morehtmlref .= '</span>';
-    }
-    $morehtmlref .= '</span>';
-}
-
-// Project (reedcrm-style inline badge: logo + nav icon + editable name + hidden select2)
-if (isModEnabled('project')) {
-    $morehtmlref .= '<br>';
-    $object->fetchProject();
-    $hasProject      = (!empty($object->fk_project) && is_object($object->project));
-    $projUrl         = $hasProject ? DOL_URL_ROOT . '/projet/card.php?id=' . (int) $object->fk_project : '#';
-    $emptyProjLabel  = $langs->trans('SetProject');
-    $morehtmlref .= '<span class="dtc-inline-badge dtc-project" data-ticket-id="' . (int) $object->id . '" data-url="' . dol_escape_htmltag($url_page_current) . '" data-empty-label="' . dol_escape_htmltag($emptyProjLabel) . '">';
-    $morehtmlref .= img_picto('', 'digiriskdolibarr_color@digiriskdolibarr', 'class="dtc-badge-logo"');
-    $morehtmlref .= '<a class="dtc-badge-nav" href="' . dol_escape_htmltag($projUrl) . '" title="' . dol_escape_htmltag($langs->trans('Project')) . '"' . ($hasProject ? '' : ' style="display:none;"') . '><i class="fas fa-project-diagram"></i></a>';
-    $projNameClass = 'dtc-project-name dtc-badge-name' . ($permissionToWrite ? ' dtc-inline-edit' : '') . ($hasProject ? '' : ' is-empty');
-    $projNameText  = $hasProject ? dol_escape_htmltag($object->project->ref . ($object->project->title ? ' - ' . $object->project->title : '')) : dol_escape_htmltag($emptyProjLabel);
-    $projNameTitle = $permissionToWrite ? $langs->trans('SetProject') : $langs->trans('Project');
-    $morehtmlref .= '<a class="' . $projNameClass . '" href="' . dol_escape_htmltag($projUrl) . '" title="' . dol_escape_htmltag($projNameTitle) . '">' . $projNameText . '</a>';
-    if ($permissionToWrite) {
-        require_once DOL_DOCUMENT_ROOT . '/core/class/html.formprojet.class.php';
-        $formproject = new FormProjets($db);
-        // mode=1 → array; we build a plain <select> (avoids the search-to-select autocompleter), select2-ified by JS on reveal.
-        // Untruncated title (maxlength 0) so the select2 search also matches the end of long titles.
-        $projectArray = $formproject->select_projects_list((int) $object->socid, (string) $object->fk_project, 'dtc_project_select', 0, 0, 0, 0, 0, 0, 1, '', 1, 0, '', '', '');
-        $morehtmlref .= '<span class="dtc-project-selector dtc-inline-selector" style="display:none;">';
-        $morehtmlref .= '<select class="dtc-inline-select minwidth200" id="dtc_project_select" name="dtc_project_select">';
-        $morehtmlref .= '<option value="0"' . (empty($object->fk_project) ? ' selected' : '') . '></option>';
-        if (is_array($projectArray)) {
-            foreach ($projectArray as $projLine) {
-                $projId = (int) $projLine['key'];
-                if ($projId <= 0) {
-                    continue;
-                }
-                $selectedAttr = ($projId === (int) $object->fk_project) ? ' selected' : '';
-                // labelx = "ref, title - thirdparty"; value only holds the ref
-                $morehtmlref .= '<option value="' . $projId . '"' . $selectedAttr . '>' . dol_escape_htmltag($projLine['labelx']) . '</option>';
-            }
-        }
-        $morehtmlref .= '</select>';
-        $morehtmlref .= '</span>';
-    }
-    $morehtmlref .= '</span>';
-}
-
-$morehtmlref .= '</div>';
-
-$linkback = '<a href="' . dol_buildpath('/digiriskdolibarr/view/ticket/ticket_action_card.php', 1) . '"><strong>' . $langs->trans('BackToList') . '</strong></a>';
-
-// Summary of the curative, corrective and preventive actions under the status (#5549, #6050), each counter leads to
-// the actions tab
-$morehtmlstatus = '';
-if (isModEnabled('project') && !empty($object->fk_project) && $user->hasRight('projet', 'lire')) {
-    $actionsCounters = digiriskdolibarr_ticket_count_actions(digiriskdolibarr_ticket_get_actions($db, digiriskdolibarr_ticket_get_parent_task($db, $object)));
-    $actionsUrl      = dol_buildpath('/digiriskdolibarr/view/ticket/ticket_actions.php', 1) . '?id=' . (int) $object->id;
-
-    $morehtmlstatus .= '<div class="dtc-actions-summary">';
-    $morehtmlstatus .= '<span class="dtc-actions-summary__title">' . $langs->trans('TicketActionsSummary') . '</span>';
-    foreach (digiriskdolibarr_ticket_action_sections() as $actionType => $actionSection) {
-        $actionsDone  = $actionsCounters[$actionType]['done'];
-        $actionsTotal = $actionsCounters[$actionType]['total'];
-        $actionsState = $actionsTotal == 0 ? 'none' : ($actionsDone == $actionsTotal ? 'done' : 'open');
-        $actionsTitle = $langs->trans($actionSection['titleKey']) . ' : ' . $langs->trans('XActionsOfY', (string) $actionsDone, (string) $actionsTotal);
-
-        $morehtmlstatus .= '<a class="dtc-actions-summary__item dtc-actions-summary__item--' . $actionsState . '" href="' . dol_escape_htmltag($actionsUrl) . '" title="' . dol_escape_htmltag($actionsTitle) . '">';
-        $morehtmlstatus .= dol_escape_htmltag($langs->trans($actionSection['titleKey']));
-        $morehtmlstatus .= '<span class="dtc-actions-summary__count">' . $actionsDone . ' / ' . $actionsTotal . '</span>';
-        $morehtmlstatus .= '</a>';
-    }
-    $morehtmlstatus .= '</div>';
-}
-
-dol_banner_tab($object, 'ref', $linkback, ($user->socid ? 0 : 1), 'ref', 'ref', $morehtmlref, '', 0, '', $morehtmlstatus);
 
 print '<div class="fichecenter">';
 
@@ -909,7 +839,7 @@ $regPhone     = (string) ($extra['digiriskdolibarr_ticket_phone'] ?? '');
 $regLocation  = (string) ($extra['digiriskdolibarr_ticket_location'] ?? '');
 $regGps       = (string) ($extra['digiriskdolibarr_location_gps'] ?? '');
 $regDateRaw   = $extra['digiriskdolibarr_ticket_date'] ?? null;
-$regDate      = !empty($regDateRaw) ? dol_print_date((int) $regDateRaw, 'day', 'tzuser') : '';
+$regDate      = !empty($regDateRaw) ? dol_print_date((int) $regDateRaw, 'day', 'tzuserrel') : '';
 $regCondition = (string) ($extra['digiriskdolibarr_condition_message'] ?? '');
 
 // GP/UT — linked DigiriskElement (chkbxlst stores comma-separated ids; keep the first).
@@ -1059,6 +989,20 @@ dol_include_once('/saturne/lib/documents.lib.php');
 print saturne_show_documents('digiriskdolibarr:TicketDocument', $digiriskDocumentDir, $conf->digiriskdolibarr->multidir_output[$object->entity ?? 1] . '/' . $digiriskDocumentDir, $url_page_current . '?id=' . $object->id, $genallowed, $delallowed, getDolGlobalString('DIGIRISKDOLIBARR_TICKETDOCUMENT_DEFAULT_MODEL'), 1, 0, 0, 0, '', '', '', '', '', $object);
 print '</div>';
 
+// ---- Objects linked to the ticket and link to its page of the public interface, as on the native ticket card (#6173) ----
+print '<div class="dtc-links-box">';
+$linkToElement = '';
+if ($permissionToWrite) {
+    $linkToObject  = $form->showLinkToObjectBlock($object, [], ['ticket'], 1);
+    $linkToElement = $linkToObject['linktoelem'];
+    print $linkToObject['htmltoenteralink'];
+}
+$form->showLinkedObjectBlock($object, $linkToElement);
+if (getDolGlobalInt('TICKET_ENABLE_PUBLIC_INTERFACE')) {
+    print '<div class="dtc-public-link">' . showDirectPublicLink($object) . '</div>';
+}
+print '</div>';
+
 print '</div>'; // fichehalfleft
 
 /*
@@ -1109,7 +1053,22 @@ if ($parentTask) {
     print '<span class="dtc-progress-value' . ($permissionToWrite ? ' dtc-editable dtc-tabfield' : '') . '"' . ($permissionToWrite ? ' contenteditable="true" tabindex="0"' : '') . '>' . ((int) $parentTask->progress) . '</span> %';
     print '</td></tr>';
 } else {
-    print '<td><span class="opacitymedium">0 %</span></td></tr>';
+    // Without any action, the progress is the one of the ticket itself
+    print '<td class="dtc-progress" data-ticket-id="' . (int) $object->id . '" data-action="setprogress_ajax" data-progress-url="' . dol_escape_htmltag($url_page_current) . '" data-value="' . (int) $object->progress . '">';
+    print '<span class="dtc-progress-value' . ($permissionToWrite ? ' dtc-editable dtc-tabfield' : '') . '"' . ($permissionToWrite ? ' contenteditable="true" tabindex="0"' : '') . '>' . ((int) $object->progress) . '</span> %';
+    print '</td></tr>';
+}
+
+// Time spent by the interventions linked to the ticket (#6173)
+if (isModEnabled('intervention')) {
+    $object->fetchObjectLinked();
+    $interventions        = $object->linkedObjects['fichinter'] ?? [];
+    $interventionDuration = 0;
+    foreach ($interventions as $intervention) {
+        $interventionDuration += (int) $intervention->duration;
+    }
+    print '<tr><td class="titlefieldmiddle">' . $fieldPicto('stopwatch') . $form->textwithpicto($langs->trans('TicketDurationAuto'), $langs->trans('TicketDurationAutoInfos')) . '</td>';
+    print '<td>' . (empty($interventions) ? '' : convertSecondToTime($interventionDuration, 'all', getDolGlobalInt('MAIN_DURATION_OF_WORKDAY'))) . '</td></tr>';
 }
 print '</tbody></table>';
 
@@ -1174,6 +1133,28 @@ if (isModEnabled('category')) {
     print '</td></tr>';
 }
 
+// Type, group and severity of the ticket (#6173), edited in place. A code no longer in its dictionary, or none at all,
+// shows the empty choice instead of the default one the selectors would pick
+$formTicket         = new FormTicket($db);
+$canEditProperties  = $permissionToWrite && ($object->status < Ticket::STATUS_NEED_MORE_INFO || !getDolGlobalInt('TICKET_DISALLOW_CLASSIFICATION_MODIFICATION_EVEN_IF_CLOSED'));
+$ticketPropertyRows = [
+    'type_code'     => ['shapes', 'Type', 'TicketTypeShort', 'c_ticket_type', 'selectTypesTickets'],
+    'category_code' => ['layer-group', 'TicketCategory', 'TicketCategoryShort', 'c_ticket_category', 'selectGroupTickets'],
+    'severity_code' => ['thermometer-half', 'TicketSeverity', 'TicketSeverityShort', 'c_ticket_severity', 'selectSeveritiesTickets'],
+];
+foreach ($ticketPropertyRows as $property => [$propertyIcon, $propertyLabel, $labelPrefix, $dictionary, $propertySelector]) {
+    $propertyCode = (string) $object->$property;
+    print '<tr><td class="titlefieldmiddle">' . $fieldPicto($propertyIcon) . $langs->trans($propertyLabel) . '</td><td>';
+    if ($canEditProperties) {
+        print '<span class="dtc-property" data-property="' . $property . '" data-url="' . dol_escape_htmltag($url_page_current . '?id=' . $id) . '">';
+        $formTicket->$propertySelector($propertyCode !== '' ? $propertyCode : '-1', 'dtc_' . $property, '', 2, 1, 1, 0, 'dtc-property-select minwidth200 maxwidth300');
+        print '</span>';
+    } elseif ($propertyCode !== '') {
+        print dol_escape_htmltag((string) $langs->getLabelFromKey($db, $labelPrefix . $propertyCode, $dictionary, 'code', 'label', $propertyCode));
+    }
+    print '</td></tr>';
+}
+
 // Creation date + elapsed time
 print '<tr><td class="titlefieldmiddle">' . $fieldPicto('calendar-plus') . $langs->trans('DateCreation') . '</td><td>';
 print dol_print_date($object->datec, 'dayhour', 'tzuser');
@@ -1182,7 +1163,10 @@ print '</td></tr>';
 
 // Read date
 print '<tr><td class="titlefieldmiddle">' . $fieldPicto('eye') . $langs->trans('TicketReadOn') . '</td><td>';
-print !empty($object->date_read) ? dol_print_date($object->date_read, 'dayhour', 'tzuser') : '';
+if (!empty($object->date_read)) {
+    print dol_print_date($object->date_read, 'dayhour', 'tzuser');
+    print '<span class="opacitymedium"><span class="small"> - ' . $langs->trans('TimeElapsedSince') . ': <b><i>' . convertSecondToTime(roundUpToNextMultiple($now - $object->date_read, 60)) . '</i></b></span></span>';
+}
 print '</td></tr>';
 
 // Close date
@@ -1331,131 +1315,67 @@ if (!empty($linkedAccidents)) {
 print '</td></tr>';
 print '</tbody></table>';
 
-// ---- Status change buttons (native ticket navbar) — above recent events ----
-if ($permissionToWrite && isset($object->status) && $object->status < Ticket::STATUS_CLOSED) {
-    $actionobject = new ActionsTicket($db);
-    $actionobject->viewStatusActions($object);
-
-    // Closing, which the status buttons leave out (#5788): confirmed first, as on the native ticket card
-    print '<div class="right digirisk-ticket-close">';
-    print dolGetButtonAction('', '<i class="fas fa-check-circle pictofixedwidth"></i>' . $langs->trans('TicketCardClose'), 'default', $url_page_current . '?action=close&token=' . newToken() . '&track_id=' . urlencode($object->track_id), 'ticket-close-button');
-    print '</div>';
-}
-
 // ---- Recent events (native Dolibarr widget) ----
 require_once DOL_DOCUMENT_ROOT . '/core/class/html.formactions.class.php';
 $formactions = new FormActions($db);
-$formactions->showactions($object, 'ticket', 0, 1, 'listactions', 5);
+$ticketEventsUrl  = digiriskdolibarr_ticket_tab_urls($id)['tabTicketLogs'];
+$ticketEventsLink = dolGetButtonTitle($langs->trans('FullConversation'), '', 'fa fa-comments imgforviewmode', $ticketEventsUrl . '&viewtype=messaging');
+$ticketEventsLink .= dolGetButtonTitle($langs->trans('FullList'), '', 'fa fa-bars imgforviewmode', $ticketEventsUrl . '&viewtype=list');
+$formactions->showactions($object, 'ticket', 0, 1, 'listactions', 5, '', '<div class="nowraponall">' . $ticketEventsLink . '</div>');
 
 print '</div>'; // fichehalfright
 print '</div>'; // fichecenter
 
 /*
- * Conversation (full-width) — ticket conversation system.
- * Timeline = synthetic initial (from $object->message) + all ticket actioncomm rows
- * (TICKET_MSG* = message cards, others = discrete event lines), oldest first.
+ * Every button of the ticket in one place (#6186): its status, then the actions of the native ticket card (#6173)
  */
-$threadItems = [];
-if (!empty($object->message)) {
-    $init = new stdClass();
-    $init->kind = 'message';
-    $init->id   = 0;
-    $init->type = 'initial';
-    $init->mine = false;
-    if ($object->fk_user_create > 0) {
-        $creatorUser = new User($db);
-        $creatorUser->fetch($object->fk_user_create);
-        $init->author   = $creatorUser->getFullName($langs) ?: ($creatorUser->login ?: $langs->trans('Unknown'));
-        $init->av_uid   = $creatorUser->id;
-        $init->av_first = $creatorUser->firstname;
-        $init->av_last  = $creatorUser->lastname;
-        $init->av_login = $creatorUser->login;
-        $init->av_photo = $creatorUser->photo;
-    } else {
-        $init->author = $langs->trans('Unknown');
-        $init->av_uid = 0;
-        $init->av_first = $init->av_last = $init->av_login = $init->av_photo = '';
-    }
-    $init->ts        = (int) $object->datec;
-    $init->subject   = '';
-    $init->body_html = dolPrintHTML((string) $object->message);
-    $init->sent_mail = false;
-    $init->to        = [];
-    $init->cc        = [];
-    $threadItems[]   = $init;
+$ticketButtonUrl = $url_page_current . '?id=' . $id . '&token=' . newToken() . '&action=';
+print '<div class="tabsAction dtc-actions-bar">';
+if ($permissionToWrite && isset($object->status) && $object->status < Ticket::STATUS_CLOSED) {
+    print '<div class="dtc-actions-bar__status">';
+    $actionobject = new ActionsTicket($db);
+    $actionobject->viewStatusActions($object);
+    print '</div>';
 }
-$sqlThread = 'SELECT a.id, a.code, a.label, a.note as note_private, a.datep,'
-    . ' a.fk_user_author, a.email_to, a.email_tocc,'
-    . ' u.firstname, u.lastname, u.login, u.photo'
-    . ' FROM ' . MAIN_DB_PREFIX . 'actioncomm a'
-    . ' LEFT JOIN ' . MAIN_DB_PREFIX . 'user u ON u.rowid = a.fk_user_author'
-    . ' WHERE a.fk_element = ' . (int) $object->id . " AND a.elementtype = 'ticket'"
-    . ' ORDER BY a.datep ASC, a.id ASC';
-$resThread = $db->query($sqlThread);
-if ($resThread) {
-    while ($rowThread = $db->fetch_object($resThread)) {
-        if ($rowThread->code === 'AC_TICKET_CREATE') {
-            // Redundant with the synthetic initial rendered above.
-            continue;
-        }
-        $tsThread = (int) $db->jdate($rowThread->datep);
-        if (strpos((string) $rowThread->code, 'TICKET_MSG') === 0) {
-            $msgItem = new stdClass();
-            $msgItem->kind     = 'message';
-            $msgItem->id       = (int) $rowThread->id;
-            $msgItem->type     = preg_match('/PRIVATE/', (string) $rowThread->code) ? 'internal' : 'public';
-            $msgItem->mine     = ((int) $rowThread->fk_user_author === (int) $user->id);
-            $msgItem->author   = trim(((string) $rowThread->firstname) . ' ' . ((string) $rowThread->lastname)) ?: ((string) $rowThread->login ?: $langs->trans('Unknown'));
-            $msgItem->av_uid   = (int) $rowThread->fk_user_author;
-            $msgItem->av_first = $rowThread->firstname;
-            $msgItem->av_last  = $rowThread->lastname;
-            $msgItem->av_login = $rowThread->login;
-            $msgItem->av_photo = $rowThread->photo;
-            $msgItem->ts       = $tsThread;
-            $msgItem->subject  = (string) $rowThread->label;
-            $msgItem->body_html = dolPrintHTML((string) $rowThread->note_private);
-            $msgItem->sent_mail = (bool) preg_match('/SENTBYMAIL/', (string) $rowThread->code);
-            $isPublicMsg        = ($msgItem->type === 'public');
-            $msgItem->to        = ($isPublicMsg && !empty($rowThread->email_to)) ? explode(',', (string) $rowThread->email_to) : [];
-            $msgItem->cc        = ($isPublicMsg && !empty($rowThread->email_tocc)) ? explode(',', (string) $rowThread->email_tocc) : [];
-            $msgItem->mentions  = (!$isPublicMsg && !empty($rowThread->email_to)) ? explode(',', (string) $rowThread->email_to) : [];
-            $threadItems[]      = $msgItem;
-        } else {
-            $evItem = new stdClass();
-            $evItem->kind = 'event';
-            $evItem->ts   = $tsThread;
-            $evWho        = trim(((string) $rowThread->firstname) . ' ' . ((string) $rowThread->lastname)) ?: (string) $rowThread->login;
-            $evItem->text = ((string) ($rowThread->label ?: $rowThread->code)) . ($evWho !== '' ? ' · ' . $evWho : '') . ' · ' . dol_print_date($tsThread, 'dayhour', 'tzuser');
-            $threadItems[] = $evItem;
-        }
-    }
-    $db->free($resThread);
+print '<div class="dtc-actions-bar__buttons">';
+print digiriskdolibarr_ticket_module_buttons($object);
+if ($permissionToWrite) {
+    // Both open the composer of the conversation, on the spot with js/modules/ticket_conversation.js
+    $composerUrl = $url_page_current . '?id=' . $id . '&composer=';
+    print dolGetButtonAction('', '<i class="fas fa-paper-plane pictofixedwidth"></i>' . $langs->trans('SendMail'), 'default', $composerUrl . 'public', '', 1, ['attr' => ['data-dtc-composer' => 'public']]);
+    print dolGetButtonAction('', '<i class="fas fa-lock pictofixedwidth"></i>' . $langs->trans('TicketAddPrivateMessage'), 'default', $composerUrl . 'internal', '', 1, ['attr' => ['data-dtc-composer' => 'internal']]);
 }
+if (isModEnabled('intervention') && $user->hasRight('ficheinter', 'creer') && $object->status < Ticket::STATUS_CLOSED) {
+    // The form of the intervention asks for the third party, then forgets the ticket: it needs the one of the ticket
+    $interventionUrl = DOL_URL_ROOT . '/fichinter/card.php?action=create&token=' . newToken() . '&socid=' . (int) $object->fk_soc . '&origin=ticket_ticket&originid=' . $id;
+    print dolGetButtonAction($object->fk_soc > 0 ? '' : $langs->trans('UnableToCreateInterIfNoSocid'), $langs->trans('TicketAddIntervention'), 'default', $object->fk_soc > 0 ? $interventionUrl : '#', '', $object->fk_soc > 0);
+}
+// Closing, which the status buttons leave out (#5788): confirmed first, as on the native ticket card
+if ($permissionToWrite && isset($object->status) && $object->status < Ticket::STATUS_CLOSED) {
+    print dolGetButtonAction('', '<i class="fas fa-check-circle pictofixedwidth"></i>' . $langs->trans('TicketCardClose'), 'default', $url_page_current . '?action=close&token=' . newToken() . '&track_id=' . urlencode($object->track_id), 'ticket-close-button');
+}
+if ($permissionToWrite && $object->status > Ticket::STATUS_NOT_READ && $object->status < Ticket::STATUS_CLOSED) {
+    print dolGetButtonAction('', $langs->trans('AbandonTicket'), 'default', $ticketButtonUrl . 'abandon');
+}
+if ($permissionToReopen && $object->status >= Ticket::STATUS_CLOSED) {
+    print dolGetButtonAction('', $langs->trans('ReOpen'), 'default', $ticketButtonUrl . 'reopen');
+}
+if ($permissionToWrite) {
+    print dolGetButtonAction('', $langs->trans('ToClone'), 'clone', $ticketButtonUrl . 'clone');
+}
+if ($permissionToDelete) {
+    print dolGetButtonAction('', $langs->trans('Delete'), 'delete', $ticketButtonUrl . 'delete');
+}
+print '</div>'; // dtc-actions-bar__buttons
+print '</div>'; // dtc-actions-bar
+
+/*
+ * Conversation (full-width) — ticket conversation system.
+ */
+$threadItems    = digiriskdolibarr_ticket_thread($object);
 $threadMsgCount = 0;
-$threadMsgIds   = [];
 foreach ($threadItems as $threadItem) {
-    if ($threadItem->kind === 'message') {
-        $threadMsgCount++;
-        $threadItem->file_count = 0;
-        if ((int) $threadItem->id > 0) {
-            $threadMsgIds[] = (int) $threadItem->id;
-        }
-    }
-}
-if (!empty($threadMsgIds)) {
-    $resFiles = $db->query('SELECT agenda_id, COUNT(*) as nb FROM ' . MAIN_DB_PREFIX . 'ecm_files WHERE agenda_id IN (' . implode(',', $threadMsgIds) . ') GROUP BY agenda_id');
-    if ($resFiles) {
-        $fileCounts = [];
-        while ($rowFile = $db->fetch_object($resFiles)) {
-            $fileCounts[(int) $rowFile->agenda_id] = (int) $rowFile->nb;
-        }
-        $db->free($resFiles);
-        foreach ($threadItems as $threadItem) {
-            if ($threadItem->kind === 'message' && isset($fileCounts[(int) $threadItem->id])) {
-                $threadItem->file_count = $fileCounts[(int) $threadItem->id];
-            }
-        }
-    }
+    $threadMsgCount += $threadItem->kind === 'message' ? 1 : 0;
 }
 
 $nowConv = dol_now();
@@ -1482,31 +1402,30 @@ print '</ul>';
 // Composer — note interne (public recipients/attachments/mentions added in later tasks).
 if ($permissionToWrite) {
     require_once DOL_DOCUMENT_ROOT . '/core/class/doleditor.class.php';
-    // Preloaded recipient suggestions (external ticket contacts + thirdparty email).
-    $convSuggestions = [];
-    $object->fetch_thirdparty();
-    $convExtContacts = $object->liste_contact(-1, 'external');
-    if (is_array($convExtContacts)) {
-        foreach ($convExtContacts as $convContact) {
-            $convEmail = (string) ($convContact['email'] ?? '');
-            if ($convEmail !== '') {
-                $convName = trim(((string) ($convContact['firstname'] ?? '')) . ' ' . ((string) ($convContact['lastname'] ?? ''))) ?: $convEmail;
-                $convSuggestions[$convEmail] = $convName . ' <' . $convEmail . '>';
-            }
+    // The composer opens on the mail when a button of another page asks for it, or when the setup wants every message mailed
+    $composerAsked = in_array(GETPOST('composer', 'aZ09'), ['internal', 'public'], true) ? GETPOST('composer', 'aZ09') : '';
+    $composerMode  = $composerAsked ?: (getDolGlobalString('TICKETS_MESSAGE_FORCE_MAIL') ? 'public' : 'internal');
+
+    // Recipients, sender and frame of the mail, as the core sets them in the mail form of the native ticket card (#6173)
+    $mailRecipients      = digiriskdolibarr_ticket_mail_recipients($object);
+    $mailLangs           = digiriskdolibarr_ticket_mail_langs($object);
+    $mailSubstitutions   = digiriskdolibarr_ticket_mail_substitutions($object, $mailLangs);
+    $mailFrames          = [
+        'intro'     => ['TicketMessageMailIntro', digiriskdolibarr_ticket_mail_setting('TICKET_MESSAGE_MAIL_INTRO', $mailSubstitutions)],
+        'signature' => ['TicketMessageMailFooter', digiriskdolibarr_ticket_mail_setting('TICKET_MESSAGE_MAIL_SIGNATURE', $mailSubstitutions)],
+    ];
+    $mailTemplates       = digiriskdolibarr_ticket_mail_template_list($mailLangs);
+    $mailDefaultTemplate = digiriskdolibarr_ticket_mail_template($object, 0);
+    $renderChips         = static function (array $recipients): string {
+        $chips = '';
+        foreach ($recipients as $address => $name) {
+            $chips .= '<span class="dtc-chip" data-value="' . dol_escape_htmltag((string) $address) . '" title="' . dol_escape_htmltag((string) $address) . '">';
+            $chips .= dol_escape_htmltag($name === (string) $address ? $name : $name . ' <' . $address . '>');
+            $chips .= ' <button type="button" data-chip-remove>&times;</button></span>';
         }
-    }
-    if (is_object($object->thirdparty) && !empty($object->thirdparty->email)) {
-        $convSuggestions[$object->thirdparty->email] = $object->thirdparty->name . ' <' . $object->thirdparty->email . '>';
-    }
-    // Available ticket_send email templates.
-    $convTemplates = [];
-    $resConvTpl = $db->query("SELECT rowid, label FROM " . MAIN_DB_PREFIX . "c_email_templates WHERE type_template = 'ticket_send' AND active = 1 AND entity IN (" . getEntity('c_email_templates') . ") ORDER BY label");
-    if ($resConvTpl) {
-        while ($objConvTpl = $db->fetch_object($resConvTpl)) {
-            $convTemplates[(int) $objConvTpl->rowid] = $objConvTpl->label;
-        }
-        $db->free($resConvTpl);
-    }
+
+        return $chips;
+    };
     // Files of the ticket (public interface photos, generated documents, earlier attachments) the mail can carry (#4650).
     $convTicketFiles = digiriskdolibarr_ticket_files_options(digiriskdolibarr_ticket_files($object));
     // Internal agents for @mentions.
@@ -1518,24 +1437,49 @@ if ($permissionToWrite) {
         }
         $db->free($resConvAg);
     }
-    print '<form class="dtc-composer dtc-composer--internal" data-mode="internal" data-lang-savenote="' . dol_escape_htmltag($langs->transnoentities('SaveNote')) . '" data-lang-send="' . dol_escape_htmltag($langs->transnoentities('Send')) . '">';
+    $composerTexts = [
+        'lang-savenote'            => 'SaveNote',
+        'lang-send'                => 'Send',
+        'dtc-invalid-recipient'    => 'TicketMailInvalidRecipient',
+        'dtc-no-recipient'         => 'TicketMailNoRecipientConfirm',
+        'dtc-replace-by-template'  => 'TicketMailReplaceByTemplateConfirm',
+    ];
+    $composerData = '';
+    foreach ($composerTexts as $composerAttribute => $composerText) {
+        $composerData .= ' data-' . $composerAttribute . '="' . dol_escape_htmltag($langs->transnoentities($composerText)) . '"';
+    }
+    $isPublicMode = $composerMode === 'public';
+    print '<form class="dtc-composer dtc-composer--' . $composerMode . '" id="dtc-composer" data-mode="' . $composerMode . '" data-dtc-asked="' . $composerAsked . '" data-dtc-default-template="' . (int) ($mailDefaultTemplate['id'] ?? 0) . '"' . $composerData . '>';
     print '<div class="dtc-composer__switch">';
-    print '<button type="button" class="dtc-composer__tab is-active" data-mode="internal"><i class="fas fa-lock"></i> ' . $langs->trans('PrivateMessage') . '</button>';
-    print '<button type="button" class="dtc-composer__tab" data-mode="public"><i class="fas fa-share"></i> ' . $langs->trans('PublicMessage') . '</button>';
+    print '<button type="button" class="dtc-composer__tab' . ($isPublicMode ? '' : ' is-active') . '" data-mode="internal"><i class="fas fa-lock"></i> ' . $langs->trans('PrivateMessage') . '</button>';
+    print '<button type="button" class="dtc-composer__tab' . ($isPublicMode ? ' is-active' : '') . '" data-mode="public"><i class="fas fa-share"></i> ' . $langs->trans('PublicMessage') . '</button>';
     print '</div>';
-    print '<div class="dtc-composer__public" style="display:none;">';
+    print '<div class="dtc-composer__public"' . ($isPublicMode ? '' : ' style="display:none;"') . '>';
     print '<datalist id="dtc_recipient_suggestions">';
-    foreach ($convSuggestions as $convEmail => $convLabel) {
-        print '<option value="' . dol_escape_htmltag($convEmail) . '">' . dol_escape_htmltag($convLabel) . '</option>';
+    foreach ($mailRecipients['suggestions'] as $recipientAddress => $recipientName) {
+        print '<option value="' . dol_escape_htmltag($recipientName === (string) $recipientAddress ? $recipientName : $recipientName . ' <' . $recipientAddress . '>') . '"></option>';
     }
     print '</datalist>';
-    print '<div class="dtc-recipients" data-target="to"><span class="dtc-recipients__label">' . $langs->trans('ConvTo') . '</span><span class="dtc-chips"></span><input type="text" class="dtc-chip-input" list="dtc_recipient_suggestions" placeholder="' . dol_escape_htmltag($langs->trans('AddRecipient')) . '"></div>';
-    print '<div class="dtc-recipients" data-target="cc"><span class="dtc-recipients__label">' . $langs->trans('ConvCc') . '</span><span class="dtc-chips"></span><input type="text" class="dtc-chip-input" list="dtc_recipient_suggestions" placeholder="Cc"></div>';
+
+    // Who the mail comes from, read in the setup of the tickets: it is not chosen here
+    if (getDolGlobalString('TICKET_DISABLE_ALL_MAILS')) {
+        print '<div class="warning dtc-mail-warning">' . $langs->trans('TicketMailsDisabled') . '</div>';
+    } elseif (!getDolGlobalString('TICKET_NOTIFICATION_EMAIL_FROM')) {
+        print '<div class="warning dtc-mail-warning">' . $langs->trans('TicketMailNoSender') . '</div>';
+    } else {
+        print '<div class="dtc-recipients dtc-mail-sender"><span class="dtc-recipients__label">' . $langs->trans('MailFrom') . '</span><span>' . dol_escape_htmltag(getDolGlobalString('TICKET_NOTIFICATION_EMAIL_FROM')) . '</span>';
+        if (getDolGlobalString('TICKET_NOTIFICATION_EMAIL_REPLYTO')) {
+            print '<span class="opacitymedium">' . $langs->trans('MailReply') . ' : ' . dol_escape_htmltag(getDolGlobalString('TICKET_NOTIFICATION_EMAIL_REPLYTO')) . '</span>';
+        }
+        print '</div>';
+    }
+    print '<div class="dtc-recipients" data-target="to"><span class="dtc-recipients__label">' . $langs->trans('ConvTo') . '</span><span class="dtc-chips">' . $renderChips($mailRecipients['to']) . '</span><input type="text" class="dtc-chip-input" list="dtc_recipient_suggestions" placeholder="' . dol_escape_htmltag($langs->trans('AddRecipient')) . '"></div>';
+    print '<div class="dtc-recipients" data-target="cc"><span class="dtc-recipients__label">' . $langs->trans('ConvCc') . '</span><span class="dtc-chips">' . $renderChips($mailRecipients['cc']) . '</span><input type="text" class="dtc-chip-input" list="dtc_recipient_suggestions" placeholder="' . dol_escape_htmltag($langs->trans('AddRecipient')) . '"></div>';
     print '<input type="text" class="dtc-composer__subject" name="subject" placeholder="' . dol_escape_htmltag($langs->trans('Subject')) . '" value="' . dol_escape_htmltag('Re: ' . (string) $object->subject . ' — ' . (string) $object->ref) . '">';
-    if (!empty($convTemplates)) {
+    if (!empty($mailTemplates)) {
         print '<select class="dtc-model-select" name="model_id"><option value="0">' . dol_escape_htmltag($langs->trans('EMailTemplates')) . '…</option>';
-        foreach ($convTemplates as $convTplId => $convTplLabel) {
-            print '<option value="' . (int) $convTplId . '">' . dol_escape_htmltag($convTplLabel) . '</option>';
+        foreach ($mailTemplates as $mailTemplateId => $mailTemplateLabel) {
+            print '<option value="' . (int) $mailTemplateId . '">' . dol_escape_htmltag($mailTemplateLabel) . '</option>';
         }
         print '</select>';
     }
@@ -1546,13 +1490,24 @@ if ($permissionToWrite) {
         print '<label class="dtc-composer__share-links" title="' . dol_escape_htmltag($langs->trans('SendTicketFilesAsShareLinksHelp')) . '"><input type="checkbox" id="dtc_linked_files_as_links" value="1"><i class="fas fa-link"></i>' . $langs->trans('SendTicketFilesAsShareLinks') . '</label>';
         print '</div>';
     }
+
+    // What the setup of the tickets adds around the message; a template brings its own introduction
+    if ($mailFrames['intro'][1] !== '' || $mailFrames['signature'][1] !== '') {
+        print '<details class="dtc-mail-frames"><summary>' . $langs->trans('TicketMailFrames') . '</summary>';
+        foreach ($mailFrames as $mailFrameKey => [$mailFrameLabel, $mailFrameText]) {
+            if ($mailFrameText !== '') {
+                print '<div class="dtc-mail-frame dtc-mail-frame--' . $mailFrameKey . '"><div class="dtc-mail-frame__label">' . $langs->trans($mailFrameLabel) . '</div>' . dolPrintHTML($mailFrameText) . '</div>';
+            }
+        }
+        print '</details>';
+    }
     print '</div>';
-    print '<div class="dtc-composer__mentions">';
+    print '<div class="dtc-composer__mentions"' . ($isPublicMode ? ' style="display:none;"' : '') . '>';
     print '<span class="dtc-recipients__label" title="' . dol_escape_htmltag($langs->trans('MentionAgents')) . '"><i class="fas fa-at"></i></span>';
     print $form->multiselectarray('dtc_mentions', $convAgents, [], 0, 0, 'dtc-mention-select', 0, 0, '', '', $langs->trans('MentionAgents'));
     print '</div>';
     print '<div class="dtc-composer__editor">';
-    $convEditor = new DolEditor('dtc_body', '', '', 140, 'dolibarr_notes', 'In', false, true, getDolGlobalString('FCKEDITOR_ENABLE_TICKET'), ROWS_4, '100%');
+    $convEditor = new DolEditor('dtc_body', '', '', 320, 'dolibarr_notes', 'In', false, true, getDolGlobalString('FCKEDITOR_ENABLE_TICKET'), ROWS_9, '100%');
     $convEditor->Create();
     print '</div>';
     print '<div class="dtc-composer__attach">';
@@ -1561,16 +1516,26 @@ if ($permissionToWrite) {
     print '<span class="dtc-file-list"></span>';
     print '</div>';
     print '<div class="dtc-composer__foot">';
-    print '<button type="button" class="dtc-composer__send" data-thread-send><i class="fas fa-paper-plane"></i> <span class="dtc-composer__send-label">' . $langs->trans('SaveNote') . '</span></button>';
+    print '<button type="button" class="dtc-composer__send" data-thread-send><i class="fas fa-paper-plane"></i> <span class="dtc-composer__send-label">' . $langs->trans($isPublicMode ? 'Send' : 'SaveNote') . '</span></button>';
     print '<span class="opacitymedium dtc-composer__hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>';
     print '</div>';
     print '</form>';
 }
 print '</div>';
 
-print dol_get_fiche_end();
+require __DIR__ . '/../../core/tpl/ticket/ticket_card_end.tpl.php';
 
-print '</div>'; // digirisk-ticket-card
+// --- Modal of the quick event of Saturne, opened by the button it adds among the ones of the modules (#6173): it posts to
+// the native card, which answers in JSON ---
+$quickEventModal = dol_buildpath('/saturne/core/tpl/ticket/ticket_quick_event_modal.tpl.php');
+if (is_file($quickEventModal) && is_file(dol_buildpath('/saturne/lib/ticket.lib.php'))) {
+    dol_include_once('/saturne/lib/ticket.lib.php');
+    if (saturne_ticket_can_add_quick_event($user, $object)) {
+        $langs->load('saturne@saturne');
+        $quickEventTypes = saturne_ticket_get_quick_event_types($langs);
+        require $quickEventModal;
+    }
+}
 
 // --- Modals adding a curative, corrective or preventive action (#5644, #6050) ---
 // They post to the actions tab (view/ticket/ticket_actions.php), which creates the action as from its own form, the

@@ -53,6 +53,16 @@ foreach (array_keys($activeStaffBodies) as $staffBody) {
 	print '<td>' . $form->selectDate(strtotime($electionDate) ? $electionDate : -1, 'ElectionDate' . $staffBody, 0, 0, 1, $formName, 1, 1) . '</td>';
 	print '</tr>';
 
+	// The files of the report are dropped in the social setup
+	if ($staffBody == 'CSE') {
+		$deficiencyReportDate = getDolGlobalString('DIGIRISKDOLIBARR_CSE_DEFICIENCY_REPORT_DATE');
+
+		print '<tr>';
+		print '<td class="titlefield"><i class="fas fa-file-signature"></i> ' . $form->textwithpicto($langs->trans('DeficiencyReport'), $langs->trans('DeficiencyReportHelp')) . '</td>';
+		print '<td>' . $form->selectDate($deficiencyReportDate ?: -1, 'DeficiencyReportDateCSE', 0, 0, 1, $formName, 1, 1) . '</td>';
+		print '</tr>';
+	}
+
 	foreach (['Titulars', 'Alternates'] as $memberType) {
 		$resourceRef = $memberType . $staffBody;
 

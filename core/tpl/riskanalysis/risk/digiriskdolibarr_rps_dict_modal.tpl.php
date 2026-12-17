@@ -46,7 +46,8 @@ $rpsDictDirection = function (bool $reversed) use ($langs): string {
      data-label-confirm-delete="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialCustomCriterionConfirmDelete')); ?>"
      data-label-required="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialCustomCriterionRequired')); ?>"
      data-label-reword-required="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionRequired')); ?>"
-     data-label-original="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionOriginal', '%s')); ?>">
+     data-label-original="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionOriginal', '%s')); ?>"
+     data-label-original-direction="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionDirectionOriginal', '%s')); ?>">
     <div class="modal-container rps-modal-container">
         <div class="modal-header">
             <h2 class="modal-title"><i class="fas fa-sliders-h"></i> <?php echo $langs->trans('PsychosocialCriteriaTitle'); ?></h2>
@@ -155,13 +156,13 @@ $rpsDictDirection = function (bool $reversed) use ($langs): string {
                 <?php endif; ?>
             </section>
 
-            <?php // The grid of the INRS: its questions may be reworded, its number, factor and direction stay ?>
+            <?php // The grid of the INRS: its questions may be reworded, and its direction turned with them; its number and factor stay ?>
             <?php if ($rpsCanEditCriteria) : ?>
                 <div class="rps-dict-form rps-dict-reword" hidden>
                     <input type="hidden" class="rps-dict-reword-position" value="0">
                     <div class="rps-dict-form-field rps-dict-form-field--wide">
                         <b class="rps-dict-reword-title"></b>
-                        <small class="rps-dict-reword-original"><?php echo $langs->trans('PsychosocialInrsCriterionRewordHint'); ?></small>
+                        <small class="rps-dict-reword-hint"><?php echo $langs->trans('PsychosocialInrsCriterionRewordHint'); ?></small>
                     </div>
                     <label class="rps-dict-form-field rps-dict-form-field--wide">
                         <span><?php echo $langs->trans('PsychosocialInrsCriterionQuestion'); ?></span>
@@ -173,6 +174,14 @@ $rpsDictDirection = function (bool $reversed) use ($langs): string {
                         <textarea class="rps-dict-reword-question-self" rows="2"></textarea>
                         <small class="rps-dict-reword-original-self"></small>
                     </label>
+                    <?php // A question that asks the other way round ("Devez-vous traiter…" for "Avez-vous les moyens d'agir…") turns the colours ?>
+                    <div class="rps-dict-form-field rps-dict-form-field--wide">
+                        <span><?php echo $langs->trans('PsychosocialDirection'); ?></span>
+                        <label class="rps-dict-form-radio"><input type="radio" name="rps-dict-reword-direction" class="rps-dict-reword-direction" value="0"> <?php echo $langs->trans('PsychosocialConstraintHelp'); ?></label>
+                        <label class="rps-dict-form-radio"><input type="radio" name="rps-dict-reword-direction" class="rps-dict-reword-direction" value="1"> <?php echo $langs->trans('PsychosocialResourceHelp'); ?></label>
+                        <small class="rps-dict-reword-original-direction"></small>
+                        <small class="rps-dict-reword-hint"><?php echo $langs->trans('PsychosocialInrsCriterionDirectionNote'); ?></small>
+                    </div>
                     <div class="rps-dict-form-buttons">
                         <button type="button" class="wpeo-button button-grey button-size-small rps-dict-restore" hidden><i class="fas fa-undo-alt"></i> <?php echo $langs->trans('PsychosocialInrsCriterionRestore'); ?></button>
                         <span class="rps-dict-form-spacer"></span>
@@ -200,7 +209,8 @@ $rpsDictDirection = function (bool $reversed) use ($langs): string {
                     <tr class="rps-dict-inrs-row" data-position="<?php echo (int) $criterion['position']; ?>" data-name="<?php echo dol_escape_htmltag($criterion['position'] . '. ' . $criterion['name']); ?>"
                         data-question="<?php echo dol_escape_htmltag($criterion['question']); ?>" data-question-self="<?php echo dol_escape_htmltag($criterion['questionSelf']); ?>"
                         data-inrs-question="<?php echo dol_escape_htmltag($criterion['inrsQuestion']); ?>" data-inrs-question-self="<?php echo dol_escape_htmltag($criterion['inrsQuestionSelf']); ?>"
-                        data-reworded="<?php echo $criterion['reworded'] ? 1 : 0; ?>">
+                        data-reworded="<?php echo $criterion['reworded'] ? 1 : 0; ?>" data-reversed="<?php echo $criterion['reversed'] ? 1 : 0; ?>"
+                        data-inrs-direction="<?php echo dol_escape_htmltag($langs->transnoentities($criterion['inrsReversed'] ? 'PsychosocialResource' : 'PsychosocialConstraint')); ?>">
                         <td class="rps-dict-position"><?php echo (int) $criterion['position']; ?></td>
                         <td>
                             <?php echo dol_escape_htmltag($criterion['name']); ?>
@@ -210,7 +220,12 @@ $rpsDictDirection = function (bool $reversed) use ($langs): string {
                             <span class="rps-dict-question"><?php echo dol_escape_htmltag($criterion['question']); ?></span>
                         </td>
                         <td class="rps-dict-factor rps-dict-muted"><?php echo $rpsDictFactor((int) $criterion['subCategory']); ?></td>
-                        <td class="rps-dict-direction rps-dict-muted"><?php echo $rpsDictDirection(!empty($criterion['reversed'])); ?></td>
+                        <td class="rps-dict-direction rps-dict-muted">
+                            <?php echo $rpsDictDirection($criterion['reversed']); ?>
+                            <?php if ($criterion['reversed'] !== $criterion['inrsReversed']) : ?>
+                                <span class="rps-dict-reworded" title="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionDirectionOriginal', $langs->transnoentities($criterion['inrsReversed'] ? 'PsychosocialResource' : 'PsychosocialConstraint'))); ?>"><?php echo $langs->trans('PsychosocialInrsCriterionTurned'); ?></span>
+                            <?php endif; ?>
+                        </td>
                         <td class="rps-dict-edit">
                             <?php if ($rpsCanEditCriteria) : ?>
                                 <button type="button" class="wpeo-button button-transparent button-square-30 rps-dict-reword-button" title="<?php echo dol_escape_htmltag($langs->trans('PsychosocialInrsCriterionReword')); ?>"><i class="fas fa-pencil-alt button-icon"></i></button>

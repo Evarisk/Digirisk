@@ -205,6 +205,15 @@ jobs:
               working-directory: htdocs/custom/digiriskdolibarr
               run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G --error-format=github
 
+            # Dolibarr 24 refuse en 403 tout formulaire POST, et presque toute adresse portant une
+            # action, sans jeton CSRF : rien dans le journal PHP, l'oubli ne se voit qu'a l'usage.
+            # Le controle vit dans Saturne. Page publique ou jeton ajoute ailleurs : poser
+            # « csrf-exempt: <raison> » sur la ligne ou juste au-dessus, la raison est obligatoire.
+            - name: Jeton CSRF
+              if: ${{ !cancelled() }}
+              working-directory: htdocs/custom/digiriskdolibarr
+              run: php ../saturne/dev/ci/csrf-token.php --module=.
+
     # API de Saturne absente de sa derniere version publiee (Evarisk/Saturne#1844) : la CI analyse le
     # module contre Saturne develop, un client qui installe le zip publie planterait sur un tel appel.
     # Rouge seulement si la PR en introduit un, annotations pour ceux deja sur la base. Contexte

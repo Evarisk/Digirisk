@@ -81,7 +81,7 @@ $page           = GETPOSTISSET('pageplusone') ? (GETPOST('pageplusone') - 1) : G
 $page           = is_numeric($page) ? $page : 0;
 $page           = $page == -1 ? 0 : $page;
 if (isModEnabled('categorie')) {
-    $search_category_array = GETPOST('search_category_risk_list', 'array');
+    $search_category_array = GETPOST('search_category_digiriskrisk_list', 'array:int');
 }
 
 // Initialize technical objects
@@ -131,6 +131,7 @@ foreach ($risk->fields as $key => $val) {
 		$search[$key] = GETPOST('search_' . $key . '_sharedrisk', 'alpha');
 	}
 }
+$search['category'] = Risk::getSearchedDangerCategories();
 
 // List of fields to search into when doing a "search in all"
 $fieldstosearchall = array();
@@ -211,10 +212,11 @@ if (empty($reshook)) {
 		foreach ($risk->fields as $key => $val) {
 			$search[$key] = '';
 		}
-		$toselect             = '';
-		$search_array_options = array();
-		$searchCotation       = 0;
-		$searchReview         = '';
+		$toselect              = '';
+		$search_array_options  = array();
+		$search_category_array = [];
+		$searchCotation        = 0;
+		$searchReview          = '';
 	}
 	if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')
 		|| GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')) {

@@ -72,6 +72,12 @@ class Risk extends SaturneObject
     public const COTATION_NOT_ASSESSED = -2;
 
     /**
+     * @var array<string, string> Name of the field filtering on danger categories the list of the risks, of the
+     *                            inherited risks and of the shared risks
+     */
+    public const DANGER_CATEGORY_FILTERS = ['risklist' => 'search_category', 'inheritedrisk' => 'search_category_inheritedrisk', 'sharedrisk' => 'search_category_sharedrisk'];
+
+    /**
      * @var string Review of the assessments: risks whose last assessment is older than the review delay
      */
     public const REVIEW_OUTDATED = 'outdated';
@@ -126,7 +132,7 @@ class Risk extends SaturneObject
         'type'          => ['type' => 'varchar(255)', 'label' => 'Type',             'enabled' => 1, 'position' => 100, 'notnull' => 1,  'visible' => 0, 'default' => '(PROV)'],
         'fk_user_creat' => ['type' => 'integer:User:user/class/user.class.php',                                   'label' => 'UserAuthor',    'enabled' => 1, 'position' => 110, 'notnull' => 1,  'visible' => -2, 'foreignkey' => 'user.rowid'],
         'fk_user_modif' => ['type' => 'integer:User:user/class/user.class.php',                                   'label' => 'UserModif',     'enabled' => 1, 'position' => 120, 'notnull' => -1, 'visible' => -2, 'foreignkey' => 'user.rowid'],
-        'fk_element'    => ['type' => 'integer:DigiriskElement:digiriskdolibarr/class/digiriskelement.class.php', 'label' => 'ParentElement', 'enabled' => 1, 'position' => 130,   'notnull' => 1,  'visible' => 1, 'csslist' => 'minwidth200 maxwidth300'],
+        'fk_element'    => ['type' => 'integer:DigiriskElement:digiriskdolibarr/class/digiriskelement.class.php', 'label' => 'ParentElement', 'enabled' => 1, 'position' => 130,   'notnull' => 1,  'visible' => 1, 'csslist' => 'minwidth150 maxwidth300'],
         'fk_projet'     => ['type' => 'integer:Project:projet/class/project.class.php',                           'label' => 'Projet',        'enabled' => 1, 'position' => 140, 'notnull' => 1,  'visible' => -2, 'foreignkey' => 'projet.rowid'],
     ];
 
@@ -154,6 +160,11 @@ class Risk extends SaturneObject
 	public $riskAssessmentDateCreation;
 	public $riskAssessmentCotation;
 	public $riskAssessmentDate;
+
+    /**
+     * @var string|null Method of the risk assessment loaded with the risk (standard, advanced, rps)
+     */
+    public $riskAssessmentMethod;
 
     private $cotations = [];
 
@@ -212,6 +223,169 @@ class Risk extends SaturneObject
 		parent::__construct($db, $this->module, $this->element);
 	}
 
+    /**
+     * @var int Number of actions created by the last createFromClone()
+     */
+    public int $nbClonedTasks = 0;
+
+    /**
+     * Copy a risk onto an element (#4583), with its current assessment dated now
+     *
+     * The history of the assessments stays on the source: the copied risk starts its own. With the option tasks, each
+     * action of the source risk is created again for the copy, to be done (see cloneTask()); an action the source risk
+     * shares with others (see linkTask()) is followed once, the copy is linked to it.
+     *
+     * @param  User                 $user    User that creates
+     * @param  int                  $fromID  ID of the risk to copy
+     * @param  array<string, mixed> $options Options: fk_element (element receiving the copy), tasks (copy the actions)
+     * @return int                           ID of the copy if OK, < 0 if KO
+     * @throws Exception
+     */
+    public function createFromClone(User $user, int $fromID, array $options): int
+    {
+        global $langs;
+
+        dol_syslog(__METHOD__, LOG_DEBUG);
+
+        $this->nbClonedTasks = 0;
+
+        $source = new self($this->db);
+        if ($source->fetch($fromID) <= 0) {
+            $langs->load('errors');
+            $this->errors[] = $langs->trans('ErrorRecordNotFound');
+            return -1;
+        }
+
+        $riskAssessment      = new RiskAssessment($this->db);
+        $numberingModuleName = [
+            'riskanalysis/' . $this->element           => getDolGlobalString('DIGIRISKDOLIBARR_RISK_ADDON'),
+            'riskanalysis/' . $riskAssessment->element => getDolGlobalString('DIGIRISKDOLIBARR_RISKASSESSMENT_ADDON'),
+        ];
+        list($refRiskMod, $refRiskAssessmentMod) = saturne_require_objects_mod($numberingModuleName, 'digiriskdolibarr');
+
+        $clone                             = new self($this->db);
+        $clone->ref                        = $refRiskMod->getNextValue($clone);
+        $clone->type                       = $source->type;
+        $clone->category                   = $source->category;
+        $clone->sub_category               = $source->sub_category;
+        $clone->description                = $source->description;
+        $clone->fk_element                 = (int) $options['fk_element'];
+        $clone->fk_projet                  = $source->type == 'riskenvironmental' ? getDolGlobalInt('DIGIRISKDOLIBARR_ENVIRONMENT_PROJECT') : getDolGlobalInt('DIGIRISKDOLIBARR_DU_PROJECT');
+        $clone->status                     = self::STATUS_VALIDATED;
+        $clone->array_options              = digiriskdolibarr_get_cloneable_extrafields($source);
+        $clone->context['createfromclone'] = $source->ref;
+
+        $this->db->begin();
+
+        if ($clone->create($user) <= 0) {
+            $this->error  = $clone->error;
+            $this->errors = $clone->errors;
+            $this->db->rollback();
+            return -2;
+        }
+
+        if (isModEnabled('categorie') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0) {
+            $categories = $source->getCategoriesCommon($source->element);
+            if (is_array($categories) && !empty($categories)) {
+                $clone->setCategories($categories);
+            }
+        }
+
+        $riskAssessments = $riskAssessment->fetchAll('DESC', 'rowid', 1, 0, ['customsql' => 'fk_risk = ' . ((int) $source->id) . ' AND status = ' . RiskAssessment::STATUS_VALIDATED]);
+        if (is_array($riskAssessments) && !empty($riskAssessments)) {
+            $riskAssessment = reset($riskAssessments);
+            if ($riskAssessment->copyToRisk($user, $refRiskAssessmentMod->getNextValue($riskAssessment), (int) $clone->id, ['createfromclone' => $riskAssessment->ref]) <= 0) {
+                $this->error  = $riskAssessment->error;
+                $this->errors = $riskAssessment->errors;
+                $this->db->rollback();
+                return -3;
+            }
+        }
+
+        if (!empty($options['tasks'])) {
+            $tasks = $source->getRelatedTasks($source);
+            foreach (is_array($tasks) ? $tasks : [] as $task) {
+                if ($clone->cloneTask($user, $task) <= 0) {
+                    $this->error  = $clone->error;
+                    $this->errors = $clone->errors;
+                    $this->db->rollback();
+                    return -4;
+                }
+                $this->nbClonedTasks++;
+            }
+
+            $linkedTaskIds = self::getLinkedTaskIdsByRisk($this->db, [(int) $source->id]);
+            foreach ($linkedTaskIds[(int) $source->id] ?? [] as $linkedTaskId) {
+                if ($clone->linkTask($user, $linkedTaskId) < 0) {
+                    $this->error  = $clone->error;
+                    $this->errors = $clone->errors;
+                    $this->db->rollback();
+                    return -5;
+                }
+            }
+        }
+
+        $this->db->commit();
+
+        return (int) $clone->id;
+    }
+
+    /**
+     * Create again, for this risk, the action of another one
+     *
+     * The action is to be done: it starts now, at 0 %, without the time spent nor the files of the original. Its deadline
+     * is kept while it is still ahead, the copy would be late from the start otherwise. It goes to the same people, to
+     * the user copying when there is none left.
+     *
+     * @param  User $user   User that creates
+     * @param  Task $source Action to create again
+     * @return int          ID of the new action if OK, < 0 if KO
+     * @throws Exception
+     */
+    protected function cloneTask(User $user, Task $source): int
+    {
+        list($refTaskMod) = saturne_require_objects_mod(['project/task' => getDolGlobalString('PROJECT_TASK_ADDON')], 'digiriskdolibarr');
+
+        $task                                   = new SaturneTask($this->db);
+        $task->ref                              = $refTaskMod->getNextValue('', $task);
+        $task->label                            = $source->label;
+        $task->description                      = $source->description;
+        $task->fk_project                       = $this->fk_projet;
+        $task->date_c                           = dol_now();
+        $task->date_start                       = dol_now();
+        $task->date_end                         = $source->date_end > dol_now() ? $source->date_end : '';
+        $task->planned_workload                 = $source->planned_workload;
+        $task->budget_amount                    = $source->budget_amount;
+        $task->priority                         = $source->priority;
+        $task->progress                         = 0;
+        $task->array_options                    = digiriskdolibarr_get_cloneable_extrafields($source);
+        $task->array_options['options_fk_risk'] = $this->id;
+        $task->context['createfromclone']       = $source->ref;
+
+        if ($task->create($user, 1) <= 0) {
+            $this->error  = $task->error;
+            $this->errors = $task->errors;
+            return -1;
+        }
+
+        if (getDolGlobalInt('DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_TASK_CREATE') > 0) {
+            $task->call_trigger('TASK_CREATE', $user);
+        }
+
+        $nbContacts = 0;
+        foreach (['internal', 'external'] as $contactSource) {
+            $contacts = $source->liste_contact(-1, $contactSource, 0, '', 1);
+            foreach (is_array($contacts) ? $contacts : [] as $contact) {
+                $nbContacts += $task->add_contact($contact['id'], $contact['code'], $contactSource) > 0 ? 1 : 0;
+            }
+        }
+        if ($nbContacts == 0) {
+            $task->add_contact($user->id, getDolGlobalString('DIGIRISKDOLIBARR_DEFAULT_TASK_CONTACT_TYPE'), 'internal');
+        }
+
+        return (int) $task->id;
+    }
+
 	/**
 	 * Load object in memory from the database
 	 *
@@ -245,10 +419,10 @@ class Risk extends SaturneObject
 
         $riskAssessment = new RiskAssessment($this->db);
 
-        $select       = ', ra.ref AS riskAssessmentRef, ra.date_creation AS riskAssessmentDateCreation, ra.cotation AS riskAssessmentCotation, ra.date_riskassessment AS riskAssessmentDate, ra.comment AS riskAssessmentComment, ra.photo AS riskAssessmentPhoto';
+        $select       = ', ra.ref AS riskAssessmentRef, ra.date_creation AS riskAssessmentDateCreation, ra.cotation AS riskAssessmentCotation, ra.method AS riskAssessmentMethod, ra.date_riskassessment AS riskAssessmentDate, ra.comment AS riskAssessmentComment, ra.photo AS riskAssessmentPhoto';
         $sharedSelect = $select . ', ee.fk_target AS fk_target';
 
-        $moreSelects       = ['riskAssessmentRef', 'riskAssessmentDateCreation', 'riskAssessmentCotation', 'riskAssessmentDate', 'riskAssessmentComment', 'riskAssessmentPhoto'];
+        $moreSelects       = ['riskAssessmentRef', 'riskAssessmentDateCreation', 'riskAssessmentCotation', 'riskAssessmentMethod', 'riskAssessmentDate', 'riskAssessmentComment', 'riskAssessmentPhoto'];
         $sharedMoreSelects = array_merge($moreSelects, ['fk_target']);
 
         $join  = ' INNER JOIN ' . $this->db->prefix() . $this->module . '_digiriskelement AS d ON d.rowid = t.fk_element';
@@ -605,7 +779,7 @@ class Risk extends SaturneObject
      * @param  DoliDB $db         Database handler
      * @param  array  $riskIds    Ids of the risks to look up
      * @param  int    $beforeDate Timestamp the cotation is read before
-     * @return array              Cotation indexed by risk id, risks assessed for the first time are absent
+     * @return array              Cotation and method indexed by risk id, risks assessed for the first time are absent
      */
     public static function loadPreviousRiskAssessmentCotations(DoliDB $db, array $riskIds, int $beforeDate): array
     {
@@ -616,7 +790,7 @@ class Risk extends SaturneObject
 
         $dateField = 'COALESCE(t.date_riskassessment, t.date_creation)';
 
-        $sql  = 'SELECT t.fk_risk, t.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS t';
+        $sql  = 'SELECT t.fk_risk, t.cotation, t.method FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS t';
         $sql .= ' WHERE t.fk_risk IN (' . $db->sanitize(implode(',', $riskIds)) . ')';
         $sql .= ' AND t.status >= 0 AND t.cotation IS NOT NULL';
         $sql .= ' AND ' . $dateField . " < '" . $db->idate($beforeDate) . "'";
@@ -631,7 +805,7 @@ class Risk extends SaturneObject
 
         $previousCotations = [];
         while ($obj = $db->fetch_object($resql)) {
-            $previousCotations[(int) $obj->fk_risk] = (int) $obj->cotation;
+            $previousCotations[(int) $obj->fk_risk] = ['cotation' => (int) $obj->cotation, 'method' => $obj->method];
         }
         $db->free($resql);
 
@@ -887,6 +1061,7 @@ class Risk extends SaturneObject
             // Flatten the risk assessment fields expected by setRiskByRiskAssessmentLevelsSegment().
             $riskSingle->riskAssessmentRef          = $lastEvaluation->ref;
             $riskSingle->riskAssessmentCotation     = $lastEvaluation->cotation;
+            $riskSingle->riskAssessmentMethod       = $lastEvaluation->method;
             $riskSingle->riskAssessmentDate         = $lastEvaluation->date_riskassessment;
             $riskSingle->riskAssessmentDateCreation = $lastEvaluation->date_creation;
             $riskSingle->riskAssessmentComment      = $lastEvaluation->comment;
@@ -932,6 +1107,48 @@ class Risk extends SaturneObject
         return $riskCategories[0][$riskType];
     }
 
+    /**
+     * Get the danger categories a risk list is filtered on, read from the request
+     *
+     * The field of the lists posts several of them (see getDangerCategoryFilter()), the links of the dashboards only one,
+     * and the links of the list itself (sort, pages) the value returned here.
+     *
+     * @return string Positions of the danger categories separated by "|", the "or" of natural_search(), empty without filter
+     */
+    public static function getSearchedDangerCategories(): string
+    {
+        $searchedCategories = [];
+        foreach (self::DANGER_CATEGORY_FILTERS as $htmlName) {
+            $searchedCategories = array_merge($searchedCategories, GETPOSTISARRAY($htmlName) ? GETPOST($htmlName, 'array:int') : explode('|', (string) GETPOST($htmlName, 'alphanohtml')));
+        }
+
+        // The category 0 is one of the scale
+        return implode('|', array_unique(array_filter($searchedCategories, static fn ($category): bool => ctype_digit((string) $category))));
+    }
+
+    /**
+     * Get the field filtering a risk list on several danger categories, as the one filtering it on tags
+     *
+     * @param  string $htmlName           Name of the field, one of DANGER_CATEGORY_FILTERS: a name of its own for each list
+     *                                    of the page, the multiple selection being set up on the id
+     * @param  string $searchedCategories Danger categories the list is filtered on, see getSearchedDangerCategories()
+     * @param  string $riskType           Type of risk (risk or riskenvironmental)
+     * @return string                     HTML field
+     */
+    public function getDangerCategoryFilter(string $htmlName, string $searchedCategories, string $riskType = 'risk'): string
+    {
+        global $langs;
+
+        $categories = array_column(self::getDangerCategories($riskType), 'name', 'position');
+
+        $out  = '<div class="divsearchfield">';
+        $out .= img_picto($langs->trans('DangerCategories'), $this->picto, 'class="pictofixedwidth"');
+        $out .= Form::multiselectarray($htmlName, $categories, explode('|', $searchedCategories), 0, 0, 'minwidth300imp widthcentpercentminusx', 0, 0, '', '', $langs->transnoentities('DangerCategories'));
+        $out .= '</div>';
+
+        return $out;
+    }
+
 
     /**
      * Get risk sub categories from the JSON file
@@ -969,6 +1186,42 @@ class Risk extends SaturneObject
     public static function isPsychosocialRatingWorst(): bool
     {
         return getDolGlobalInt('DIGIRISKDOLIBARR_RPS_RATING_WORST') > 0;
+    }
+
+    /**
+     * Whether a groupment carries its own psychosocial assessment (#6146)
+     *
+     * Off by default: only the work units are assessed. On, a groupment is qualified and assessed like a
+     * work unit, and the elements below it without an assessment of their own take its assessment, as they
+     * inherit its other risks. A work unit assessed on its own, or declared not concerned, keeps its own.
+     *
+     * @return bool True when the groupments are assessed
+     */
+    public static function isPsychosocialGroupmentAssessment(): bool
+    {
+        return getDolGlobalInt('DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT') > 0;
+    }
+
+    /**
+     * Nearest groupment above an element that carries a psychosocial assessment of its own (#6146)
+     *
+     * @param  int   $elementId Work unit or groupment
+     * @param  array $parents   Parent id of each element, by element id
+     * @param  array $assessed  Groupments assessed on their own, as keys
+     * @return int              Groupment id, 0 when no groupment above the element is assessed
+     */
+    public static function getPsychosocialCoveringGroupment(int $elementId, array $parents, array $assessed): int
+    {
+        $parentId = (int) ($parents[$elementId] ?? 0);
+        $guard    = 0;
+        while ($parentId > 0 && $guard++ < 50) {
+            if (!empty($assessed[$parentId])) {
+                return $parentId;
+            }
+            $parentId = (int) ($parents[$parentId] ?? 0);
+        }
+
+        return 0;
     }
 
     /**
@@ -1626,7 +1879,8 @@ class Risk extends SaturneObject
 	{
 		$risk_categories = static::getDangerCategories($riskType);
 		foreach ($risk_categories as $category) {
-			if ($category['name'] == $name || $category['nameDigiriskWordPress'] == $name) {
+			// Only a few categories carry the label used by Digirisk WordPress
+			if ($category['name'] == $name || (isset($category['nameDigiriskWordPress']) && $category['nameDigiriskWordPress'] == $name)) {
 				return $category['position'];
 			}
 		}
@@ -1666,27 +1920,6 @@ class Risk extends SaturneObject
 		foreach ($risk_categories as $category) {
 			if ($category['position'] == $position) {
 				return $category['name'];
-			}
-		}
-
-		return -1;
-	}
-
-	/**
-	 * Get danger category tooltip by position
-	 *
-	 * Réservé à la construction d'un aria-label, comme getDangerCategoryTooltip().
-	 *
-	 * @param  int    $position
-	 * @param  string $riskType Type of risk ('risk', 'riskenvironmental', etc.)
-	 * @return string           Tooltip of the danger category, -1 if don't exist
-	 */
-	public function getDangerCategoryTooltipByPosition($position, string $riskType = 'risk')
-	{
-		$risk_categories = static::getDangerCategories($riskType);
-		foreach ($risk_categories as $category) {
-			if ($category['position'] == $position) {
-				return $this->formatDangerCategoryTooltip($category);
 			}
 		}
 
@@ -2080,6 +2313,7 @@ class Risk extends SaturneObject
         $lastRisksWidgetData = $this->getLastRisksForDashboard($riskType, 3);
         $riskReviewCounts    = $this->getRiskReviewCounts($riskType);
         $reviewDelay         = self::getReviewDelay();
+        $lastRisksByCotation = $this->getLastRisksByCotationForDashboard($riskType, $riskByDangerCategoriesAndRiskAssessments['nbRiskByCotations'] ?? []);
         $array['widgets']    = [
             'lastrisks' => [
                 'title'      => $langs->transnoentities('LastRisksAdded'),
@@ -2088,6 +2322,14 @@ class Risk extends SaturneObject
                 'label'      => $lastRisksWidgetData['labels'],
                 'content'    => $lastRisksWidgetData['contents'],
                 'widgetName' => $langs->transnoentities('LastRisksAdded'),
+            ],
+            'lastrisksbycotation' => [
+                'title'      => $langs->transnoentities('LastRisksByCotation'),
+                'picto'      => 'fas fa-exclamation-triangle',
+                'pictoColor' => '#D35968',
+                'label'      => $lastRisksByCotation['labels'],
+                'content'    => $lastRisksByCotation['contents'],
+                'widgetName' => $langs->transnoentities('LastRisksByCotation'),
             ],
             'riskreview' => [
                 'title'      => $langs->transnoentities('RiskReview'),
@@ -2380,13 +2622,14 @@ class Risk extends SaturneObject
     /**
      * Get the last added validated risks (outside trash) for the dashboard widget.
      *
-     * @param  string $riskType   Risk type ('risk' or 'riskenvironmental')
-     * @param  int    $limit      Maximum number of risks to return
-     * @param  int[]  $fkElements GP/UT to restrict the risks to, every active one when empty
+     * @param  string   $riskType      Risk type ('risk' or 'riskenvironmental')
+     * @param  int      $limit         Maximum number of risks to return
+     * @param  int[]    $fkElements    GP/UT to restrict the risks to, every active one when empty
+     * @param  int|null $cotationLevel Level of the cotation scale the last assessment of the risks is at, null for every risk
      * @return array{labels: array<int, string>, contents: array<int, string>}
      * @throws Exception
      */
-    public function getLastRisksForDashboard(string $riskType = 'risk', int $limit = 3, array $fkElements = []): array
+    public function getLastRisksForDashboard(string $riskType = 'risk', int $limit = 3, array $fkElements = [], ?int $cotationLevel = null): array
     {
         global $conf, $langs;
 
@@ -2416,6 +2659,9 @@ class Risk extends SaturneObject
         $sql                .= ' AND r.status = ' . self::STATUS_VALIDATED;
         $sql                .= " AND r.type = '" . $this->db->escape($riskType) . "'";
         $sql                .= ' AND r.fk_element IN (' . implode(',', array_map('intval', array_keys($activeElements))) . ')';
+        // A psychosocial risk carrying a factor is the detail of an assessment: the risk list and the charts leave it out
+        $sql                .= ' AND NOT (r.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND r.sub_category IS NOT NULL AND r.sub_category >= 0)';
+        $sql                .= $cotationLevel !== null ? $this->getCotationBoundsSql($cotationLevel) : '';
         $sql                .= ' ORDER BY r.date_creation DESC, r.rowid DESC';
         $sql                .= $this->db->plimit($limit);
 
@@ -2428,7 +2674,7 @@ class Risk extends SaturneObject
             ];
         }
 
-        $defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100'];
+        $defaultCotation = [0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100'];
         $baseOutputDir   = $conf->digiriskdolibarr->multidir_output[$conf->entity] ?? (DOL_DATA_ROOT . '/digiriskdolibarr');
 
         $labels   = [];
@@ -2510,6 +2756,41 @@ class Risk extends SaturneObject
         if (empty($labels)) {
             $labels[]   = $langs->transnoentities('NoData');
             $contents[] = 'N/A';
+        }
+
+        return [
+            'labels'   => $labels,
+            'contents' => $contents,
+        ];
+    }
+
+    /**
+     * Get the last risk added at each level of the cotation scale for the dashboard widget, the worst level first (#4329).
+     *
+     * Each level is headed by its name and the number of its risks, which opens their list.
+     *
+     * @param  string          $riskType          Risk type ('risk' or 'riskenvironmental')
+     * @param  array<int, int> $nbRiskByCotations Number of risks of each level, those of getRiskByDangerCategoriesAndRiskAssessments()
+     * @return array{labels: array<int, string>, contents: array<int, string>}
+     * @throws Exception
+     */
+    public function getLastRisksByCotationForDashboard(string $riskType, array $nbRiskByCotations): array
+    {
+        global $langs;
+
+        $labels   = [];
+        $contents = [];
+        foreach (array_reverse($this->cotations, true) as $cotationLevel => $cotation) {
+            $nbRisks  = (int) ($nbRiskByCotations[$cotationLevel] ?? 0);
+            $lastRisk = $nbRisks > 0 ? $this->getLastRisksForDashboard($riskType, 1, [], $cotationLevel) : null;
+
+            $header  = '<span style="display:flex; align-items:center; gap:6px; margin-bottom:6px; font-size:13px; font-weight:600;">';
+            $header .= '<span class="fas fa-square" style="color:' . $cotation['color'] . ';"></span>';
+            $header .= '<span>' . $cotation['label'] . ' (' . ($nbRisks > 0 ? '<a href="' . $this->getRiskListUrl(['search_cotation=' . $cotationLevel]) . '">' . $nbRisks . '</a>' : 0) . ')</span>';
+            $header .= '</span>';
+
+            $labels[]   = $header . ($lastRisk['labels'][0] ?? '');
+            $contents[] = $lastRisk['contents'][0] ?? '-';
         }
 
         return [
@@ -2603,9 +2884,10 @@ class Risk extends SaturneObject
      *
      * @param  int    $cotationLevel Level of the cotation scale, from 1 (grey) to 4 (black),
      *                               or COTATION_NOT_ASSESSED for the risks still to assess
+     * @param  string $riskField     SQL field holding the id of the risk in the list
      * @return string                SQL criteria, empty when the level is not one of the scale
      */
-    public function getCotationSqlFilter(int $cotationLevel): string
+    public function getCotationSqlFilter(int $cotationLevel, string $riskField = 'r.rowid'): string
     {
         if ($cotationLevel != self::COTATION_NOT_ASSESSED && empty($this->cotations[$cotationLevel])) {
             return '';
@@ -2617,23 +2899,52 @@ class Risk extends SaturneObject
             // A risk still to assess is one the levels of the scale leave out: its last validated assessment
             // is missing, or carries no cotation at all
             $operator       = 'NOT IN';
-            $cotationFilter = ' WHERE lastra.cotation IS NOT NULL';
+            $cotationFilter = ' AND lastra.cotation IS NOT NULL';
         } else {
-            $operator = 'IN';
-
-            // The highest level has no upper bound, a cotation computed with the advanced method can exceed its end
-            $cotationFilter = ' WHERE lastra.cotation >= ' . (int) $this->cotations[$cotationLevel]['start'];
-            if (isset($this->cotations[$cotationLevel + 1])) {
-                $cotationFilter .= ' AND lastra.cotation <= ' . (int) $this->cotations[$cotationLevel]['end'];
-            }
+            $operator       = 'IN';
+            $cotationFilter = $this->getCotationBoundsSql($cotationLevel);
         }
 
-        // The last validated assessment of every risk is picked in one pass: correlating that subquery to each
-        // risk costs a full scan of the assessments per risk, seconds long on a base of a few thousand risks
-        return ' AND r.rowid ' . $operator . ' (SELECT lastid.fk_risk'
-             . ' FROM ' . $this->getLastRiskAssessmentSqlTable() . ' as lastid'
-             . ' INNER JOIN ' . $riskAssessmentTable . ' as lastra ON lastra.rowid = lastid.rowid'
+        // The last validated assessment of a risk is the one no later validated assessment follows. No GROUP BY
+        // here, even in a subquery: to count its records, the native task list cuts its request at the first one
+        return ' AND ' . $riskField . ' ' . $operator . ' (SELECT lastra.fk_risk'
+             . ' FROM ' . $riskAssessmentTable . ' as lastra'
+             . ' LEFT JOIN ' . $riskAssessmentTable . ' as laterra ON laterra.fk_risk = lastra.fk_risk'
+             . ' AND laterra.status = ' . RiskAssessment::STATUS_VALIDATED . ' AND laterra.rowid > lastra.rowid'
+             . ' WHERE lastra.status = ' . RiskAssessment::STATUS_VALIDATED . ' AND laterra.rowid IS NULL'
              . $cotationFilter . ')';
+    }
+
+    /**
+     * Get the SQL criteria keeping the assessments, read from the table aliased "lastra", at a level of the cotation scale
+     *
+     * @param  int    $cotationLevel Level of the cotation scale, from 1 (grey) to 4 (black)
+     * @return string                SQL criteria
+     */
+    private function getCotationBoundsSql(int $cotationLevel): string
+    {
+        $cotationFilter = ' AND lastra.cotation >= ' . (int) $this->cotations[$cotationLevel]['start'];
+
+        // The highest level has no upper bound, a cotation computed with the advanced method can exceed its end
+        if (isset($this->cotations[$cotationLevel + 1])) {
+            $cotationFilter .= ' AND lastra.cotation <= ' . (int) $this->cotations[$cotationLevel]['end'];
+        }
+
+        return $cotationFilter;
+    }
+
+    /**
+     * Get the SQL expression reading a field of the last validated assessment of a risk, for the select list of a query
+     *
+     * @param  string $field     Field of the risk assessment
+     * @param  string $riskField SQL field holding the id of the risk in the query
+     * @return string            SQL expression
+     */
+    public function getLastRiskAssessmentSqlField(string $field, string $riskField): string
+    {
+        return '(SELECT lastra.' . $field . ' FROM ' . MAIN_DB_PREFIX . (new RiskAssessment($this->db))->table_element . ' as lastra'
+             . ' WHERE lastra.fk_risk = ' . $riskField . ' AND lastra.status = ' . RiskAssessment::STATUS_VALIDATED
+             . $this->db->order('lastra.rowid', 'DESC') . $this->db->plimit(1) . ')';
     }
 
     /**
@@ -2671,6 +2982,97 @@ class Risk extends SaturneObject
         }
 
         return empty($criterias) ? '' : ' AND (' . implode(' OR ', $criterias) . ')';
+    }
+
+    /**
+     * Get the SQL criteria of the list of the shared risks, the risks of the other entities imported in this one
+     *
+     * The risk is read from the table aliased "r", its element from "e" and the link of the import from "el".
+     *
+     * @param  string $riskType  Type of risk (risk, riskenvironmental)
+     * @param  int    $elementId Element the risks are imported in, 0 for every element of the entity
+     * @param  array  $search    Values of the search fields of the list, keyed by field
+     * @return string            SQL criteria
+     */
+    public function getSharedRisksSqlFilter(string $riskType, int $elementId = 0, array $search = []): string
+    {
+        $digiriskElement = new DigiriskElement($this->db);
+        $sharedElements  = $digiriskElement->getActiveDigiriskElements('shared');
+        // No element shared with the entity: no shared risk either, "IN ()" would be a SQL error
+        $sharedElementIds = is_array($sharedElements) && !empty($sharedElements) ? array_map('intval', array_keys($sharedElements)) : [0];
+
+        $sql = " AND el.sourcetype = 'digiriskdolibarr_risk'";
+        if ($elementId > 0) {
+            $sql .= ' AND el.fk_target = ' . $elementId;
+        } else {
+            $elementsOfEntity = $digiriskElement->getActiveDigiriskElements();
+            if (is_array($elementsOfEntity) && !empty($elementsOfEntity)) {
+                $sql .= ' AND el.fk_target IN (' . implode(',', array_map('intval', array_keys($elementsOfEntity))) . ')';
+            }
+        }
+        $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
+        $sql .= ' AND e.rowid IN (' . implode(',', $sharedElementIds) . ')';
+        // Deleting a risk is a soft delete (SaturneObject::delete()): the row stays with STATUS_DELETED
+        $sql .= ' AND r.status <> ' . self::STATUS_DELETED;
+        // Archived risks live in the archive tab of their element, out of this list as out of the main one
+        // unless the status filter explicitly asks for them
+        if (($search['status'] ?? '') === '' || $search['status'] == -1) {
+            $sql .= ' AND r.status <> ' . self::STATUS_ARCHIVED;
+        }
+
+        foreach ($search as $key => $value) {
+            if ($value == '' || $value == '-1') {
+                continue;
+            }
+
+            if ($key == 'ref') {
+                $sql .= " AND r.ref = '" . $this->db->escape($value) . "'";
+            } elseif ($key == 'fk_element') {
+                if ($value > 0) {
+                    $sql .= ' AND e.rowid = ' . (int) $value;
+                }
+            } elseif ($key == 'entity') {
+                $sql .= ' AND e.entity = ' . (int) $value;
+            } else {
+                $searchMode = ($this->isInt($this->fields[$key]) || $this->isFloat($this->fields[$key])) ? 1 : 0;
+                if ($key == 'category') {
+                    $searchMode = 1;
+                } elseif ($key == 'status' || strpos($this->fields[$key]['type'], 'integer:') === 0) {
+                    $searchMode = 2;
+                }
+                $sql .= natural_search('r.' . $key, $value, $searchMode);
+            }
+        }
+
+        return $sql;
+    }
+
+    /**
+     * Count the risks of the list of the shared risks
+     *
+     * @param  string $sqlFilter SQL criteria of the list, see getSharedRisksSqlFilter()
+     * @return int               Number of shared risks, -1 on error
+     */
+    public function countSharedRisks(string $sqlFilter): int
+    {
+        // A risk imported in several elements has one link for each
+        $sql  = 'SELECT COUNT(DISTINCT r.rowid) as nb';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as r';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . (new DigiriskElement($this->db))->table_element . ' as e ON e.rowid = r.fk_element';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'element_element as el ON el.fk_source = r.rowid';
+        $sql .= ' WHERE 1 = 1' . $sqlFilter;
+
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            $this->errors[] = 'Error ' . $this->db->lasterror();
+            dol_syslog(__METHOD__ . ' ' . implode(',', $this->errors), LOG_ERR);
+
+            return -1;
+        }
+
+        $obj = $this->db->fetch_object($resql);
+
+        return $obj ? (int) $obj->nb : -1;
     }
 
     /**
@@ -2864,6 +3266,46 @@ class Risk extends SaturneObject
         }
 
         return $level;
+    }
+
+    /**
+     * Get the cotation of a risk assessment as the documents print it
+     *
+     * The standard method and the psychosocial assessment record the level picked through a single cotation, 0 for the
+     * "0-47" one: printed as it is, the risk reads as rated zero. The documents print the bounds of the level instead,
+     * those of the scale they explain. The advanced method computes a cotation of its own, printed as it is.
+     *
+     * @param  int|string|null $cotation Cotation of a risk assessment
+     * @param  string|null     $method   Method of the risk assessment (standard, advanced, rps)
+     * @return string                    Bounds of the level, or the cotation itself
+     */
+    public function getCotationLabel($cotation, ?string $method): string
+    {
+        if (!is_numeric($cotation) || !in_array($method, ['standard', 'rps'], true)) {
+            return (string) (int) $cotation;
+        }
+
+        $cotationScale = $this->cotations[$this->getCotationLevel((float) $cotation)];
+
+        return $cotationScale['start'] . '-' . $cotationScale['end'];
+    }
+
+    /**
+     * Get the cotation of a risk assessment as a badge in the colour of its level, for the native lists
+     *
+     * The stylesheet of the module is not loaded on the native pages: the badge is the Dolibarr one.
+     *
+     * @param  int|string  $cotation Cotation of a risk assessment
+     * @param  string|null $method   Method of the risk assessment (standard, advanced, rps)
+     * @return string                HTML badge
+     */
+    public function getCotationBadge($cotation, ?string $method): string
+    {
+        $cotationLevel = $this->getCotationLevel((float) $cotation);
+        $cotationScale = $this->cotations[$cotationLevel];
+
+        return '<span class="badge classfortooltip" style="background: ' . $cotationScale['color'] . '; color: ' . ($cotationLevel == 1 ? '#333' : '#fff') . ';" title="' . dol_escape_htmltag($cotationScale['label']) . '">'
+            . dol_escape_htmltag($this->getCotationLabel($cotation, $method)) . '</span>';
     }
 
     /**
@@ -3179,6 +3621,8 @@ class Risk extends SaturneObject
         // A psychosocial risk carrying a factor is the detail of an assessment of the former method, one per factor:
         // the risk list hides it, the charts must not count it either ("2 assessments but 20 risks", #5248 / #5883)
         $filter     .= ' AND NOT (t.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION . ' AND t.sub_category IS NOT NULL AND t.sub_category >= 0)';
+        // An assessment saved without its cotation leaves its risk still to assess, as in the risk list the charts open
+        $filter     .= ' AND ra.cotation IS NOT NULL';
         $risks       = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => $filter], 'AND', false, false, false, $join, [], $select, $moreSelects);
         if (!is_array($risks) || empty($risks)) {
             return $array;
@@ -3225,6 +3669,36 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Get the label of a field outside of its column, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field Name of the field
+     * @return string        Translated label
+     */
+    protected function getReadableFieldLabel(string $field): string
+    {
+        global $langs;
+
+        // The column of the list reads "Cat."
+        return $field == 'category' ? $langs->transnoentities('DangerCategory') : parent::getReadableFieldLabel($field);
+    }
+
+    /**
+     * Get the value of a field as a user reads it, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field  Name of the field
+     * @param  mixed  $value  Value of the field
+     * @param  object $source Object the value comes from: this one, or the one of oldcopy
+     * @return string         Readable value
+     * @throws Exception
+     */
+    protected function getReadableFieldValue(string $field, $value, object $source): string
+    {
+        $categoryName = $field == 'category' ? $this->getDangerCategoryNameByPosition($value, !empty($source->type) ? $source->type : 'risk') : -1;
+
+        return is_string($categoryName) ? $categoryName : parent::getReadableFieldValue($field, $value, $source);
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private
@@ -3250,6 +3724,82 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Return the data of the card shown when hovering a risk link (#4221)
+     *
+     * A task list shows the risk of each task by its reference only: the card tells which danger it is, in which
+     * group or work unit, and how serious it stands today, from its current assessment.
+     *
+     * @param  array<string,mixed>  $params Params to construct tooltip data
+     * @return array<string,string>         Data to show in tooltip
+     */
+    public function getTooltipContentArray($params): array
+    {
+        global $langs;
+
+        // The tooltip may be fetched by core/ajax/ajaxtooltip.php, which loads no module language file
+        $langs->loadLangs(['digiriskdolibarr@digiriskdolibarr']);
+
+        if (getDolGlobalInt('MAIN_OPTIMIZEFORTEXTBROWSER')) {
+            return ['optimize' => $langs->trans('Show' . ucfirst($this->element))];
+        }
+
+        $datas          = [];
+        $datas['picto'] = img_picto('', $this->picto) . ' <u>' . $langs->trans(ucfirst($this->element)) . '</u>';
+        $datas['ref']   = '<br><b>' . $langs->trans('Ref') . ' : </b> ' . dol_escape_htmltag($this->ref);
+
+        $dangerCategory = $this->getDangerCategoryName($this, $this->type ?: 'risk');
+        if ($dangerCategory != -1) {
+            $datas['category'] = '<br><b>' . $langs->trans('DangerCategory') . ' : </b> ' . dol_escape_htmltag($dangerCategory);
+        }
+
+        $datas['cotation'] = '<br><b>' . $langs->trans('Evaluation') . ' : </b> ' . $this->getTooltipCotation();
+
+        if ($this->fk_element > 0) {
+            $sql   = 'SELECT e.ref, e.label FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS e WHERE e.rowid = ' . ((int) $this->fk_element);
+            $resql = $this->db->query($sql);
+            $obj   = $resql ? $this->db->fetch_object($resql) : null;
+            if ($obj) {
+                $datas['element'] = '<br><b>' . $langs->trans('ParentElement') . ' : </b> ' . dol_escape_htmltag($obj->ref . ' - ' . $obj->label);
+            }
+        }
+
+        if (dol_strlen($this->description)) {
+            $datas['description'] = '<br><b>' . $langs->trans('Description') . ' : </b> ' . dol_escape_htmltag(dol_trunc(dol_string_nohtmltag($this->description), 200));
+        }
+
+        return $datas;
+    }
+
+    /**
+     * Return the cotation of the current assessment of the risk, as a chip of the colour of its level
+     *
+     * @return string HTML of the cotation, or the "not assessed" mention for a risk without a current assessment
+     */
+    private function getTooltipCotation(): string
+    {
+        global $langs;
+
+        $sql  = 'SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment AS ra';
+        $sql .= ' WHERE ra.fk_risk = ' . ((int) $this->id) . ' AND ra.status = ' . RiskAssessment::STATUS_VALIDATED;
+        $sql .= ' ORDER BY ra.rowid DESC' . $this->db->plimit(1);
+
+        $resql = $this->db->query($sql);
+        $obj   = $resql ? $this->db->fetch_object($resql) : null;
+        if (!$obj || $obj->cotation === null || $obj->cotation === '') {
+            return '<span class="opacitymedium">' . $langs->trans('RiskNotAssessed') . '</span>';
+        }
+
+        $riskAssessment           = new RiskAssessment($this->db);
+        $riskAssessment->cotation = (int) $obj->cotation;
+
+        // Colours of the cotation chips of the risk lists, whose stylesheet the pages of other modules do not load
+        $colors = [1 => ['#ececec', '#333'], 2 => ['#e9ad4f', '#fff'], 3 => ['#e05353', '#fff'], 4 => ['#2b2b2b', '#fff']];
+        $color  = $colors[$riskAssessment->getEvaluationScale()] ?? $colors[1];
+
+        return '<span style="display: inline-block; min-width: 2em; padding: 0 6px; border-radius: 4px; text-align: center; font-weight: 600; background: ' . $color[0] . '; color: ' . $color[1] . ';">' . ((int) $obj->cotation) . '</span>';
+    }
+
+    /**
      *  Return a link to the object card (with optionaly the picto)
      *
      *  @param  int     $withpicto              Include picto in link (0 = No picto, 1 = Include picto into link, 2 = Only picto)
@@ -3270,9 +3820,17 @@ class Risk extends SaturneObject
 
         $result = '';
 
-        $label = img_picto('', $this->picto) . ' <u>' . $langs->trans(ucfirst($this->element)) . '</u>';
-        $label .= '<br><b>' . $langs->trans('Ref') . ' : </b> ' . $this->ref;
-        $label .= '<br><b>' . $langs->transnoentities('Description') . ' : </b> ' . $this->description;
+        // The card reads the current assessment and the group or work unit of the risk: with the ajax tooltips of
+        // Dolibarr, it is only built when hovered, not for each risk of a list (objecttype: see getElementProperties)
+        $classForTooltip = 'classfortooltip';
+        $dataParams      = '';
+        $label           = '';
+        if (empty($notooltip) && getDolGlobalInt('MAIN_ENABLE_AJAX_TOOLTIP')) {
+            $classForTooltip = 'classforajaxtooltip';
+            $dataParams      = ' data-params="' . dol_escape_htmltag(json_encode(['id' => $this->id, 'objecttype' => 'digiriskrisk', 'option' => $option])) . '"';
+        } elseif (empty($notooltip)) {
+            $label = implode($this->getTooltipContentArray(['id' => $this->id, 'option' => $option]));
+        }
 
         $url = dol_buildpath('/' . $this->module . '/view/risk/risk_card.php', 1) . '?id=' . $this->id;
 
@@ -3293,8 +3851,8 @@ class Risk extends SaturneObject
                 $label = $langs->trans('Show' . ucfirst($this->element));
                 $linkclose .= ' alt="' . dol_escape_htmltag($label, 1) . '"';
             }
-            $linkclose .= ' title="' . dol_escape_htmltag($label, 1) . '"';
-            $linkclose .= ' class="classfortooltip' . ($morecss ? ' ' . $morecss : '') . '"';
+            $linkclose .= ($label ? ' title="' . dol_escape_htmltag($label, 1) . '"' : ' title="tocomplete"');
+            $linkclose .= $dataParams . ' class="' . $classForTooltip . ($morecss ? ' ' . $morecss : '') . '"';
         } else {
             $linkclose = ($morecss ? ' class="' . $morecss . '"' : '');
         }
@@ -3305,7 +3863,7 @@ class Risk extends SaturneObject
             $linkstart = '<a href="' . $url . '"';
         }
         if ($option == 'blank') {
-            $linkstart .= 'target=_blank';
+            $linkstart .= ' target="_blank"';
         }
         $linkstart .= $linkclose . '>';
         if ($option == 'nolink' || empty($url)) {

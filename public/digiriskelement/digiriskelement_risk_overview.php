@@ -26,7 +26,8 @@
  * configuration, which may also ask a PIN code and hide the strenuousness, psychosocial and register
  * tabs. It shows counts and levels; a number of risks details on hover the worst risks it counts
  * (description, cotation, photo and comment of their assessment). The register tab only counts the
- * tickets, whose content names people.
+ * tickets, whose content names people. When the setup allows it, the psychosocial tab also gives the
+ * assessment of an element question by question, as a PDF.
  */
 
 if (!defined('NOTOKENRENEWAL')) define('NOTOKENRENEWAL', '1');
@@ -107,9 +108,11 @@ if ($accessAllowed && $action == 'checkpin') {
 }
 $pinAsked = $accessAllowed && !digiriskRiskOverviewPinGiven();
 
-$overviewRows    = [];
-$overviewColumns = [];
-$overviewCompany = [];
+$overviewRows       = [];
+$overviewColumns    = [];
+$overviewCompany    = [];
+$overviewDetails    = [];
+$overviewRpsSummary = [];
 if ($accessAllowed && !$pinAsked) {
     // Logo, name and SIRET of the company in the header, with the person to notify when the setup shows them
     $overviewCompany = digiriskRiskOverviewCompany($db);
@@ -121,9 +124,11 @@ if ($accessAllowed && !$pinAsked) {
     }
 
     // Psychosocial assessment of each work unit, as shown by the risk list: the template fills these
-    $rpsLines         = [];
-    $rpsSubCategories = [];
-    $rpsScale         = [];
+    $rpsLines               = [];
+    $rpsGroupmentLines      = [];
+    $rpsAssessmentByElement = RpsAnswer::fetchLatestByElement($db);
+    $rpsSubCategories       = [];
+    $rpsScale               = [];
     require __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_data.tpl.php';
 
     // Every tab is rendered, the visitor switches between them without reloading the page
@@ -132,6 +137,19 @@ if ($accessAllowed && !$pinAsked) {
         $overviewColumns[$categoryTab] = digiriskRiskOverviewCategoryColumns($categoryTab);
     }
     $overviewColumns['rps'] = digiriskRiskOverviewFactorColumns($rpsSubCategories);
+    // Rating of the whole company above the psychosocial table, the one of the psychosocial block of the level 0
+    $overviewRpsSummary = digiriskRiskOverviewPsychosocialSummary($rpsLines);
+
+    // Assessment of an element question by question, as a PDF: nothing but the ones listed on the page
+    if (digiriskRiskOverviewPsychosocialDetailAllowed()) {
+        $overviewDetails = digiriskRiskOverviewPsychosocialDetailIds($rpsLines, $rpsGroupmentLines, $rpsAssessmentByElement, $overviewRows);
+        $detailElementId = GETPOSTINT('element');
+        if ($action == 'psychosocialdetail' && isset($overviewDetails[$detailElementId])) {
+            digiriskRiskOverviewSendPsychosocialDetail($db, $activeDigiriskElementList[$detailElementId]);
+            $db->close();
+            exit;
+        }
+    }
 
     // Tickets of each register, only read when their tab is shown: the open ones unless the visitor
     // asks for the closed ones, within the period asked
@@ -142,7 +160,7 @@ if ($accessAllowed && !$pinAsked) {
 
     // The same tables as an Excel workbook, one sheet per tab, unless the setup keeps them on screen
     if ($action == 'export' && digiriskRiskOverviewExportAllowed()) {
-        digiriskRiskOverviewExportXlsx($overviewRows, $overviewColumns, $rpsScale, in_array('register', $overviewTabNames, true) ? digiriskRiskOverviewRegisterFilterLabel($registerFilters) : '');
+        digiriskRiskOverviewExportXlsx($overviewRows, $overviewColumns, $rpsScale, in_array('register', $overviewTabNames, true) ? digiriskRiskOverviewRegisterFilterLabel($registerFilters) : '', $overviewRpsSummary);
         $db->close();
         exit;
     }

@@ -1028,7 +1028,7 @@ class pdf_csepresentationdocument extends ModelePDFDigiriskDolibarrDocument
                 $level   = $levelByRisk[(int) $top->id] ?? 1;
 
                 $this->kicker($pdf, $x + 8, $y + 88, $width - 16, $outputLangs->transnoentities('DigiriskCseZoomTopRisk'), $size - 1);
-                $this->pill($pdf, $x + 8, $y + 95, 14, 8, (string) ($top->riskAssessmentCotation ?: 0), $this->levelBg[$level], $this->levelText[$level], $size - 2);
+                $this->pill($pdf, $x + 8, $y + 95, 14, 8, $risk->getCotationLabel($top->riskAssessmentCotation, $top->riskAssessmentMethod), $this->levelBg[$level], $this->levelText[$level], $size - 2);
 
                 $pdf->SetFont('', 'B', $size - 1.5);
                 $pdf->SetTextColor($this->ink[0], $this->ink[1], $this->ink[2]);
@@ -1155,7 +1155,7 @@ class pdf_csepresentationdocument extends ModelePDFDigiriskDolibarrDocument
             $element  = $elements[$riskLine->fk_element] ?? null;
 
             $rows[] = [
-                $this->cotationCell($riskLine->riskAssessmentCotation, $level),
+                $this->cotationCell($risk->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), $level),
                 $this->pictoCell($this->categoryPictoPath($risk, $riskLine)),
                 $element ? $this->elementLabel($element, false) : $outputLangs->transnoentities('NoData'),
                 $this->riskDescription($riskLine, 110) ?: $this->categoryLabel($risk, (int) $riskLine->category),

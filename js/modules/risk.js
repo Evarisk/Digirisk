@@ -149,7 +149,8 @@ window.digiriskdolibarr.risk.createRisk = function ( event ) {
 	var date     = elementEvaluation.find('#RiskAssessmentDate').val();
 	var criteres = []
 
-	Object.values($('.table-cell.active.cell-0')).forEach(function(v) {
+	// Criteria of the add modal only: the assessment modals of the listed risks open with their criteria preselected (#3628)
+	Object.values(riskAddModal.find('.table-cell.active.cell-0')).forEach(function(v) {
 		if ($(v).data( 'seuil' ) > -1) {
 			criteres[ $(v).data( 'type' )] = $(v).data( 'seuil' )
 		}
@@ -351,8 +352,9 @@ window.digiriskdolibarr.risk.unlinkSharedRisk = function ( event ) {
 		success: function ( resp ) {
 			//refresh shared risk list form
 			$('.confirmquestions').html($(resp).find('.confirmquestions').children())
-			//refresh shared risk counter
-			$('.fichecenter.sharedrisklist .opacitymedium.colorblack.paddingleft').html($(resp).find('#searchFormSharedListRisks .opacitymedium.colorblack.paddingleft'))
+			//refresh shared risk counters, the one of the list and the one above the list of the risks of the site
+			$('.fichecenter.sharedrisklist .totalnboflines').html($(resp).find('#searchFormSharedListRisks .totalnboflines').html() || '')
+			$('.fichecenter.risklist .risk-list-counts').html($(resp).find('.fichecenter.risklist .risk-list-counts').html() || '')
 			let actionContainerSuccess = $('.messageSuccessRiskUnlinkShared');
 
 			$('#risk_row_' + riskId).fadeOut(800);

@@ -36,7 +36,7 @@ class modDigiriskdolibarr extends DolibarrModules
 	/**
 	 * @var int[] Minimum version of Saturne required by module, same format as need_dolibarr_version: checked by init() and by the Saturne index page
 	 */
-	public $need_saturne_version = [23, 14, 0];
+	public $need_saturne_version = [23, 18, 0];
 
 	/**
 	 * @var DoliDB Database handler
@@ -392,7 +392,7 @@ class modDigiriskdolibarr extends DolibarrModules
 		$this->descriptionlong = "Digirisk";
 		$this->editor_name     = 'Evarisk';
 		$this->editor_url      = 'https://evarisk.com';
-		$this->version         = '23.13.0';
+		$this->version         = '23.14.0';
 		$this->const_name      = 'MAIN_MODULE_' . strtoupper($this->name);
 		$this->picto           = 'digiriskdolibarr_color@digiriskdolibarr';
 
@@ -624,6 +624,8 @@ class modDigiriskdolibarr extends DolibarrModules
 			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTINHERITED_CUSTOM_ADDON_ODT_PATH', 'chaine', 'DOL_DATA_ROOT' . (($conf->entity == 1 ) ? '/' : '/' . $conf->entity . '/') . 'ecm/digiriskdolibarr/groupmentdocumentinherited/', '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_ADDON_ODT_PATH', 'chaine', $docTemplatesDir . 'groupmentdocument/groupmentdocumentshared/', '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_CUSTOM_ADDON_ODT_PATH', 'chaine', 'DOL_DATA_ROOT' . (($conf->entity == 1 ) ? '/' : '/' . $conf->entity . '/') . 'ecm/digiriskdolibarr/groupmentdocumentshared/', '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_ADDON_ODT_PATH', 'chaine', $docTemplatesDir . 'groupmentdocument/groupmentdocumentcomplete/', '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_CUSTOM_ADDON_ODT_PATH', 'chaine', 'DOL_DATA_ROOT' . (($conf->entity == 1 ) ? '/' : '/' . $conf->entity . '/') . 'ecm/digiriskdolibarr/groupmentdocumentcomplete/', '', 0, 'current'],
 
 
 			// CONST WORKUNIT DOCUMENT
@@ -746,6 +748,8 @@ class modDigiriskdolibarr extends DolibarrModules
             $i++ => ['DIGIRISKDOLIBARR_RPS_RATING_WORST', 'integer', 0, '', 0, 'current'],
             // One psychosocial risk per work unit, in its block; 0 offers again the former windows, one risk per factor (#5885)
             $i++ => ['DIGIRISKDOLIBARR_RPS_SCOPE_BLOCK', 'integer', 1, '', 0, 'current'],
+            // Psychosocial assessment of the groupments, taken over by their work units: off until enabled (#6146)
+            $i++ => ['DIGIRISKDOLIBARR_RPS_GROUPMENT_ASSESSMENT', 'integer', 0, '', 0, 'current'],
             // Public overview of the risks of the GP/UT: closed until opened in the setup, which creates its key
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
             // Its strenuousness, psychosocial and register tabs are shown until switched off
@@ -756,6 +760,8 @@ class modDigiriskdolibarr extends DolibarrModules
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_EXPORT', 'integer', 1, '', 0, 'current'],
             // The person to notify and their phone only show in its header when asked
             $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_RESPONSIBLE', 'integer', 0, '', 0, 'current'],
+            // Neither does the PDF with the rating, the comment and the actions of each psychosocial question
+            $i++ => ['DIGIRISKDOLIBARR_RISK_OVERVIEW_PSYCHOSOCIAL_DETAIL', 'integer', 0, '', 0, 'current'],
 
 			// CONST RISK ASSESSMENT
 			$i++ => ['DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_RISKASSESSMENT_CREATE', 'integer', 1, '', 0, 'current'],
@@ -838,6 +844,7 @@ class modDigiriskdolibarr extends DolibarrModules
 			$i++ => ['DIGIRISKDOLIBARR_TICKET_PROJECT', 'integer', 0, '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_SHOW_MULTI_ENTITY_SELECTOR_ON_TICKET_PUBLIC_INTERFACE', 'integer', 0, '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_TICKET_DIGIRISKELEMENT_HIDE_REF', 'integer', 0, '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_TICKET_CARD_BY_DEFAULT', 'integer', 0, '', 0, 'current'],
             $i++ => ['DIGIRISKDOLIBARR_TICKET_STATISTICS_ACCIDENT_TIME_RANGE', 'chaine', '{"'. $langs->transnoentities("WithoutWorkStop") .'":"less:1:days", "'.  $langs->transnoentities("LessThanFourDays") .'":"less:4:days","'.  $langs->transnoentities("LessThanTwentyOneDays") .'":"less:21:days","'.  $langs->transnoentities("LessThanThreeMonth") .'":"less:3:months","'.  $langs->transnoentities("LessThanSixMonths") .'":"less:6:months","'.  $langs->transnoentities("LongTimeWorkStop") .'":"more:6:months"}', '', 0, 'current'],
 
 			// CONST MODULE
@@ -2432,10 +2439,15 @@ class modDigiriskdolibarr extends DolibarrModules
 		delDocumentModel('groupmentdocument', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentinherited_odt', 'groupmentdocument');
 		delDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument');
+		delDocumentModel('groupmentdocumentcomplete_odt', 'groupmentdocument');
+        delDocumentModel('groupmentdocumentrps', 'groupmentdocument');
+        delDocumentModel('groupmentdocumentpdf', 'groupmentdocument');
 		delDocumentModel('workunitdocument_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentinherited_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentshared_odt', 'workunitdocument');
 		delDocumentModel('workunitdocumentcomplete_odt', 'workunitdocument');
+        delDocumentModel('workunitdocumentrps', 'workunitdocument');
+        delDocumentModel('workunitdocumentpdf', 'workunitdocument');
 		delDocumentModel('listingrisksaction_odt', 'listingrisksdocument');
         delDocumentModel('listingrisksdocument_odt', 'listingrisksdocument');
         delDocumentModel('listingrisksphoto_odt', 'listingrisksdocument');
@@ -2456,9 +2468,11 @@ class modDigiriskdolibarr extends DolibarrModules
 		delDocumentModel('auditreportdocument_odt', 'auditreportdocument');
 		delDocumentModel('ticketdocument_odt', 'ticketdocument');
         delDocumentModel('papripact_a3_paysage_projectdocument', 'project');
+        delDocumentModel('papripact_a3_synthesis_projectdocument', 'project');
         delDocumentModel('orque_projectdocument', 'project');
         delDocumentModel('accidentinvestigationdocument_odt', 'accidentinvestigationdocument');
         delDocumentModel('accidentinvestigationdocument', 'accidentinvestigationdocument');
+        delDocumentModel('accidentinvestigationv2', 'accidentinvestigationdocument');
         delDocumentModel('jobsheetdocument', 'jobsheetdocument');
         delDocumentModel('registerdocument_odt', 'registerdocument');
         delDocumentModel('ticketdocument', 'ticketdocument');
@@ -2474,10 +2488,15 @@ class modDigiriskdolibarr extends DolibarrModules
 		addDocumentModel('groupmentdocument_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENT_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocumentinherited_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTINHERITED_ADDON_ODT_PATH');
 		addDocumentModel('groupmentdocumentshared_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTSHARED_ADDON_ODT_PATH');
+		addDocumentModel('groupmentdocumentcomplete_odt', 'groupmentdocument', 'ODT templates', 'DIGIRISKDOLIBARR_GROUPMENTDOCUMENTCOMPLETE_ADDON_ODT_PATH');
+        addDocumentModel('groupmentdocumentrps', 'groupmentdocument', $langs->transnoentities('DigiriskRpsDetailPDF'));
+        addDocumentModel('groupmentdocumentpdf', 'groupmentdocument', $langs->transnoentities('DigiriskDuPDF'));
 		addDocumentModel('workunitdocument_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENT_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentinherited_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTINHERITED_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentshared_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTSHARED_ADDON_ODT_PATH');
 		addDocumentModel('workunitdocumentcomplete_odt', 'workunitdocument', 'ODT templates', 'DIGIRISKDOLIBARR_WORKUNITDOCUMENTCOMPLETE_ADDON_ODT_PATH');
+        addDocumentModel('workunitdocumentrps', 'workunitdocument', $langs->transnoentities('DigiriskRpsDetailPDF'));
+        addDocumentModel('workunitdocumentpdf', 'workunitdocument', $langs->transnoentities('DigiriskDuPDF'));
         addDocumentModel('listingrisksdocument_odt', 'listingrisksdocument', 'ODT templates', 'DIGIRISKDOLIBARR_LISTINGRISKSDOCUMENT_ADDON_ODT_PATH');
         addDocumentModel('listingrisksaction_odt', 'listingrisksdocument', 'ODT templates', 'DIGIRISKDOLIBARR_LISTINGRISKSACTION_ADDON_ODT_PATH');
         addDocumentModel('listingrisksphoto_odt', 'listingrisksdocument', 'ODT templates', 'DIGIRISKDOLIBARR_LISTINGRISKSPHOTO_ADDON_ODT_PATH');
@@ -2492,8 +2511,11 @@ class modDigiriskdolibarr extends DolibarrModules
         addDocumentModel('ticketdocument', 'ticketdocument', $langs->transnoentities('TicketDocumentPDF'));
         addDocumentModel('ticketqqoqcpdocument', 'ticketqqoqcpdocument', $langs->transnoentities('TicketQqoqcpDocumentPDF'));
 		addDocumentModel('papripact_a3_paysage_projectdocument', 'project', 'PAPRIPACT-A3-PAYSAGE');
+        // The new layout of the PAPRIPACT, next to the former one until it replaces it: the default stays the former one
+        addDocumentModel('papripact_a3_synthesis_projectdocument', 'project', 'PAPRIPACT-A3-SYNTHESE');
         addDocumentModel('accidentinvestigationdocument_odt', 'accidentinvestigationdocument', 'ODT templates', 'DIGIRISKDOLIBARR_ACCIDENTINVESTIGATIONDOCUMENT_ADDON_ODT_PATH');
         addDocumentModel('accidentinvestigationdocument', 'accidentinvestigationdocument', $langs->transnoentities('AccidentInvestigationDocumentPDF'));
+        addDocumentModel('accidentinvestigationv2', 'accidentinvestigationdocument', $langs->transnoentities('AccidentInvestigationV2PDF'));
         addDocumentModel('jobsheetdocument', 'jobsheetdocument', $langs->transnoentities('JobSheetDocumentPDF'));
         addDocumentModel('registerdocument_odt', 'registerdocument', 'ODT templates', 'DIGIRISKDOLIBARR_REGISTERDOCUMENT_ADDON_ODT_PATH');
 

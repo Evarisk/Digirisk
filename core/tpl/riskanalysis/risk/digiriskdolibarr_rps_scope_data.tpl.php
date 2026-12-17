@@ -22,7 +22,11 @@
  *             (outil RPS-DU de l INRS, ED 6403).
  *
  * Variables attendues : $activeDigiriskElementList, $langs, $db
- * Variables produites  : $rpsLines, $rpsStateByUnit, $rpsScale, $rpsSubCategories, $rpsJsLabels
+ * Variables produites  : $rpsLines (unites de travail), $rpsGroupmentLines (groupements, quand la configuration
+ *                       les fait evaluer, #6146), $rpsStateByUnit (etat de chaque ligne des deux), $rpsScale,
+ *                       $rpsSubCategories, $rpsJsLabels
+ *
+ * Une ligne couverte par l'evaluation d'un groupement porte 'coveredBy' (id, ref, label du groupement).
  */
 
 global $conf, $db, $langs;
@@ -80,6 +84,7 @@ $rpsJsKeys   = [
     'gridImportAmbiguous'   => 'PsychosocialGridImportAmbiguous',
     'consolidating'         => 'PsychosocialConsolidating',
     'consolidationFailed'   => 'PsychosocialConsolidationFailed',
+    'consolidateConfirm'    => 'PsychosocialConsolidateConfirm',
     'consolidateAllConfirm' => 'PsychosocialConsolidateAllConfirm',
     'consolidateNoneSelected' => 'PsychosocialConsolidateNoneSelected',
     'updateFailed'          => 'PsychosocialUpdateFailed',
@@ -328,16 +333,23 @@ if (!isset($rpsScopeRows)) {
 }
 
 /* --------------------------------------------------------------------------
- * Perimetre : toutes les unites de travail de l'entite.
+ * Perimetre : toutes les unites de travail de l'entite, et les groupements quand
+ * la configuration les fait evaluer (#6146).
  * La qualification, prise au niveau 0 ou sur la liste des risques de l'unite,
  * commande ensuite l'affichage du risque psychosocial sur chaque unite.
  * ----------------------------------------------------------------------- */
 
-$rpsLines       = [];
-$rpsStateByUnit = [];
+$rpsGroupmentAssessment = Risk::isPsychosocialGroupmentAssessment();
+
+$rpsLines          = [];
+// Groupements evalues a part : leurs lignes ne rejoignent pas $rpsLines, que ses lecteurs (niveau 0, synthese,
+// document unique) comptent comme des unites de travail
+$rpsGroupmentLines = [];
+$rpsStateByUnit    = [];
 if (is_array($activeDigiriskElementList)) {
     foreach ($activeDigiriskElementList as $elementId => $element) {
-        if ($element->element_type != 'workunit') {
+        $rpsIsGroupment = $element->element_type == 'groupment';
+        if ($element->element_type != 'workunit' && !($rpsIsGroupment && $rpsGroupmentAssessment)) {
             continue;
         }
 
@@ -405,10 +417,64 @@ if (is_array($activeDigiriskElementList)) {
             }
         }
 
-        $rpsStateByUnit[(int) $elementId] = $line['state'];
-
-        $rpsLines[] = $line;
+        if ($rpsIsGroupment) {
+            $rpsGroupmentLines[(int) $elementId] = $line;
+        } else {
+            $rpsLines[] = $line;
+        }
     }
+}
+
+// Un groupement evalue couvre les elements en dessous de lui qui n'ont pas d'evaluation propre, comme ils heritent
+// de ses autres risques : ils prennent ses facteurs, sa cotation et sa date, et comptent comme evalues. Une unite
+// evaluee elle-meme garde son evaluation, une unite declaree non concernee reste hors perimetre (#6146)
+if ($rpsGroupmentAssessment && !empty($rpsGroupmentLines)) {
+    $rpsParents = [];
+    foreach ($activeDigiriskElementList as $elementId => $element) {
+        $rpsParents[(int) $elementId] = (int) $element->fk_parent;
+    }
+
+    // Les groupements evalues eux-memes : un groupement couvert par un autre ne couvre rien a son tour
+    $rpsAssessedGroupments = [];
+    foreach ($rpsGroupmentLines as $groupmentId => $groupmentLine) {
+        if ($groupmentLine['done']) {
+            $rpsAssessedGroupments[$groupmentId] = true;
+        }
+    }
+
+    $rpsCoverLine = function (array $line) use ($rpsParents, $rpsAssessedGroupments, $rpsGroupmentLines): array {
+        if ($line['done'] || $line['state'] === 0) {
+            return $line;
+        }
+
+        $groupmentId = Risk::getPsychosocialCoveringGroupment((int) $line['id'], $rpsParents, $rpsAssessedGroupments);
+        if ($groupmentId <= 0) {
+            return $line;
+        }
+
+        $groupmentLine = $rpsGroupmentLines[$groupmentId];
+        foreach (['levels', 'date', 'average', 'band', 'worst', 'toTreat'] as $key) {
+            $line[$key] = $groupmentLine[$key];
+        }
+        $line['state'] = 1;
+        $line['done']  = true;
+        // Les actions de prevention restent celles du groupement : elles se suivent sur lui, pas sur chaque unite
+        $line['untreated'] = [];
+        $line['coveredBy'] = ['id' => $groupmentId, 'ref' => $groupmentLine['ref'], 'label' => $groupmentLine['label']];
+
+        return $line;
+    };
+
+    foreach ($rpsLines as $index => $line) {
+        $rpsLines[$index] = $rpsCoverLine($line);
+    }
+    foreach ($rpsGroupmentLines as $groupmentId => $groupmentLine) {
+        $rpsGroupmentLines[$groupmentId] = $rpsCoverLine($groupmentLine);
+    }
+}
+
+foreach (array_merge($rpsLines, array_values($rpsGroupmentLines)) as $line) {
+    $rpsStateByUnit[(int) $line['id']] = $line['state'];
 }
 
 usort($rpsLines, function ($a, $b) {

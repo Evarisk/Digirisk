@@ -218,7 +218,9 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
             <div class="notice-close"><i class="fas fa-times"></i></div>
         </div>
     </div>
-    <!-- A task of the risk just done: its row offers to assess the risk again (#5644), see task.js -->
+    <!-- A task of the risk just done: its row offers to assess the risk again (#5644), see task.js. Not once the
+         setting asks for no more offers (#6110): task.js finds no template -->
+    <?php if (!getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL')) : ?>
     <template id="riskReassessProposal">
         <?php
         $reassessRiskId = 0;
@@ -226,6 +228,7 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
         require __DIR__ . '/digiriskdolibarr_riskreassessproposal_view.tpl.php';
         ?>
     </template>
+    <?php endif; ?>
     <!-- Notices of the list, set by digiriskdolibarr_risk_actions.tpl.php: an assessment confirmed from its row (#6063),
          see riskAssessment.js, or a mass action (#6063, #6066), shown at once in the list form.js puts back. A message of
          setEventMessages() would never show there: form.js keeps the form of the answer only -->
@@ -358,8 +361,9 @@ $protections = $riskSign->getProtectionsByElement($allRisks ? [] : [(int) $id]);
 // on demand instead of instantiating every user and every risk assessment of the database
 $usersList                    = digirisk_get_user_list();
 $riskAssessmentsOrderedByRisk = digirisk_get_risk_assessments_by_risk();
-// Their row asks to assess them again, or to confirm an outdated assessment, see digiriskdolibarr_riskassessment_view.tpl.php
-$risksWithActionDone          = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE));
+// Their row asks to assess them again, or to confirm an outdated assessment, see digiriskdolibarr_riskassessment_view.tpl.php.
+// An action done asks nothing once the setting says so (#6110): the list filter and the dashboards still count them
+$risksWithActionDone          = getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL') ? [] : array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE));
 $risksOutdated                = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_OUTDATED));
 
 $deletedElements = $digiriskelement->getMultiEntityTrashList();
@@ -564,6 +568,9 @@ if ($searchCotation > 0 || $searchCotation == Risk::COTATION_NOT_ASSESSED) $para
 if ($risk->getReviewSqlFilter($searchReview) !== '') {
     $param .= '&search_review=' . urlencode($searchReview);
 }
+foreach ($search_category_array ?? [] as $searchCategory) {
+    $param .= '&search_category_digiriskrisk_list[]=' . ((int) $searchCategory);
+}
 // Add $param from extra fields
 include DOL_DOCUMENT_ROOT . '/core/tpl/extrafields_list_search_param.tpl.php';
 
@@ -737,7 +744,7 @@ $massactionbutton = $form->selectMassAction('', $arrayofmassactions);
                                         <span class="title"><i class="fas fa-chart-line"></i><?php echo ' ' . $langs->trans('RiskAssessment'); ?><required>*</required></span>
                                         <div class="cotation-listing wpeo-gridlayout grid-4 grid-gap-0">
                                             <?php
-                                            $defaultCotation = array(0 => '0-47', 48 => '48-50', 51 => '51-80', 100 => '81-100');
+                                            $defaultCotation = array(0 => '0-47', 48 => '48-50', 51 => '51-79', 100 => '80-100');
                                             if ( ! empty($defaultCotation)) :
                                                 foreach ($defaultCotation as $cotation => $shownCotation) :
                                                     $evaluation->cotation = $cotation; ?>
@@ -899,6 +906,22 @@ $massactionbutton = $form->selectMassAction('', $arrayofmassactions);
 print '<div class="div-title-and-table-responsive">';
 print_barre_liste($title, $page, $_SERVER["PHP_SELF"], $param, $sortfield, $sortorder, $massactionbutton, $num, $nbtotalofrecords, $risk->picto, 0, $newcardbutton ?? '', '', $limit, 0, 0, 1);
 
+// The shared risks have a list of their own under this one, easy to miss: both counts, the second one leading to it
+if (!$archivedRiskList && getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_SHARED_RISKS') && is_numeric($nbtotalofrecords)) {
+    $sharedRisksSqlFilter = $risk->getSharedRisksSqlFilter($riskType, $allRisks ? 0 : (int) $id, $search);
+    if ($search_all) {
+        $sharedRisksSqlFilter .= $risk->getSearchAllSqlFilter($fieldstosearchall, $search_all);
+    }
+    $nbSharedRisks = $risk->countSharedRisks($sharedRisksSqlFilter);
+
+    print '<div class="risk-list-counts opacitymedium marginbottomonly">';
+    print $langs->trans($allRisks ? 'NbRisksOfSite' : 'NbRisksOfElement', $nbtotalofrecords);
+    if ($nbSharedRisks >= 0) {
+        print ', <a href="#shared_risk_list">' . $langs->trans('NbSharedRisks', $nbSharedRisks) . '</a>';
+    }
+    print '</div>';
+}
+
 $corruptedRisks = saturne_fetch_all_object_type('Risk', '', '', 0, 0, ['customsql' => 't.category NOT BETWEEN 0 AND ' . count($dangerCategories) . ' AND t.type = "' . $riskType . '"']);
 
 if (is_array($corruptedRisks) && !empty($corruptedRisks)) {
@@ -922,10 +945,13 @@ $reshook                             = $hookmanager->executeHooks('printFieldPre
 if (empty($reshook)) $moreforfilter .= $hookmanager->resPrint;
 else $moreforfilter                  = $hookmanager->resPrint;
 
+// Filter on danger categories
+$moreforfilter .= $risk->getDangerCategoryFilter(Risk::DANGER_CATEGORY_FILTERS['risklist'], $search['category'], $riskType);
+
 // Filter on categories
 if (!empty($conf->categorie->enabled) && $user->hasRight('categorie', 'lire') && getDolGlobalInt('DIGIRISKDOLIBARR_CATEGORY_ON_RISK') > 0) {
     $formcategory   = new FormCategory($db);
-    $moreforfilter  = $formcategory->getFilterBox('digiriskrisk', $search_category_array);
+    $moreforfilter .= $formcategory->getFilterBox('digiriskrisk', $search_category_array);
 }
 
 if ( ! empty($moreforfilter)) {
@@ -942,8 +968,9 @@ $selectedfields .= (count($arrayofmassactions) ? $form->showCheckAddButtons('che
 // RPS : $rpsLines et $rpsStateByUnit viennent de digiriskdolibarr_rps_scope_data.tpl.php, inclus avant la requete
 if (isset($object) && $object->element == 'digiriskelement' && isset($rpsStateByUnit[(int) $object->id])) {
     // Unite de travail : sa ligne psychosociale, evaluable sur place si elle est concernee,
-    // sinon un bandeau de sa qualification, modifiable sur place
-    $rpsUnitLine = null;
+    // sinon un bandeau de sa qualification, modifiable sur place. Un groupement a la sienne quand
+    // la configuration fait evaluer les groupements (#6146)
+    $rpsUnitLine = $rpsGroupmentLines[(int) $object->id] ?? null;
     foreach ($rpsLines as $rpsCandidate) {
         if ((int) $rpsCandidate['id'] === (int) $object->id) {
             $rpsUnitLine = $rpsCandidate;
@@ -973,31 +1000,7 @@ foreach ($risk->fields as $key => $val) {
             print $risk->showInputField($val, $key, $search[$key] ?? '', '', '', 'search_', 'maxwidth150', 1);
         } elseif ($key == 'fk_element') {
             print $digiriskelement->selectDigiriskElementList($search['fk_element'] ?? '', 'search_fk_element', ['customsql' => 'rowid NOT IN (' . implode(',', $deletedElements) . ')'], 1, 0, [], 0, 0, 'minwidth100 maxwidth300', 0, false, 1);
-        } elseif ($key == 'category') { ?>
-            <div class="wpeo-dropdown dropdown-large dropdown-grid category-danger padding">
-                <input class="input-hidden-danger" type="hidden" name="<?php echo 'search_' . $key ?>" value="<?php echo dol_escape_htmltag($search[$key] ?? '') ?>" />
-                <?php if (dol_strlen(dol_escape_htmltag($search[$key] ?? '')) == 0) : ?>
-                    <div class="dropdown-toggle dropdown-add-button button-cotation">
-                        <span class="wpeo-button button-square-50 button-grey"><i class="fas fa-exclamation-triangle button-icon"></i></span>
-                        <img class="danger-category-pic wpeo-tooltip-event hidden" src="" aria-label=""/>
-                    </div>
-                <?php else : ?>
-                    <div class="dropdown-toggle dropdown-add-button button-cotation wpeo-tooltip-event" aria-label="<?php echo (empty(dol_escape_htmltag($search[$key]))) ? $risk->getDangerCategoryTooltip($risk, $riskType) : $risk->getDangerCategoryTooltipByPosition($search[$key], $riskType); ?>">
-                        <img class="danger-category-pic tooltip hover" src="<?php echo dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . ((empty(dol_escape_htmltag($search[$key]))) ? $risk->getDangerCategory($risk, $riskType) : $risk->getDangerCategoryByPosition($search[$key], $riskType)) . '.png', 1)?>" />
-                    </div>
-                <?php endif; ?>
-                <ul class="saturne-dropdown-content wpeo-gridlayout grid-5 grid-gap-0">
-                    <?php
-                    if ( ! empty($dangerCategories) ) :
-                        foreach ($dangerCategories as $dangerCategory) : ?>
-                            <li class="item dropdown-item wpeo-tooltip-event classfortooltip" data-is-preset="<?php echo ''; ?>" data-id="<?php echo $dangerCategory['position'] ?>" data-name="<?php echo dol_escape_htmltag($dangerCategory['name']) ?>" aria-label="<?php echo $risk->formatDangerCategoryTooltip($dangerCategory) ?>">
-                                <img src="<?php echo dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $dangerCategory['thumbnail_name'] . '.png', 1)?>" class="attachment-thumbail size-thumbnail photo photowithmargin" alt="" loading="lazy" width="48" height="48">
-                            </li>
-                        <?php endforeach;
-                    endif; ?>
-                </ul>
-            </div>
-        <?php } elseif ( ! preg_match('/^(date|timestamp)/', $val['type']) && $key != 'category') print '<input type="text" class="flat maxwidth75" name="search_' . $key . '" value="' . dol_escape_htmltag($search[$key] ?? '') . '">';
+        } elseif ( ! preg_match('/^(date|timestamp)/', $val['type']) && $key != 'category') print '<input type="text" class="flat maxwidth75" name="search_' . $key . '" value="' . dol_escape_htmltag($search[$key] ?? '') . '">';
         print '</td>';
     }
 }
@@ -1348,8 +1351,19 @@ print '</div>' . "\n";
 print '<!-- End div class="div-table-responsive" -->';
 print '</div>' . "\n";
 print '<!-- End div class="div-title-and-table-responsive" -->';
+// Navigation under the list too (#4181), by Saturne: one without it shows the one of the title bar only
+if (function_exists('saturne_print_list_bottom_navigation')) {
+    saturne_print_list_bottom_navigation((int) $page, (string) $param, (string) $sortfield, (string) $sortorder, (int) $num, $nbtotalofrecords, (int) $limit);
+}
 print '</form>' . "\n";
 print '<!-- End form -->';
 print '</div>' . "\n";
 print '<!-- End div class="fichecenter" -->';
 
+// List of the users actions.js copies into the card of a task to edit its responsible or its contributors: outside the
+// form and the list, which the scripts reload
+if ($permissiontoadd && getDolGlobalInt('DIGIRISKDOLIBARR_TASK_MANAGEMENT')) {
+    print '<div id="digirisk-actions-editors" class="hideobject">';
+    print $form->select_dolusers('', 'digirisk_actions_editor_assignee', 1, null, 0, '', '', 0, 0, 0, '', 0, '', 'digirisk-actions-cell__select', 0, 0, false, 1);
+    print '</div>';
+}

@@ -452,6 +452,31 @@ class RiskSign extends SaturneObject
     }
 
     /**
+     * Get the value of a field as a user reads it, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field  Name of the field
+     * @param  mixed  $value  Value of the field
+     * @param  object $source Object the value comes from: this one, or the one of oldcopy
+     * @return string         Readable value
+     * @throws Exception
+     */
+    protected function getReadableFieldValue(string $field, $value, object $source): string
+    {
+        if ($field == 'category' && is_numeric($value)) {
+            $categoryName = $this->getRiskSignCategoryNameByPosition($value);
+
+            return is_string($categoryName) ? $categoryName : (string) $value;
+        }
+        if ($field == 'fk_element') {
+            require_once __DIR__ . '/../digiriskelement.class.php';
+
+            return (new DigiriskElement($this->db))->getPlaceName((int) $value);
+        }
+
+        return parent::getReadableFieldValue($field, $value, $source);
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private

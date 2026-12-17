@@ -986,12 +986,14 @@ class pdf_preventionplandocument extends SaturneDocumentModel
             $isHeading = !$isBullet && dol_strlen($line) <= 70 && !preg_match('/[.;:!?]$/', $line);
 
             if ($isBullet) {
+                // Le tiret est imprime a part, dans sa colonne
+                $line = (string) preg_replace('/^-\s+/', '', $line);
                 $pdf->SetFont('', '', $size);
                 $pdf->SetTextColor(50, 50, 50);
-                $y = $pdf->GetY();
-                $pdf->SetXY($this->marge_gauche + 1, $y);
+                // Sans fixer Y : le tiret peut tomber en haut de la page suivante, et le texte avec lui
+                $pdf->SetX($this->marge_gauche + 1);
                 $pdf->Cell(4, $this->height, '-', 0, 0, 'L');
-                $pdf->SetXY($this->marge_gauche + 5, $y);
+                $pdf->SetX($this->marge_gauche + 5);
                 $pdf->MultiCell($bulletWidth, $this->height, $line, 0, 'L');
             } elseif ($isHeading) {
                 $pdf->Ln(1);

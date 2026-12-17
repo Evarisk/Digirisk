@@ -74,12 +74,14 @@ if (empty($elementIds)) {
     exit;
 }
 
-// Chaque unite visee doit etre une unite de travail active de l'entite (#5881) : ni un groupement, ni un
-// element a la corbeille, ni une unite d'une autre entite. Le perimetre RPS appartient a l'entite courante
+// Chaque unite visee doit etre une unite de travail active de l'entite (#5881) : ni un element a la corbeille, ni une
+// unite d'une autre entite. Le perimetre RPS appartient a l'entite courante. Un groupement ne l'est que si la
+// configuration fait evaluer les groupements (#6146)
 $digiriskElement     = new DigiriskElement($db);
 $activeEntityElements = $digiriskElement->getActiveDigiriskElements();
+$rpsElementTypes      = Risk::isPsychosocialGroupmentAssessment() ? ['workunit', 'groupment'] : ['workunit'];
 foreach ($elementIds as $checkedElementId) {
-    if (!is_array($activeEntityElements) || !isset($activeEntityElements[$checkedElementId]) || $activeEntityElements[$checkedElementId]->element_type != 'workunit') {
+    if (!is_array($activeEntityElements) || !isset($activeEntityElements[$checkedElementId]) || !in_array($activeEntityElements[$checkedElementId]->element_type, $rpsElementTypes, true)) {
         http_response_code(404);
         echo json_encode(['error' => $langs->transnoentities('PsychosocialWorkUnitNotFound', $checkedElementId)]);
         exit;

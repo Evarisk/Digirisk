@@ -134,6 +134,11 @@ class DigiriskElement extends SaturneObject
     public $ranks;
 
     /**
+     * @var array<string, int> Number of objects created by the last createFromClone(), by type
+     */
+    public array $clonedObjects = [];
+
+    /**
      * Constructor.
      *
      * @param DoliDB $db Database handler.
@@ -255,6 +260,273 @@ class DigiriskElement extends SaturneObject
         }
 
         return $result;
+    }
+
+    /**
+     * Copy an element with its risks, so that only what differs has to be entered (#4583)
+     *
+     * The card of the source is taken over: description, photos, prevention officers, extrafields, visibility on the
+     * public ticket interface. What is measured on the source itself is not: share of the workforce present, evaluators,
+     * exposure groups, psychosocial scope, attached documents, archived risks.
+     *
+     * Everything is created in one transaction, number of created objects in clonedObjects. The copy comes last among
+     * the children of its parent, its sub elements keep the order and the label of the source.
+     *
+     * @param  User                 $user    User that creates
+     * @param  int                  $fromID  ID of the element to copy, validated and in the current entity
+     * @param  array<string, mixed> $options Options: label (of the copy), fk_parent (groupment receiving it, 0 for the
+     *                                       root), children, risks, risksigns, tasks (copy them too)
+     * @return int                           ID of the copy if OK, < 0 if KO
+     * @throws Exception
+     */
+    public function createFromClone(User $user, int $fromID, array $options = []): int
+    {
+        global $conf, $langs;
+
+        dol_syslog(__METHOD__, LOG_DEBUG);
+
+        $langs->load('digiriskdolibarr@digiriskdolibarr');
+        $this->clonedObjects = ['digiriskelement' => 0, 'risk' => 0, 'risksign' => 0, 'task' => 0];
+
+        $source = new self($this->db);
+        if ($source->fetch($fromID) <= 0 || (int) $source->status !== self::STATUS_VALIDATED || (int) $source->entity !== (int) $conf->entity) {
+            $this->errors[] = $langs->trans('ErrorCloneSourceNotAllowed');
+            return -1;
+        }
+
+        // Read before anything is created: the copy of a groupment must not find itself among what is left to copy
+        $descendants  = $source->getDescendants();
+        $parentID     = (int) ($options['fk_parent'] ?? $source->fk_parent);
+        $reachableIds = $this->getReachableDigiriskElementIds();
+        $parent       = new self($this->db);
+        if (
+            $parentID != 0 && ($parentID == $source->id || isset($descendants[$parentID]) || !isset($reachableIds[$parentID])
+            || $parent->fetch($parentID) <= 0 || $parent->element_type != 'groupment' || (int) $parent->entity !== (int) $conf->entity)
+        ) {
+            $this->errors[] = $langs->trans('ErrorCloneParentNotAllowed');
+            return -2;
+        }
+
+        $source->label     = dol_substr(dol_strlen($options['label'] ?? '') > 0 ? $options['label'] : $langs->transnoentities('CopyOf') . ' ' . $source->label, 0, 255);
+        $source->fk_parent = $parentID;
+        $source->ranks     = $this->getNextRank($parentID);
+
+        // A site of sixty units with thirty risks each takes more than the usual thirty seconds
+        @set_time_limit(0);
+
+        $this->db->begin();
+
+        $clones  = [];
+        $cloneID = $this->cloneBranch($user, $source, $options, $descendants, $clones);
+        if ($cloneID <= 0) {
+            // Read before the rollback, which forgets them: their references are free again, the next objects to take
+            // them would find the photos of the copy in their folder
+            $this->deleteClonedFolders($clones);
+            $this->db->rollback();
+            self::$activeElementsCache = [];
+            return -3;
+        }
+
+        $this->db->commit();
+
+        return $cloneID;
+    }
+
+    /**
+     * Copy an element as it stands in memory, then its children under the copy
+     *
+     * @param  User                    $user        User that creates
+     * @param  DigiriskElement         $source      Element to copy, with the label, parent and rank of the copy
+     * @param  array<string, mixed>    $options     Options of createFromClone()
+     * @param  array<int, self>        $descendants Descendants of the element copied, read beforehand
+     * @param  DigiriskElement[]       $clones      Elements created so far
+     * @return int                                  ID of the copy if OK, < 0 if KO
+     * @throws Exception
+     */
+    protected function cloneBranch(User $user, DigiriskElement $source, array $options, array $descendants, array &$clones): int
+    {
+        $clone = new self($this->db);
+        foreach (['label', 'description', 'element_type', 'photo', 'show_in_selector', 'fk_parent', 'ranks'] as $field) {
+            $clone->$field = $source->$field;
+        }
+        $clone->array_options              = digiriskdolibarr_get_cloneable_extrafields($source);
+        $clone->context['createfromclone'] = $source->ref;
+
+        if ($clone->create($user) <= 0) {
+            $this->error  = $clone->error;
+            $this->errors = $clone->errors;
+            return -1;
+        }
+        $clones[(int) $clone->id] = $clone;
+        $this->clonedObjects['digiriskelement']++;
+
+        if ($this->cloneCard($user, $source, $clone) <= 0 || $this->cloneRiskAnalysis($user, $source, $clone, $options) <= 0) {
+            return -2;
+        }
+
+        if (!empty($options['children'])) {
+            foreach ($descendants as $descendant) {
+                if ((int) $descendant->fk_parent !== (int) $source->id || (int) $descendant->status !== self::STATUS_VALIDATED) {
+                    continue;
+                }
+                $descendant->fk_parent = $clone->id;
+                if ($this->cloneBranch($user, $descendant, $options, $descendants, $clones) <= 0) {
+                    return -3;
+                }
+            }
+        }
+
+        return (int) $clone->id;
+    }
+
+    /**
+     * Copy what the card of an element shows besides its own fields: prevention officers and photos
+     *
+     * @param  User            $user   User that creates
+     * @param  DigiriskElement $source Element copied
+     * @param  DigiriskElement $clone  Copy
+     * @return int                     1 if OK, < 0 if KO
+     * @throws Exception
+     */
+    protected function cloneCard(User $user, DigiriskElement $source, DigiriskElement $clone): int
+    {
+        global $conf, $langs;
+
+        require_once __DIR__ . '/digiriskresources.class.php';
+
+        $digiriskResources    = new DigiriskResources($this->db);
+        $preventionOfficerIds = $digiriskResources->fetchResourcesIdsFromObject('PreventionOfficer', 'digiriskelement', (int) $source->id);
+        if (
+            !empty($preventionOfficerIds)
+            && $digiriskResources->setDigiriskResources($this->db, $user->id, 'PreventionOfficer', 'user', array_map('intval', $preventionOfficerIds), $conf->entity, 'digiriskelement', $clone->id) < 0
+        ) {
+            $this->error = $digiriskResources->error;
+            return -1;
+        }
+
+        $sourceFolder = $source->getMediaFolder();
+        if (dol_is_dir($sourceFolder) && dolCopyDir($sourceFolder, $clone->getMediaFolder(), '0', 0) < 0) {
+            $langs->load('errors');
+            $this->errors[] = $langs->trans('ErrorFailToCopyDir', $source->ref, $clone->ref);
+            return -2;
+        }
+
+        return 1;
+    }
+
+    /**
+     * Copy the risks and the risk signs entered on an element, the ones chosen in the options
+     *
+     * @param  User                 $user    User that creates
+     * @param  DigiriskElement      $source  Element copied
+     * @param  DigiriskElement      $clone   Copy
+     * @param  array<string, mixed> $options Options of createFromClone()
+     * @return int                           1 if OK, < 0 if KO
+     * @throws Exception
+     */
+    protected function cloneRiskAnalysis(User $user, DigiriskElement $source, DigiriskElement $clone, array $options): int
+    {
+        if (!empty($options['risks'])) {
+            $risk  = new Risk($this->db);
+            $risks = $risk->fetchAll('ASC', 'rowid', 0, 0, ['customsql' => 'fk_element = ' . ((int) $source->id) . ' AND status = ' . Risk::STATUS_VALIDATED]);
+            foreach (is_array($risks) ? $risks : [] as $sourceRisk) {
+                $cloneRiskID = $risk->createFromClone($user, (int) $sourceRisk->id, ['fk_element' => $clone->id, 'tasks' => !empty($options['tasks'])]);
+                if ($cloneRiskID <= 0) {
+                    $this->error  = $risk->error;
+                    $this->errors = $risk->errors;
+                    return -1;
+                }
+                $this->clonedObjects['risk']++;
+                $this->clonedObjects['task'] += $risk->nbClonedTasks;
+            }
+        }
+
+        if (!empty($options['risksigns'])) {
+            require_once __DIR__ . '/riskanalysis/risksign.class.php';
+
+            $riskSign  = new RiskSign($this->db);
+            $riskSigns = $riskSign->fetchAll('ASC', 'rowid', 0, 0, ['customsql' => 'fk_element = ' . ((int) $source->id) . ' AND status = ' . RiskSign::STATUS_VALIDATED]);
+
+            list($refRiskSignMod) = saturne_require_objects_mod(['riskanalysis/' . $riskSign->element => getDolGlobalString('DIGIRISKDOLIBARR_RISKSIGN_ADDON')], 'digiriskdolibarr');
+            foreach (is_array($riskSigns) ? $riskSigns : [] as $sourceRiskSign) {
+                $cloneRiskSign                             = new RiskSign($this->db);
+                $cloneRiskSign->ref                        = $refRiskSignMod->getNextValue($cloneRiskSign);
+                $cloneRiskSign->category                   = $sourceRiskSign->category;
+                $cloneRiskSign->description                = $sourceRiskSign->description;
+                $cloneRiskSign->status                     = RiskSign::STATUS_VALIDATED;
+                $cloneRiskSign->fk_element                 = $clone->id;
+                $cloneRiskSign->array_options              = digiriskdolibarr_get_cloneable_extrafields($sourceRiskSign);
+                $cloneRiskSign->context['createfromclone'] = $sourceRiskSign->ref;
+                if ($cloneRiskSign->create($user) <= 0) {
+                    $this->error  = $cloneRiskSign->error;
+                    $this->errors = $cloneRiskSign->errors;
+                    return -2;
+                }
+                $this->clonedObjects['risksign']++;
+            }
+        }
+
+        return 1;
+    }
+
+    /**
+     * Delete the folders written for the copies of a createFromClone() that failed
+     *
+     * @param  DigiriskElement[] $clones Elements created, the transaction that created them still open
+     * @return void
+     */
+    protected function deleteClonedFolders(array $clones): void
+    {
+        global $conf;
+
+        if (empty($clones)) {
+            return;
+        }
+
+        foreach ($clones as $clone) {
+            dol_delete_dir_recursive($clone->getMediaFolder());
+        }
+
+        $sql  = 'SELECT ra.ref FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment as ra';
+        $sql .= ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk as r ON r.rowid = ra.fk_risk';
+        $sql .= ' WHERE r.fk_element IN (' . implode(',', array_map('intval', array_keys($clones))) . ')';
+
+        $resql = $this->db->query($sql);
+        while ($resql && ($obj = $this->db->fetch_object($resql))) {
+            if (dol_strlen($obj->ref) > 0) {
+                dol_delete_dir_recursive($conf->digiriskdolibarr->multidir_output[$conf->entity] . '/riskassessment/' . dol_sanitizeFileName($obj->ref));
+            }
+        }
+    }
+
+    /**
+     * Folder of the photos of the element
+     *
+     * @return string Absolute path
+     */
+    public function getMediaFolder(): string
+    {
+        global $conf;
+
+        return $conf->digiriskdolibarr->multidir_output[$this->entity ?: $conf->entity] . '/' . $this->element_type . '/' . dol_sanitizeFileName($this->ref);
+    }
+
+    /**
+     * Rank putting an element after the children its parent already has
+     *
+     * @param  int $parentID Parent element, 0 for the root
+     * @return int           Rank
+     */
+    protected function getNextRank(int $parentID): int
+    {
+        global $conf;
+
+        $sql   = 'SELECT MAX(ranks) as lastrank FROM ' . MAIN_DB_PREFIX . $this->table_element;
+        $sql  .= ' WHERE fk_parent = ' . $parentID . ' AND entity = ' . ((int) $conf->entity);
+        $resql = $this->db->query($sql);
+        $obj   = $resql ? $this->db->fetch_object($resql) : null;
+
+        return $obj ? (int) $obj->lastrank + 1 : 1;
     }
 
     /**
@@ -1081,6 +1353,48 @@ class DigiriskElement extends SaturneObject
         $moreParams['project']['disable_edit'] = 1;
 
         return [$morehtmlref, $moreParams];
+    }
+
+    /**
+     * Name of a place of the GP/UT tree, as the agenda tells it when an element moves
+     *
+     * The label of an agenda event is cut at 128 characters, and holds two of these names.
+     *
+     * @param  int    $parentID Id of the parent element, 0 for the root of the tree
+     * @return string           Company name for the root, "bin" for the bin, ref and label of the element otherwise
+     * @throws Exception
+     */
+    public function getPlaceName(int $parentID): string
+    {
+        global $langs;
+
+        if ($parentID <= 0) {
+            return dol_trunc(getDolGlobalString('MAIN_INFO_SOCIETE_NOM'), 32);
+        }
+        if ($parentID == $this->getTrashID()) {
+            return $langs->transnoentities('DeletedElements');
+        }
+
+        $parent = new self($this->db);
+        if ($parent->fetch($parentID) <= 0) {
+            return '#' . $parentID;
+        }
+
+        return dol_trunc($parent->ref . ' - ' . $parent->label, 32);
+    }
+
+    /**
+     * Get the value of a field as a user reads it, for the agenda event telling what a modification changed (#4235)
+     *
+     * @param  string $field  Name of the field
+     * @param  mixed  $value  Value of the field
+     * @param  object $source Object the value comes from: this one, or the one of oldcopy
+     * @return string         Readable value
+     * @throws Exception
+     */
+    protected function getReadableFieldValue(string $field, $value, object $source): string
+    {
+        return $field == 'fk_parent' ? $this->getPlaceName((int) $value) : parent::getReadableFieldValue($field, $value, $source);
     }
 
     /**
