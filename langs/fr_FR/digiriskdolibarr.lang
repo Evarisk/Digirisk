@@ -1569,6 +1569,7 @@ PsychosocialQuestionnaireLimitsNoUnit          = Choisissez d'abord les unités 
 PsychosocialQuestionnaireNoLimit               = Sans limite
 PsychosocialQuestionnaireUnits                 = Unités de travail concernées
 PsychosocialQuestionnaireUnitsLocked           = Une unité de travail qui a déjà des réponses reste dans la session.
+PsychosocialQuestionnaireUnitsScope            = Seules les unités de travail qualifiées « Concernée » par les RPS sont proposées.
 PsychosocialQuestionnaireNoSession             = Aucune session pour le moment : créez-en une pour obtenir le lien à transmettre aux salariés.
 PsychosocialQuestionnaireOpen                  = Ouverte
 PsychosocialQuestionnaireClosed                = Close

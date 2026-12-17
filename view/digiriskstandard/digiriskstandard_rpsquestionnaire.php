@@ -41,6 +41,7 @@ require_once DOL_DOCUMENT_ROOT . '/projet/class/project.class.php';
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../../class/digiriskstandard.class.php';
 require_once __DIR__ . '/../../class/digiriskelement.class.php';
+require_once __DIR__ . '/../../class/riskanalysis/rpsscope.class.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_digiriskstandard.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_function.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_mobile.lib.php';
@@ -96,6 +97,20 @@ foreach ($elementNodes as $elementId => $elementNode) {
     }
 }
 
+// The work units a session can ask (#6166): only those declared concerned by psychosocial risks
+$rpsScopeStates = RpsScope::getStatesByElement($db);
+$unitStates     = [];
+foreach (array_keys($workUnits) as $unitId) {
+    $unitStates[$unitId] = $rpsScopeStates[$unitId]['state'] ?? RpsScope::STATE_TO_QUALIFY;
+}
+$sessionUnitIds = array_keys(array_filter($unitStates, function ($unitState) {
+    return $unitState === RpsScope::STATE_CONCERNED;
+}));
+// The session edited keeps the work units it already asks, even no longer concerned since
+if (in_array($action, ['edit', 'updateSession'], true) && isset($sessions[$sessionId])) {
+    $sessionUnitIds = array_values(array_unique(array_merge($sessionUnitIds, array_keys(array_intersect_key($sessions[$sessionId]['elements'], $workUnits)))));
+}
+
 // Answers proposed for each work unit: the exposed headcount of the job category there (0 for every category)
 $proposedLimits = digiriskRpsProposedLimits($groups, $shares, array_keys($workUnits));
 
@@ -126,7 +141,7 @@ if (empty($reshook)) {
         $label    = trim(GETPOST('label', 'alphanohtml'));
         $groupId  = GETPOSTINT('fk_exposuregroup');
         $groupId  = isset($groups[$groupId]) ? $groupId : 0;
-        $unitIds  = array_values(array_intersect(array_map('intval', GETPOST('units', 'array')), array_keys($workUnits)));
+        $unitIds  = array_values(array_intersect(array_map('intval', GETPOST('units', 'array')), $sessionUnitIds));
         $unitMax  = GETPOST('unit_max', 'array');
         // A method the configuration enables, or the one a session already has
         $method   = GETPOST('method', 'aZ09');
@@ -317,12 +332,12 @@ foreach ((Risk::getDangerSubCategories()[Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?
 }
 $rpsScaleLabels = [1 => $langs->trans('Weak'), 2 => $langs->trans('Moderate'), 3 => $langs->trans('High'), 4 => $langs->trans('Extreme')];
 
-// Work units of each job category, and its headcount, proposed by the form of a session
+// Work units of each job category, and its headcount, proposed by the form of a session: those it can ask
 $groupUnits = [];
 foreach ($groups as $group) {
     $groupUnits[$group->rowid] = [];
     foreach (($shares[$group->rowid] ?? []) as $elementId => $percentage) {
-        if ($percentage > 0 && isset($workUnits[$elementId])) {
+        if ($percentage > 0 && in_array((int) $elementId, $sessionUnitIds, true)) {
             $groupUnits[$group->rowid][] = (int) $elementId;
         }
     }
@@ -339,7 +354,7 @@ if ($permissiontoadd && ($action === 'create' || ($action === 'edit' && isset($s
     $formLimits = [];
     $postedMax  = GETPOST('unit_max', 'array');
     foreach ($formUnits as $unitId) {
-        if (!isset($workUnits[$unitId])) {
+        if (!in_array($unitId, $sessionUnitIds, true)) {
             continue;
         }
         if (array_key_exists($unitId, $postedMax)) {
@@ -351,8 +366,24 @@ if ($permissiontoadd && ($action === 'create' || ($action === 'edit' && isset($s
         }
     }
 
+    // The work units to choose, in the order of the tree, with the qualification of a work unit of the session edited
+    // that is no longer concerned
+    $formOptions = [];
+    foreach ($workUnits as $unitId => $workUnit) {
+        if (!in_array($unitId, $sessionUnitIds, true)) {
+            continue;
+        }
+        $unitLabel = $workUnit->ref . ' - ' . $workUnit->label;
+        $unitHtml  = dol_escape_htmltag($unitLabel);
+        if ($unitStates[$unitId] !== RpsScope::STATE_CONCERNED) {
+            $unitHtml .= ' <span class="opacitymedium">· ' . dol_escape_htmltag(RpsScope::getStateLabel($unitStates[$unitId], $langs)) . '</span>';
+        }
+        $formOptions[$unitId] = ['id' => $unitId, 'label' => $unitLabel, 'labelhtml' => $unitHtml];
+    }
+
     $sessionForm = [
         'action'       => $editedSession ? 'updateSession' : 'addSession',
+        'options'      => $formOptions,
         'sessionid'    => $editedSession ? $editedSession['rowid'] : 0,
         'label'        => GETPOSTISSET('label') ? GETPOST('label', 'alphanohtml') : ($editedSession['label'] ?? $langs->transnoentities('PsychosocialQuestionnaireDefaultLabel', dol_print_date(dol_now(), '%Y'))),
         'group'        => $formGroup,
