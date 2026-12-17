@@ -1703,9 +1703,15 @@ TicketSheetNotSigned           = Niet ondertekend
 # ODT-sjabloon
 DigiriskTemplateDocumentProject = Documentsjablonen van de projectfiches van Digirisk
 DocumentModelPapripactA3Paysage = Documentsjablonen van het prognoserapport over de projecttaken
+DocumentModelPapripactA3Synthesis = PAPRIPACT in A3 liggend in de stijl van de PDF-documenten van het DU: kerncijfers, acties per risiconiveau en per voortgangsstatus, tabel van de acties gegroepeerd per risiconiveau
 PapripactFullName               = Jaarprogramma voor de Preventie van Beroepsrisico's en de Verbetering van de Arbeidsomstandigheden
 PapripactTaskLabel              = Omschrijving van de taak
 PapripactRiskDescriptionAssessment = Beschrijving / beoordeling
+PapripactPdfByLevel             = Acties per risiconiveau
+PapripactPdfByState             = Acties per voortgangsstatus
+PapripactPdfActionCount         = %s actie(s)
+PapripactPdfNoRisk              = Acties zonder gekoppeld risico
+PapripactPdfContinued           = vervolg
 
 # Registerdocument
 

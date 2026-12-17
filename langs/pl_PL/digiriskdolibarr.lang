@@ -1703,9 +1703,15 @@ TicketSheetNotSigned           = Niepodpisane
 # Szablon ODT
 DigiriskTemplateDocumentProject = Szablony dokumentów kart projektów Digirisk
 DocumentModelPapripactA3Paysage = Szablony dokumentu raportu prognostycznego dotyczącego zadań projektów
+DocumentModelPapripactA3Synthesis = PAPRIPACT w formacie A3 poziomym w stylu dokumentów PDF DU: kluczowe dane, działania według poziomu ryzyka i według stanu realizacji, tabela działań pogrupowanych według poziomu ryzyka
 PapripactFullName               = Roczny Program Zapobiegania Ryzykom Zawodowym i Poprawy Warunków Pracy
 PapripactTaskLabel              = Nazwa zadania
 PapripactRiskDescriptionAssessment = Opis / ocena
+PapripactPdfByLevel             = Działania według poziomu ryzyka
+PapripactPdfByState             = Działania według stanu realizacji
+PapripactPdfActionCount         = Działania: %s
+PapripactPdfNoRisk              = Działania bez powiązanego ryzyka
+PapripactPdfContinued           = ciąg dalszy
 
 # Dokument rejestru
 
