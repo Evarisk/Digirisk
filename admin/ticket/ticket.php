@@ -551,7 +551,11 @@ print '</div>';
 if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 
     // Public interface configuration
-    print load_fiche_titre($langs->transnoentities('TicketsPublicInterfaceConfig'), '', '');
+    $simpleSetupButton = '';
+    if ($user->hasRight('categorie', 'creer') && $user->hasRight('digiriskdolibarr', 'ticket', 'categoryconfig')) {
+        $simpleSetupButton = '<a class="butAction" href="' . dol_buildpath('/digiriskdolibarr/view/ticket/ticket_setup.php', 1) . '"><i class="fas fa-edit pictofixedwidth"></i>' . $langs->transnoentities('TicketSetupGoTo') . '</a>';
+    }
+    print load_fiche_titre($langs->transnoentities('TicketsPublicInterfaceConfig'), $simpleSetupButton, '');
 
     print '<form method="POST" action="' . $_SERVER['PHP_SELF'] . '" name="ticket_public_interface_form">';
     print '<input type="hidden" name="token" value="' . newToken() . '">';
