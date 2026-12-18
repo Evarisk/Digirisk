@@ -2132,6 +2132,71 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Psychosocial risks the risk list leaves out, so its pagination, its total and the tiles of its dashboard only
+     * count the rows it shows (#6102)
+     *
+     * - A risk with a factor - one per criterion with the RPS-DU grid, one per factor with "Faire le point" - is the
+     *   detail of an assessment: it is read in the psychosocial block.
+     * - The consolidated risk of an element is only listed when the element is declared concerned, and only once:
+     *   the duplicates born of repeated clicks do not clutter the list. The oldest one is kept, the one the
+     *   psychosocial block takes up at each assessment.
+     * - A psychosocial risk entered before the consolidated block, with its own description and its standard or
+     *   advanced cotation, is a risk like any other: it stays listed.
+     *
+     * @param  string $riskType     Type of risk ('risk' or 'riskenvironmental')
+     * @param  array  $stateByUnit  Psychosocial state of each work unit, and of each groupment the setup assesses, by
+     *                              element id ($rpsStateByUnit of digiriskdolibarr_rps_scope_data.tpl.php). An element
+     *                              missing from it is not filtered on its state
+     * @param  int    $elementId    Element the list shows the risks of, 0 for every element
+     * @param  bool   $withArchived Whether the list shows the archived risks, when its status filter asks for them
+     * @return int[]                Risk ids
+     */
+    public function getPsychosocialRiskIdsHiddenFromList(string $riskType, array $stateByUnit, int $elementId = 0, bool $withArchived = false): array
+    {
+        $sql  = 'SELECT r.rowid, r.fk_element, r.sub_category,';
+        $sql .= ' CASE WHEN ' . self::getConsolidatedPsychosocialSqlCondition('r') . ' THEN 1 ELSE 0 END AS consolidated';
+        $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as r';
+        $sql .= ' WHERE r.entity IN (' . getEntity($this->element) . ')';
+        $sql .= ' AND r.category = ' . (int) self::PSYCHOSOCIAL_CATEGORY_POSITION;
+        $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
+        $sql .= ' AND r.status <> ' . self::STATUS_DELETED;
+        if (!$withArchived) {
+            $sql .= ' AND r.status <> ' . self::STATUS_ARCHIVED;
+        }
+        if ($elementId > 0) {
+            $sql .= ' AND r.fk_element = ' . $elementId;
+        }
+        $sql .= ' ORDER BY r.rowid ASC';
+
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            dol_syslog(__METHOD__ . ' ' . $this->db->lasterror(), LOG_ERR);
+            return [];
+        }
+
+        $hiddenRiskIds = [];
+        $rowShownFor   = [];
+        while ($obj = $this->db->fetch_object($resql)) {
+            $riskElementId = (int) $obj->fk_element;
+            $subCategory   = ($obj->sub_category === null || $obj->sub_category === '') ? self::SUB_CATEGORY_NOT_SPECIFIED : (int) $obj->sub_category;
+
+            if ($subCategory < 0 && empty($obj->consolidated)) {
+                continue;
+            }
+
+            // Only the work units, and the groupments the setup assesses, have a state: another element is not filtered
+            if ($subCategory >= 0 || (isset($stateByUnit[$riskElementId]) && $stateByUnit[$riskElementId] !== 1) || !empty($rowShownFor[$riskElementId])) {
+                $hiddenRiskIds[] = (int) $obj->rowid;
+                continue;
+            }
+            $rowShownFor[$riskElementId] = 1;
+        }
+        $this->db->free($resql);
+
+        return $hiddenRiskIds;
+    }
+
+    /**
      * Actions of the project of the risk assessment document that could be linked to this risk: matching the search
      * on their reference or label, neither created for this risk nor already linked to it (#5878).
      *
@@ -2525,11 +2590,13 @@ class Risk extends SaturneObject
      * element, outside the bin and the archives. Each count matches the number of rows of the risk list filtered on
      * that review with getReviewSqlFilter().
      *
-     * @param  string $riskType Type of risk ('risk' or 'riskenvironmental')
+     * @param  string $riskType        Type of risk ('risk' or 'riskenvironmental')
+     * @param  int[]  $excludedRiskIds Risks left out of the counts: the psychosocial ones the risk list does not show,
+     *                                 see getPsychosocialRiskIdsHiddenFromList()
      * @return array{total: int, outdated: int, actiondone: int} Number of risks, of risks last assessed before the review
      *                                                           delay and of risks with an action done since
      */
-    public function getRiskReviewCounts(string $riskType = 'risk'): array
+    public function getRiskReviewCounts(string $riskType = 'risk', array $excludedRiskIds = []): array
     {
         global $conf;
 
@@ -2553,6 +2620,9 @@ class Risk extends SaturneObject
         $sql .= ' WHERE r.entity IN (' . getEntity($this->element) . ')';
         $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
         $sql .= ' AND r.status NOT IN (' . self::STATUS_DELETED . ', ' . self::STATUS_ARCHIVED . ')';
+        if (!empty($excludedRiskIds)) {
+            $sql .= ' AND r.rowid NOT IN (' . implode(',', array_map('intval', $excludedRiskIds)) . ')';
+        }
 
         $resql = $this->db->query($sql);
         if (!$resql) {
@@ -3316,10 +3386,12 @@ class Risk extends SaturneObject
      * getCotationSqlFilter() reads, so each count matches the number of rows the list shows once filtered
      * on that level.
      *
-     * @param  string $riskType Type of risk ('risk' or 'riskenvironmental')
-     * @return array            Number of risks, by level of the scale plus 'total' and COTATION_NOT_ASSESSED
+     * @param  string $riskType        Type of risk ('risk' or 'riskenvironmental')
+     * @param  int[]  $excludedRiskIds Risks left out of the counts: the psychosocial ones the risk list does not show,
+     *                                 see getPsychosocialRiskIdsHiddenFromList()
+     * @return array                   Number of risks, by level of the scale plus 'total' and COTATION_NOT_ASSESSED
      */
-    public function getRiskCountsByCotationLevel(string $riskType = 'risk'): array
+    public function getRiskCountsByCotationLevel(string $riskType = 'risk', array $excludedRiskIds = []): array
     {
         global $conf;
 
@@ -3351,6 +3423,9 @@ class Risk extends SaturneObject
         $sql .= " AND r.type = '" . $this->db->escape($riskType) . "'";
         // Deleted risks (soft delete) are never listed, archived ones only when the status filter asks for them
         $sql .= ' AND r.status NOT IN (' . self::STATUS_DELETED . ', ' . self::STATUS_ARCHIVED . ')';
+        if (!empty($excludedRiskIds)) {
+            $sql .= ' AND r.rowid NOT IN (' . implode(',', array_map('intval', $excludedRiskIds)) . ')';
+        }
         $sql .= ' GROUP BY lastra.cotation';
 
         $resql = $this->db->query($sql);

@@ -376,51 +376,10 @@ if (empty($deletedElements)) {
 // digiriskstandard_psychosocial.php), et commande ensuite l'affichage du risque psychosocial de l'unite.
 require __DIR__ . '/digiriskdolibarr_rps_scope_data.tpl.php';
 
-// RPS : lignes psychosociales retirees de la liste. Elles sont ecartees par la requete elle-meme,
-// pour que la pagination et le total ne comptent que les lignes affichees.
-// - Un risque portant un facteur - un par critere avec la grille RPS-DU, un par facteur avec
-//   "Faire le point" - est le detail d'une evaluation : il se lit dans le bloc psychosocial.
-// - Le risque consolide d'une unite n'apparait que si l'unite est declaree concernee, et une seule
-//   fois : les doublons nes de clics repetes ne reviennent pas encombrer la liste.
-// - Les risques psychosociaux saisis avant le bloc consolide, chacun avec sa description et sa
-//   cotation standard ou avancee, sont des risques comme les autres : ils restent listes.
-$rpsHiddenRiskIds = [];
-$sqlRpsHidden     = 'SELECT r.rowid, r.fk_element, r.sub_category,';
-$sqlRpsHidden    .= ' CASE WHEN ' . Risk::getConsolidatedPsychosocialSqlCondition('r') . ' THEN 1 ELSE 0 END AS consolidated';
-$sqlRpsHidden    .= ' FROM ' . MAIN_DB_PREFIX . $risk->table_element . ' as r';
-$sqlRpsHidden    .= ' WHERE r.entity IN (' . getEntity($risk->element) . ')';
-$sqlRpsHidden    .= ' AND r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
-$sqlRpsHidden    .= " AND r.type = '" . $db->escape($riskType) . "'";
-$sqlRpsHidden    .= ' AND r.status <> ' . Risk::STATUS_DELETED;
-if ($search['status'] === '' || $search['status'] == -1) {
-    $sqlRpsHidden .= ' AND r.status <> ' . Risk::STATUS_ARCHIVED;
-}
-if (!$allRisks) {
-    $sqlRpsHidden .= ' AND r.fk_element = ' . (int) $id;
-}
-// Le plus ancien risque consolide est celui que le bloc psychosocial reprend a chaque evaluation
-$sqlRpsHidden .= ' ORDER BY r.rowid ASC';
-
-$resqlRpsHidden = $db->query($sqlRpsHidden);
-if ($resqlRpsHidden) {
-    $rpsRowShownFor = [];
-    while ($objRpsHidden = $db->fetch_object($resqlRpsHidden)) {
-        $rpsElementId   = (int) $objRpsHidden->fk_element;
-        $rpsSubCategory = ($objRpsHidden->sub_category === null || $objRpsHidden->sub_category === '') ? Risk::SUB_CATEGORY_NOT_SPECIFIED : (int) $objRpsHidden->sub_category;
-
-        if ($rpsSubCategory < 0 && empty($objRpsHidden->consolidated)) {
-            continue;
-        }
-
-        // Le tableau n'est renseigne que pour les unites de travail : un groupement n'est pas filtre
-        if ($rpsSubCategory >= 0 || (isset($rpsStateByUnit[$rpsElementId]) && $rpsStateByUnit[$rpsElementId] !== 1) || !empty($rpsRowShownFor[$rpsElementId])) {
-            $rpsHiddenRiskIds[] = (int) $objRpsHidden->rowid;
-            continue;
-        }
-        $rpsRowShownFor[$rpsElementId] = 1;
-    }
-    $db->free($resqlRpsHidden);
-}
+// RPS : lignes psychosociales retirees de la liste (risques portant un facteur, risque consolide d'une
+// unite non concernee ou en double). Elles sont ecartees par la requete elle-meme, pour que la pagination
+// et le total ne comptent que les lignes affichees. Les tuiles de risk_list.php ecartent les memes (#6102).
+$rpsHiddenRiskIds = $risk->getPsychosocialRiskIdsHiddenFromList($riskType, $rpsStateByUnit, $allRisks ? 0 : (int) $id, !($search['status'] === '' || $search['status'] == -1));
 
 // Build and execute select
 // --------------------------------------------------------------------
