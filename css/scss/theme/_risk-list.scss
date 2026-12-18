@@ -323,6 +323,27 @@ $rl-badges: (
         grid-column: 1 / -1;
       }
 
+      /* What is left of the 255 characters of the label, under its box (#6109): orange in the last fifth, red once full */
+      .riskassessment-task-label-counter {
+        display: block;
+        margin-top: 4px;
+        font-size: 12px;
+        line-height: 16px;
+        color: $rl-muted;
+
+        .char-counter {
+          font-weight: 600;
+        }
+
+        .char-counter.text-warning {
+          color: $rl-review;
+        }
+
+        .char-counter.char-counter-full {
+          color: $rl-late;
+        }
+      }
+
       .title {
         display: flex;
         align-items: center;

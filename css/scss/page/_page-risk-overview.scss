@@ -924,6 +924,57 @@ body#mainbody.digirisk-risk-overview-public {
     }
   }
 
+  // The psychosocial column of the risk tab: a unit concerned but not assessed, or to qualify, is no good
+  // news either. Its text may take two lines in the narrow column (#6168)
+  .risk-overview__cell.is-empty.is-pending {
+    background: $dr-bg;
+    color: $dr-muted;
+    font-size: 10px;
+    line-height: 1.15;
+  }
+
+  .risk-overview__card[data-tab="rps"] .risk-overview__cell.is-empty.is-pending {
+    font-size: 11px;
+  }
+
+  // Rating of the whole company above the psychosocial table, as the head of the psychosocial block of the
+  // level 0 reads (#6168)
+  .risk-overview__summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid $dr-border;
+    background: $dr-surface-soft;
+    color: $dr-text;
+    font-size: 13px;
+  }
+
+  .risk-overview__summary-label {
+    @include dr-label;
+  }
+
+  .risk-overview__summary-value {
+    font-size: 16px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .risk-overview__summary-level {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: $dr-bg;
+    color: $dr-muted;
+    font-size: 12px;
+    font-weight: 700;
+    @include risk-overview-scale-fill($risk-overview-rps-scales);
+  }
+
+  .risk-overview__summary-units {
+    color: $dr-text-soft;
+  }
+
   .risk-overview__empty,
   .risk-overview__closed {
     padding: 40px 20px;

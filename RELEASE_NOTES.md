@@ -1,268 +1,246 @@
-# [Digirisk] [23.13.0] - Revue des évaluations de risques - Document unique généré en arrière-plan
+# [Digirisk] [23.14.0] - Nouveau PDF du PAPRIPACT - Procès-verbal de carence du CSE - Tâches modifiables dans la liste des risques
 
-Description : Digirisk signale les risques à réévaluer (action terminée, évaluation trop ancienne) et vous laisse les confirmer en un clic. Le document unique se génère pendant que vous continuez à travailler, la déclaration publique d'un ticket est pensée pour le téléphone, et l'évaluation des risques psychosociaux se complète : consolidation en lot, questions reformulables, import de la grille de l'INRS.
+Description : Le plan d'action (PAPRIPACT) a un nouveau PDF à la charte du document unique, la page Social enregistre le procès-verbal de carence du CSE, et les tâches se modifient sans quitter la liste des risques. Les groupements et unités de travail se copient, l'agenda dit ce qui a changé, la fiche ticket Digirisk fait tout ce que fait celle de Dolibarr, et le document unique détaille l'évaluation des risques psychosociaux de chaque unité.
 
-**Cette version demande Saturne 23.14.0 ou supérieur.**
-
-**Le document unique se génère maintenant en PDF : son modèle ODT est retiré.** Le modèle « DU PDF » le remplace d'office, avec les mêmes chapitres, les mêmes tableaux et les mêmes données, sans LibreOffice. **Si vous aviez personnalisé le gabarit ODT du document unique, il n'est plus proposé à la génération** : le fichier n'est pas supprimé, et vos documents uniques déjà générés en ODT restent dans la liste. Les autres documents (fiches GP/UT, plans de prévention, permis de feu, listings, affichage légal…) gardent leurs gabarits ODT, personnalisés compris.
+**Cette version demande Saturne 23.18.0 ou supérieur.**
 
 ## 🎬 La nouveauté en vidéo
 
-<a href="https://youtu.be/Hhx1GC9y4-w"><img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/video_poster_23.13.0.jpeg" alt="Digirisk 23.13.0 en vidéo (61 s) : revue des évaluations de risques, document unique généré en arrière-plan"></a>
+<a href="https://github.com/Evarisk/Digirisk/releases/download/23.14.0/digirisk-23.14.0.mp4"><img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/video_poster_digirisk_23.14.0.jpeg" alt="Digirisk 23.14.0 en vidéo (50 s) : nouveau PDF du PAPRIPACT, procès-verbal de carence du CSE, tâches modifiables dans la liste des risques"></a>
 
-*Cliquez sur l'image pour voir la vidéo sur YouTube (61 s).*
+*Cliquez sur l'image pour voir la vidéo (50 s).*
 
 ## Nouvelles fonctionnalités et innovations
 
-### Revue des évaluations de risques
+### Plan d'action (PAPRIPACT)
 
-* Deux nouvelles tuiles en tête de la liste des risques : ceux dont **une action s'est terminée depuis la dernière évaluation**, et ceux qui **n'ont pas été réévalués depuis plus de 12 mois**. Un clic sur une tuile, ou le filtre « Revue des évaluations » de la colonne Cotation, n'affiche que ceux-là.
-* Un risque évalué il y a trop longtemps porte un bandeau : **Toujours d'actualité** confirme l'évaluation en un clic, **Réévaluer** en ouvre une nouvelle. La confirmation enregistre la même évaluation à la date du jour, l'ancienne passe dans l'historique, et l'agenda en garde la trace.
-* Quand une action de prévention vient de se terminer, le bandeau devient « Tâche terminée : réévaluer le risque ? ».
-* Pour une revue annuelle, cochez les risques voulus et choisissez « Confirmer : toujours d'actualité » : tous sont confirmés d'un coup.
-* Le tableau de bord reçoit un widget « Revue des évaluations », et l'onglet Information d'un groupement ou d'une unité de travail les deux mêmes chiffres, cliquables.
-* Le délai de revue, 12 mois par défaut, se règle dans Configuration → Évaluation → Document unique.
+* **Un nouveau PDF du PAPRIPACT**, « PAPRIPACT-A3-SYNTHESE », à la charte du document unique : bandeau de titre, chiffres clés, répartition des actions par niveau de risque et par colonne du Kanban, tableau groupé par niveau de risque, ligne de total et pages numérotées. Il reprend les mêmes données et les mêmes filtres que le PAPRIPACT actuel, qui reste le modèle par défaut : la fiche projet génère les deux.
+* La barre du plan d'action prend l'allure des onglets, et les exports sont rangés dans un menu.
+* « Changer de projet » ne propose plus que le projet du document unique et les projets portant le tag « Plan d'action du DU ». Les années précédentes du plan d'action sont lues dans les anciens projets DU repérés par ce tag.
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/revue-evaluations.png" alt="Liste des risques filtrée par la tuile « Action terminée depuis la dernière évaluation » : sur deux risques, un bandeau vert « Tâche terminée : réévaluer le risque ? » avec le bouton « Réévaluer », à côté des tâches terminées">
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/papripact-synthese.png" alt="Page 1 du nouveau PDF PAPRIPACT-A3-SYNTHESE : bandeau de titre, chiffres clés (109 actions correctives, 21 % d'avancement moyen, 17 actions en retard, 7 995 € de budget, 3 h de charge), actions par niveau de risque et par état d'avancement, puis le tableau des actions groupé par niveau de risque">
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/revue-en-masse.png" alt="Liste des risques filtrée par la tuile « Non réévalués depuis plus de 12 mois (68 %) » : des risques cochés, l'action « Confirmer : toujours d'actualité » et, sur chaque ligne, un bandeau orange avec les boutons « Toujours d'actualité » et « Réévaluer »">
+### Procès-verbal de carence du CSE
 
-### Document unique généré en arrière-plan
+* Quand personne ne se présente à l'élection du CSE, la section CSE de la page **Social** enregistre le procès-verbal de carence : dates d'annonce de l'élection, du second tour et du PV, dépôt du cerfa 15248 (un fichier par collège au besoin), aperçu et suppression confirmée.
+* Un avertissement, sans blocage, signale un second tour ou un PV daté moins de 30 jours après l'annonce. La jauge de la page compte le PV à la place des membres.
+* La **diffusion d'informations** affiche le PV daté à la place des membres quand personne n'est élu, ou en plus d'eux en cas de carence partielle. Le document en reprend la date (balises `{proces_verbal_carence}` et `{proces_verbal_carence_date}`).
 
-* Le bouton « Générer » rend la main tout de suite : vous pouvez changer de page, la génération continue sur le serveur. Une pastille en bas à droite de l'écran la suit (« Étape 9 / 17 »), d'une page à l'autre, puis propose le téléchargement.
-* « Voir plus » ouvre le détail : une étape par groupement et unité de travail, chacune avec sa fiche à télécharger dès qu'elle est prête, puis le document unique et son archive. Vous pouvez arrêter en route, et une génération interrompue reprend sans refaire ce qui est fait.
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/cse-carence.png" alt="Page Social, section Comité social et économique : dates de l'annonce, de l'élection et du second tour, puis le procès-verbal de carence daté du 20/11/2026 avec son cerfa 15248 joint">
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/du-pastille.png" width="75%" alt="Onglet Documents de la société : en bas à droite, la pastille « Document unique » avec sa barre de progression, « Étape 9 / 17 » et le bouton « Voir plus »">
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/cse-diffusion.png" alt="Diffusion d'informations : sous le médecin du travail, l'inspecteur du travail et les responsables harcèlement, la ligne « Procès-verbal de carence du CSE » avec sa date et le cerfa">
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/du-generation.png" width="60%" alt="Détail de la génération du document unique : 8 étapes sur 17, les fiches des unités de travail déjà prêtes à télécharger, celle en cours, celles à venir, et les boutons « Arrêter » et « Réduire »">
+### Liste des risques
 
-### Groupes d'exposition dans les documents
+* **Les tâches se modifient directement dans la liste des risques** : un clic sur une valeur de la carte d'une tâche (libellé, dates, charge prévue, budget, avancement, responsable, contributeurs) l'ouvre en saisie, sans recharger la page ni perdre les filtres.
+* Chaque évaluation et chaque action dit **qui l'a modifiée et quand**, dans la liste et sur la fiche.
+* Une nouvelle évaluation **repart de la cotation de la précédente** : la case de la méthode simple, ou les cinq critères de la méthode avancée, sont déjà cochés. Il ne reste qu'à changer ce qui a bougé.
+* Au survol d'un risque, une fiche résume sa famille, sa dernière cotation et son groupement ou unité de travail.
+* Au-dessus de la liste : « Risques sur le site : 47, Risques partagés : 3 », le second mène aux risques partagés. Le filtre des catégories de danger accepte plusieurs choix, sur les listes des risques, des risques hérités, des risques partagés et l'onglet Archives.
+* La navigation entre les pages est aussi en bas des listes de risques, de signalisations, d'évaluateurs et d'utilisateurs.
+* La proposition de réévaluer un risque à la clôture d'une tâche peut être coupée (lien « Ne plus proposer », réglage dans la configuration du document unique).
 
-* Le document unique liste les groupes d'exposition dans un tableau, avec leur effectif et leur répartition sur les groupements et unités de travail : pastille verte à 100 %, orange en dessous, rouge au-delà.
-* Sous le nom d'un groupement ou d'une unité de travail, le document unique et les fiches GP/UT indiquent les personnes présentes : « 25 % de l'effectif, soit 3 personne(s) sur 12 ».
-* Une option de la configuration, coupée par défaut, refuse une répartition qui dépasse 100 %.
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/taches-liste-risques.png" alt="Liste des risques : la carte d'une tâche ouverte en saisie sur son avancement, à côté de l'évaluation du risque et des autres tâches">
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/du-groupes-exposition.png" width="75%" alt="Extrait du document unique : le tableau « Répartition des groupes sur les GP/UT » avec l'effectif de quatre groupes et leur répartition, trois à 100 % en vert et un à 80 % en orange">
+### Groupements et unités de travail
 
-### Risques psychosociaux (RPS)
+* **Copier un groupement ou une unité de travail** : le bouton « Cloner » de la fiche reprend le nom, le parent, les sous-éléments, les risques avec leur dernière évaluation, les signalisations et les actions, chacun à cocher.
+* Dans l'arborescence, la date de dernière mise à jour s'affiche sous le libellé de chaque groupement et unité de travail.
+* Déplacer un élément dans l'arborescence ne laisse plus qu'un événement, qui dit d'où il vient et où il va (au lieu d'un événement par groupement et unité réenregistrés).
 
-* **La cotation d'un risque psychosocial est maintenant une moyenne.** Elle retenait jusqu'ici le critère le plus grave de chaque facteur. À la mise à jour, l'évaluation en cours de chaque unité est recalculée ; les précédentes gardent leur cotation. L'option « Coter les RPS au niveau le plus élevé » de la configuration revient à l'ancien calcul.
-* Les anciens risques psychosociaux, un par facteur, se **consolident en lot** depuis l'onglet Risques psychosociaux de la société : toutes les unités concernées, ou celles que vous cochez. Un récapitulatif demande confirmation, un compte rendu suit, et les anciens risques partent aux archives.
-* La fenêtre « Gérer les critères » accepte vos **questions complémentaires** et laisse **reformuler les 26 questions de l'INRS** avec les mots de l'entreprise. Le numéro, le facteur et le sens de chaque critère ne changent pas, et le texte de l'INRS se rétablit d'un clic.
-* Une action de prévention déjà au plan se **rattache au risque psychosocial d'une unité** : cherchez sa référence ou son libellé au lieu de la recréer. Elle apparaît dans la liste des risques et dans le document unique, et se délie de la même façon.
-* Les anciennes fenêtres d'ajout (8 ou 26 risques d'un coup) ne sont plus proposées par défaut : chaque unité n'a qu'un risque psychosocial. Un interrupteur de la configuration des risques les rétablit.
-* Les événements d'une unité de travail gardent l'historique de sa qualification : concernée, non concernée et pour quel motif.
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/cloner-gput.png" alt="Fenêtre « Cloner » d'un groupement : libellé, élément parent, et les cases pour copier les sous-éléments, les risques et leur dernière évaluation, les signalisations et les actions">
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/rps-consolidation.png" width="75%" alt="Onglet Risques psychosociaux de la société : la qualification et la cotation de chaque unité de travail, et en bas le bandeau « 2 unités de travail portent encore 16 risques psychosociaux de l'ancienne méthode » avec le bouton « Consolider ces unités… »">
+### Agenda : ce qui a changé, avant et après
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/rps-criteres.png" width="75%" alt="Fenêtre des critères d'évaluation des risques psychosociaux : le formulaire d'une question complémentaire sur le télétravail et l'isolement, puis les questions de l'INRS avec leur crayon pour les reformuler">
+* Les événements d'une modification disent maintenant ce qui a changé : le titre nomme les champs modifiés, la description donne l'ancienne et la nouvelle valeur de chacun. Il faut Saturne 23.18.0.
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/rps-action-existante.png" width="75%" alt="Bloc Risques psychosociaux d'une unité de travail : dans les actions de prévention, la recherche « sensibilisation » propose une action déjà au plan, à rattacher">
-
-### Questionnaires RPS
-
-* Chaque unité de travail d'une session a **son lien et son QR code**, et un nombre de réponses attendu, proposé d'après son effectif exposé.
-* Chaque session choisit ses questions : la **grille complète** (26 questions, une dizaine de minutes) ou **« Faire le point »** (6 questions, deux à trois minutes).
-* Sous chaque unité, un histogramme montre la répartition des réponses critère par critère. Sous 10 réponses, la médiane remplace la moyenne : une réponse isolée ne fait pas basculer le niveau. Une réponse peut être relue et supprimée.
-* Les sessions d'une même année se rejoignent en une **moyenne commune** par unité, sondages DigiQuali compris, à reporter dans l'évaluation. Le document unique reprend ces résultats dans un chapitre dédié.
-* La grille Excel de l'INRS remplie en groupe de travail **s'importe dans l'évaluation** : les réponses cochées et les notes sont reprises, à relire avant d'enregistrer.
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/rps-questionnaires.png" width="75%" alt="Session de questionnaires RPS : le lien et le QR code à transmettre aux salariés, les cinq réponses d'une unité de travail, leur histogramme par niveau, et la médiane de chaque critère">
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/rps-moyenne-commune.png" width="75%" alt="Moyenne commune 2026 : pour quatre unités de travail, les réponses de l'année, les six facteurs, la moyenne et le bouton « Reporter »">
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/rps-import-grille.png" width="75%" alt="Fenêtre d'évaluation des risques psychosociaux : le bouton « Importer la grille Excel remplie » au-dessus des critères de la grille de l'INRS">
-
-### Déclaration publique sur le téléphone
-
-* Le formulaire de déclaration est pensé pour le téléphone : registres et catégories en tuiles, deux par ligne, champs lisibles sans zoomer, bouton d'envoi pleine largeur, et une page nettement plus courte.
-* **Photos** et **notes vocales** ont chacune leur champ, affiché et rendu obligatoire séparément pour chaque catégorie. Les catégories déjà configurées gardent leur réglage.
-* La date et l'heure de la déclaration se saisissent dans un seul champ.
-* Les libellés personnalisés de l'interface publique se saisissent langue par langue.
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/declaration-register.png" width="32%" alt="Déclaration publique sur un téléphone : registres et catégories en tuiles, deux par ligne, « Santé et sécurité au travail » et « Accident bénin » choisis">
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/declaration-form.png" width="32%" alt="Suite du formulaire : message rempli, boutons de l'appareil photo et de la galerie, bouton d'enregistrement d'une note vocale">
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/declaration-send.png" width="32%" alt="Fin du formulaire : unité de travail, lieu, date et heure de la déclaration dans un seul champ, et bouton « Envoyer » sur toute la largeur">
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/evenement-avant-apres.png" alt="Événement de l'agenda « Unité de travail UT1 modifié(e) : Libellé, Personnes présentes (vide) → 25,00 », la description donnant l'ancien et le nouveau libellé">
 
 ### Tickets
 
-* **Actions curatives** : un troisième type d'action, à côté des correctives et des préventives, pour ce qui se fait tout de suite (soins, balisage…).
-* **Fiche ticket en PDF**, refaite au format portrait : déclaration et photos, analyse QQOQCCP, actions et leur avancement, historique et signature.
-* L'agenda du ticket note la valeur avant et après quand une étiquette ou le message change, et la création d'une action avec son type, sa référence et son détail.
-* Configuration d'une catégorie : l'aperçu de l'interface publique s'agrandit, une barre règle sa largeur, et un champ ajouté se modifie ou se supprime sur place.
-* Les champs ajoutés à une catégorie s'affichent sur la fiche du ticket, où ils se corrigent directement.
-* Les registres du menu Ticket s'ouvrent sur la liste de Digirisk, avec son menu de gauche.
+* **La fiche ticket Digirisk reprend les fonctions de la fiche Dolibarr**, sur tous ses onglets : mails (destinataires du ticket proposés, modèles avec variables remplies, envoi séparé aux collègues et aux externes, mails reçus lisibles), événement, message privé, intervention, abandon, réouverture, clonage, suppression et objets liés. Les onglets Contacts, Notes, Fichiers et Événements prennent son design.
+* Les états, « Fermer le ticket » et les autres actions sont réunis dans une seule barre sous les colonnes, et la zone de saisie du message est plus grande.
+* **Tout le menu Ticket prend le design de la fiche Digirisk** (accueil, création, listes, statistiques, tags, base de connaissance) quand les tickets sont parcourus avec elle. Un réglage, désactivé par défaut, l'active dès la connexion. Les onglets de DoliLetter, DigiQuali et ReedCRM sur un ticket affichent le bandeau de la fiche.
+* Le titre de la page de succès d'une déclaration se règle par catégorie de ticket, et le texte à accepter pour la signature n'apparaît que quand la signature est obligatoire.
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/ticket-actions.png" alt="Onglet Actions d'un ticket : deux actions curatives, dont une terminée, deux correctives et une préventive, avec leur responsable, leur échéance et leur avancement">
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/ticket-fiche.png" alt="Fiche ticket Digirisk : les états et les actions (événement, mail, message privé, fermer le ticket, cloner, supprimer) dans une seule barre, au-dessus de la conversation">
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/ticket-pdf-declaration.png" width="49%" alt="Fiche ticket en PDF, première page : objet, déclaration, unité de travail, lieu, déclarant, registres et message">
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/ticket-pdf-analyse.png" width="49%" alt="Fiche ticket en PDF, deuxième page : l'analyse QQOQCCP et les actions curatives avec leur avancement">
+### Risques psychosociaux (RPS)
 
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/ticket-categorie.png" alt="Configuration d'une catégorie de tickets : les champs du formulaire avec leurs cases Visible et Requis, le crayon et la corbeille d'un champ ajouté, et à droite l'aperçu de l'interface publique avec le lien « Agrandir »">
+* **Le document unique détaille l'évaluation RPS de chaque unité de travail** : les réponses rangées par facteur, avec leur niveau et leur commentaire, et les actions avec le facteur qu'elles visent (partie 6 du DU en PDF, chapitre 4 du modèle classique).
+* Un nouveau modèle « Détail des RPS » se génère sur la fiche d'un groupement ou d'une unité de travail. La synthèse publique peut proposer ce PDF dans son onglet RPS, sans le nom des responsables d'action (réglage éteint par défaut).
+* Nouveau réglage, éteint par défaut : **les RPS s'évaluent au niveau d'un groupement**, et ses unités de travail sans évaluation propre la reprennent, jusque dans le document unique.
+* Le questionnaire public propose « Commenter ma réponse » sous chaque question. Les commentaires apparaissent sous leur critère dans l'onglet Questionnaires RPS.
 
-### Accidents
-
-* À côté de la victime et du responsable, un **« + » crée l'utilisateur** sans quitter la fiche : nom, prénom, adresse e-mail facultative. Si un nom proche existe déjà, il est proposé.
-* Une recherche sans résultat propose « Créer l'utilisateur « … » », avec le formulaire déjà rempli.
-* Le ticket lié s'affiche avec son objet, plus seulement sa référence.
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/accident-utilisateur.png" alt="Création d'un accident : sous la victime, le formulaire « Nouvel utilisateur » ouvert par le « + », et le ticket lié affiché avec son objet">
-
-### Plan d'actions (PAPRIPACT)
-
-* Le tableau de bord du PAPRIPACT se compose de **widgets à déplacer et à redimensionner**. Chacun garde sa disposition, et « Enregistrer pour tous » en fait celle de toute l'entreprise.
-* L'avancement global tient sur une ligne au-dessus du kanban.
-* La fenêtre « Ajouter une tâche » de la liste des risques reprend la présentation de celle du risque.
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/papripact-tableau-de-bord.png" alt="Tableau de bord du PAPRIPACT en cours de modification : widgets à déplacer et à redimensionner, boutons « Ajouter un widget », « Enregistrer pour tous » et « Enregistrer »">
-
-### Configuration et aide
-
-* Les onglets de la configuration sont regroupés en quatre : Évaluation, Suivi, Prévention et Paramètres.
-* De courtes **animations** expliquent les risques hérités et partagés, l'import d'un risque dans une unité et la création d'utilisateurs : cliquez sur une vignette « lecture » ou sur « Voir en animation ».
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/configuration-onglets.png" alt="Configuration de Digirisk : les onglets Évaluation, Suivi, Prévention et Paramètres, et les pages de l'onglet Évaluation">
-
-<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.13.0/aide-animee.png" width="75%" alt="Animation d'aide sur les risques hérités : le réglage « Risques hérités - Listings » encadré, et son explication en légende">
-
-## Améliorations & corrections
-
-### Arborescence des GP/UT
-
-* Le panneau des groupements et unités de travail s'affiche plus vite dans les grandes arborescences : les branches repliées ne se chargent qu'à l'ouverture.
-* « Tout déplier » et « Tout replier » sont retenus d'une page à l'autre, et les branches laissées ouvertes s'affichent dès le chargement.
-* L'arborescence reste visible sur les onglets ajoutés par d'autres modules (diffusion, contrôles, sondages). Ajouter ou supprimer un élément garde la page affichée.
-* Les boutons GP, UT et poubelle sont recentrés, et le menu réduit ne clignote plus au chargement.
-
-### Tickets et interface publique
-
-* Les champs ajoutés à une catégorie sont enregistrés : ce que le déclarant y saisissait était perdu. Leur ordre, leurs dates et leur mise en page sont aussi corrigés.
-* Une déclaration part une seule fois, même si le déclarant appuie plusieurs fois sur Envoyer.
-* La vignette d'une photo envoyée depuis l'interface publique est réparée.
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/rps-detail.png" alt="PDF « Détail des RPS » d'une unité de travail : les réponses au questionnaire rangées par facteur de risque psychosocial, avec leur niveau">
 
 ### Documents
 
-* Le lien de téléchargement du tableau de bord donne toujours le dernier document unique, et plus le dernier PDF généré, une présentation par exemple.
-* La présentation du document unique au CSE s'appelle maintenant **« Présentation »**, car elle ne s'adresse pas toujours à un CSE : son modèle devient « DU-PRESENTATION-16-9 ». Vos fichiers déjà générés restent dans la liste.
-* L'enquête accident et le permis de feu se génèrent quel que soit leur statut.
-* Listing des risques : les champs des tâches à afficher se choisissent par des cases, comme les autres options.
-* L'ajout d'un risque, les registres, les listes, l'affichage légal et la diffusion d'informations n'affichent plus d'avertissements techniques.
+* Le modèle DU-A4-PORTRAIT se génère aussi sur la fiche d'un groupement (toute sa branche) ou d'une unité de travail, avec les actions à la charte du document unique complet.
+* La période des registres santé et sécurité se choisit à la génération du document unique.
+* Une fiche de groupement « Tous les risques » range en trois tableaux les risques propres, hérités et partagés.
+* Le rapport d'évolution liste les risques, signalisations, évaluateurs et accidents supprimés pendant la période.
+* L'affichage légal a une page « Lutte contre les discriminations » (article L. 1142-6 du Code du travail, articles 225-1 à 225-4 du Code pénal, à jour du 26/08/2026).
+* Nouveau modèle PDF « Enquête Accident V2 », avec le schéma ITAMAMI, à côté de l'actuel.
 
-### Affichage légal
+### Plans de prévention et permis de feu
 
-* La convention collective enregistrée n'est plus remplacée par une autre à l'enregistrement suivant, et une convention non choisie n'imprime plus « Intitulé : -1 ».
-* Les coordonnées de l'inspection du travail et du service de santé au travail sont celles du tiers. L'adresse du contact ne sert que si le tiers n'en a pas, et le téléphone du tiers s'imprime quand le contact n'en a pas.
+* La fiche d'un plan de prévention liste ses permis de feu, avec un bouton qui en crée un, le plan déjà choisi.
+* Dans les participants, les lignes « Responsable de l'entreprise extérieure » et « Intervenants extérieurs » proposent d'office l'entreprise extérieure de la fiche et ses contacts.
+* Le permis de feu n'a plus d'horaires : la période se donne à l'heure près, dans une durée maximale réglable (24 h par défaut, un mois au plus).
 
-### Accidents, plans de prévention et permis de feu
+<img src="https://raw.githubusercontent.com/nicolas-eoxia/digiriskdolibarr/refs/heads/assets/release-23.14.0/plan-prevention-permis.png" alt="Fiche d'un plan de prévention : « Liste des permis de feu (3) », avec leur référence, leur libellé, leurs dates et leur état, et le bouton + qui en crée un">
 
-* L'export Excel de la liste des accidents n'échoue plus quand aucun champ supplémentaire n'est filtré.
-* Application mobile : le responsable de l'entreprise utilisatrice est celui de la configuration, et non plus la personne connectée. S'il n'a pas encore signé, « Faire signer maintenant » le lui propose.
+### Et aussi
 
-### Risques, effectifs et configuration
+* Un accident créé depuis un registre reprend le sujet, la description, le GP/UT et la date du ticket, et laisse choisir la victime et le responsable.
+* Le tableau de bord montre le dernier risque ajouté pour chaque niveau de cotation, et la liste des tâches la cotation du risque lié, en colonne et en filtre.
+* Le formulaire de création des utilisateurs passe au-dessus de la liste (« Création rapide d'utilisateurs »), et la liste des évaluateurs affiche la fonction de chacun, qui se cherche aussi.
 
-* Archiver ou désarchiver des risques en masse affiche maintenant un message de confirmation.
-* La répartition d'un groupe d'exposition ne compte plus les groupements et unités de travail mis à la corbeille.
-* L'effectif transmis à DigiBoard est celui de l'entité demandée, et le compte technique de l'API n'est plus compté comme un salarié.
-* Les réglages du partage des risques entre entités ne se grisent plus à tort.
-* Les groupes d'utilisateurs Utilisateurs et Administrateurs de Digirisk retrouvent leur propre description.
-* Les membres des groupes Lecteurs et Utilisateurs de Digirisk retrouvent les affichages légaux et les enquêtes accident. À la première activation du module, le groupe Administrateurs reçoit les permissions qu'annonce sa description : Digirisk et les modules nécessaires.
-* Les pages de tags, de société et de projet ouvertes depuis Digirisk suivent son apparence, et leur menu de gauche descend jusqu'en bas.
-* Le « + » des sessions RPS, des groupes d'exposition et de la bibliothèque de risques ne fait plus défiler la page.
-* Des fautes sont corrigées dans la configuration des catégories de tickets et des GP/UT.
+## Améliorations & corrections
+
+### Risques et évaluations
+
+* Les bornes de la cotation simple suivent l'échelle (51-79, 80-100) : une cotation de 79 ou de 80 n'est plus rangée au mauvais niveau.
+* Un risque faible coté « 0-47 » ne s'imprime plus « 0 » dans les documents.
+* Une évaluation sans cotation n'est plus comptée en « Risque faible » au tableau de bord.
+* Le filtre de la liste des risques n'est plus ignoré après un tri ou depuis une tuile du tableau de bord.
+* La liste des risques défile dans son cadre, sa référence est plus discrète et les protections tiennent sur une ligne.
+* L'import depuis Digirisk WordPress reprend la catégorie « trébuchement, heurt ou autre perturbation du mouvement ».
+
+### Documents
+
+* Plus de « N/A » dans les cellules vides de la liste des risques ni dans la description d'une fiche GP/UT.
+* Le pictogramme « Actions en cours » s'affiche dans les PDF produits sur un serveur Linux.
+* Le rapport d'évolution inclut le dernier jour de la période.
+* Dans les PDF, les en-têtes longs des tableaux se replient au lieu de se chevaucher.
+* Les consignes de sécurité par défaut des plans de prévention et permis de feu sont propres, et un texte saisi garde ses puces et ses sauts de ligne.
+* Permis de feu : SIRET et code postal de l'entreprise extérieure imprimés, « Absent » pour un maître d'œuvre ou un responsable absent, heures du PDF dans le fuseau de la fiche.
+
+### Tickets
+
+* Un lien vers la fiche Dolibarr d'un ticket ramène à la fiche Digirisk quand elle est utilisée, et la fiche ne déborde plus sur un téléphone.
+* Un formulaire de création refusé garde le GP/UT choisi, sans erreur.
+* Les QR codes de l'interface publique encodent l'adresse choisie (d'origine, raccourcie ou externe) et l'affichent dessous.
+* La boîte de documents de la fiche s'intitule « Digirisk » et ses modèles « Fiche du registre ».
+
+### Plans de prévention, accidents et RPS
+
+* Un signataire choisi comme destinataire du mail d'un plan de prévention ou d'un permis de feu le reçoit bien, et un envoi en échec garde les signataires choisis.
+* Accidents : modifier un arrêt de travail ou une lésion fonctionne de nouveau sous Dolibarr 24, et un chemin réseau de déclaration d'arrêt de travail s'affiche avec un bouton de copie au lieu d'un lien mort.
+* Sur DoliDroid, les boutons Valider, Réouvrir, Verrouiller, Archiver et Cloner des accidents, enquêtes, permis de feu et plans de prévention ouvrent leur confirmation.
+* RPS : les questionnaires ne proposent que les unités de travail concernées ; la synthèse publique n'affiche « NC » que pour une unité non concernée et donne la moyenne RPS de l'entreprise en tête de son onglet RPS.
+* RPS : confirmation avant de consolider les anciens risques d'une unité, sens contrainte ou ressource réglable sur un critère de l'INRS reformulé.
+* Page Social : la date d'élection n'est plus enregistrée jour et mois inversés quand Dolibarr n'est pas en français.
+
+### Plan d'action
+
+* Le Kanban du plan d'action s'ouvre sans erreur de mémoire quand la base compte beaucoup de contacts.
+* Kanban : retirer un contact externe d'une action ne retire plus l'utilisateur qui porte le même numéro.
+
+### Divers
+
+* Les animations de tutoriel ne sont plus livrées dans le module : les tutoriels restent sur le wiki et sur YouTube.
+* Liste des évaluateurs et des utilisateurs : pagination juste, recherche globale sans erreur, filtres gardés en changeant de page.
+* Étiquettes des accidents, plans, permis et risques : fiche de l'étiquette et filtre de la liste des risques réparés.
+* Messages PHP 8 et avertissements PHP retirés (création d'un risque, formulaire d'envoi d'un plan de prévention, ODT du permis de feu).
 
 ## Testez les nouveautés maintenant
 
-**Allez tester la revue des évaluations de risques sur la démo : [https://demodoli.digirisk.com/](https://demodoli.digirisk.com/)**
+**Allez modifier une tâche depuis la liste des risques sur la démo : [https://demodoli.digirisk.com/](https://demodoli.digirisk.com/)**
 
-## Comparaison des versions [23.12.0](https://github.com/Evarisk/Digirisk/compare/23.12.0...23.13.0) et 23.13.0
+## Comparaison des versions [23.13.0](https://github.com/Evarisk/Digirisk/compare/23.13.0...23.14.0) et 23.14.0
 
-* [#6082] [Utilisateurs] fix: permissions d'un nouveau groupe « Digirisk - Administrateurs » conformes à sa description [`3fba9f8b`](https://github.com/Evarisk/Digirisk/commit/3fba9f8b)
-* [#6080] [DU] rework: présentation CSE renommée « Présentation », elle ne s'adresse pas forcément à un CSE [`850bc86f`](https://github.com/Evarisk/Digirisk/commit/850bc86f)
-* [#6080] [DU] feat: onglets Document unique, Présentation et Mode d'emploi dans les fichiers joints [`6f51d623`](https://github.com/Evarisk/Digirisk/commit/6f51d623)
-* [#6078] [LegalDisplay] fix: avertissements PHP quand une donnée de l'affichage légal ou de la diffusion d'informations n'est pas renseignée [`59c3fd2d`](https://github.com/Evarisk/Digirisk/commit/59c3fd2d)
-* [#6076] [Utilisateurs] fix: affichages légaux et enquêtes accident pour les groupes Lecteurs et Utilisateurs [`50ddcf9f`](https://github.com/Evarisk/Digirisk/commit/50ddcf9f)
-* [#6074] [Aide] fix: animations Multi-société, Utilisateurs et Groupes retournées avec les libellés à jour [`276378a0`](https://github.com/Evarisk/Digirisk/commit/276378a0)
-* [#6074] [Utilisateurs] fix: les groupes et leurs descriptions s'écrivent « Digirisk », plus « DigiRisk » [`49417182`](https://github.com/Evarisk/Digirisk/commit/49417182)
-* [#6066] [Risques] fix: message d'« Archiver » et « Désarchiver » en masse, jamais affiché [`fe341bb0`](https://github.com/Evarisk/Digirisk/commit/fe341bb0)
-* [#6068] [Utilisateurs] fix: chaque groupe Digirisk garde sa description, pas de préfixe vide sans nom de société [`b223136a`](https://github.com/Evarisk/Digirisk/commit/b223136a)
-* [#6069] [Configuration] fix: avertissement API sur la page Utilisateurs, partage des risques comparé par identifiants, coquille « des des » [`dd7ebc50`](https://github.com/Evarisk/Digirisk/commit/dd7ebc50)
-* [#6065] [Aide] feat: animations des risques hérités et partagés, de l'import dans une UT et de la création d'utilisateurs [`3587fc14`](https://github.com/Evarisk/Digirisk/commit/3587fc14)
-* [#6063] [Risques] feat: « Toujours d'actualité » en un clic sur les risques non réévalués depuis le délai de revue [`51d8dd3f`](https://github.com/Evarisk/Digirisk/commit/51d8dd3f)
-* [#6017] [Risques] feat: revue des évaluations, risques à réévaluer après une action terminée et risques non réévalués depuis un délai réglable [`30431972`](https://github.com/Evarisk/Digirisk/commit/30431972)
-* [#6059] [Risques] fix: avertissements PHP au retrait des filtres et à l'ajout d'une évaluation sans date ni photo [`35fbbaba`](https://github.com/Evarisk/Digirisk/commit/35fbbaba)
-* [#5997] [Ticket] feat: fiche ticket PDF refaite, avec la déclaration, l'analyse QQOQCCP, les actions, l'historique et la signature [`5dff4522`](https://github.com/Evarisk/Digirisk/commit/5dff4522)
-* [#6050] [Ticket] feat: actions curatives à côté des correctives et des préventives [`d859f535`](https://github.com/Evarisk/Digirisk/commit/d859f535)
-* [#6000] [Accident] feat: victime et responsable créés depuis la fiche accident, avec leur nom et leur prénom [`c2da0d12`](https://github.com/Evarisk/Digirisk/commit/c2da0d12)
-* [#5933] [Document] fix: fiches GP/UT, pas de saut de ligne après « Personnes présentes » quand aucun groupe d'exposition ne suit [`02b2453e`](https://github.com/Evarisk/Digirisk/commit/02b2453e)
-* [#5933] [Document] feat: répartition des groupes d'exposition dans le DU et « Personnes présentes » dans les documents [`58206c60`](https://github.com/Evarisk/Digirisk/commit/58206c60)
-* [#5882] [RPS] fix: type PHPDoc de $fields de RpsScope et RpsAnswer covariant avec CommonObject (default en chaine) [`77a150d3`](https://github.com/Evarisk/Digirisk/commit/77a150d3)
-* [#5883] [RPS] fix: confirmation de la consolidation en lot alignée sur la cotation de #6048 [`637e4c05`](https://github.com/Evarisk/Digirisk/commit/637e4c05)
-* [#6054] [LegalDisplay] fix: la convention collective enregistrée n'est plus remplacée par une autre à l'enregistrement suivant [`f724b837`](https://github.com/Evarisk/Digirisk/commit/f724b837)
-* [#5882] [RPS] feat: report d'un niveau commun des questionnaires RPS écrit par RpsAnswer et RpsScope [`b45b69b4`](https://github.com/Evarisk/Digirisk/commit/b45b69b4)
-* [#3074] [LegalDisplay] fix: téléphone du tiers quand le contact du médecin ou de l'inspecteur du travail n'en a pas [`caebc591`](https://github.com/Evarisk/Digirisk/commit/caebc591)
-* [#6051] [LegalDisplay] fix: convention collective non choisie imprimée « Intitulé : -1 » sur l'affichage légal [`8ff6b0fd`](https://github.com/Evarisk/Digirisk/commit/8ff6b0fd)
-* [#5883] [RPS] feat: consolider les anciens risques psychosociaux de plusieurs unités en une fois, depuis le niveau 0 [`feb9a13c`](https://github.com/Evarisk/Digirisk/commit/feb9a13c)
-* [#5885] [RPS] rework: ancien parcours d'ajout des RPS derrière un interrupteur de la configuration des risques [`e42641d4`](https://github.com/Evarisk/Digirisk/commit/e42641d4)
-* [#5884] [RPS] fix: consolidation traduite, facteurs reconnus par les libellés traduits et non plus par des mots français [`5dd304c1`](https://github.com/Evarisk/Digirisk/commit/5dd304c1)
-* [#5881] [RPS] fix: contrôles côté serveur de save_rps_assessment.php [`3137db2c`](https://github.com/Evarisk/Digirisk/commit/3137db2c)
-* [#5882] [RPS] feat: classes RpsScope et RpsAnswer, historique de la qualification des unités dans leurs événements [`97c6d861`](https://github.com/Evarisk/Digirisk/commit/97c6d861)
-* [#6048] [RPS] feat: cotation des RPS en moyenne par défaut, niveau le plus élevé sur option de la configuration des risques [`e0ea5e99`](https://github.com/Evarisk/Digirisk/commit/e0ea5e99)
-* [#6044] [Evaluator] fix: getNbEmployees() counts the workforce of the entity asked by DigiBoard [`e2a63b84`](https://github.com/Evarisk/Digirisk/commit/e2a63b84)
-* [#6043] [Documentation] fix: dol_sanitizeFileName() dans les règles de sécurité de CLAUDE.md [`81a7c0f2`](https://github.com/Evarisk/Digirisk/commit/81a7c0f2)
-* [#6042] [Accident] fix: l'export Excel ne plante plus quand aucun champ supplémentaire n'est filtré [`d0b2076c`](https://github.com/Evarisk/Digirisk/commit/d0b2076c)
-* [#6039] [LegalDisplay] fix: repli sur l'adresse du contact quand le tiers de l'inspection ou du service de santé n'en a pas [`4d897aca`](https://github.com/Evarisk/Digirisk/commit/4d897aca)
-* [#6036] [LegalDisplay] fix: adresse de l'inspection et du service de santé au travail prise sur le tiers, plus sur le contact [`2c2cb7ab`](https://github.com/Evarisk/Digirisk/commit/2c2cb7ab)
-* [#5878] [RPS] feat: rattacher une action de prévention existante au risque psychosocial d'une unité [`de6f117f`](https://github.com/Evarisk/Digirisk/commit/de6f117f)
-* [#6034] [RPS] feat: suites des questionnaires RPS : import de la grille INRS, DigiQuali, lien et limite par unité, moyenne commune, méthode « Faire le point », médiane, histogramme et suppression d'une réponse [`5ccfe6ed`](https://github.com/Evarisk/Digirisk/commit/5ccfe6ed)
-* [#5877] [RPS] feat: questions complémentaires de l'entité et questions des critères INRS reformulables, depuis la fenêtre des critères [`1a83d225`](https://github.com/Evarisk/Digirisk/commit/1a83d225)
-* [#6032] [RiskAssessmentDocument] fix: is_array() inutile relevé par phpstan [`a841b386`](https://github.com/Evarisk/Digirisk/commit/a841b386)
-* [#6032] [RiskAssessmentDocument] feat: Document Unique généré en arrière-plan par Saturne, une étape par fiche GP/UT [`be09c440`](https://github.com/Evarisk/Digirisk/commit/be09c440)
-* [#5984] [Ticket] fix: ordre des champs d'une sous-catégorie, dates natives et mise en page des champs ajoutés sur l'interface publique [`e8942284`](https://github.com/Evarisk/Digirisk/commit/e8942284)
-* [#6008] [Ticket] feat: champs ajoutés depuis la configuration des catégories dans la fiche ticket Digirisk [`594eb5c8`](https://github.com/Evarisk/Digirisk/commit/594eb5c8)
-* [#6027] [Papripact] feat: dashboard widgets that move, resize and leave no gap, with a default layout for all [`9710ca8f`](https://github.com/Evarisk/Digirisk/commit/9710ca8f)
-* [#6026] [Task] feat: task add modal of the risk list laid out as the risk edit modal [`1ded4ef1`](https://github.com/Evarisk/Digirisk/commit/1ded4ef1)
-* [#6024] [PWA] fix: responsable de l'entreprise utilisatrice repris de la configuration (plan de prévention, permis de feu) [`5557914e`](https://github.com/Evarisk/Digirisk/commit/5557914e)
-* [#5999] [Ticket] feat: traçabilité, étiquettes et message modifié notés avant et après [`753459ad`](https://github.com/Evarisk/Digirisk/commit/753459ad)
-* [#5998] [Ticket] feat: événement de création d'une action, titre « AC - réf - libellé » et détail complet [`0972b6e5`](https://github.com/Evarisk/Digirisk/commit/0972b6e5)
-* [#5990] [ListingRisks] feat: cases « Afficher » pour les champs des tâches, comme les autres options [`ea9829f2`](https://github.com/Evarisk/Digirisk/commit/ea9829f2)
-* [#6001] [Accident] feat: objet du ticket à côté de sa référence dans le registre lié [`73baedcc`](https://github.com/Evarisk/Digirisk/commit/73baedcc)
-* [#5956] [Documents] fix: registre sans soignant ni signature, indices null et propriétés dynamiques (PHP 8.5) [`057359f9`](https://github.com/Evarisk/Digirisk/commit/057359f9)
-* [#6015] [Project] fix: Digirisk theme on the project tabs of the environmental action plan [`bf3118e3`](https://github.com/Evarisk/Digirisk/commit/bf3118e3)
-* [#6015] [Company] fix: Digirisk theme on the company setup tabs, collective agreement select within the screen [`d1cd26f1`](https://github.com/Evarisk/Digirisk/commit/d1cd26f1)
-* [#6015] [Menu] fix: left menu down to the bottom of the native tabs opened from the Digirisk menu [`02460567`](https://github.com/Evarisk/Digirisk/commit/02460567)
-* [#6015] [Category] fix: Digirisk theme on the tag pages opened from the Digirisk menu [`53a1804a`](https://github.com/Evarisk/Digirisk/commit/53a1804a)
-* [#6013] [Document] fix: generate the document at every status (accident investigation, fire permit) [`f68c17f0`](https://github.com/Evarisk/Digirisk/commit/f68c17f0)
-* [#6011] [Ticket] feat: a bar between the settings and the preview of the public interface sets the width of the preview [`45ac22e2`](https://github.com/Evarisk/Digirisk/commit/45ac22e2)
-* [#6011] [Ticket] feat: enlarge the preview of the public interface on the ticket category configuration [`ce4ae580`](https://github.com/Evarisk/Digirisk/commit/ce4ae580)
-* [#6006] [Papripact] feat: global progress on one line, settings button at its end and no average sentence [`c9af17f5`](https://github.com/Evarisk/Digirisk/commit/c9af17f5)
-* [#6003] [Ticket] fix: the fields added from the category configuration are saved by the public interface [`ef91b616`](https://github.com/Evarisk/Digirisk/commit/ef91b616)
-* [#5987] [Ticket] feat: public declaration form laid out for the phone first [`56738884`](https://github.com/Evarisk/Digirisk/commit/56738884)
-* [#5995] [PHP 8] fix: avertissements « Undefined array key » sur la liste des risques partagés et la configuration Sécurité [`ebabd478`](https://github.com/Evarisk/Digirisk/commit/ebabd478)
-* [#5986] [Ticket] feat: pencil and trash on the ticket fields added from the category configuration [`8a37fba7`](https://github.com/Evarisk/Digirisk/commit/8a37fba7)
-* [#5985] [Ticket] fix: ticket categories listed by their numeric type, as PHPStan expects [`04b998e4`](https://github.com/Evarisk/Digirisk/commit/04b998e4)
-* [#5991] [Ticket] fix: thumbnail of a photo sent from the public interface [`256ee5b9`](https://github.com/Evarisk/Digirisk/commit/256ee5b9)
-* [#5985] [Ticket] fix: voice notes split robust to a field order that is not a list [`06d8a1e4`](https://github.com/Evarisk/Digirisk/commit/06d8a1e4)
-* [#5985] [Ticket] style: photos and voice notes buttons at the same height in their two fields [`e5883ce6`](https://github.com/Evarisk/Digirisk/commit/e5883ce6)
-* [#5988] [Ticket] fix: public declaration form sent once, however many clicks its button gets [`aea8a671`](https://github.com/Evarisk/Digirisk/commit/aea8a671)
-* [#5985] [Ticket] feat: photos and voice notes as two fields of the public interface [`56ddabc8`](https://github.com/Evarisk/Digirisk/commit/56ddabc8)
-* [#5982] [Ticket] feat: declaration date of the public interface as one date and time field, as its preview [`589d42cc`](https://github.com/Evarisk/Digirisk/commit/589d42cc)
-* [#5980] [Ticket] feat: list of the registers with the left menu [`1db33639`](https://github.com/Evarisk/Digirisk/commit/1db33639)
-* [#5980] [Ticket] feat: list of the registers design from the Digirisk entries of the Ticket menu [`41715614`](https://github.com/Evarisk/Digirisk/commit/41715614)
-* [#5978] [Menu] fix: reduced left menu no longer flickers while a GP/UT tree page loads [`9b437c9d`](https://github.com/Evarisk/Digirisk/commit/9b437c9d)
-* [#5970] [Navigation] fix: arbre GP/UT sur les onglets que d'autres modules ajoutent au DU et aux GP/UT [`fb4ceb6b`](https://github.com/Evarisk/Digirisk/commit/fb4ceb6b)
-* [#5975] [Navigation] fix: « Tout déplier / Tout replier » retenus au rechargement [`35b0acd8`](https://github.com/Evarisk/Digirisk/commit/35b0acd8)
-* [#5971] [Navigation] fix: les branches laissées dépliées sont rendues avec la page, par un cookie miroir [`5bf45509`](https://github.com/Evarisk/Digirisk/commit/5bf45509)
-* [#5972] [Navigation] fix: boutons GP / UT / poubelle de l'arbre recentrés [`ccac92a3`](https://github.com/Evarisk/Digirisk/commit/ccac92a3)
-* [#5968] [DU] fix: dashboard download link to the last DU PDF, not the last PDF of the folder [`95a540af`](https://github.com/Evarisk/Digirisk/commit/95a540af)
-* [#5968] [DU] remove: odt template of the risk assessment document, the DU PDF becomes the default model [`2cd6ec4e`](https://github.com/Evarisk/Digirisk/commit/2cd6ec4e)
-* [#5965] [ExposureGroup] fix: la répartition d'un groupe ne compte plus les parts des GP/UT à la corbeille [`ca31ccb3`](https://github.com/Evarisk/Digirisk/commit/ca31ccb3)
-* [#5964] [Config] fix: libellé du GP/UT doublement échappé dans l'erreur des personnes présentes [`8d709013`](https://github.com/Evarisk/Digirisk/commit/8d709013)
-* [#5962] [ExposureGroup] feat: option pour bloquer à 100 % la répartition d'un groupe d'exposition [`17ae44a3`](https://github.com/Evarisk/Digirisk/commit/17ae44a3)
-* [#5960] [IHM] feat: onglets de l'administration regroupés (Évaluation, Suivi, Prévention, Paramètres) [`379857b9`](https://github.com/Evarisk/Digirisk/commit/379857b9)
-* [#5063] [Navigation] fix: le panneau GP/UT ne rend plus que ses branches ouvertes, les autres arrivent en AJAX [`a8e0744b`](https://github.com/Evarisk/Digirisk/commit/a8e0744b)
-* [#5957] [Organisation] fix: suppression et ajout rapide du panneau de navigation gardent les paramètres de la page [`e50bbf6d`](https://github.com/Evarisk/Digirisk/commit/e50bbf6d)
-* [#5953] [IHM] fix: le bouton « + » des sessions RPS, groupes d'exposition et bibliothèque de risques ne fait plus défiler la page [`ef97df41`](https://github.com/Evarisk/Digirisk/commit/ef97df41)
-* [#2780] [Setup] fix: le compte technique USERAPI n'est plus compté comme salarié [`264d16ff`](https://github.com/Evarisk/Digirisk/commit/264d16ff)
-* [#5951] [Traduction] fix: fautes dans les libellés français de la configuration des catégories de tickets [`aa22efbc`](https://github.com/Evarisk/Digirisk/commit/aa22efbc)
-* [#5949] [Droits] fix: droits lus par $user->hasRight(), plus d'avertissement « Undefined property » pour un utilisateur en lecture seule [`0691452b`](https://github.com/Evarisk/Digirisk/commit/0691452b)
-* [#5921] [Ticket] feat: libellés personnalisés de l'interface publique des tickets saisis langue par langue [`57c19d7d`](https://github.com/Evarisk/Digirisk/commit/57c19d7d)
+* [#6168] [RiskOverview] fix: NC seulement pour une unité non concernée, moyenne RPS de l'entreprise en tête de l'onglet [`8a98b187`](https://github.com/Evarisk/Digirisk/commit/8a98b187)
+* [#6218] [Document] fix: les en-têtes longs des tableaux PDF se replient au lieu de se chevaucher [`fda46e9c`](https://github.com/Evarisk/Digirisk/commit/fda46e9c)
+* [#6166] [RPS] fix: questionnaires RPS, seules les unités de travail concernées sont proposées [`211d722d`](https://github.com/Evarisk/Digirisk/commit/211d722d)
+* [#6213] [ActionPlan] fix: Kanban, le retrait d'un contact externe ne retire plus l'utilisateur de même numéro ; pastille et étiquette ajoutées échappées [`59bec34d`](https://github.com/Evarisk/Digirisk/commit/59bec34d)
+* [#6196] [ActionPlan] fix: Kanban du plan d'action sans erreur de mémoire quand la base a beaucoup de contacts [`6ea97acd`](https://github.com/Evarisk/Digirisk/commit/6ea97acd)
+* [#6207] [Papripact] feat: nouveau PDF du PAPRIPACT à la charte du DU, proposé à côté de l'actuel [`b35d39b9`](https://github.com/Evarisk/Digirisk/commit/b35d39b9)
+* [#6209] [Aide] rework: animations tutos retirées du module [`383149db`](https://github.com/Evarisk/Digirisk/commit/383149db)
+* [#6204] [Document] feat: DU-A4-PORTRAIT sur les fiches de groupement et d'unité de travail, actions à la charte du DU complet [`4848055a`](https://github.com/Evarisk/Digirisk/commit/4848055a)
+* [#6202] [Papripact] rework: barre du plan d'action comme les onglets, exports dans un menu [`29fe9d4b`](https://github.com/Evarisk/Digirisk/commit/29fe9d4b)
+* [#2842] [Social] feat: procès-verbal de carence du CSE [`529ba876`](https://github.com/Evarisk/Digirisk/commit/529ba876)
+* [#2842] [Social] fix: date d'élection enregistrée jour et mois inversés hors format français [`5e53acd3`](https://github.com/Evarisk/Digirisk/commit/5e53acd3)
+* [#6200] [RPS] fix: sens contrainte ou ressource réglable quand on reformule un critère de l'INRS [`28a57ef8`](https://github.com/Evarisk/Digirisk/commit/28a57ef8)
+* [#6198] [Papripact] feat: « Changer de projet » limité au projet DU et aux projets tagués « Plan d'action du DU » [`3fa39eff`](https://github.com/Evarisk/Digirisk/commit/3fa39eff)
+* [#4235] [Agenda] feat: les événements disent ce qui a changé, avant et après [`dd747dd8`](https://github.com/Evarisk/Digirisk/commit/dd747dd8)
+* [#4327] [Risk] feat: afficher qui a modifié une évaluation ou une action, et quand [`1eaa0d95`](https://github.com/Evarisk/Digirisk/commit/1eaa0d95)
+* [#6165] [Classes] fix: propriétés non déclarées et objets comparés à un nombre (messages PHP 8) [`9397b6df`](https://github.com/Evarisk/Digirisk/commit/9397b6df)
+* [#6162] [Dashboard] fix: une évaluation sans cotation n'est plus comptée en « Risque faible » [`0a1adea2`](https://github.com/Evarisk/Digirisk/commit/0a1adea2)
+* [#4583] [DigiriskElement] feat: copier un groupement ou une unité de travail [`050afb24`](https://github.com/Evarisk/Digirisk/commit/050afb24)
+* [#4329] [Dashboard] feat: dernier risque ajouté par niveau de cotation [`5c1d0a9a`](https://github.com/Evarisk/Digirisk/commit/5c1d0a9a)
+* [#6186] [Ticket] fix: états, « Fermer le ticket » et autres actions dans une seule barre, zone de message agrandie, variables Digirisk remplies dans les modèles de la fiche [`dc629fd7`](https://github.com/Evarisk/Digirisk/commit/dc629fd7)
+* [#6171] [CI] chore: rebuild compiled assets [`a74112e2`](https://github.com/Evarisk/Digirisk/commit/a74112e2)
+* [#6171] [Risk] feat: modifier les tâches directement dans la liste des risques [`040e489e`](https://github.com/Evarisk/Digirisk/commit/040e489e)
+* [#6184] [Ticket] fix: fiche du ticket sans débordement sur téléphone [`b81d8afa`](https://github.com/Evarisk/Digirisk/commit/b81d8afa)
+* [#6184] [Ticket] feat: design de la fiche Digirisk sur tout le menu Ticket [`d4b6060d`](https://github.com/Evarisk/Digirisk/commit/d4b6060d)
+* [#6169] [Papripact] fix: charger la bibliothèque Saturne pour générer le PAPRIPACT depuis la fiche projet [`e826edda`](https://github.com/Evarisk/Digirisk/commit/e826edda)
+* [#6179] [Ticket] feat: bandeau de la fiche Digirisk sur les onglets des autres modules [`eb98458b`](https://github.com/Evarisk/Digirisk/commit/eb98458b)
+* [#6180] [Risk] fix: réf. plus discrète et protections sur une ligne dans la liste des risques [`54950ebc`](https://github.com/Evarisk/Digirisk/commit/54950ebc)
+* [#6177] [CI] add: contrôle du jeton CSRF dans l'intégration continue [`33139fff`](https://github.com/Evarisk/Digirisk/commit/33139fff)
+* [#6173] [Ticket] fix: un lien vers la fiche Dolibarr ramène à la fiche Digirisk quand elle est utilisée [`80b5bb07`](https://github.com/Evarisk/Digirisk/commit/80b5bb07)
+* [#6173] [Ticket] feat: la fiche ticket Digirisk reprend les fonctions de la fiche Dolibarr, sur tous ses onglets [`6487b3da`](https://github.com/Evarisk/Digirisk/commit/6487b3da)
+* [#6174] [Docs] docs: règle du jeton CSRF dans CLAUDE.md [`df5bcae8`](https://github.com/Evarisk/Digirisk/commit/df5bcae8)
+* [#6167] [RPS] fix: une famille de facteurs ne reste plus seule en bas de page dans le détail des RPS [`c64f6682`](https://github.com/Evarisk/Digirisk/commit/c64f6682)
+* [#6167] [RPS] feat: détail des RPS par unité de travail, en PDF et sur la synthèse publique [`31bc3900`](https://github.com/Evarisk/Digirisk/commit/31bc3900)
+* [#6167] [RPS] feat: détail de l'évaluation RPS de chaque unité de travail dans le document unique [`b1bc6863`](https://github.com/Evarisk/Digirisk/commit/b1bc6863)
+* [#6163] [Accident] fix: modifier un arrêt de travail ou une lésion, importer des signalisations partagées (jeton absent) [`6382690d`](https://github.com/Evarisk/Digirisk/commit/6382690d)
+* [#6160] [Evaluator] fix: liste des évaluateurs, nombre de pages juste au-delà de la 2e page et recherche globale sans erreur SQL [`d5286671`](https://github.com/Evarisk/Digirisk/commit/d5286671)
+* [#6147] [User] fix: liste des utilisateurs, limite et filtres gardés en changeant de page ou de tri [`9e5a82b1`](https://github.com/Evarisk/Digirisk/commit/9e5a82b1)
+* [#4181] [List] feat: pagination aussi en bas des listes de risques, signalisations, évaluateurs et utilisateurs [`d7052aef`](https://github.com/Evarisk/Digirisk/commit/d7052aef)
+* [#2817] [RiskAssessmentDocument] feat: période des registres santé sécurité au choix à la génération du DU [`fb003606`](https://github.com/Evarisk/Digirisk/commit/fb003606)
+* [#1860] [DigiriskElement] feat: date de dernière mise à jour sous le libellé des GP/UT dans l'arbre [`c6d924ec`](https://github.com/Evarisk/Digirisk/commit/c6d924ec)
+* [#6146] [RPS] feat: cotation des RPS au niveau d'un groupement, reprise par ses unités de travail [`e50a6552`](https://github.com/Evarisk/Digirisk/commit/e50a6552)
+* [#6152] [Card] fix: DoliDroid, Valider, Réouvrir, Verrouiller, Archiver et Cloner ouvrent leur confirmation [`96b5889c`](https://github.com/Evarisk/Digirisk/commit/96b5889c)
+* [#4557] [FirePermit] fix: horaires de l'ODT sans avertissement quand un jour n'a pas d'après-midi [`bd299742`](https://github.com/Evarisk/Digirisk/commit/bd299742)
+* [#4557] [FirePermit] fix: heures du PDF dans le fuseau de la fiche [`5560bc32`](https://github.com/Evarisk/Digirisk/commit/5560bc32)
+* [#4557] [FirePermit] feat: plus d'horaires sur le permis de feu, durée maximale réglable (24 h par défaut) [`b4a32d26`](https://github.com/Evarisk/Digirisk/commit/b4a32d26)
+* [#4599] [GroupmentDocument] feat: fiche de groupement « Tous les risques » en trois tableaux (propres, hérités, partagés) [`a5c20a30`](https://github.com/Evarisk/Digirisk/commit/a5c20a30)
+* [#6145] [Document] fix: plus de « N/A » dans la case Description d'une fiche GP/UT sans description [`78098095`](https://github.com/Evarisk/Digirisk/commit/78098095)
+* [#6139] [Document] fix: plus de « N/A » dans les cellules vides de la liste des risques [`300868b8`](https://github.com/Evarisk/Digirisk/commit/300868b8)
+* [#3297] [LegalDisplay] feat: page « Lutte contre les discriminations » sur l'affichage légal [`cf70da6d`](https://github.com/Evarisk/Digirisk/commit/cf70da6d)
+* [#4284] [Accident] fix: PHPStan, identifiant du ticket passé en entier à Ticket::fetch() [`3a7c2baa`](https://github.com/Evarisk/Digirisk/commit/3a7c2baa)
+* [#4221] [Risk] feat: fiche au survol d'un risque (famille, cotation, GP/UT) [`9c2ad365`](https://github.com/Evarisk/Digirisk/commit/9c2ad365)
+* [#6110] [Risk] feat: réglage pour ne plus proposer de réévaluation à la clôture d'une tâche [`41ae1600`](https://github.com/Evarisk/Digirisk/commit/41ae1600)
+* [#4284] [Accident] feat: accident créé depuis un registre, repris du ticket, victime et responsable à choisir [`9c54a14b`](https://github.com/Evarisk/Digirisk/commit/9c54a14b)
+* [#4460] [Ticket] fix: QR codes de l'interface publique sur l'adresse choisie, aperçu du QR code multi-entité [`7145f637`](https://github.com/Evarisk/Digirisk/commit/7145f637)
+* [#6134] [AuditReport] fix: le jour de fin de la période est inclus dans le rapport d'évolution [`6e7e0c26`](https://github.com/Evarisk/Digirisk/commit/6e7e0c26)
+* [#4596] [Ticket] fix: libellé du titre de la page de succès raccourci [`0078dcbf`](https://github.com/Evarisk/Digirisk/commit/0078dcbf)
+* [#4596] [Ticket] feat: titre de la page de succès du ticket configurable par catégorie [`5527a405`](https://github.com/Evarisk/Digirisk/commit/5527a405)
+* [#4057] [AuditReport] feat: suppressions de la période dans le rapport d'évolution [`437af3b0`](https://github.com/Evarisk/Digirisk/commit/437af3b0)
+* [#6130] [PreventionPlan] fix: avertissements PHP à l'ouverture du formulaire d'envoi [`0096c3cd`](https://github.com/Evarisk/Digirisk/commit/0096c3cd)
+* [#6128] [PreventionPlan] fix: envoi en échec, le formulaire garde les signataires choisis [`fb3ed96a`](https://github.com/Evarisk/Digirisk/commit/fb3ed96a)
+* [#6128] [PreventionPlan] fix: un signataire choisi comme destinataire du mail le reçoit [`994f69cf`](https://github.com/Evarisk/Digirisk/commit/994f69cf)
+* [#4334] [PreventionPlan] fix: objet vérifié par instanceof CommonObject, sans ?? sur element (PHPStan) [`11ca039f`](https://github.com/Evarisk/Digirisk/commit/11ca039f)
+* [#6122] [Risk] fix: warnings PHP « photo » et « date » à la création d'un risque [`43ebd823`](https://github.com/Evarisk/Digirisk/commit/43ebd823)
+* [#4545] [Ticket] fix: boîte de documents titrée Digirisk, modèles « Fiche du registre » [`b060b61f`](https://github.com/Evarisk/Digirisk/commit/b060b61f)
+* [#4555] [Utilisateurs] feat: création rapide d'utilisateurs au-dessus de la liste [`e4cb859a`](https://github.com/Evarisk/Digirisk/commit/e4cb859a)
+* [#4334] [PreventionPlan] feat: entreprise extérieure proposée pour ses participants [`23d767ec`](https://github.com/Evarisk/Digirisk/commit/23d767ec)
+* [#3628] [Risk] feat: une nouvelle évaluation repart de la cotation de la précédente [`1f340173`](https://github.com/Evarisk/Digirisk/commit/1f340173)
+* [#4064] [Risk] fix: Risk::countSharedRisks() vérifie la ligne lue avant d'en prendre le nombre (PHPStan) [`cc35eb77`](https://github.com/Evarisk/Digirisk/commit/cc35eb77)
+* [#4064] [Risk] feat: nombre de risques du site et de risques partagés au-dessus de la liste des risques [`026efca7`](https://github.com/Evarisk/Digirisk/commit/026efca7)
+* [#4289] [Accident] fix: chemin local de la déclaration d'arrêt de travail à copier au lieu d'un lien mort [`89f1696e`](https://github.com/Evarisk/Digirisk/commit/89f1696e)
+* [#3816] [ODT] fix: le pictogramme « Actions en cours » s'affiche dans les PDF produits sur serveur [`4ecd7f5a`](https://github.com/Evarisk/Digirisk/commit/4ecd7f5a)
+* [#6117] [Papripact] feat: années précédentes lues dans les anciens projets DU, repérés par le tag « Plan d'action du DU » [`735738bd`](https://github.com/Evarisk/Digirisk/commit/735738bd)
+* [#6115] [Risk] fix: WordPress import maps the "trébuchement, heurt…" category and no longer warns on nameDigiriskWordPress [`78d3e012`](https://github.com/Evarisk/Digirisk/commit/78d3e012)
+* [#6111] [FirePermit] fix: ODT du permis de feu sans avertissement PHP, avec le SIRET, le code postal et la mention « Absent » [`e869ea9d`](https://github.com/Evarisk/Digirisk/commit/e869ea9d)
+* [#6112] [Ticket] fix: création refusée, le formulaire réaffiché garde le GP/UT et ne lance plus d'erreur SQL [`02c1fe56`](https://github.com/Evarisk/Digirisk/commit/02c1fe56)
+* [#4523] [Evaluator] feat: fonction des utilisateurs dans la liste des évaluateurs [`797a74d3`](https://github.com/Evarisk/Digirisk/commit/797a74d3)
+* [#3683] [Document] fix: consignes de sécurité par défaut et leur rendu dans les plans de prévention et permis de feu [`d83e63ee`](https://github.com/Evarisk/Digirisk/commit/d83e63ee)
+* [#4510] [Ticket] feat: texte à accepter pour la signature affiché seulement quand la signature est obligatoire [`2f8ccbb7`](https://github.com/Evarisk/Digirisk/commit/2f8ccbb7)
+* [#3942] [PreventionPlan] feat: permis de feu associés sur la fiche du plan de prévention [`0bb7af32`](https://github.com/Evarisk/Digirisk/commit/0bb7af32)
+* [#4313] [Organization] feat: un seul événement d'agenda par glisser-déposer, qui dit d'où vient l'élément et où il va [`a9530c31`](https://github.com/Evarisk/Digirisk/commit/a9530c31)
+* [#4015] [Category] fix: étiquettes des accidents, plans, permis et risques (fiche de l'étiquette, filtre de la liste des risques) [`dd0d8e60`](https://github.com/Evarisk/Digirisk/commit/dd0d8e60)
+* [#4512] [Core] fix: valeur de retour de doActions, illisible pour PHPStan [`314d8101`](https://github.com/Evarisk/Digirisk/commit/314d8101)
+* [#4512] [Core] fix: type des paramètres de doActions et printFieldListSearchParam, déclaré à tort « Hook » [`b89acccd`](https://github.com/Evarisk/Digirisk/commit/b89acccd)
+* [#3928] [Risk] feat: filtre à choix multiple sur les catégories de danger des listes de risques [`6b4a972f`](https://github.com/Evarisk/Digirisk/commit/6b4a972f)
+* [#6097] [Risk] fix: filtre ignoré après un tri ou depuis une tuile du tableau de bord [`d78cc787`](https://github.com/Evarisk/Digirisk/commit/d78cc787)
+* [#4512] [Task] feat: cotation du risque dans la liste des tâches, en colonne et en filtre [`8f8ca496`](https://github.com/Evarisk/Digirisk/commit/8f8ca496)
+* [#6085] [IHM] fix: retouches d'affichage (liste des risques, bandeau de réévaluation, déclaration publique, champs de tickets) [`89e18619`](https://github.com/Evarisk/Digirisk/commit/89e18619)
+* [#6095] [Risk] fix: bornes de la cotation simple alignées sur l'échelle (51-79, 80-100) [`6e04230f`](https://github.com/Evarisk/Digirisk/commit/6e04230f)
+* [#6084] [RPS] fix: confirmation avant de consolider les anciens risques psychosociaux d'une unité [`7b568d0f`](https://github.com/Evarisk/Digirisk/commit/7b568d0f)
+* [#4177] [Document] fix: type de Risk::$riskAssessmentMethod déclaré pour PHPStan [`a50b5134`](https://github.com/Evarisk/Digirisk/commit/a50b5134)
+* [#4177] [Document] fix: la cotation simple « 0-47 » ne s'imprime plus 0 dans les documents [`f7e425a4`](https://github.com/Evarisk/Digirisk/commit/f7e425a4)
+* [#6091] [AccidentInvestigation] feat: modèle PDF « Enquête Accident V2 », avec le schéma ITAMAMI, à côté de l'actuel [`de8291df`](https://github.com/Evarisk/Digirisk/commit/de8291df)
+* [#6088] [RPS] feat: commentaire facultatif sous chaque question du questionnaire public [`5e1aa572`](https://github.com/Evarisk/Digirisk/commit/5e1aa572)

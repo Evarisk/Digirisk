@@ -57,7 +57,8 @@ $rpsBand    = (int) $overviewRow['rps']['band'];
                 <?php if ($factorLevel !== null) : ?>
                     <span class="krt-cotation" data-scale="<?php echo rps_scope_band((float) $factorLevel); ?>"><?php echo digiriskRiskOverviewFormatLevel((float) $factorLevel); ?></span>
                 <?php else : ?>
-                    <span class="krt-cotation is-empty"><?php echo $langs->trans('RiskOverviewNotConcerned'); ?></span>
+                    <?php // A factor without a level in a rated average: not rated, not out of the scope ?>
+                    <span class="krt-cotation is-empty" title="<?php echo dol_escape_htmltag($langs->trans('RiskOverviewFactorNotRated')); ?>">-</span>
                 <?php endif; ?>
                 <strong class="risk-overview__tooltip-factor-key"><?php echo $rpsColumn['factor']; ?></strong>
                 <span><?php echo dol_escape_htmltag($rpsColumn['name']); ?></span>
