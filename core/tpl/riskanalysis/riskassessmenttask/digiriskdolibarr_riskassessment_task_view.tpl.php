@@ -164,21 +164,15 @@ $tasksDone = count(array_filter($taskProgresses, function ($taskProgress) {
 					</div>
 					<!-- MODAL ADD RISK ASSESSMENT TASK CONTENT -->
 					<div class="modal-content" id="#modalContent<?php echo $risk->id ?>">
-						<div class="messageWarningTaskLabel notice hidden">
-							<div class="wpeo-notice notice-warning riskassessment-task-label-warning-notice">
-								<div class="notice-content">
-									<div class="notice-title"><?php echo $langs->trans('WarningTaskLabel') ?></div>
-								</div>
-								<div class="notice-close"><i class="fas fa-times"></i></div>
-							</div>
-						</div>
                         <div class="riskassessment-task-container">
                             <?php // A named field per value, as in the risk edit modal: the label on its own line, then the dates beside each other, then who and how much ?>
                             <div class="riskassessment-task riskassessment-task-add-form">
                                 <?php // The label is the only mandatory field: marked with a star (#3136) ?>
                                 <div class="riskassessment-task-add-field riskassessment-task-add-field-label">
                                     <label class="title" for="riskassessment-task-label<?php echo $risk->id ?>"><?php echo $langs->trans('Label'); ?><required>*</required></label>
-                                    <input type="text" id="riskassessment-task-label<?php echo $risk->id ?>" class="riskassessment-task-label" name="label" value="" aria-required="true">
+                                    <?php // The label of a task holds 255 characters: the box stops there, and what is left shows under it as under the comment of an assessment (#6109) ?>
+                                    <input type="text" id="riskassessment-task-label<?php echo $risk->id ?>" class="riskassessment-task-label" name="label" value="" maxlength="255" aria-required="true" aria-describedby="riskassessment-task-label-counter<?php echo $risk->id ?>">
+                                    <span class="riskassessment-task-label-counter" id="riskassessment-task-label-counter<?php echo $risk->id ?>"><?php echo $langs->trans('CharactersRemaining', '<span class="char-counter">255</span>'); ?></span>
                                 </div>
                                 <div class="riskassessment-task-add-field riskassessment-task-add-field-half">
                                     <label class="title" for="RiskassessmentTaskDateStart<?php echo $risk->id ?>"><?php echo $langs->trans('DateStart'); ?></label>
