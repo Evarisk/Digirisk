@@ -935,6 +935,8 @@ if (isset($object) && $object->element == 'digiriskelement' && isset($rpsStateBy
             $rpsUnitLine = $rpsCandidate;
         }
     }
+    // Avant la fenetre d'evaluation : Echap et Entree de Saturne visent la premiere fenetre ouverte
+    require __DIR__ . '/digiriskdolibarr_rps_confirm_modal.tpl.php';
     require __DIR__ . '/digiriskdolibarr_rps_unit_view.tpl.php';
     if ($rpsStateByUnit[(int) $object->id] === 1) {
         require __DIR__ . '/digiriskdolibarr_rps_eval_modal.tpl.php';
