@@ -104,14 +104,19 @@ function digiriskRiskOverviewPublicEnabled(): bool
 
 /**
  * Tabs of the overview the setup shows, in their display order. A switch never saved shows its tab,
- * as on an installation updated without reactivating the module. The register tab needs the tickets.
+ * as on an installation updated without reactivating the module. The psychosocial and register tabs follow
+ * their module (Digirisk > Modules).
  *
  * @return array risk, then penibility, rps and register unless switched off
  */
 function digiriskRiskOverviewTabs(): array
 {
-    return array_values(array_filter(DIGIRISK_RISK_OVERVIEW_TABS, function (string $tab): bool {
-        if ($tab == 'register' && !isModEnabled('ticket')) {
+    require_once __DIR__ . '/digiriskdolibarr_feature.lib.php';
+
+    $tabFeatures = ['rps' => 'psychosocial', 'register' => 'register'];
+
+    return array_values(array_filter(DIGIRISK_RISK_OVERVIEW_TABS, function (string $tab) use ($tabFeatures): bool {
+        if (isset($tabFeatures[$tab]) && !digiriskdolibarr_feature_enabled($tabFeatures[$tab])) {
             return false;
         }
         return !isset(DIGIRISK_RISK_OVERVIEW_TAB_CONSTS[$tab]) || getDolGlobalInt(DIGIRISK_RISK_OVERVIEW_TAB_CONSTS[$tab], 1);

@@ -90,7 +90,12 @@ function digiriskPwaNavGetItems(User $user): array
         ];
     }
 
-    return $items;
+    // Items of the modules that are on (Digirisk > Modules)
+    require_once __DIR__ . '/digiriskdolibarr_feature.lib.php';
+
+    return array_filter($items, function ($item) {
+        return digiriskdolibarr_feature_url_visible($item['url']);
+    });
 }
 
 /**

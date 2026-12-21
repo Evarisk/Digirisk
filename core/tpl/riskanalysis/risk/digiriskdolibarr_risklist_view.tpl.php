@@ -925,7 +925,7 @@ $selectedfields  = $form->multiSelectArrayWithCheckbox('risklist_selectedfields'
 $selectedfields .= (count($arrayofmassactions) ? $form->showCheckAddButtons('checkforselect', 1) : '');
 
 // RPS : $rpsLines et $rpsStateByUnit viennent de digiriskdolibarr_rps_scope_data.tpl.php, inclus avant la requete
-if (isset($object) && $object->element == 'digiriskelement' && isset($rpsStateByUnit[(int) $object->id])) {
+if (isset($object) && $object->element == 'digiriskelement' && isset($rpsStateByUnit[(int) $object->id]) && digiriskdolibarr_feature_enabled('psychosocial')) {
     // Unite de travail : sa ligne psychosociale, evaluable sur place si elle est concernee,
     // sinon un bandeau de sa qualification, modifiable sur place. Un groupement a la sienne quand
     // la configuration fait evaluer les groupements (#6146)

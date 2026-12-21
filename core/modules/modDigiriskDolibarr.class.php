@@ -2075,6 +2075,12 @@ class modDigiriskdolibarr extends DolibarrModules
 			'user'     => 0,
 		];
 
+		// Each entry follows the switch of the module its page belongs to (admin/modules.php)
+		require_once __DIR__ . '/../../lib/digiriskdolibarr_feature.lib.php';
+		foreach ($this->menu as $menuKey => $menu) {
+			$this->menu[$menuKey]['enabled'] .= digiriskdolibarr_feature_menu_condition($menu['url'], $menu['enabled']);
+		}
+
 		// Exports profiles provided by this module
 		$r = 1;
 
@@ -2407,6 +2413,14 @@ class modDigiriskdolibarr extends DolibarrModules
                     }
                 }
             }
+        }
+
+        // A new entity starts with the essential modules only, the others wait in the list of the modules. An entity already
+        // running gets them all, whatever menus it hid, the weather alerts keeping their state, and activating again keeps
+        // the choices. The versions before 8.1.2 did not record theirs, the standard they created tells them apart
+        require_once __DIR__ . '/../../lib/digiriskdolibarr_feature.lib.php';
+        if (!digiriskdolibarr_feature_chosen()) {
+            digiriskdolibarr_feature_choose($previousDbVersion === '' && !getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD'));
         }
 
 		$sql = [];

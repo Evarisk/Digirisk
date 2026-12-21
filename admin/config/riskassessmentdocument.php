@@ -363,24 +363,32 @@ $constArray[$moduleNameLowerCase] = [
     ],
 ];
 
+$isPsychosocialEnabled = digiriskdolibarr_feature_enabled('psychosocial');
+if (!$isPsychosocialEnabled) {
+    $psychosocialSettings              = ['PsychosocialRiskMethod', 'PsychosocialRiskGridMethod', 'PsychosocialScopeBlock', 'PsychosocialGroupmentAssessment'];
+    $constArray['digiriskdolibarr']   = array_diff_key($constArray['digiriskdolibarr'], array_flip($psychosocialSettings));
+}
+
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
 
-// Psychosocial rating: a link rather than the switch of the table, which saves itself without the page, for the
-// action above to rate again the current assessments
-$psychosocialRatingWorst = Risk::isPsychosocialRatingWorst();
-$psychosocialRatingPicto = $psychosocialRatingWorst ? img_picto($langs->trans('Enabled'), 'switch_on') : img_picto($langs->trans('Disabled'), 'switch_off');
-print '<table class="noborder" id="psychosocialrating">';
-print '<tr class="liste_titre"><td>' . $langs->trans('Parameters') . '</td><td>' . $langs->trans('Description') . '</td><td class="center">' . $langs->trans('Status') . '</td></tr>';
-print '<tr class="oddeven"><td>' . $langs->trans('PsychosocialRatingWorst') . '</td>';
-print '<td>' . $langs->trans('PsychosocialRatingWorstDescription') . '</td>';
-print '<td class="center">';
-if ($permissiontowrite) {
-    print '<a class="reposition inline-block" href="' . $_SERVER['PHP_SELF'] . '?action=' . ($psychosocialRatingWorst ? 'del' : 'set') . 'PsychosocialRatingWorst&token=' . newToken() . '">' . $psychosocialRatingPicto . '</a>';
-} else {
-    print '<span class="opacitymedium">' . $psychosocialRatingPicto . '</span>';
+if ($isPsychosocialEnabled) {
+    // Psychosocial rating: a link rather than the switch of the table, which saves itself without the page, for the
+    // action above to rate again the current assessments
+    $psychosocialRatingWorst = Risk::isPsychosocialRatingWorst();
+    $psychosocialRatingPicto = $psychosocialRatingWorst ? img_picto($langs->trans('Enabled'), 'switch_on') : img_picto($langs->trans('Disabled'), 'switch_off');
+    print '<table class="noborder" id="psychosocialrating">';
+    print '<tr class="liste_titre"><td>' . $langs->trans('Parameters') . '</td><td>' . $langs->trans('Description') . '</td><td class="center">' . $langs->trans('Status') . '</td></tr>';
+    print '<tr class="oddeven"><td>' . $langs->trans('PsychosocialRatingWorst') . '</td>';
+    print '<td>' . $langs->trans('PsychosocialRatingWorstDescription') . '</td>';
+    print '<td class="center">';
+    if ($permissiontowrite) {
+        print '<a class="reposition inline-block" href="' . $_SERVER['PHP_SELF'] . '?action=' . ($psychosocialRatingWorst ? 'del' : 'set') . 'PsychosocialRatingWorst&token=' . newToken() . '">' . $psychosocialRatingPicto . '</a>';
+    } else {
+        print '<span class="opacitymedium">' . $psychosocialRatingPicto . '</span>';
+    }
+    print '</td></tr>';
+    print '</table>';
 }
-print '</td></tr>';
-print '</table>';
 
 // Risk Assessments
 print load_fiche_titre('<i class="fas fa-exclamation-circle"></i> ' . $langs->trans('RiskAssessmentConfig'), '', '');
@@ -446,36 +454,38 @@ print '</tr>';
 print '</table>';
 print '</form>';
 
-// Evaluators
-print load_fiche_titre('<i class="fas fa-user-check"></i> ' . $langs->trans("EvaluatorConfig"), '', '');
-print '<hr>';
+if (digiriskdolibarr_feature_enabled('riskassessment')) {
+    // Evaluators
+    print load_fiche_titre('<i class="fas fa-user-check"></i> ' . $langs->trans("EvaluatorConfig"), '', '');
+    print '<hr>';
 
-$object          = new Evaluator($db);
-$objectModSubdir = 'digiriskelement';
+    $object          = new Evaluator($db);
+    $objectModSubdir = 'digiriskelement';
 
-require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
+    require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-print load_fiche_titre($langs->trans("DigiriskEvaluatorData"), '', '');
+    print load_fiche_titre($langs->trans("DigiriskEvaluatorData"), '', '');
 
-print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '">';
-print '<input type="hidden" name="token" value="' . newToken() . '">';
-print '<input type="hidden" name="action" value="update">';
-print '<table class="noborder centpercent editmode">';
-print '<tr class="liste_titre">';
-print '<td>' . $langs->trans("Name") . '</td>';
-print '<td>' . $langs->trans("Description") . '</td>';
-print '<td>' . $langs->trans("Value") . '</td>';
-print '<td>' . $langs->trans("Action") . '</td>';
-print '</tr>';
+    print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '">';
+    print '<input type="hidden" name="token" value="' . newToken() . '">';
+    print '<input type="hidden" name="action" value="update">';
+    print '<table class="noborder centpercent editmode">';
+    print '<tr class="liste_titre">';
+    print '<td>' . $langs->trans("Name") . '</td>';
+    print '<td>' . $langs->trans("Description") . '</td>';
+    print '<td>' . $langs->trans("Value") . '</td>';
+    print '<td>' . $langs->trans("Action") . '</td>';
+    print '</tr>';
 
-print '<tr class="oddeven"><td><label for="EvaluatorDuration">' . $langs->trans("EvaluatorDuration") . '</label></td>';
-print '<td>' . $langs->trans("EvaluatorDurationDescription") . '</td>';
-print '<td><input type="number" name="EvaluatorDuration" value="' . $conf->global->DIGIRISKDOLIBARR_EVALUATOR_DURATION . '"></td>';
-print '<td><input type="submit" class="button" name="save" value="' . $langs->trans("Save") . '">';
-print '</td></tr>';
+    print '<tr class="oddeven"><td><label for="EvaluatorDuration">' . $langs->trans("EvaluatorDuration") . '</label></td>';
+    print '<td>' . $langs->trans("EvaluatorDurationDescription") . '</td>';
+    print '<td><input type="number" name="EvaluatorDuration" value="' . $conf->global->DIGIRISKDOLIBARR_EVALUATOR_DURATION . '"></td>';
+    print '<td><input type="submit" class="button" name="save" value="' . $langs->trans("Save") . '">';
+    print '</td></tr>';
 
-print '</table>';
-print '</form>';
+    print '</table>';
+    print '</form>';
+}
 
 // Risk signs
 print load_fiche_titre('<i class="fas fa-map-signs"></i> ' . $langs->trans("RiskSignConfig"), '', '');
@@ -527,9 +537,11 @@ print '</tr>';
 // The register tab counts tickets, it needs their module
 $riskOverviewTabSwitches = [
     'penibility' => ['RiskOverviewPublicPenibility', 'RiskOverviewPublicPenibilityHelp'],
-    'rps'        => ['RiskOverviewPublicPsychosocial', 'RiskOverviewPublicPsychosocialHelp'],
 ];
-if (isModEnabled('ticket')) {
+if ($isPsychosocialEnabled) {
+    $riskOverviewTabSwitches['rps'] = ['RiskOverviewPublicPsychosocial', 'RiskOverviewPublicPsychosocialHelp'];
+}
+if (digiriskdolibarr_feature_enabled('register')) {
     $riskOverviewTabSwitches['register'] = ['RiskOverviewPublicRegisters', 'RiskOverviewPublicRegistersHelp'];
 }
 foreach ($riskOverviewTabSwitches as $riskOverviewTab => $riskOverviewTabLabels) {
