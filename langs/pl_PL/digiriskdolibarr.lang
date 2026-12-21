@@ -58,7 +58,13 @@ HowToSharedElement          = Aby uzyskać więcej informacji o konfiguracji ele
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Konfiguracja elementów współdzielonych (ryzyka/oznakowania)
-DisabledSharedElement       = Opcja wyłączona, ponieważ Multi-company nie jest włączone lub nie przeprowadzono konfiguracji elementów współdzielonych (ryzyka/oznakowania)
+SharedElementMulticompanyDisabled = Opcja niedostępna: moduł Multi-Company nie jest włączony.
+SharedElementSharingOptionsOff    = Opcja niedostępna: opcje modułu Multi-Company do włączenia:
+SharedElementNoEntityChosen       = Opcja niedostępna: w bloku „%s” karty tej jednostki nie wybrano żadnej jednostki.
+SharedElementEntitiesDisabled     = Opcja niedostępna: jednostki wybrane w bloku „%s” karty tej jednostki są wyłączone.
+SharedElementOpenSetup            = Otwórz konfigurację
+SharedElementSetupByAdmin         = Do wykonania przez administratora.
+SharedElementSetupBySuperAdmin    = Do wykonania przez superadministratora.
 DigiriskEventAutoDesc       = Określ tutaj zdarzenia, dla których Digirisk automatycznie utworzy wpis w kalendarzu. Każde zdarzenie zawiera informacje o wykonanej czynności.
 DigiriskActionsEvents       = Zdarzenia, dla których Digirisk ma automatycznie wstawiać wpis do kalendarza.
 DigiriskDolibarr            = Digirisk

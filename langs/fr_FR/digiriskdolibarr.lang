@@ -60,7 +60,13 @@ HowToSharedElement          = Pour plus d'informations sur la configuration des 
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Configuration des éléments partagés (risques/signalisations)
-DisabledSharedElement       = Option désactivée car multi company n'est pas activé ou la configuration des éléments partagés (risques/signalisations) n'a pas été effectuée
+SharedElementMulticompanyDisabled = Option indisponible : le module Multi-Société n'est pas activé.
+SharedElementSharingOptionsOff    = Option indisponible : options du module Multi-Société à activer :
+SharedElementNoEntityChosen       = Option indisponible : aucune entité n'est choisie dans le bloc « %s » de la fiche de cette entité.
+SharedElementEntitiesDisabled     = Option indisponible : les entités choisies dans le bloc « %s » de la fiche de cette entité sont désactivées.
+SharedElementOpenSetup            = Ouvrir la configuration
+SharedElementSetupByAdmin         = À faire par un administrateur.
+SharedElementSetupBySuperAdmin    = À faire par le super-administrateur.
 DigiriskEventAutoDesc       = Définissez ici les événements pour lesquels Digirisk créera automatiquement une entrée dans l'agenda. Chaque évènement contient les informations relatives à l'action effectuée.
 DigiriskActionsEvents       = Événements pour lesquels Digirisk doit insérer un évènement dans l'agenda en automatique.
 DigiriskDolibarr            = Digirisk
