@@ -58,7 +58,13 @@ HowToSharedElement          = Ga naar deze link voor meer informatie over de ins
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Instellingen van de gedeelde elementen (risico's/signaleringen)
-DisabledSharedElement       = Optie uitgeschakeld omdat Multi-company niet is geactiveerd of de instellingen van de gedeelde elementen (risico's/signaleringen) niet zijn uitgevoerd
+SharedElementMulticompanyDisabled = Optie niet beschikbaar: de module Multi-Company is niet geactiveerd.
+SharedElementSharingOptionsOff    = Optie niet beschikbaar: te activeren opties van de module Multi-Company:
+SharedElementNoEntityChosen       = Optie niet beschikbaar: er is geen entiteit gekozen in het blok "%s" van de kaart van deze entiteit.
+SharedElementEntitiesDisabled     = Optie niet beschikbaar: de entiteiten gekozen in het blok "%s" van de kaart van deze entiteit zijn uitgeschakeld.
+SharedElementOpenSetup            = Instellingen openen
+SharedElementSetupByAdmin         = Uit te voeren door een beheerder.
+SharedElementSetupBySuperAdmin    = Uit te voeren door de superbeheerder.
 DigiriskEventAutoDesc       = Bepaal hier de gebeurtenissen waarvoor Digirisk automatisch een vermelding in de agenda aanmaakt. Elke gebeurtenis bevat de informatie over de uitgevoerde actie.
 DigiriskActionsEvents       = Gebeurtenissen waarvoor Digirisk automatisch een gebeurtenis in de agenda moet invoegen.
 DigiriskDolibarr            = Digirisk
