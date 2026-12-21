@@ -45,7 +45,7 @@ window.digiriskdolibarr.riskassessmenttask.event = function() {
 	$( document ).on( 'click', '.riskassessment-task-progress-checkbox:not(.riskassessment-task-progress-checkbox-readonly)', window.digiriskdolibarr.riskassessmenttask.checkTaskProgress );
 	$( document ).on( 'change', '#RiskassessmentTaskTimespentDatehour', window.digiriskdolibarr.riskassessmenttask.selectRiskassessmentTaskTimespentDateHour );
 	$( document ).on( 'change', '#RiskassessmentTaskTimespentDatemin', window.digiriskdolibarr.riskassessmenttask.selectRiskassessmentTaskTimespentDateMin );
-	$( document ).on( 'keyup', '.riskassessment-task-label', window.digiriskdolibarr.riskassessmenttask.checkRiskassessmentTaskLabelLength );
+	$( document ).on( 'input', 'input.riskassessment-task-label', window.digiriskdolibarr.riskassessmenttask.countRiskAssessmentTaskLabel );
 	$( document ).on( 'click', '.listingHeaderTaskTooltip', window.digiriskdolibarr.riskassessmenttask.redirectOnSharedTaskConfig );
 	$( document ).on( 'click', '.risk-reassess-proposal__open', window.digiriskdolibarr.riskassessmenttask.openReassessment );
 	$( document ).on( 'click', '.risk-reassess-proposal__dismiss', function() {
@@ -760,29 +760,26 @@ window.digiriskdolibarr.riskassessmenttask.selectRiskassessmentTaskTimespentDate
 };
 
 /**
- * Check riskassessmenttask label length
+ * Show what is left of the characters of a task label under its box (#6109), as under the comment of an
+ * assessment. The box stops at its maxlength: the count turns orange in the last fifth, red once it is full.
  *
- * @since   9.4.0
- * @version 9.4.0
+ * @since   23.15.0
+ * @version 23.15.0
  *
- * @param  {MouseEvent} event [description]
+ * @param  {InputEvent} event Input in the label of the task add modal
  * @return {void}
  */
-window.digiriskdolibarr.riskassessmenttask.checkRiskassessmentTaskLabelLength = function( event ) {
-	var labelLenght = $(this).val().length;
-	if (labelLenght > 255) {
-		let actionContainerWarning = $('.messageWarningTaskLabel');
-		actionContainerWarning.removeClass('hidden');
-		$('.riskassessment-task-create').removeClass('button-blue');
-		$('.riskassessment-task-create').addClass('button-grey');
-		$('.riskassessment-task-create').addClass('button-disable');
-	} else {
-		let actionContainerWarning = $('.messageWarningTaskLabel');
-		actionContainerWarning.addClass('hidden');
-		$('.riskassessment-task-create').addClass('button-blue');
-		$('.riskassessment-task-create').removeClass('button-grey');
-		$('.riskassessment-task-create').removeClass('button-disable');
+window.digiriskdolibarr.riskassessmenttask.countRiskAssessmentTaskLabel = function( event ) {
+	let maxLength = this.maxLength;
+	if (maxLength < 0) {
+		return;
 	}
+
+	let remainingChars = Math.max(maxLength - this.value.length, 0);
+	$(this).siblings('.riskassessment-task-label-counter').find('.char-counter')
+		.text(remainingChars)
+		.toggleClass('text-warning', remainingChars > 0 && remainingChars < maxLength * 0.2)
+		.toggleClass('char-counter-full', remainingChars === 0);
 };
 
 /**

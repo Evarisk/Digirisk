@@ -1,0 +1,998 @@
+@import "../theme/tokens";
+
+// Guided setup of the public ticket interface: its address, the form as the declarant gets it, and beside it the
+// settings of what is picked. One blue for the whole page, the one of the Evarisk palette
+$ticket-setup-blue: #2d4b9b;
+$ticket-setup-blue-strong: #24407f;
+$ticket-setup-blue-soft: #e1f4ff;
+$ticket-setup-lavender: #b7b5db;
+
+#{$dr-scope} .ticket-setup {
+  color: $dr-text;
+
+  [hidden] {
+    display: none !important;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  button:focus-visible,
+  summary:focus-visible,
+  .ticket-setup-switch:focus-visible {
+    outline: 2px solid $ticket-setup-blue;
+    outline-offset: 2px;
+  }
+
+  label {
+    color: $dr-text-soft;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  label input[type="text"],
+  label input[type="url"],
+  label select,
+  label textarea {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    margin: 4px 0 0;
+    font-weight: 400;
+  }
+
+  // A button, or a link, that reads as an action and not as a setting
+  .ticket-setup-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: $dr-radius-sm;
+    background: none;
+    color: $ticket-setup-blue;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:hover {
+      background: $ticket-setup-blue-soft;
+    }
+  }
+
+  .ticket-setup-button {
+    padding: 9px 18px;
+    border: 0;
+    border-radius: $dr-radius-sm;
+    background: $ticket-setup-blue;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+
+    &:hover {
+      background: $ticket-setup-blue-strong;
+    }
+  }
+
+  .ticket-setup-star {
+    color: $dr-danger;
+  }
+
+  .ticket-setup-switch {
+    position: relative;
+    flex-shrink: 0;
+    width: 38px;
+    height: 22px;
+    margin: 0;
+    border: 0;
+    border-radius: $dr-radius-pill;
+    background: $dr-border-strong;
+    appearance: none;
+    transform: none;
+    cursor: pointer;
+    transition: background $dr-transition;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: $dr-shadow-sm;
+      transition: transform $dr-transition;
+    }
+
+    &:checked {
+      background: $ticket-setup-blue;
+    }
+
+    &:checked::before {
+      transform: translateX(16px);
+    }
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+  }
+
+  // The address of the form
+  .ticket-setup-bar {
+    @include dr-card;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 20px;
+    padding: 10px 16px;
+
+    &__state {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: $dr-text;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    &__close {
+      display: none;
+    }
+
+    &--closed {
+      background: $dr-warning-soft;
+    }
+
+    &--closed .ticket-setup-bar__open {
+      display: none;
+    }
+
+    &--closed .ticket-setup-bar__close {
+      display: inline;
+    }
+
+    &__url {
+      flex: 1 1 200px;
+      overflow: hidden;
+      min-width: 0;
+      color: $dr-muted;
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px;
+    }
+  }
+
+  .ticket-setup-qrcode {
+    position: relative;
+
+    summary {
+      list-style: none;
+
+      &::-webkit-details-marker {
+        display: none;
+      }
+    }
+
+    &__box {
+      @include dr-card;
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 16px;
+      box-shadow: $dr-shadow-lg;
+
+      img {
+        width: 200px;
+        height: 200px;
+        image-rendering: pixelated;
+      }
+    }
+  }
+
+  .ticket-setup-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 372px;
+    align-items: start;
+    gap: 20px;
+  }
+
+  // The form of the declarant
+  .ticket-setup-screen {
+    @include dr-card;
+    min-width: 0;
+    padding: 18px 20px 24px;
+
+    &__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    &__help {
+      margin-bottom: 14px;
+      color: $dr-muted;
+      font-size: 13px;
+    }
+  }
+
+  .ticket-setup-modes {
+    flex-wrap: wrap;
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+
+    .fas {
+      color: inherit;
+    }
+  }
+
+  &[data-mode="edit"] .ticket-setup-screen__help--preview,
+  &[data-mode="edit"] .ticket-setup-preview,
+  &:not([data-mode="edit"]) .ticket-setup-screen__help--edit,
+  &:not([data-mode="edit"]) .ticket-setup-canvas {
+    display: none;
+  }
+
+  // The public interface itself, drawn at the width of a computer or of a phone then scaled to the column
+  .ticket-setup-preview {
+    &__screen {
+      position: relative;
+      overflow: hidden;
+      min-height: 160px;
+      border: 1px solid $dr-border;
+      border-radius: $dr-radius-sm;
+      background: $dr-bg;
+    }
+
+    &__frame {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border: 0;
+      transform-origin: 0 0;
+
+      &--waiting {
+        visibility: hidden;
+      }
+    }
+
+    &__after {
+      margin-top: 18px;
+    }
+  }
+
+  .ticket-setup-after {
+    padding: 16px 18px;
+    border: 1px solid $dr-border;
+    border-radius: $dr-radius-sm;
+
+    &__title {
+      margin-bottom: 12px;
+      color: $dr-text;
+      font-size: 15px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .ticket-setup-notice {
+      margin-bottom: 0;
+    }
+  }
+
+  .ticket-setup-saved {
+    color: $dr-muted;
+    font-size: 13px;
+
+    &--done {
+      color: $dr-success;
+      font-weight: 600;
+    }
+  }
+
+  .ticket-setup-common {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 14px;
+    border: 1px solid $dr-border;
+    border-radius: $dr-radius;
+    background: $dr-surface-soft;
+    color: $dr-text;
+    font-size: 14px;
+    text-align: left;
+
+    .fas {
+      color: $ticket-setup-blue;
+    }
+
+    &__title {
+      font-weight: 700;
+    }
+
+    &__help {
+      color: $dr-muted;
+      font-size: 13px;
+    }
+
+    &:hover {
+      border-color: $ticket-setup-lavender;
+    }
+
+    &--selected,
+    &--selected:hover {
+      border-color: $ticket-setup-blue;
+      background: $ticket-setup-blue-soft;
+      box-shadow: 0 0 0 1px $ticket-setup-blue;
+    }
+  }
+
+  .ticket-setup-title {
+    margin: 20px 0 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .ticket-setup-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  // As on the public interface: white text on the color of the register, whatever this color is
+  .ticket-setup-tile {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 76px;
+    padding: 10px;
+    border: 3px solid transparent;
+    border-radius: $dr-radius-lg;
+    background: var(--ticket-setup-tile-color, #{$dr-faint});
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: center;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    overflow-wrap: anywhere;
+    transition: box-shadow $dr-transition;
+
+    img {
+      max-width: 48px;
+      max-height: 32px;
+    }
+
+    &:hover {
+      box-shadow: $dr-shadow-hover;
+    }
+
+    &--selected {
+      border-color: $dr-text;
+      box-shadow: 0 0 0 3px $dr-border-strong;
+    }
+
+    // The register of the choice picked stays marked
+    &--parent {
+      border-color: $dr-text;
+    }
+
+    &__link {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      color: #fff;
+      font-size: 11px;
+    }
+  }
+
+  .ticket-setup-tiles--choices {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+
+    .ticket-setup-tile {
+      min-height: 56px;
+      border: 1px solid $dr-border;
+      border-radius: $dr-radius;
+      background: $dr-surface;
+      color: $dr-text;
+      font-size: 13px;
+      font-weight: 600;
+      text-shadow: none;
+
+      &--selected {
+        border-color: $ticket-setup-blue;
+        box-shadow: 0 0 0 2px $ticket-setup-blue;
+      }
+    }
+  }
+
+  .ticket-setup-add {
+    display: flex;
+
+    &__open {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 56px;
+      border: 2px dashed $ticket-setup-lavender;
+      border-radius: $dr-radius;
+      background: none;
+      color: $ticket-setup-blue;
+      font-size: 13px;
+      font-weight: 600;
+
+      &:hover {
+        background: $ticket-setup-blue-soft;
+      }
+    }
+
+    &__form {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      padding: 6px;
+      border: 2px solid $ticket-setup-blue;
+      border-radius: $dr-radius;
+      box-sizing: border-box;
+    }
+
+    &__form input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      margin: 0;
+    }
+
+    &__save {
+      flex-shrink: 0;
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: $dr-radius-sm;
+      background: $ticket-setup-blue;
+      color: #fff;
+    }
+  }
+
+  .ticket-setup-form {
+    margin-top: 24px;
+    padding-top: 2px;
+    border-top: 1px solid $dr-border;
+  }
+
+  .ticket-setup-notice {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+    padding: 11px 14px;
+    border-radius: $dr-radius;
+    background: $ticket-setup-blue-soft;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+
+    .fas {
+      margin-top: 3px;
+      color: $ticket-setup-blue;
+    }
+  }
+
+  .ticket-setup-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ticket-setup-field {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    box-sizing: border-box;
+    min-height: 44px;
+    padding: 5px 8px 5px 4px;
+    border: 1px solid $dr-border;
+    border-radius: $dr-radius;
+    background: $dr-surface;
+    font-size: 14px;
+
+    &--locked {
+      background: $dr-surface-soft;
+    }
+
+    &--placeholder {
+      border: 2px dashed $ticket-setup-lavender;
+      background: $ticket-setup-blue-soft;
+    }
+
+    &__grip {
+      flex-shrink: 0;
+      width: 20px;
+      color: $dr-faint;
+      text-align: center;
+
+      .fas {
+        padding: 8px 4px;
+        cursor: grab;
+      }
+    }
+
+    &__picto {
+      flex-shrink: 0;
+      width: 18px;
+      color: $ticket-setup-blue;
+      text-align: center;
+    }
+
+    &__label {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    &__edit {
+      margin-left: 6px;
+      color: $ticket-setup-blue;
+      font-size: 11px;
+    }
+
+    &__lock {
+      padding-right: 8px;
+      color: $dr-muted;
+      font-size: 13px;
+    }
+
+    &__slot,
+    &__remove {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border: 0;
+      border-radius: $dr-radius-sm;
+      background: none;
+      color: $dr-muted;
+    }
+
+    &__remove:hover {
+      background: $dr-danger-soft;
+      color: $dr-danger;
+    }
+
+    // Says where the field comes from, and leads there
+    &__source {
+      display: inline-block;
+      overflow: hidden;
+      max-width: 240px;
+      margin-left: 8px;
+      padding: 2px 8px;
+      border: 0;
+      border-radius: $dr-radius-pill;
+      background: $ticket-setup-blue-soft;
+      color: $ticket-setup-blue;
+      font-size: 11px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: middle;
+
+      &:hover {
+        box-shadow: 0 0 0 1px $ticket-setup-blue;
+      }
+    }
+  }
+
+  .ticket-setup-choice {
+    display: inline-flex;
+    flex-shrink: 0;
+    padding: 2px;
+    border-radius: $dr-radius-sm;
+    background: $dr-bg;
+
+    button {
+      padding: 5px 10px;
+      border: 0;
+      border-radius: 6px;
+      background: none;
+      color: $dr-muted;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    button[aria-pressed="true"] {
+      background: $dr-surface;
+      box-shadow: $dr-shadow-sm;
+      color: $ticket-setup-blue;
+      cursor: default;
+    }
+  }
+
+  .ticket-setup-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+
+    &__title {
+      margin-right: 4px;
+      color: $dr-muted;
+      font-size: 13px;
+    }
+  }
+
+  .ticket-setup-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid $ticket-setup-lavender;
+    border-radius: $dr-radius-pill;
+    background: $dr-surface;
+    color: $ticket-setup-blue;
+    font-size: 13px;
+
+    .fas {
+      font-size: 10px;
+    }
+
+    &:hover {
+      background: $ticket-setup-blue-soft;
+    }
+
+    &--new {
+      border-style: dashed;
+      font-weight: 600;
+    }
+  }
+
+  .ticket-setup-newfield {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 14px;
+    border: 1px solid $ticket-setup-lavender;
+    border-radius: $dr-radius;
+
+    &__choices,
+    &__actions {
+      grid-column: 1 / -1;
+    }
+
+    &__actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+  }
+
+  .ticket-setup-send {
+    margin-top: 20px;
+    text-align: center;
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 22px;
+      border-radius: $dr-radius-sm;
+      background: $dr-border;
+      color: $dr-muted;
+      font-size: 14px;
+      font-weight: 600;
+    }
+  }
+
+  // The settings, kept in view while the form scrolls
+  .ticket-setup-panel {
+    @include dr-card;
+    position: sticky;
+    top: 68px;
+    box-sizing: border-box;
+    // Lower than its sticky place while the page is at its top: the room left is measured by js/modules/ticket_setup.js
+    max-height: var(--ticket-setup-panel-height, calc(100vh - 84px));
+    overflow-y: auto;
+
+    &__head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      padding: 14px 18px 12px;
+      border-bottom: 1px solid $dr-border;
+      background: $dr-surface;
+    }
+
+    &__scope {
+      display: block;
+      color: $dr-muted;
+      font-size: 12px;
+    }
+
+    &__path {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 6px;
+      margin-bottom: 4px;
+      color: $dr-muted;
+      font-size: 13px;
+
+      button {
+        padding: 2px 0;
+        border: 0;
+        background: none;
+        color: $ticket-setup-blue;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+
+        &:hover {
+          text-decoration: underline;
+        }
+      }
+
+      .fas {
+        margin-right: 6px;
+        color: inherit;
+      }
+    }
+
+    &__title {
+      display: block;
+      font-size: 17px;
+      font-weight: 700;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .ticket-setup-block {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 18px;
+    border-bottom: 1px solid $dr-border;
+
+    &__title {
+      margin-bottom: -6px;
+      color: $dr-text-soft;
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
+
+  .ticket-setup-colors {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .ticket-setup-color {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--ticket-setup-tile-color, #{$dr-bg});
+
+    &--selected {
+      box-shadow: 0 0 0 2px $dr-surface, 0 0 0 4px $dr-text;
+    }
+
+    &--custom {
+      border: 1px solid $dr-border-strong;
+      color: $ticket-setup-blue;
+      font-size: 12px;
+      cursor: pointer;
+
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: pointer;
+      }
+    }
+  }
+
+  .ticket-setup-pictos {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 4px;
+
+    &__actions {
+      display: flex;
+      flex-wrap: wrap;
+      margin: -6px 0 -4px -10px;
+    }
+  }
+
+  .ticket-setup-picto {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 36px;
+    padding: 3px;
+    border: 1px solid transparent;
+    border-radius: $dr-radius-sm;
+    background: $dr-border-strong;
+
+    img {
+      max-width: 28px;
+      max-height: 28px;
+    }
+
+    &:hover {
+      border-color: $ticket-setup-blue;
+    }
+  }
+
+  .ticket-setup-picto-file {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+
+  .ticket-setup-section {
+    border-bottom: 1px solid $dr-border;
+
+    &__head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 18px;
+      cursor: pointer;
+    }
+
+    &__picto {
+      flex-shrink: 0;
+      width: 18px;
+      margin: 0;
+      padding: 0;
+      color: $ticket-setup-blue;
+      text-align: center;
+    }
+
+    &__text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    &__title {
+      display: block;
+      color: $dr-text;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    &__help {
+      display: block;
+      color: $dr-muted;
+      font-size: 12px;
+      font-weight: 400;
+    }
+
+    &__body {
+      display: none;
+      padding: 0 18px 16px 48px;
+    }
+
+    &--on .ticket-setup-section__body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .select2-container {
+      width: 100% !important;
+      max-width: none;
+    }
+  }
+
+  .ticket-setup-editable {
+    min-height: 60px;
+    padding: 8px 10px;
+    border: 1px solid $dr-border-strong;
+    border-radius: $dr-radius-sm;
+    background: $dr-surface;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+
+    &:focus {
+      border-color: $ticket-setup-blue;
+      outline: 0;
+      box-shadow: 0 0 0 3px $ticket-setup-blue-soft;
+    }
+
+    &:empty::before {
+      content: attr(data-placeholder);
+      color: $dr-faint;
+    }
+  }
+
+  .ticket-setup-inline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 400;
+  }
+
+  .ticket-setup-delete {
+    padding: 12px 18px;
+
+    &__button {
+      margin-left: -10px;
+      color: $dr-danger;
+
+      &:hover {
+        background: $dr-danger-soft;
+      }
+    }
+  }
+
+  @media (max-width: 1200px) {
+    .ticket-setup-columns {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .ticket-setup-panel {
+      position: static;
+      max-height: none;
+    }
+  }
+
+  @media (max-width: 700px) {
+    .ticket-setup-tiles,
+    .ticket-setup-tiles--choices {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ticket-setup-field {
+      flex-wrap: wrap;
+    }
+
+    .ticket-setup-newfield {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+#{$dr-scope} .ticket-setup-advanced {
+  color: $ticket-setup-blue;
+  font-size: 14px;
+}

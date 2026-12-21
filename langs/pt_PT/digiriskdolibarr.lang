@@ -58,7 +58,13 @@ HowToSharedElement          = Para mais informações sobre a configuração dos
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Configuração dos elementos partilhados (riscos/sinalizações)
-DisabledSharedElement       = Opção desativada porque o Multiempresa não está ativado ou a configuração dos elementos partilhados (riscos/sinalizações) não foi efetuada
+SharedElementMulticompanyDisabled = Opção indisponível: o módulo Multi-Company não está ativado.
+SharedElementSharingOptionsOff    = Opção indisponível: opções do módulo Multi-Company a ativar:
+SharedElementNoEntityChosen       = Opção indisponível: nenhuma entidade está escolhida no bloco «%s» da ficha desta entidade.
+SharedElementEntitiesDisabled     = Opção indisponível: as entidades escolhidas no bloco «%s» da ficha desta entidade estão desativadas.
+SharedElementOpenSetup            = Abrir a configuração
+SharedElementSetupByAdmin         = A realizar por um administrador.
+SharedElementSetupBySuperAdmin    = A realizar pelo superadministrador.
 DigiriskEventAutoDesc       = Defina aqui os eventos para os quais o Digirisk criará automaticamente uma entrada na agenda. Cada evento contém as informações relativas à ação efetuada.
 DigiriskActionsEvents       = Eventos para os quais o Digirisk deve inserir automaticamente um evento na agenda.
 DigiriskDolibarr            = Digirisk
@@ -1397,7 +1403,7 @@ OnTheTask                                = na tarefa
 TaskTimeSpentDuration                    = Duração do tempo despendido
 TaskTimeSpentDurationDescription         = O tempo despendido adicionado por predefinição a cada tarefa
 NoTaskShared                             = Nenhuma tarefa partilhada
-WarningTaskLabel                         = Atenção, ultrapassou o número máximo de carateres permitido (255)
+CharactersRemaining                      = %s carateres restantes
 ErrorRecordHasSubTasks                   = A tarefa tem filhos
 TotalConsumedTime                        = Total do tempo despendido no projeto
 TotalConsumedTimeAmount                  = Custo do tempo despendido

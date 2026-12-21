@@ -238,6 +238,13 @@ window.digiriskdolibarr.psychosocialScope.event = function() {
   $(document).on('click', '#rps_dict_modal .rps-dict-reword-button', scope.rewordCriterion);
   $(document).on('click', '#rps_dict_modal .rps-dict-reword-save', scope.saveRewording);
   $(document).on('click', '#rps_dict_modal .rps-dict-restore', scope.restoreRewording);
+
+  // Fenêtre de confirmation, commune aux actions du bloc et de ses fenêtres (#6229)
+  $(document).on('click', '#rps_confirm_modal .rps-confirm-ok', scope.acceptConfirm);
+  $(document).on('click', '#rps_confirm_modal .rps-confirm-cancel', scope.cancelConfirm);
+  $(document).on('mousedown', '#rps_confirm_modal', scope.pressConfirmBackdrop);
+  $(document).on('click', '#rps_confirm_modal', scope.clickConfirmBackdrop);
+  $(document).on('keydown', '#rps_confirm_modal', scope.confirmKeys);
 };
 
 /**
@@ -838,11 +845,11 @@ window.digiriskdolibarr.psychosocialScope.bulkApply = function() {
 
 /**
  * Consolide les anciens risques psychosociaux de plusieurs unités : toutes celles qui en portent (bouton de la
- * note), ou celles de la sélection du tableau. Un récapitulatif est confirmé avant de lancer, puis le compte
- * rendu du serveur s'affiche : unités consolidées, risques archivés, échecs (#5883).
+ * note), ou celles de la sélection du tableau. Un récapitulatif est confirmé avant de lancer (#6229), puis le
+ * compte rendu du serveur s'affiche : unités consolidées, risques archivés, échecs (#5883).
  *
  * @since   23.10.1
- * @version 23.10.1
+ * @version 23.15.0
  *
  * @return {void}
  */
@@ -860,28 +867,40 @@ window.digiriskdolibarr.psychosocialScope.consolidateUnits = function() {
     return;
   }
 
-  const ids  = [];
-  const refs = [];
-  let risks  = 0;
+  const ids   = [];
+  const units = [];
+  let risks   = 0;
   rows.each(function() {
+    const legacy = parseInt($(this).attr('data-legacy'), 10);
     ids.push(parseInt($(this).attr('data-element'), 10));
-    refs.push($(this).find('.rps-unit-ref').text().trim());
-    risks += parseInt($(this).attr('data-legacy'), 10);
+    units.push({
+      label: $(this).find('.rps-unit-ref').text().trim(),
+      detail: $(this).find('.rps-unit-label').text().trim() + ' · ' + scope.label('consolidateUnitRisks', legacy)
+    });
+    risks += legacy;
   });
 
-  const shownRefs = refs.slice(0, 10).join(', ') + (refs.length > 10 ? '…' : '');
-  if (!window.confirm(scope.label('consolidateAllConfirm', ids.length, shownRefs, risks))) {
-    return;
-  }
+  scope.confirm({
+    title: scope.label('consolidateAllTitle', ids.length),
+    text: scope.label('consolidateAllText', risks),
+    items: units,
+    note: scope.label($('#rps_confirm_modal').attr('data-rating') === 'worst' ? 'consolidateAllRatedWorst' : 'consolidateAllRatedAverage'),
+    warning: scope.label('consolidateIrreversible'),
+    confirm: scope.label('consolidate')
+  }).then(function(confirmed) {
+    if (!confirmed) {
+      return;
+    }
 
-  const label = button.html();
-  button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
-  scope.post({action: 'consolidate_all', fk_elements: ids}).then(function(result) {
-    window.alert((result.body && (result.body.message || result.body.error)) ? (result.body.message || result.body.error) : scope.label('consolidationFailed'));
-    window.location.reload();
-  }).catch(function() {
-    button.prop('disabled', false).html(label);
-    window.alert(scope.label('consolidationFailed'));
+    const label = button.html();
+    button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
+    scope.post({action: 'consolidate_all', fk_elements: ids}).then(function(result) {
+      window.alert((result.body && (result.body.message || result.body.error)) ? (result.body.message || result.body.error) : scope.label('consolidationFailed'));
+      window.location.reload();
+    }).catch(function() {
+      button.prop('disabled', false).html(label);
+      window.alert(scope.label('consolidationFailed'));
+    });
   });
 };
 
@@ -1153,6 +1172,167 @@ window.digiriskdolibarr.psychosocialScope.toast = function(message, onUndo) {
 };
 
 /**
+ * Demande une confirmation dans la fenêtre #rps_confirm_modal, à la place de window.confirm() (#6229) : un titre
+ * qui nomme l'action, ce qu'elle va changer, et un bouton qui dit ce qu'il fait. Annuler, la croix, Échap et un
+ * clic sur le fond répondent non. Ouverte par-dessus la fenêtre d'évaluation ou celle des critères, elle se ferme
+ * seule.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @param  {Object}  options           Contenu de la fenêtre
+ * @param  {string}  options.title     Titre
+ * @param  {string}  options.text      Texte principal
+ * @param  {Array}   [options.items]   Étiquettes listées sous le texte : {label, detail}
+ * @param  {Node}    [options.rows]    Ou des lignes <li> déjà rendues par le TPL, une sous l'autre
+ * @param  {string}  [options.note]    Paragraphe sous la liste
+ * @param  {string}  [options.warning] Mise en garde, en dernier
+ * @param  {string}  options.confirm   Libellé du bouton qui confirme
+ * @param  {boolean} [options.danger]  Bouton rouge et focus sur Annuler, pour une suppression
+ * @return {Promise<boolean>}          Vrai si l'utilisateur confirme
+ */
+window.digiriskdolibarr.psychosocialScope.confirm = function(options) {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const modal = $('#rps_confirm_modal');
+  const items = modal.find('.rps-confirm-items').empty();
+
+  // Une fenêtre restée ouverte répond non avant d'être reprise
+  scope.closeConfirm(false);
+
+  (options.items || []).forEach(function(item) {
+    items.append($('<li></li>').append($('<b></b>').text(item.label), $('<span class="rps-confirm-item-detail"></span>').text(item.detail)));
+  });
+  items.append(options.rows || []).toggleClass('rps-confirm-rows', !!options.rows);
+  items.prop('hidden', !items.children().length);
+
+  modal.find('#rps-confirm-title').text(options.title);
+  modal.find('.rps-confirm-text').text(options.text);
+  modal.find('.rps-confirm-note').prop('hidden', !options.note).text(options.note || '');
+  modal.find('.rps-confirm-warning').prop('hidden', !options.warning).find('span').text(options.warning || '');
+  modal.find('.rps-confirm-ok').text(options.confirm).toggleClass('button-red', !!options.danger).toggleClass('button-blue', !options.danger);
+
+  return new Promise(function(resolve) {
+    scope.confirmState = {resolve: resolve, opener: document.activeElement};
+    modal.addClass('modal-active');
+    modal.find(options.danger ? '.modal-footer .rps-confirm-cancel' : '.rps-confirm-ok').trigger('focus');
+  });
+};
+
+/**
+ * Ferme la fenêtre de confirmation avec sa réponse, et rend le focus à ce qui l'a ouverte.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @param  {boolean} answer Réponse donnée à la demande
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.closeConfirm = function(answer) {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+  const state = scope.confirmState;
+
+  if (!state) {
+    return;
+  }
+  scope.confirmState = null;
+  $('#rps_confirm_modal').removeClass('modal-active');
+  if (state.opener && document.body.contains(state.opener)) {
+    state.opener.focus();
+  }
+  state.resolve(answer);
+};
+
+/**
+ * Bouton qui confirme.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.acceptConfirm = function() {
+  window.digiriskdolibarr.psychosocialScope.closeConfirm(true);
+};
+
+/**
+ * Annuler, ou la croix.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.cancelConfirm = function() {
+  window.digiriskdolibarr.psychosocialScope.closeConfirm(false);
+};
+
+/**
+ * Retient si l'appui commence sur le fond de la fenêtre : un texte sélectionné jusqu'au fond donne aussi un clic
+ * sur lui, qui ne doit pas la fermer.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @param  {Event} event Appui de la souris
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.pressConfirmBackdrop = function(event) {
+  window.digiriskdolibarr.psychosocialScope.confirmBackdropPressed = event.target === this;
+};
+
+/**
+ * Un clic sur le fond répond non.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @param  {Event} event Clic
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.clickConfirmBackdrop = function(event) {
+  const scope = window.digiriskdolibarr.psychosocialScope;
+
+  if (event.target === this && scope.confirmBackdropPressed) {
+    scope.closeConfirm(false);
+  }
+  scope.confirmBackdropPressed = false;
+};
+
+/**
+ * Clavier de la fenêtre de confirmation : Échap répond non, Tab reste dans la fenêtre. Saturne ferme la première
+ * fenêtre ouverte sur Échap et clique le premier bouton de son pied sur Entrée : par-dessus la fenêtre d'évaluation,
+ * ce serait elle. Rien ne sort donc d'ici ; Entrée garde son effet natif sur le bouton qui a le focus.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @param  {Event} event Touche enfoncée
+ * @return {void}
+ */
+window.digiriskdolibarr.psychosocialScope.confirmKeys = function(event) {
+  event.stopPropagation();
+
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    window.digiriskdolibarr.psychosocialScope.closeConfirm(false);
+    return;
+  }
+
+  if (event.key === 'Tab') {
+    const buttons = $(this).find('button');
+    const first   = buttons.first()[0];
+    const last    = buttons.last()[0];
+    if (event.shiftKey && (document.activeElement === first || !buttons.is(document.activeElement))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+};
+
+/**
  * Suit les liens vers le bloc : #rps-unit-ID sur l'onglet du niveau 0 montre la ligne de l'unité,
  * #rps-eval sur une unité ouvre son évaluation.
  *
@@ -1386,10 +1566,10 @@ window.digiriskdolibarr.psychosocialScope.showError = function(message) {
 /**
  * Enregistre l'évaluation : les réponses du volet actif, et les actions saisies, qui
  * deviennent des tâches du projet préfixées du facteur. Évaluer une unité non concernée demande
- * une confirmation : l'enregistrement la repasse concernée et efface son motif (#5881).
+ * une confirmation : l'enregistrement la repasse concernée et efface son motif (#5881, #6229).
  *
  * @since   23.5.1
- * @version 23.10.1
+ * @version 23.15.0
  *
  * @return {void}
  */
@@ -1451,9 +1631,20 @@ window.digiriskdolibarr.psychosocialScope.saveAssessment = function() {
         return;
       }
       // Une unité déclarée non concernée ne repasse concernée qu'avec l'accord explicite de l'utilisateur
-      if (result.body && result.body.code === 'not_concerned' && !payload.confirm_concerned && window.confirm(result.body.error)) {
-        payload.confirm_concerned = 1;
-        send();
+      if (result.body && result.body.code === 'not_concerned' && !payload.confirm_concerned) {
+        scope.confirm({
+          title: scope.label('notConcernedTitle'),
+          text: result.body.error,
+          confirm: scope.label('notConcernedConfirm')
+        }).then(function(confirmed) {
+          if (confirmed) {
+            payload.confirm_concerned = 1;
+            send();
+            return;
+          }
+          scope.showError(result.body.error);
+          button.prop('disabled', false);
+        });
         return;
       }
       scope.showError((result.body && result.body.error) ? result.body.error : scope.label('saveFailed'));
@@ -1580,10 +1771,10 @@ window.digiriskdolibarr.psychosocialScope.applyImportedGrid = function(body) {
 
 /**
  * Consolide les risques psychosociaux éclatés d'une unité en une seule évaluation. Comme en lot, un
- * récapitulatif est confirmé avant de lancer : les anciens risques partent aux archives (#6084).
+ * récapitulatif est confirmé avant de lancer : les anciens risques partent aux archives (#6084, #6229).
  *
  * @since   23.5.1
- * @version 23.14.0
+ * @version 23.15.0
  *
  * @return {void}
  */
@@ -1592,22 +1783,31 @@ window.digiriskdolibarr.psychosocialScope.consolidate = function() {
   const button = $(this);
   const label  = button.html();
 
-  if (!window.confirm(scope.label('consolidateConfirm', button.closest('.rps-scope').data('ref'), button.attr('data-legacy')))) {
-    return;
-  }
-
-  button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
-  scope.post({action: 'consolidate', fk_element: parseInt(button.attr('data-element'), 10)}).then(function(result) {
-    if (result.ok) {
-      window.location.reload();
+  scope.confirm({
+    title: scope.label('consolidateTitle', button.closest('.rps-scope').data('ref')),
+    text: scope.label('consolidateText'),
+    rows: button.siblings('.rps-legacy-risks')[0].content.cloneNode(true),
+    note: scope.label($('#rps_confirm_modal').attr('data-rating') === 'worst' ? 'consolidateRatedWorst' : 'consolidateRatedAverage'),
+    warning: scope.label('consolidateIrreversible'),
+    confirm: scope.label('consolidate')
+  }).then(function(confirmed) {
+    if (!confirmed) {
       return;
     }
-    button.prop('disabled', false).html(label);
-    // « Rien à consolider » n'est pas une erreur : la réponse porte alors un message
-    window.alert((result.body && (result.body.error || result.body.message)) ? (result.body.error || result.body.message) : scope.label('consolidationFailed'));
-  }).catch(function() {
-    button.prop('disabled', false).html(label);
-    window.alert(scope.label('consolidationFailed'));
+
+    button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> ').append(document.createTextNode(scope.label('consolidating')));
+    scope.post({action: 'consolidate', fk_element: parseInt(button.attr('data-element'), 10)}).then(function(result) {
+      if (result.ok) {
+        window.location.reload();
+        return;
+      }
+      button.prop('disabled', false).html(label);
+      // « Rien à consolider » n'est pas une erreur : la réponse porte alors un message
+      window.alert((result.body && (result.body.error || result.body.message)) ? (result.body.error || result.body.message) : scope.label('consolidationFailed'));
+    }).catch(function() {
+      button.prop('disabled', false).html(label);
+      window.alert(scope.label('consolidationFailed'));
+    });
   });
 };
 
@@ -1709,33 +1909,40 @@ window.digiriskdolibarr.psychosocialScope.saveTaskDue = function() {
 };
 
 /**
- * Supprime une action, après confirmation.
+ * Supprime une action, après confirmation (#6229).
  *
  * @since   23.5.1
- * @version 23.7.1
+ * @version 23.15.0
  *
  * @return {void}
  */
 window.digiriskdolibarr.psychosocialScope.deleteTask = function() {
+  const scope = window.digiriskdolibarr.psychosocialScope;
   const item  = $(this).closest('.rps-action-item');
   const card  = item.closest('.rps-unit-card');
-  const label = item.find('.rps-action-label').text().trim();
 
-  if (!window.confirm(window.digiriskdolibarr.psychosocialScope.label('confirmDeleteAction', label))) {
-    return;
-  }
-  window.digiriskdolibarr.psychosocialScope.saveTask(item, {action: 'task_delete'}, function() {
-    item.remove();
-    window.digiriskdolibarr.psychosocialScope.refreshTaskCount(card);
+  scope.confirm({
+    title: scope.label('deleteActionTitle'),
+    text: scope.label('confirmDeleteAction', item.find('.rps-action-label').text().trim()),
+    confirm: scope.label('delete'),
+    danger: true
+  }).then(function(confirmed) {
+    if (!confirmed) {
+      return;
+    }
+    scope.saveTask(item, {action: 'task_delete'}, function() {
+      item.remove();
+      scope.refreshTaskCount(card);
+    });
   });
 };
 
 /**
  * Délie une action liée au risque psychosocial de l'unité, après confirmation : l'action reste dans le plan
- * d'action du risque pour lequel elle a été créée (#5878).
+ * d'action du risque pour lequel elle a été créée (#5878, #6229).
  *
  * @since   23.10.1
- * @version 23.10.1
+ * @version 23.15.0
  *
  * @return {void}
  */
@@ -1744,12 +1951,18 @@ window.digiriskdolibarr.psychosocialScope.unlinkTask = function() {
   const item  = $(this).closest('.rps-action-item');
   const card  = item.closest('.rps-unit-card');
 
-  if (!window.confirm(scope.label('confirmUnlinkAction', item.find('.rps-action-label').text().trim()))) {
-    return;
-  }
-  scope.saveTask(item, {action: 'task_unlink'}, function() {
-    item.remove();
-    scope.refreshTaskCount(card);
+  scope.confirm({
+    title: scope.label('unlinkActionTitle'),
+    text: scope.label('confirmUnlinkAction', item.find('.rps-action-label').text().trim()),
+    confirm: scope.label('unlink')
+  }).then(function(confirmed) {
+    if (!confirmed) {
+      return;
+    }
+    scope.saveTask(item, {action: 'task_unlink'}, function() {
+      item.remove();
+      scope.refreshTaskCount(card);
+    });
   });
 };
 
@@ -2171,11 +2384,11 @@ window.digiriskdolibarr.psychosocialScope.saveCriterion = function() {
 };
 
 /**
- * Supprime la question du formulaire, après confirmation. Une question qui a des réponses est refusée par le
- * serveur : elle se désactive à la place.
+ * Supprime la question du formulaire, après confirmation (#6229). Une question qui a des réponses est refusée
+ * par le serveur : elle se désactive à la place.
  *
  * @since   23.12.0
- * @version 23.12.0
+ * @version 23.15.0
  *
  * @return {void}
  */
@@ -2184,16 +2397,27 @@ window.digiriskdolibarr.psychosocialScope.deleteCriterion = function() {
   const modal = $('#rps_dict_modal');
   const id    = parseInt(modal.find('.rps-dict-form:not(.rps-dict-reword) .rps-dict-form-id').val(), 10) || 0;
 
-  if (!id || !window.confirm(modal.data('label-confirm-delete'))) {
+  if (!id) {
     return;
   }
 
-  scope.postCriterion({action: 'delete', id: id}).then(function(result) {
-    if (!result.ok) {
-      scope.showCriterionError((result.body && result.body.error) || '');
+  // Le libellé enregistré, pas celui que le formulaire est peut-être en train de changer
+  scope.confirm({
+    title: scope.label('deleteCriterionTitle'),
+    text: scope.label('confirmDeleteCriterion', modal.find('.rps-dict-row[data-id="' + id + '"]').attr('data-label') || ''),
+    confirm: scope.label('delete'),
+    danger: true
+  }).then(function(confirmed) {
+    if (!confirmed) {
       return;
     }
-    window.digiriskdolibarr.psychosocialScope.reloadCriteria();
+    scope.postCriterion({action: 'delete', id: id}).then(function(result) {
+      if (!result.ok) {
+        scope.showCriterionError((result.body && result.body.error) || '');
+        return;
+      }
+      window.digiriskdolibarr.psychosocialScope.reloadCriteria();
+    });
   });
 };
 

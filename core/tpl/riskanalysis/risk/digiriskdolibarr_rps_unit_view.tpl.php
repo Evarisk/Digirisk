@@ -387,15 +387,49 @@ if (!empty($rpsAssessmentByElement[(int) $object->id]['id'])) {
     <?php // Anciens risques, un par facteur, que la consolidation archive : un seul suffit a la proposer (#5883)
     if (!empty($rpsUnitLine['legacyFactors'])) :
         // Les references des risques sont des donnees : echappees a part, puis glissees a la place du second %s
-        $rpsOrphanRefs = implode(', ', array_slice($rpsUnitLine['legacy'], 0, 5)) . (count($rpsUnitLine['legacy']) > 5 ? '…' : ''); ?>
+        $rpsOrphanRefs = implode(', ', array_slice(array_column($rpsUnitLine['legacy'], 'ref'), 0, 5)) . (count($rpsUnitLine['legacy']) > 5 ? '…' : '');
+
+        // Dans la fenetre de confirmation, les risques suivent l'ordre des facteurs du bloc (#6229)
+        $rpsLegacyRisksOfUnit = $rpsUnitLine['legacy'];
+        usort($rpsLegacyRisksOfUnit, static function (array $a, array $b): int {
+            return $a['factor'] <=> $b['factor'];
+        }); ?>
         <div class="rps-note">
             <span>
                 <i class="fas fa-info-circle"></i>
                 <?php echo str_replace('%s', dol_escape_htmltag($rpsOrphanRefs), $langs->trans('PsychosocialOrphansNote', count($rpsUnitLine['legacy']), '%s')); ?>
             </span>
-            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>" data-legacy="<?php echo count($rpsUnitLine['legacy']); ?>">
+            <button type="button" class="wpeo-button button-grey button-size-small rps-consolidate" data-element="<?php echo (int) $object->id; ?>">
                 <i class="fas fa-compress"></i> <?php echo $langs->trans('PsychosocialConsolidateOneLine'); ?>…
             </button>
+            <template class="rps-legacy-risks">
+                <?php foreach ($rpsLegacyRisksOfUnit as $rpsLegacyRisk) :
+                    $rpsLegacyFactorName = $langs->transnoentities($rpsSubCategoriesAll[$rpsLegacyRisk['factor']]['label']);
+                    // Description du risque et commentaire de son evaluation, sauf s'ils ne font que nommer le facteur
+                    $rpsLegacyTexts = array_filter(
+                        array_unique(array_map('dol_string_nohtmltag', $rpsLegacyRisk['texts'])),
+                        static function (string $text) use ($rpsLegacyFactorName): bool {
+                            return $text !== '' && mb_strtolower($text) !== mb_strtolower($rpsLegacyFactorName);
+                        }
+                    ); ?>
+                    <li>
+                        <span class="rps-cell" data-scale="<?php echo $rpsLegacyRisk['level']; ?>"><?php echo $rpsLegacyRisk['level'] ?: ''; ?></span>
+                        <span class="rps-confirm-risk">
+                            <span><?php if ($rpsLegacyRisk['level']) : ?><b>F<?php echo $rpsLegacyRisk['factor'] + 1; ?></b> <?php endif; ?><?php echo dol_escape_htmltag($rpsLegacyFactorName); ?></span>
+                            <span class="rps-confirm-risk-detail">
+                                <?php echo dol_escape_htmltag($rpsLegacyRisk['ref']); ?>
+                                <?php if ($rpsLegacyRisk['date'] !== '') : ?>
+                                    · <?php echo $langs->trans('PsychosocialRiskAssessedOn', dol_print_date(strtotime($rpsLegacyRisk['date']), 'day')); ?>
+                                <?php endif; ?>
+                            </span>
+                            <?php foreach ($rpsLegacyTexts as $rpsLegacyText) : ?>
+                                <span class="rps-confirm-risk-text"><?php echo dol_escape_htmltag($rpsLegacyText); ?></span>
+                            <?php endforeach; ?>
+                        </span>
+                        <span class="rps-factor-level"><?php echo $rpsLegacyRisk['level'] ? $rpsScale[$rpsLegacyRisk['level']]['label'] : $langs->trans('PsychosocialNotInRating'); ?></span>
+                    </li>
+                <?php endforeach; ?>
+            </template>
         </div>
     <?php endif; ?>
 </div>

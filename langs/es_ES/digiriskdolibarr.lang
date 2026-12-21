@@ -58,7 +58,13 @@ HowToSharedElement          = Para más información sobre la configuración de 
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Configuración de los elementos compartidos (riesgos/señalizaciones)
-DisabledSharedElement       = Opción desactivada porque Multiempresa no está activado o la configuración de los elementos compartidos (riesgos/señalizaciones) no se ha realizado
+SharedElementMulticompanyDisabled = Opción no disponible: el módulo Multi Compañía no está activado.
+SharedElementSharingOptionsOff    = Opción no disponible: opciones del módulo Multi Compañía que hay que activar:
+SharedElementNoEntityChosen       = Opción no disponible: no se ha elegido ninguna entidad en el bloque «%s» de la ficha de esta entidad.
+SharedElementEntitiesDisabled     = Opción no disponible: las entidades elegidas en el bloque «%s» de la ficha de esta entidad están desactivadas.
+SharedElementOpenSetup            = Abrir la configuración
+SharedElementSetupByAdmin         = A realizar por un administrador.
+SharedElementSetupBySuperAdmin    = A realizar por el superadministrador.
 DigiriskEventAutoDesc       = Defina aquí los eventos para los que Digirisk creará automáticamente una entrada en la agenda. Cada evento contiene la información relativa a la acción realizada.
 DigiriskActionsEvents       = Eventos para los que Digirisk debe insertar automáticamente un evento en la agenda.
 DigiriskDolibarr            = Digirisk
@@ -1397,7 +1403,7 @@ OnTheTask                                = a la tarea
 TaskTimeSpentDuration                    = Duración del tiempo dedicado
 TaskTimeSpentDurationDescription         = El tiempo dedicado añadido por defecto a cada tarea
 NoTaskShared                             = Ninguna tarea compartida
-WarningTaskLabel                         = Atención, ha superado el número máximo de caracteres permitido (255)
+CharactersRemaining                      = %s caracteres restantes
 ErrorRecordHasSubTasks                   = La tarea tiene hijos
 TotalConsumedTime                        = Total del tiempo dedicado al proyecto
 TotalConsumedTimeAmount                  = Coste del tiempo dedicado

@@ -58,7 +58,13 @@ HowToSharedElement          = Weitere Informationen zur Konfiguration der geteil
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Konfiguration der geteilten Elemente (Risiken/Kennzeichnungen)
-DisabledSharedElement       = Option deaktiviert, weil Multi-Company nicht aktiviert ist oder die Konfiguration der geteilten Elemente (Risiken/Kennzeichnungen) nicht durchgeführt wurde
+SharedElementMulticompanyDisabled = Option nicht verfügbar: Das Modul Multi-Company ist nicht aktiviert.
+SharedElementSharingOptionsOff    = Option nicht verfügbar: zu aktivierende Optionen des Moduls Multi-Company:
+SharedElementNoEntityChosen       = Option nicht verfügbar: Im Block „%s“ der Karte dieser Entität ist keine Entität ausgewählt.
+SharedElementEntitiesDisabled     = Option nicht verfügbar: Die im Block „%s“ der Karte dieser Entität ausgewählten Entitäten sind deaktiviert.
+SharedElementOpenSetup            = Einrichtung öffnen
+SharedElementSetupByAdmin         = Von einem Administrator durchzuführen.
+SharedElementSetupBySuperAdmin    = Vom Superadministrator durchzuführen.
 DigiriskEventAutoDesc       = Legen Sie hier die Ereignisse fest, für die Digirisk automatisch einen Eintrag im Kalender erstellt. Jedes Ereignis enthält die Informationen zur durchgeführten Aktion.
 DigiriskActionsEvents       = Ereignisse, für die Digirisk automatisch einen Eintrag im Kalender anlegen soll.
 DigiriskDolibarr            = Digirisk
@@ -1397,7 +1403,7 @@ OnTheTask                                = an der Aufgabe
 TaskTimeSpentDuration                    = Dauer der aufgewendeten Zeit
 TaskTimeSpentDurationDescription         = Die standardmäßig zu jeder Aufgabe hinzugefügte aufgewendete Zeit
 NoTaskShared                             = Keine geteilten Aufgaben
-WarningTaskLabel                         = Achtung, Sie haben die maximal zulässige Zeichenzahl (255) überschritten
+CharactersRemaining                      = %s Zeichen verbleibend
 ErrorRecordHasSubTasks                   = Die Aufgabe hat untergeordnete Elemente
 TotalConsumedTime                        = Gesamte aufgewendete Zeit im Projekt
 TotalConsumedTimeAmount                  = Kosten der aufgewendeten Zeit

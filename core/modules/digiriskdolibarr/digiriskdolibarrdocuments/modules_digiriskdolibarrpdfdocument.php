@@ -242,6 +242,12 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     protected ?array $exposureData = null;
 
     /**
+     * @var array|null Perimetre et evaluations RPS de l'entite, lus une fois pour les tableaux, les compteurs et le
+     *                 detail (#5879) : voir loadPsychosocialLines()
+     */
+    protected ?array $psychosocialLines = null;
+
+    /**
      * @var string Reglage qui imprime les actions terminees, propre a chaque document
      */
     protected string $showTaskDoneConst = 'DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_SHOW_TASK_DONE';
@@ -660,7 +666,11 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
         $rows = array_values($rows);
         if (!empty($rows[0]['_next']) && isset($rows[1])) {
-            $this->checkPageBreak($pdf, 7.6 + $this->tableRowHeight($pdf, $rows[0], $widths, $textSize) + $this->tableRowHeight($pdf, $rows[1], $widths, $textSize));
+            $this->checkPageBreak($pdf, $this->tableHeaderHeight($pdf, $header, $widths, $size) + $this->tableRowHeight($pdf, $rows[0], $widths, $textSize) + $this->tableRowHeight($pdf, $rows[1], $widths, $textSize));
+        } elseif (!empty($header)) {
+            // L'entete ne termine jamais une page : il passe a la suivante avec sa premiere ligne, dans la limite d'une
+            // ligne raisonnable, au lieu d'y etre repete
+            $this->checkPageBreak($pdf, $this->tableHeaderHeight($pdf, $header, $widths, $size) + min($this->tableRowHeight($pdf, $rows[0], $widths, $textSize), 30));
         }
         if (!empty($header)) {
             $this->drawTableHeader($pdf, $header, $widths, $size);
@@ -815,37 +825,138 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      */
     protected function drawTableHeader($pdf, array $header, array $widths, float $size)
     {
-        $y = $pdf->GetY();
+        $y      = $pdf->GetY();
+        $layout = $this->tableHeaderLayout($pdf, $header, $widths, $size);
+        $height = $layout['height'];
 
         $pdf->setFontSpacing(0.2);
         $pdf->SetTextColor($this->inkMuted[0], $this->inkMuted[1], $this->inkMuted[2]);
 
         $x = $this->marge_gauche;
-        foreach ($header as $column => $label) {
-            $isArray = is_array($label);
-            $text    = dol_strtoupper($isArray ? ($label['text'] ?? '') : $label);
-            $align   = ($isArray && !empty($label['align'])) ? $label['align'] : 'L';
-            $inner   = $widths[$column] - (2 * self::CELL_PAD);
+        foreach ($layout['cells'] as $column => $cell) {
+            $inner = $widths[$column] - (2 * self::CELL_PAD);
+            $pdf->SetFont('', 'B', $cell['size']);
 
-            // Sans bordure verticale, rien n'arrete un entete trop long : Cell le laisse
-            // deborder sur la colonne suivante. La police retrecit donc jusqu'a ce qu'il tienne
-            $fontSize = $size - 3;
-            $pdf->SetFont('', 'B', $fontSize);
-            while ($fontSize > 4.5 && $pdf->GetStringWidth($text) > $inner) {
-                $fontSize -= 0.5;
-                $pdf->SetFont('', 'B', $fontSize);
+            if (count($cell['lines']) === 1) {
+                $pdf->SetXY($x + self::CELL_PAD, $y);
+                $pdf->Cell($inner, $height, $cell['lines'][0], 0, 0, $cell['align']);
+            } else {
+                // Les lignes d'un entete replie sont centrees, ensemble, dans la hauteur de l'entete
+                $lineHeight = $this->tableHeaderLineHeight($cell['size']);
+                $top        = $y + (($height - (count($cell['lines']) * $lineHeight)) / 2);
+                foreach ($cell['lines'] as $index => $line) {
+                    $pdf->SetXY($x + self::CELL_PAD, $top + ($index * $lineHeight));
+                    $pdf->Cell($inner, $lineHeight, $line, 0, 0, $cell['align'], false, '', 0, true);
+                }
             }
-
-            $pdf->SetXY($x + self::CELL_PAD, $y);
-            $pdf->Cell($inner, 6.5, $text, 0, 0, $align);
             $x += $widths[$column];
         }
 
         $pdf->setFontSpacing(0);
         $pdf->SetTextColor(0, 0, 0);
 
-        $this->hairline($pdf, $y + 6.8, 0.45, $this->ink);
-        $pdf->SetXY($this->marge_gauche, $y + 7.6);
+        $this->hairline($pdf, $y + $height + 0.3, 0.45, $this->ink);
+        $pdf->SetXY($this->marge_gauche, $y + $height + 1.1);
+    }
+
+    /**
+     * Place prise par la ligne d'entete d'un tableau de table(), filet compris.
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  array $header Entetes
+     * @param  array $widths Largeurs de colonnes
+     * @param  float $size   Taille de police
+     * @return float         Hauteur en mm, 0 pour un tableau sans entete
+     */
+    protected function tableHeaderHeight($pdf, array $header, array $widths, float $size): float
+    {
+        if (empty($header)) {
+            return 0;
+        }
+
+        return $this->tableHeaderLayout($pdf, $header, $widths, $size)['height'] + 1.1;
+    }
+
+    /**
+     * Met en lignes les entetes d'un tableau de table().
+     *
+     * Sans bordure verticale, rien n'arrete un entete trop long : Cell le laisserait deborder sur les colonnes
+     * voisines. Un entete tient sur une ligne tant que sa police, en retrecissant jusqu'a 4,5 points, l'y fait
+     * tenir. Un entete plus long, le nom d'une unite de travail en tete de colonne par exemple, se replie entre
+     * ses mots, jamais au milieu d'un mot, dans sa taille de depart : sa police ne retrecit que si son mot le plus
+     * long ne tient pas dans la colonne.
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  array $header Entetes, chaines ou ['text' => string, 'align' => string]
+     * @param  array $widths Largeurs de colonnes
+     * @param  float $size   Taille de police
+     * @return array         ['cells' => [colonne => ['lines' => string[], 'size' => float, 'align' => string]], 'height' => mm,
+     *                       sans le filet]
+     */
+    protected function tableHeaderLayout($pdf, array $header, array $widths, float $size): array
+    {
+        $pdf->setFontSpacing(0.2);
+
+        $cells      = [];
+        $textHeight = 0;
+        foreach ($header as $column => $label) {
+            $isArray = is_array($label);
+            $text    = dol_strtoupper((string) ($isArray ? ($label['text'] ?? '') : $label));
+            $inner   = ($widths[$column] ?? 0) - (2 * self::CELL_PAD);
+            $start   = $size - 3;
+
+            $fontSize = $start;
+            $pdf->SetFont('', 'B', $fontSize);
+            while ($fontSize > 4.5 && $pdf->GetStringWidth($text) > $inner) {
+                $fontSize -= 0.5;
+                $pdf->SetFont('', 'B', $fontSize);
+            }
+
+            $lines = [$text];
+            if ($pdf->GetStringWidth($text) > $inner) {
+                $words    = preg_split('/\s+/', trim($text));
+                $fontSize = $start;
+                $pdf->SetFont('', 'B', $fontSize);
+                foreach ($words as $word) {
+                    while ($fontSize > 4.5 && $pdf->GetStringWidth($word) > $inner) {
+                        $fontSize -= 0.25;
+                        $pdf->SetFont('', 'B', $fontSize);
+                    }
+                }
+
+                $lines = [];
+                $line  = '';
+                foreach ($words as $word) {
+                    $candidate = ($line === '') ? $word : $line . ' ' . $word;
+                    if ($line !== '' && $pdf->GetStringWidth($candidate) > $inner) {
+                        $lines[] = $line;
+                        $line    = $word;
+                    } else {
+                        $line = $candidate;
+                    }
+                }
+                $lines[] = $line;
+            }
+
+            $cells[$column] = ['lines' => $lines, 'size' => $fontSize, 'align' => ($isArray && !empty($label['align'])) ? $label['align'] : 'L'];
+            $textHeight     = max($textHeight, count($lines) * $this->tableHeaderLineHeight($fontSize));
+        }
+
+        $pdf->setFontSpacing(0);
+
+        // Un entete d'une ligne garde la hauteur de toujours, un entete replie l'agrandit
+        return ['cells' => $cells, 'height' => max(6.5, $textHeight + 2.2)];
+    }
+
+    /**
+     * Hauteur d'une ligne d'un entete replie.
+     *
+     * @param  float $fontSize Taille de police de l'entete
+     * @return float           Hauteur en mm
+     */
+    protected function tableHeaderLineHeight(float $fontSize): float
+    {
+        return $fontSize * 0.3528 * 1.25;
     }
 
     /**
@@ -1782,7 +1893,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         $stats['byCategory']  = $this->countRisksByCategory($stats['risks']);
         $stats['byElement']   = $this->groupRisksByElement($stats['risks']);
         $stats['actionPlan']  = $this->summarizeActionPlan($stats['riskTasks']);
-        $stats['rps']         = $this->summarizePsychosocialScope($stats['elements'], $riskInfos['current']['psychosocialRisksByGPUT'] ?? []);
+        $stats['rps']         = $this->summarizePsychosocialScope($stats['elements']);
         $stats['rpsByElement'] = $riskInfos['current']['psychosocialRisksByGPUT'] ?? [];
         $stats['rpsByFactor']  = $riskInfos['current']['riskBySubCategories'] ?? [];
         $stats['accidents']   = $this->countAccidents();
@@ -1898,20 +2009,17 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     /**
      * Qualification RPS des unites de travail.
      *
-     * La qualification est prise une seule fois, dans le bloc psychosocial de la liste des
-     * risques, et stockee dans llx_digiriskdolibarr_rpsscope : 1 concernee, 0 non concernee,
-     * -1 a qualifier. Une unite sans ligne est a qualifier elle aussi. Une unite est dite
-     * evaluee des qu'elle porte une cotation sur au moins un facteur.
+     * Comptee sur les lignes du bloc RPS (loadPsychosocialLines()), pour que le document donne les chiffres de
+     * l'ecran (#5879) : une unite a qualifier qui porte deja un risque psychosocial y est concernee, et une unite
+     * declaree non concernee n'y est jamais evaluee, meme avec d'anciens risques.
      *
-     * @param  array $elements                Elements du perimetre
-     * @param  array $psychosocialRisksByGPUT Cotations RPS par element et par facteur
-     * @return array                          ['units', 'concerned', 'notConcerned', 'toQualify', 'assessed',
-     *                                        'assessedConcerned' => unites concernees et evaluees]
+     * @param  array $elements Elements du perimetre
+     * @return array           ['units', 'concerned', 'notConcerned', 'toQualify', 'assessed',
+     *                         'assessedConcerned' => unites concernees et evaluees]
+     * @throws Exception
      */
-    protected function summarizePsychosocialScope(array $elements, array $psychosocialRisksByGPUT): array
+    protected function summarizePsychosocialScope(array $elements): array
     {
-        require_once __DIR__ . '/../../../../class/riskanalysis/rpsscope.class.php';
-
         $summary = ['units' => 0, 'concerned' => 0, 'notConcerned' => 0, 'toQualify' => 0, 'assessed' => 0, 'assessedConcerned' => 0];
 
         $workUnitIds = [];
@@ -1926,49 +2034,207 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
             return $summary;
         }
 
-        $scope = RpsScope::getStatesByElement($this->db);
-
-        // Groupements evalues eux-memes, quand la configuration les fait evaluer (#6146) : une unite sans evaluation
-        // propre reprend celle du plus proche au-dessus d'elle, et compte comme concernee et evaluee, sauf declaree
-        // non concernee. Meme regle que digiriskdolibarr_rps_scope_data.tpl.php
-        $parents            = [];
-        $assessedGroupments = [];
-        if (Risk::isPsychosocialGroupmentAssessment()) {
-            foreach ($elements as $elementId => $element) {
-                $parents[(int) $elementId] = (int) ($element['object']->fk_parent ?? 0);
-                if (($element['object']->element_type ?? '') == 'groupment' && !empty($psychosocialRisksByGPUT[$elementId])
-                    && ($scope[$elementId]['state'] ?? RpsScope::STATE_TO_QUALIFY) !== RpsScope::STATE_NOT_CONCERNED) {
-                    $assessedGroupments[(int) $elementId] = true;
-                }
-            }
-        }
-
+        $lines = array_column($this->loadPsychosocialLines()['lines'], null, 'id');
         foreach (array_keys($workUnitIds) as $unitId) {
-            $state    = $scope[$unitId]['state'] ?? RpsScope::STATE_TO_QUALIFY;
-            $assessed = !empty($psychosocialRisksByGPUT[$unitId]);
-            if (!$assessed && $state !== RpsScope::STATE_NOT_CONCERNED && !empty($assessedGroupments)
-                && Risk::getPsychosocialCoveringGroupment($unitId, $parents, $assessedGroupments) > 0) {
-                $state    = RpsScope::STATE_CONCERNED;
-                $assessed = true;
-            }
-
-            if ($state === 1) {
+            $state = $lines[$unitId]['state'] ?? RpsScope::STATE_TO_QUALIFY;
+            if ($state === RpsScope::STATE_CONCERNED) {
                 $summary['concerned']++;
-            } elseif ($state === 0) {
+            } elseif ($state === RpsScope::STATE_NOT_CONCERNED) {
                 $summary['notConcerned']++;
             } else {
                 $summary['toQualify']++;
             }
 
-            if ($assessed) {
+            // Le bloc RPS ne cote que les unites concernees
+            if (!empty($lines[$unitId]['done'])) {
                 $summary['assessed']++;
-                if ($state === 1) {
-                    $summary['assessedConcerned']++;
-                }
+                $summary['assessedConcerned']++;
             }
         }
 
         return $summary;
+    }
+
+    /**
+     * Perimetre et evaluations RPS de l'entite, tels que les lit le bloc RPS (digiriskdolibarr_rps_scope_data.tpl.php) :
+     * lus au premier appel, relus si le meme modele sert a une autre entite.
+     *
+     * @return array ['entity', 'elements' => GP/UT actifs par identifiant, 'lines' => unites de travail,
+     *               'groupmentLines' => groupements, quand la configuration les fait evaluer (#6146),
+     *               'assessments' => derniere evaluation consolidee par element (RpsAnswer::fetchLatestByElement()),
+     *               'subCategories' => les 6 facteurs, par position]
+     * @throws Exception
+     */
+    protected function loadPsychosocialLines(): array
+    {
+        // $db et $langs servent au gabarit
+        global $conf, $db, $langs;
+
+        if ($this->psychosocialLines !== null && $this->psychosocialLines['entity'] == $conf->entity) {
+            return $this->psychosocialLines;
+        }
+
+        require_once __DIR__ . '/../../../../class/digiriskelement.class.php';
+        require_once __DIR__ . '/../../../../class/riskanalysis/risk.class.php';
+
+        $digiriskElement           = new DigiriskElement($this->db);
+        $activeDigiriskElementList = $digiriskElement->getActiveDigiriskElements();
+        if (!is_array($activeDigiriskElementList)) {
+            $activeDigiriskElementList = [];
+        }
+
+        // Le gabarit remplit ces tableaux, sauf les evaluations : lues ici, il les reprend sans les relire
+        $rpsLines               = [];
+        $rpsGroupmentLines      = [];
+        $rpsSubCategories       = [];
+        $rpsAssessmentByElement = RpsAnswer::fetchLatestByElement($this->db);
+        require __DIR__ . '/../../../tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_data.tpl.php';
+
+        $this->psychosocialLines = [
+            'entity'         => $conf->entity,
+            'elements'       => $activeDigiriskElementList,
+            'lines'          => $rpsLines,
+            'groupmentLines' => $rpsGroupmentLines,
+            'assessments'    => $rpsAssessmentByElement,
+            'subCategories'  => $rpsSubCategories,
+        ];
+
+        return $this->psychosocialLines;
+    }
+
+    /**
+     * Ce que le document unique imprime du perimetre RPS - issue #5879 : la methode et la date d'evaluation des unites
+     * concernees, le motif des unites non concernees, le niveau de chaque facteur, et le contexte de prevention.
+     *
+     * Les niveaux sont ceux du bloc RPS de chaque unite, et non ceux des risques charges par le document : une unite
+     * declaree non concernee n'en a pas, meme si elle porte encore d'anciens risques.
+     *
+     * @param  array     $elements                Elements du document, dans l'ordre de l'arborescence (id => ['object', 'depth'])
+     * @param  array     $psychosocialRisksByGPUT Cotations de Risk::loadRiskInfos(), par element, position et date : les
+     *                                            groupements que la configuration ne fait pas evaluer, et le contexte
+     *                                            releve avec l'ancienne methode
+     * @param  Translate $outputLangs             Lang object
+     * @return array                              concerned (label, groupment, method, date, value et level, 0 si pas encore evaluee),
+     *                                            notConcerned (label, reason, date), assessments (par element : label,
+     *                                            date, levels de 1 a 4 par facteur) et context (positions 6 et 7 : name,
+     *                                            level, date et label de l'element de la derniere reponse)
+     * @throws Exception
+     */
+    protected function loadPsychosocialScope(array $elements, array $psychosocialRisksByGPUT, Translate $outputLangs): array
+    {
+        $rps   = $this->loadPsychosocialLines();
+        $lines = array_column(array_merge($rps['lines'], array_values($rps['groupmentLines'])), null, 'id');
+        $scope = ['concerned' => [], 'notConcerned' => [], 'assessments' => [], 'context' => []];
+
+        // Derniere reponse au contexte de prevention et a l'impact, qui decrivent l'entreprise et non une unite
+        $answers       = [];
+        $contextAnswer = function (int $position, int $level, string $date, string $label) use (&$answers) {
+            if ($level > 0 && (!isset($answers[$position]) || $date > $answers[$position]['date'])) {
+                $answers[$position] = ['level' => $level, 'date' => $date, 'label' => $label];
+            }
+        };
+
+        foreach ($elements as $elementId => $element) {
+            $label = $element['object']->ref . ' - ' . $element['object']->label;
+            $line  = $lines[$elementId] ?? null;
+
+            if ($line !== null && $line['state'] === RpsScope::STATE_NOT_CONCERNED) {
+                $reason                  = trim(digiriskstandard_html_to_text((string) $line['reason']));
+                $scope['notConcerned'][] = [
+                    'label'  => $label,
+                    'reason' => dol_strlen($reason) ? $reason : $outputLangs->transnoentities('PsychosocialReasonMissing'),
+                    'date'   => (int) $line['scopeDate'],
+                ];
+                continue;
+            }
+
+            // Une unite concernee est citee meme sans evaluation, un groupement seulement s'il porte la sienne
+            $coveredBy = (int) ($line['coveredBy']['id'] ?? 0);
+            $ownDone   = $line !== null && $line['done'] && $coveredBy == 0;
+            if ($line !== null && $line['state'] === RpsScope::STATE_CONCERNED && ($ownDone || $element['object']->element_type == 'workunit')) {
+                $method = '';
+                if ($line['done']) {
+                    $assessment = $rps['assessments'][$coveredBy ?: $elementId] ?? null;
+                    $method     = $this->psychosocialMethodLabel($assessment === null ? 'legacy' : RpsAnswer::getMethodOfCriteria(array_keys($assessment['criteria'])), $outputLangs);
+                }
+                if ($coveredBy > 0) {
+                    $method = $outputLangs->transnoentities('DigiriskDuRpsMethodCovered', $method, $line['coveredBy']['ref']);
+                }
+
+                $scope['concerned'][] = [
+                    'label'     => $label,
+                    'groupment' => $element['object']->element_type != 'workunit',
+                    'method'    => $method,
+                    'date'      => ($line['done'] && !empty($line['date'])) ? $this->db->jdate($line['date']) : 0,
+                    'value'     => $line['done'] ? (float) $line['average'] : 0.0,
+                    'level'     => $line['done'] ? (int) $line['band'] : 0,
+                ];
+            }
+
+            foreach ($rps['assessments'][$elementId]['context'] ?? [] as $position => $level) {
+                $contextAnswer((int) $position, (int) $level, (string) $rps['assessments'][$elementId]['date'], $label);
+            }
+
+            // Risques de l'ancienne methode : le contexte partout, les facteurs des seuls elements absents du bloc RPS
+            $levels     = [];
+            $latestDate = '';
+            foreach ($psychosocialRisksByGPUT[$elementId] ?? [] as $position => $cotations) {
+                krsort($cotations);
+                $date  = (string) array_key_first($cotations);
+                $level = Risk::getPsychosocialScaleOfCotation((int) reset($cotations));
+                if ($position > 5) {
+                    $contextAnswer((int) $position, $level, $date, $label);
+                } else {
+                    $levels[(int) $position] = $level;
+                    $latestDate              = max($latestDate, $date);
+                }
+            }
+            if ($line !== null) {
+                $levels     = $ownDone ? $line['levels'] : [];
+                $latestDate = (string) $line['date'];
+            }
+            if (!empty($levels)) {
+                $scope['assessments'][$elementId] = [
+                    'label'  => $label,
+                    'date'   => dol_strlen($latestDate) ? $this->db->jdate($latestDate) : 0,
+                    'levels' => $levels,
+                ];
+            }
+        }
+
+        foreach (Risk::getDangerSubCategories()[Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [] as $subCategory) {
+            $position = (int) $subCategory['position'];
+            if (isset($answers[$position])) {
+                $scope['context'][$position] = [
+                    'name'  => $outputLangs->transnoentities($subCategory['label']),
+                    'level' => $answers[$position]['level'],
+                    'date'  => dol_strlen($answers[$position]['date']) ? $this->db->jdate($answers[$position]['date']) : 0,
+                    'label' => $answers[$position]['label'],
+                ];
+            }
+        }
+
+        return $scope;
+    }
+
+    /**
+     * Nom d'une methode d'evaluation des RPS.
+     *
+     * @param  string    $method      grid, point, consolidation (RpsAnswer::getMethodOfCriteria()) ou legacy, un risque
+     *                                par facteur
+     * @param  Translate $outputLangs Lang object
+     * @return string                 Nom, vide si la methode n'est pas connue
+     */
+    protected function psychosocialMethodLabel(string $method, Translate $outputLangs): string
+    {
+        $keys = [
+            'grid'          => 'PsychosocialQuestionnaireMethodGridShort',
+            'point'         => 'PsychosocialQuestionnaireMethodPointShort',
+            'consolidation' => 'DigiriskDuRpsMethodConsolidation',
+            'legacy'        => 'DigiriskDuRpsMethodLegacy',
+        ];
+
+        return isset($keys[$method]) ? $outputLangs->transnoentities($keys[$method]) : '';
     }
 
     /**
@@ -1983,37 +2249,24 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
      * @param  array     $elements    Elements du document, dans l'ordre de l'arborescence (id => ['object', 'depth'])
      * @param  Translate $outputLangs Lang object
      * @return array                  Par element, dans l'ordre de l'arborescence : label, type, date, method (grid,
-     *                                point ou vide), level (1 a 4), value (moyenne ou niveau le plus eleve), comment,
+     *                                point, consolidation ou vide), level (1 a 4), value (moyenne ou niveau le plus eleve), comment,
      *                                covers (unites qui reprennent son evaluation, par identifiant), factors (par position : name, key,
      *                                level, 0 pour le contexte, answers) et tasks
      * @throws Exception
      */
     protected function loadPsychosocialDetail(array $elements, Translate $outputLangs): array
     {
-        global $db, $langs;
-
-        require_once __DIR__ . '/../../../../class/digiriskelement.class.php';
-        require_once __DIR__ . '/../../../../class/riskanalysis/risk.class.php';
-
-        $digiriskElement           = new DigiriskElement($this->db);
-        $activeDigiriskElementList = $digiriskElement->getActiveDigiriskElements();
-        if (!is_array($activeDigiriskElementList) || empty($elements)) {
+        if (empty($elements)) {
             return [];
         }
 
-        // Dernieres evaluations consolidees : lues ici, le gabarit les reprend sans les relire
-        $rpsAssessmentByElement = RpsAnswer::fetchLatestByElement($this->db);
-        if (empty($rpsAssessmentByElement)) {
+        // Perimetre et actions de chaque unite, tels que les lit le bloc RPS
+        $rps = $this->loadPsychosocialLines();
+        if (empty($rps['assessments'])) {
             return [];
         }
 
-        // Perimetre et actions de chaque unite, tels que les lit le bloc RPS : le gabarit remplit $rpsLines et
-        // $rpsGroupmentLines
-        $rpsLines          = [];
-        $rpsGroupmentLines = [];
-        require __DIR__ . '/../../../tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_data.tpl.php';
-
-        return $this->buildPsychosocialDetail($elements, $rpsLines, $rpsGroupmentLines, $rpsAssessmentByElement, $outputLangs);
+        return $this->buildPsychosocialDetail($elements, $rps['lines'], $rps['groupmentLines'], $rps['assessments'], $outputLangs);
     }
 
     /**
@@ -2154,16 +2407,6 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
             }
             ksort($factors);
 
-            // Methode lue sur les criteres, comme le DU les distingue : 900 et plus pour "Faire le point"
-            $method = '';
-            if (min($criteria) >= RpsAnswer::POINT_CRITERION_START && max($criteria) < RpsAnswer::POINT_CRITERION_START + 100) {
-                $method = 'point';
-            } elseif (!empty(array_filter($criteria, function ($criterion) {
-                return $criterion >= 1 && $criterion <= 26;
-            }))) {
-                $method = 'grid';
-            }
-
             // Une action creee pour un facteur porte son nom en tete de libelle : le gabarit l'a deja lu
             $tasks = [];
             foreach ($line['tasks'] as $task) {
@@ -2187,7 +2430,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
                 'label'   => $line['ref'] . ' - ' . $line['label'],
                 'type'    => $elements[$elementId]['object']->element_type ?? 'workunit',
                 'date'    => !empty($line['date']) ? $this->db->jdate($line['date']) : 0,
-                'method'  => $method,
+                'method'  => RpsAnswer::getMethodOfCriteria($criteria),
                 'level'   => (int) $line['band'],
                 'value'   => (float) $line['average'],
                 'comment' => digiriskstandard_html_to_text($assessment['comment']),
@@ -2227,10 +2470,9 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
         if (!empty($unit['date'])) {
             $parts[] = $outputLangs->transnoentities('DigiriskDuRpsDetailAssessedOn', dol_print_date($unit['date'], 'day', 'tzuser', $outputLangs));
         }
-        if ($unit['method'] == 'grid') {
-            $parts[] = $outputLangs->transnoentities('PsychosocialQuestionnaireMethodGridShort');
-        } elseif ($unit['method'] == 'point') {
-            $parts[] = $outputLangs->transnoentities('PsychosocialQuestionnaireMethodPointShort');
+        $method = $this->psychosocialMethodLabel($unit['method'], $outputLangs);
+        if (dol_strlen($method)) {
+            $parts[] = $method;
         }
         $parts[] = $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')) . ' : '
             . price(round($unit['value'], 1), 0, $outputLangs, 0, 1, 1) . ' (' . $this->psychosocialLevelLabel($unit['level'], $outputLangs) . ')';
@@ -2346,7 +2588,7 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
 
         // Le titre ne termine jamais une page : il garde sous lui l'entete du tableau et sa premiere ligne, dans la
         // limite d'une ligne raisonnable
-        $firstRow = empty($rows) ? $this->height : min($this->tableRowHeight($pdf, $rows[0], $widths, $size - 2), 40) + 7.6;
+        $firstRow = empty($rows) ? $this->height : min($this->tableRowHeight($pdf, $rows[0], $widths, $size - 2), 40) + $this->tableHeaderHeight($pdf, $header, $widths, $size - 1);
         $this->checkPageBreak($pdf, $this->height + 1.5 + $firstRow);
         $this->paragraph($pdf, $outputLangs->transnoentities('DigiriskDuRpsDetailActions'), $size, 'B', $this->ink);
 

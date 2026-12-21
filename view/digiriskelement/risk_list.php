@@ -254,10 +254,16 @@ if (empty($noheader)) saturne_header(1,'', $title, $helpUrl, '', 0, 0, [], [], '
 // ------------------------------------------------------------
 $allRisks = 1;
 if (!empty($conf->global->DIGIRISKDOLIBARR_SHOW_RISKS)) {
+    // Each tile counts the rows the list shows once filtered on it: the psychosocial rows the list leaves out are left
+    // out of the tiles too (#6102). The data read here is kept for the list, which includes the same template.
+    $activeDigiriskElementList = (new DigiriskElement($db))->getActiveDigiriskElements();
+    require __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_data.tpl.php';
+    $rpsHiddenRiskIds = $risk->getPsychosocialRiskIdsHiddenFromList($riskType, $rpsStateByUnit ?? []);
+
     // A dashboard full of zeros teaches nothing on a document unique without any risk of that type yet
-    $riskCountsByCotationLevel = $risk->getRiskCountsByCotationLevel($riskType);
+    $riskCountsByCotationLevel = $risk->getRiskCountsByCotationLevel($riskType, $rpsHiddenRiskIds);
     if ($riskCountsByCotationLevel['total'] > 0) {
-        $riskReviewCounts = $risk->getRiskReviewCounts($riskType);
+        $riskReviewCounts = $risk->getRiskReviewCounts($riskType, $rpsHiddenRiskIds);
         require_once './../../core/tpl/riskanalysis/risk/digiriskdolibarr_riskdashboard_view.tpl.php';
     }
 

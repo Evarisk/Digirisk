@@ -50,7 +50,8 @@ $backtopage = GETPOST('backtopage', 'alpha');
 $value      = GETPOST('value', 'alpha');
 
 // Translations
-saturne_load_langs(["admin"]);
+// Multicompany: names of its sharing options, quoted by the shared risks and risk signs settings when they are off
+saturne_load_langs(["admin", "multicompany@multicompany"]);
 
 // Parameters
 $action     = GETPOST('action', 'alpha');
@@ -223,7 +224,63 @@ $entitiesSharingElement = function (string $element): array {
     return array_values(array_diff($entities, ['0', (string) $conf->entity]));
 };
 
-$areRisksSharable = isModEnabled('multicompany') && !empty($mc->sharings['risk']) && !empty($entitiesSharingElement('risk'));
+/**
+ * First setup step missing for an element to be shared with this entity, with a link to the page where it is done
+ *
+ * Steps in the order of the setup: the Multicompany module, its sharing options, the entities chosen on the card of
+ * this entity, which must be active. The Multicompany pages only open to its superadministrator: the others read the
+ * step without the link.
+ *
+ * @param  string $element Shared element, as in the Multicompany options (risk, risksign)
+ * @return string          Warning shown under the setting, empty when the element is shared with this entity
+ */
+$sharedElementMissingStep = function (string $element) use ($entitiesSharingElement): string {
+    global $conf, $langs, $mc, $user;
+
+    if (!isModEnabled('multicompany')) {
+        $step     = $langs->trans('SharedElementMulticompanyDisabled');
+        $setupUrl = DOL_URL_ROOT . '/admin/modules.php?search_keyword=multicompany';
+        $canSetup = !empty($user->admin);
+        $setupBy  = 'SharedElementSetupByAdmin';
+    } else {
+        // Switches of the Multicompany options, named as on that page: each one only shows once the previous one is on
+        $sharingSwitchesOff = [];
+        $sharingSwitches    = [
+            'MULTICOMPANY_SHARINGS_ENABLED'                             => 'EnableGlobalSharings',
+            'MULTICOMPANY_DIGIRISKELEMENT_SHARING_ENABLED'              => 'ShareDigiriskelement',
+            'MULTICOMPANY_' . strtoupper($element) . '_SHARING_ENABLED' => 'Share' . ucfirst($element),
+        ];
+        foreach ($sharingSwitches as $sharingConst => $sharingLabel) {
+            if (!getDolGlobalInt($sharingConst)) {
+                $sharingSwitchesOff[] = '<b>' . $langs->trans($sharingLabel) . '</b>';
+            }
+        }
+
+        // Block of the entity card listing the entities that share the element with this one
+        $sharingBlock = $langs->transnoentities(strtoupper($element) . 'Sharing');
+        $entitiesUrl  = dol_buildpath('/multicompany/admin/multicompany.php', 1);
+        $canSetup     = !empty($user->admin) && empty($user->entity);
+        $setupBy      = 'SharedElementSetupBySuperAdmin';
+        if (!empty($sharingSwitchesOff)) {
+            $step     = $langs->trans('SharedElementSharingOptionsOff') . ' ' . implode(', ', $sharingSwitchesOff) . '.';
+            $setupUrl = dol_buildpath('/multicompany/admin/options.php', 1);
+        } elseif (empty($mc->sharings[$element])) {
+            $step     = $langs->trans('SharedElementNoEntityChosen', $sharingBlock);
+            $setupUrl = $entitiesUrl . '?action=edit&id=' . $conf->entity;
+        } elseif (empty($entitiesSharingElement($element))) {
+            $step     = $langs->trans('SharedElementEntitiesDisabled', $sharingBlock);
+            $setupUrl = $entitiesUrl;
+        } else {
+            return '';
+        }
+    }
+
+    $step .= ' ' . ($canSetup ? '<a class="nowraponall" href="' . $setupUrl . '">' . img_picto('', 'setup', 'class="pictofixedwidth"') . '<u>' . $langs->trans('SharedElementOpenSetup') . '</u></a>' : $langs->trans($setupBy));
+
+    return '<br>' . img_warning('default', '', 'pictowarning pictofixedwidth') . $step;
+};
+
+$sharedRisksMissingStep = $sharedElementMissingStep('risk');
 
 $constArray[$moduleNameLowerCase] = [
 	'RiskDescription' => [
@@ -278,9 +335,9 @@ $constArray[$moduleNameLowerCase] = [
 	],
 	'ShowSharedRisks' => [
 		'name'        => 'ShowSharedRisks',
-		'description' => $langs->trans('ShowSharedRisksDescription') . (!$areRisksSharable ? '<br>' . img_picto('danger', 'fa-exclamation-triangle') . $langs->trans('DisabledSharedElement') : ''),
+		'description' => $langs->trans('ShowSharedRisksDescription') . $sharedRisksMissingStep,
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_SHARED_RISKS',
-        'disabled'    => !$areRisksSharable
+        'disabled'    => $sharedRisksMissingStep !== ''
 	],
     'PsychosocialRiskMethod' => [
         'name'        => 'PsychosocialRiskMethod',
@@ -440,7 +497,7 @@ $objectModSubdir = 'riskanalysis';
 
 require dol_buildpath('/saturne/core/tpl/admin/object/object_numbering_module_view.tpl.php');
 
-$areRisksSignsSharable = isModEnabled('multicompany') && !empty($mc->sharings['risksign']) && !empty($entitiesSharingElement('risksign'));
+$sharedRiskSignsMissingStep = $sharedElementMissingStep('risksign');
 
 $constArray[$moduleNameLowerCase] = [
 	'ShowInheritedRiskSigns' => [
@@ -450,9 +507,9 @@ $constArray[$moduleNameLowerCase] = [
 	],
 	'ShowSharedRiskSigns' => [
 		'name'        => 'ShowSharedRiskSigns',
-		'description' => $langs->trans('ShowSharedRiskSignsDescription') . (!$areRisksSignsSharable ? '<br>' . img_picto('danger', 'fa-exclamation-triangle') . $langs->trans('DisabledSharedElement') : ''),
+		'description' => $langs->trans('ShowSharedRiskSignsDescription') . $sharedRiskSignsMissingStep,
 		'code'        => 'DIGIRISKDOLIBARR_SHOW_SHARED_RISKSIGNS',
-        'disabled'    => !$areRisksSignsSharable
+        'disabled'    => $sharedRiskSignsMissingStep !== ''
 
     ],
 ];

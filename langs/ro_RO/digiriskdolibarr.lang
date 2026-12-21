@@ -58,7 +58,13 @@ HowToSharedElement          = Pentru mai multe informații despre configurarea e
 
 HowToSharedElementLink        = https://wiki.dolibarr.org/index.php?title=Module_Digirisk#Configuration
 ConfigSharedElement         = Configurarea elementelor partajate (riscuri/semnalizări)
-DisabledSharedElement       = Opțiune dezactivată deoarece Multi-company nu este activat sau configurarea elementelor partajate (riscuri/semnalizări) nu a fost efectuată
+SharedElementMulticompanyDisabled = Opțiune indisponibilă: modulul Multi-Company nu este activat.
+SharedElementSharingOptionsOff    = Opțiune indisponibilă: opțiuni ale modulului Multi-Company de activat:
+SharedElementNoEntityChosen       = Opțiune indisponibilă: nicio entitate nu este aleasă în blocul „%s” al fișei acestei entități.
+SharedElementEntitiesDisabled     = Opțiune indisponibilă: entitățile alese în blocul „%s” al fișei acestei entități sunt dezactivate.
+SharedElementOpenSetup            = Deschide configurarea
+SharedElementSetupByAdmin         = De făcut de un administrator.
+SharedElementSetupBySuperAdmin    = De făcut de superadministrator.
 DigiriskEventAutoDesc       = Definiți aici evenimentele pentru care Digirisk va crea automat o intrare în agendă. Fiecare eveniment conține informațiile referitoare la acțiunea efectuată.
 DigiriskActionsEvents       = Evenimente pentru care Digirisk trebuie să insereze automat un eveniment în agendă.
 DigiriskDolibarr            = Digirisk
@@ -1397,7 +1403,7 @@ OnTheTask                                = la sarcină
 TaskTimeSpentDuration                    = Durata timpului consumat
 TaskTimeSpentDurationDescription         = Timpul consumat adăugat implicit fiecărei sarcini
 NoTaskShared                             = Nicio sarcină partajată
-WarningTaskLabel                         = Atenție, ați depășit numărul maxim de caractere permis (255)
+CharactersRemaining                      = %s caractere rămase
 ErrorRecordHasSubTasks                   = Sarcina are elemente subordonate
 TotalConsumedTime                        = Total timp consumat pe proiect
 TotalConsumedTimeAmount                  = Costul timpului consumat
