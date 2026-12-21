@@ -176,15 +176,43 @@ class RpsAnswer extends SaturneObject
     }
 
     /**
+     * Method of an assessment, read on the numbers of the criteria it answers (#5879).
+     *
+     * "Faire le point" numbers them from 900 and the RPS-DU grid from 1 to 26. A consolidation of the former risks
+     * numbers from 0 the ones the grid does not know (Risk::consolidatePsychosocialRisks()), a number that neither
+     * method uses. The complementary questions, from 1001, go with both methods and tell nothing.
+     *
+     * @param  int[]  $criteria Criterion numbers of the assessment
+     * @return string           point, grid, consolidation, or empty when the numbers do not tell
+     */
+    public static function getMethodOfCriteria(array $criteria): string
+    {
+        if (in_array(0, $criteria, true)) {
+            return 'consolidation';
+        }
+
+        foreach ($criteria as $criterion) {
+            if ($criterion >= self::POINT_CRITERION_START && $criterion < self::POINT_CRITERION_START + 100) {
+                return 'point';
+            }
+            if ($criterion >= 1 && $criterion <= 26) {
+                return 'grid';
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Latest consolidated assessment of each work unit, with the level of its criteria and of its factors.
      *
      * A factor takes the average of its criteria, or the highest of them as the setup asks
      * (Risk::getPsychosocialRatingLevel()). The positions 6 and 7 describe the prevention context and the
-     * impact of the psychosocial risks: kept with the criteria, they are no factor.
+     * impact of the psychosocial risks: kept apart in context, they are no factor.
      *
      * @param  DoliDB $db Database handler
      * @return array      By work unit: id, date and cotation of the assessment, criteria (level by criterion
-     *                    number) and factors (level by position)
+     *                    number), factors (level by position 0 to 5) and context (level by position 6 and 7)
      */
     public static function fetchLatestByElement(DoliDB $db): array
     {
@@ -218,6 +246,7 @@ class RpsAnswer extends SaturneObject
                     'cotation' => (int) $obj->cotation,
                     'criteria' => [],
                     'factors'  => [],
+                    'context'  => [],
                 ];
             }
 
@@ -227,6 +256,8 @@ class RpsAnswer extends SaturneObject
             $factor = (int) $obj->sub_category;
             if ($factor >= 0 && $factor <= 5) {
                 $assessments[$element]['factors'][$factor][] = $scale;
+            } elseif ($factor == 6 || $factor == 7) {
+                $assessments[$element]['context'][$factor] = max($assessments[$element]['context'][$factor] ?? 0, $scale);
             }
         }
 
