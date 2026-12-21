@@ -175,7 +175,7 @@ if ($action == 'ajax_save_prot_comment' && $permissiontoadd) {
 // product, as digiriskObjectMediaActions() asks for the other objects of the module
 $photoSubDir = '';
 if (in_array($action, ['uploadPhoto', 'deletePhoto'], true)) {
-    $photoRisk = new ProductRisk($db);
+    $photoRisk = new ProductRisk($object->db);
     if (GETPOST('module_name', 'alpha') === 'digiriskdolibarr'
         && preg_match('/^medias\/product\/' . ((int) $object->id) . '\/risks\/([0-9]+)$/D', GETPOST('sub_dir', 'alphanohtml'), $photoSubDirParts)
         && $photoRisk->fetch((int) $photoSubDirParts[1]) > 0 && $photoRisk->fk_product == $object->id) {
