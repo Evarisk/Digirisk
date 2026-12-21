@@ -1518,6 +1518,147 @@ $rps-actions-width: 200px;
     }
   }
 
+  // Confirmation of an action (#6229), also above the assessment and criteria modals, opened at the
+  // same z-index of Saturne: without its own one, the one later in the page would cover it
+  #rps_confirm_modal.modal-active {
+    z-index: 1003;
+  }
+
+  // The list and the warning are laid out in flex, which beats the hidden attribute
+  #rps_confirm_modal [hidden] {
+    display: none;
+  }
+
+  .wpeo-modal .modal-container.rps-confirm-container {
+    max-width: 520px;
+    outline: none;
+
+    .modal-title {
+      font-size: 16px;
+      text-transform: none;
+    }
+
+    // A button for the keyboard, drawn like the cross of the other modals
+    .modal-close {
+      padding: 4px;
+      border: 0;
+      background: none;
+      font-size: 16px;
+    }
+
+    .modal-content {
+      padding: 4px 2em 0;
+      color: $dr-text;
+      line-height: 1.55;
+    }
+
+    .modal-footer {
+      justify-content: flex-end;
+    }
+
+    .wpeo-button:focus-visible,
+    .modal-close:focus-visible {
+      outline: none;
+      box-shadow: $dr-ring;
+    }
+  }
+
+  .rps-confirm-text,
+  .rps-confirm-note {
+    margin: 0 0 12px;
+  }
+
+  // The units consolidated, with their name and count
+  .rps-confirm-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+
+    li {
+      padding: 3px 9px;
+      border: 1px solid $dr-border;
+      border-radius: $dr-radius-sm;
+      background: $dr-surface-soft;
+      font-size: 12px;
+    }
+  }
+
+  .rps-confirm-item-detail {
+    margin-left: 6px;
+    color: $dr-muted;
+  }
+
+  // The risks archived, one under the other: level, factor, then what was entered on the risk
+  .rps-confirm-items.rps-confirm-rows {
+    display: block;
+    border: 1px solid $dr-border;
+    border-radius: $dr-radius-sm;
+
+    li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    li + li {
+      border-top: 1px solid $dr-border;
+    }
+
+    b {
+      color: $dr-muted;
+    }
+
+    .rps-factor-level {
+      line-height: 18px;
+    }
+  }
+
+  .rps-confirm-risk {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rps-confirm-risk-detail,
+  .rps-confirm-risk-text {
+    font-size: 12px;
+  }
+
+  .rps-confirm-risk-detail {
+    color: $dr-muted;
+  }
+
+  .rps-confirm-risk-text {
+    margin-top: 2px;
+  }
+
+  .rps-confirm-warning {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 0 0 4px;
+    padding: 8px 12px;
+    border-radius: $dr-radius-sm;
+    background: $dr-warning-soft;
+    color: $dr-text;
+    font-size: 13px;
+
+    .fas {
+      color: $dr-warning;
+    }
+  }
+
   .rps-modal-sub {
     padding: 12px 24px 0;
     color: $dr-muted;

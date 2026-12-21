@@ -84,16 +84,34 @@ $rpsJsKeys   = [
     'gridImportAmbiguous'   => 'PsychosocialGridImportAmbiguous',
     'consolidating'         => 'PsychosocialConsolidating',
     'consolidationFailed'   => 'PsychosocialConsolidationFailed',
-    'consolidateConfirm'    => 'PsychosocialConsolidateConfirm',
-    'consolidateAllConfirm' => 'PsychosocialConsolidateAllConfirm',
     'consolidateNoneSelected' => 'PsychosocialConsolidateNoneSelected',
     'updateFailed'          => 'PsychosocialUpdateFailed',
     'actions'               => 'PsychosocialActions',
     'actionsDone'           => 'PsychosocialActionsDone',
-    'confirmDeleteAction'   => 'PsychosocialConfirmDeleteAction',
     'actionNotSaved'        => 'PsychosocialActionNotSaved',
-    'confirmUnlinkAction'   => 'PsychosocialConfirmUnlinkAction',
     'noLinkableAction'      => 'PsychosocialNoLinkableAction',
+    // Fenetre de confirmation (digiriskdolibarr_rps_confirm_modal.tpl.php, #6229)
+    'consolidate'               => 'PsychosocialConsolidateSelection',
+    'consolidateTitle'          => 'PsychosocialConsolidateConfirmTitle',
+    'consolidateText'           => 'PsychosocialConsolidateConfirmText',
+    'consolidateRatedAverage'   => 'PsychosocialConsolidateRatedAverage',
+    'consolidateRatedWorst'     => 'PsychosocialConsolidateRatedWorst',
+    'consolidateAllTitle'       => 'PsychosocialConsolidateAllConfirmTitle',
+    'consolidateAllText'        => 'PsychosocialConsolidateAllConfirmText',
+    'consolidateAllRatedAverage' => 'PsychosocialConsolidateAllRatedAverage',
+    'consolidateAllRatedWorst'  => 'PsychosocialConsolidateAllRatedWorst',
+    'consolidateUnitRisks'      => 'PsychosocialConsolidateUnitRisks',
+    'consolidateIrreversible'   => 'PsychosocialConsolidateIrreversible',
+    'notConcernedTitle'         => 'PsychosocialAssessNotConcernedTitle',
+    'notConcernedConfirm'       => 'PsychosocialAssessNotConcernedButton',
+    'deleteActionTitle'         => 'PsychosocialDeleteAction',
+    'confirmDeleteAction'       => 'PsychosocialConfirmDeleteAction',
+    'unlinkActionTitle'         => 'PsychosocialUnlinkAction',
+    'confirmUnlinkAction'       => 'PsychosocialConfirmUnlinkAction',
+    'unlink'                    => 'PsychosocialUnlink',
+    'deleteCriterionTitle'      => 'PsychosocialCustomCriterionConfirmDeleteTitle',
+    'confirmDeleteCriterion'    => 'PsychosocialCustomCriterionConfirmDelete',
+    'delete'                    => 'Delete',
 ];
 foreach ($rpsJsKeys as $rpsJsKey => $rpsLangKey) {
     $rpsJsLabels[$rpsJsKey] = $langs->transnoentities($rpsLangKey, '%s', '%s', '%s');
@@ -171,16 +189,19 @@ if (!isset($rpsExistingByElement)) {
     $rpsExistingRefs      = [];
     $rpsExistingDate      = [];
     $rpsExistingTotal     = 0;
-    // Risques de l'ancienne methode, un par facteur, qu'une consolidation archive (#5883) : references, et
-    // nombre de ceux qui portent un facteur d'exposition, sans lesquels il n'y a rien a consolider
-    $rpsLegacyRefs    = [];
-    $rpsLegacyFactors = [];
+    // Risques de l'ancienne methode, un par facteur, qu'une consolidation archive (#5883) : ce que sa fenetre de
+    // confirmation en montre (#6229), et nombre de ceux qui portent un facteur d'exposition, sans lesquels il n'y
+    // a rien a consolider
+    $rpsLegacyByElement = [];
+    $rpsLegacyFactors   = [];
 
     $sqlRps = 'SELECT r.rowid, r.ref, r.fk_element, r.sub_category, r.description,';
     $sqlRps .= ' (SELECT ra.cotation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
     $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS cotation,';
     $sqlRps .= ' (SELECT ra.date_riskassessment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
-    $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt';
+    $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS dt,';
+    $sqlRps .= ' (SELECT ra.comment FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_riskassessment ra';
+    $sqlRps .= '   WHERE ra.fk_risk = r.rowid AND ra.status > 0 ORDER BY ra.rowid DESC LIMIT 1) AS comment';
     $sqlRps .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risk r';
     $sqlRps .= ' WHERE r.category = ' . (int) Risk::PSYCHOSOCIAL_CATEGORY_POSITION;
     // Les risques archives, ceux d'une unite deja consolidee notamment, n'en font plus partie
@@ -202,7 +223,14 @@ if (!isset($rpsExistingByElement)) {
             // Le contexte de prevention et l'impact (6, 7) partent aux archives avec les facteurs, comme le fait
             // Risk::consolidatePsychosocialRisks()
             if ($subCategory !== null && $subCategory >= 0 && $subCategory <= 7) {
-                $rpsLegacyRefs[$o->fk_element][] = $o->ref;
+                $rpsLegacyByElement[$o->fk_element][] = [
+                    'ref'    => $o->ref,
+                    'factor' => $subCategory,
+                    // Le contexte et l'impact n'entrent pas dans la cotation de l'unite
+                    'level'  => $subCategory <= 5 ? rps_scope_level((int) $o->cotation) : 0,
+                    'date'   => (string) $o->dt,
+                    'texts'  => [(string) $o->description, (string) $o->comment],
+                ];
                 if ($subCategory <= 5) {
                     $rpsLegacyFactors[$o->fk_element] = ($rpsLegacyFactors[$o->fk_element] ?? 0) + 1;
                 }
@@ -367,7 +395,7 @@ if (is_array($activeDigiriskElementList)) {
             'levels'  => [],
             'orphans' => $rpsExistingRefs[$elementId] ?? [],
             // Anciens risques a consolider, et combien portent un facteur d'exposition (#5883)
-            'legacy'        => $rpsLegacyRefs[$elementId] ?? [],
+            'legacy'        => $rpsLegacyByElement[$elementId] ?? [],
             'legacyFactors' => $rpsLegacyFactors[$elementId] ?? 0,
             'tasks'   => $rpsTasksByElement[$elementId] ?? [],
             // Une action se rattache au risque de l'evaluation consolidee : sans elle, rien a quoi la lier

@@ -43,7 +43,6 @@ $rpsDictDirection = function (bool $reversed) use ($langs): string {
 
 ?>
 <div class="wpeo-modal" id="rps_dict_modal" data-endpoint="<?php echo dol_escape_htmltag(dol_buildpath('/digiriskdolibarr/core/ajax/save_rps_criterion.php', 1)); ?>"
-     data-label-confirm-delete="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialCustomCriterionConfirmDelete')); ?>"
      data-label-required="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialCustomCriterionRequired')); ?>"
      data-label-reword-required="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionRequired')); ?>"
      data-label-original="<?php echo dol_escape_htmltag($langs->transnoentities('PsychosocialInrsCriterionOriginal', '%s')); ?>"

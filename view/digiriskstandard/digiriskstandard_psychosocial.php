@@ -99,6 +99,8 @@ if (empty($rpsLines)) {
     print '<div class="opacitymedium">' . $langs->trans('PsychosocialRisksNoWorkUnit') . '</div>';
 } else {
     require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_view.tpl.php';
+    // Avant la fenetre des criteres : Echap et Entree de Saturne visent la premiere fenetre ouverte
+    require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_rps_confirm_modal.tpl.php';
     require_once __DIR__ . '/../../core/tpl/riskanalysis/risk/digiriskdolibarr_rps_dict_modal.tpl.php';
 }
 
