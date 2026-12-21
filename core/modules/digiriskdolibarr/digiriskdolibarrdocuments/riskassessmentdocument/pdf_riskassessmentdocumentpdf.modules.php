@@ -703,7 +703,9 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         $this->table($pdf, array_merge(['', $outputLangs->transnoentities('DigiriskDuDangerFamily'), ['text' => '%', 'align' => 'C'], ['text' => $outputLangs->transnoentities('DigiriskDuCount'), 'align' => 'C']], $this->levelHeaders($outputLangs)),
             $rows, array_merge([$width * 0.07, $width * 0.33, $width * 0.11, $width * 0.09], array_fill(0, 4, $width * 0.10)), $size - 0.5);
 
-        $this->dashboardPsychosocial($pdf, $outputLangs, $size, $stats);
+        $psychosocialScope = $this->loadPsychosocialScope($stats['elements'], $stats['rpsByElement'], $outputLangs);
+        $this->dashboardPsychosocial($pdf, $outputLangs, $size, $psychosocialScope);
+        $this->dashboardPsychosocialScope($pdf, $outputLangs, $size, $psychosocialScope);
         $this->dashboardPsychosocialQuestionnaires($pdf, $outputLangs, $size);
     }
 
@@ -762,45 +764,25 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     /**
      * Tableaux de bord RPS : resultats par unite et par facteur.
      *
-     * @param  TCPDF     $pdf         PDF handler
-     * @param  Translate $outputLangs Lang object
-     * @param  float     $size        Taille de police
-     * @param  array     $stats       Chiffres du document unique
+     * @param  TCPDF     $pdf               PDF handler
+     * @param  Translate $outputLangs       Lang object
+     * @param  float     $size              Taille de police
+     * @param  array     $psychosocialScope Perimetre RPS de loadPsychosocialScope()
      * @return void
      */
-    protected function dashboardPsychosocial($pdf, Translate $outputLangs, float $size, array $stats)
+    protected function dashboardPsychosocial($pdf, Translate $outputLangs, float $size, array $psychosocialScope)
     {
-        if (empty($stats['rpsByElement'])) {
+        // Les six facteurs : le contexte de prevention et l'impact (6, 7) decrivent l'entreprise, et sont imprimes a
+        // part (#5879)
+        $factors = array_filter(Risk::getDangerSubCategories()[Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [], function ($factor) {
+            return (int) $factor['position'] <= 5;
+        });
+        $units   = $psychosocialScope['assessments'];
+        if (empty($factors) || empty($units)) {
             return;
         }
 
-        $risk    = new Risk($this->db);
-        $factors = Risk::getDangerSubCategories()[Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [];
-        if (empty($factors)) {
-            return;
-        }
-
-        // Derniere cotation de chaque facteur, par unite
-        $units = [];
-        foreach ($stats['rpsByElement'] as $elementId => $byFactor) {
-            if (empty($stats['elements'][$elementId])) {
-                continue;
-            }
-            $units[$elementId] = [];
-            foreach ($factors as $factor) {
-                $assessments = $byFactor[$factor['position']] ?? [];
-                if (!empty($assessments)) {
-                    krsort($assessments);
-                    $units[$elementId][$factor['position']] = (int) reset($assessments);
-                }
-            }
-        }
-        if (empty($units)) {
-            return;
-        }
-
-        // Les facteurs en lignes, les unites en colonnes : huit facteurs en colonnes ne tenaient
-        // pas sur la largeur d'une page A4. Au dela de cinq unites, le tableau se repete
+        // Les facteurs en lignes, les unites en colonnes. Au dela de cinq unites, le tableau se repete
         $width       = $this->contentWidth($pdf);
         $perTable    = 5;
         $factorWidth = $width * 0.34;
@@ -811,21 +793,16 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         foreach (array_chunk($units, $perTable, true) as $chunk) {
             $unitWidth = min(32, ($width - $factorWidth) / count($chunk));
             $header    = [$outputLangs->transnoentities('DigiriskDuFactor')];
-            foreach (array_keys($chunk) as $elementId) {
-                $header[] = ['text' => $stats['elements'][$elementId]['object']->ref . ' - ' . $stats['elements'][$elementId]['object']->label, 'align' => 'C'];
+            foreach ($chunk as $unit) {
+                $header[] = ['text' => $unit['label'], 'align' => 'C'];
             }
 
             $rows = [];
             foreach ($factors as $factor) {
                 $row = [$factor['name']];
-                foreach ($chunk as $cotations) {
-                    if (!isset($cotations[$factor['position']])) {
-                        $row[] = ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted];
-                        continue;
-                    }
-                    $cotation = $cotations[$factor['position']];
-                    $level    = $cotation < 48 ? 1 : ($cotation < 51 ? 2 : ($cotation < 80 ? 3 : 4));
-                    $row[]    = ['pill' => true, 'text' => html_entity_decode($risk->getDangerSubCategoryScaleLabel($cotation, $outputLangs), ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]];
+                foreach ($chunk as $unit) {
+                    $level = (int) ($unit['levels'][(int) $factor['position']] ?? 0);
+                    $row[] = $level > 0 ? $this->psychosocialPill($level, $outputLangs) : ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted];
                 }
                 $rows[] = $row;
             }
@@ -833,6 +810,107 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             $this->table($pdf, $header, $rows, array_merge([$factorWidth], array_fill(0, count($chunk), $unitWidth)), $size - 1);
             $pdf->Ln(3);
         }
+    }
+
+    /**
+     * Perimetre RPS - issue #5879 : le contexte de prevention de l'entreprise, la methode et la date d'evaluation des
+     * unites concernees, puis le motif des unites non concernees. Un tableau sans ligne n'est pas annonce.
+     *
+     * @param  TCPDF     $pdf               PDF handler
+     * @param  Translate $outputLangs       Lang object
+     * @param  float     $size              Taille de police
+     * @param  array     $psychosocialScope Perimetre RPS de loadPsychosocialScope()
+     * @return void
+     */
+    protected function dashboardPsychosocialScope($pdf, Translate $outputLangs, float $size, array $psychosocialScope)
+    {
+        require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_riskoverview.lib.php';
+
+        $width = $this->contentWidth($pdf);
+        $empty = ['text' => '-', 'align' => 'C', 'color' => $this->inkMuted];
+        $date  = function (int $date) use ($outputLangs, $empty): array {
+            return $date > 0 ? ['text' => dol_print_date($date, 'day', 'tzuser', $outputLangs), 'align' => 'C'] : $empty;
+        };
+
+        if (!empty($psychosocialScope['context'])) {
+            $rows = [];
+            foreach ($psychosocialScope['context'] as $answer) {
+                $rows[] = [['text' => $answer['name'], 'bold' => true], $this->psychosocialPill($answer['level'], $outputLangs), $answer['label'], $date($answer['date'])];
+            }
+
+            $this->titledTable($pdf, $outputLangs->transnoentities('DigiriskDuRpsContext'), [
+                $outputLangs->transnoentities('DigiriskDuRpsContextTheme'),
+                ['text' => $outputLangs->transnoentities('DigiriskDuRpsDetailLevel'), 'align' => 'C'],
+                $outputLangs->transnoentities('DigiriskDuRpsContextUnit'),
+                ['text' => $outputLangs->transnoentities('Date'), 'align' => 'C']
+            ], $rows, [$width * 0.42, $width * 0.14, $width * 0.29, $width * 0.15], $size, $outputLangs->transnoentities('DigiriskDuRpsContextIntro'));
+        }
+
+        if (!empty($psychosocialScope['concerned'])) {
+            $rows = [];
+            foreach ($psychosocialScope['concerned'] as $unit) {
+                $level = $unit['level'];
+                $rows[] = [
+                    ['text' => $unit['label'], 'bold' => true],
+                    dol_strlen($unit['method']) ? $unit['method'] : ['text' => '-', 'color' => $this->inkMuted],
+                    $date($unit['date']),
+                    $level > 0
+                        ? ['pill' => true, 'text' => digiriskRiskOverviewFormatLevel($unit['value'], $outputLangs), 'fill' => $this->levelBg[$level], 'color' => $this->levelText[$level]]
+                        : ['text' => $outputLangs->transnoentities('RiskOverviewToAssess'), 'align' => 'C', 'color' => $this->inkMuted]
+                ];
+            }
+
+            $this->titledTable($pdf, $outputLangs->transnoentities('DigiriskDuRpsConcernedUnits'), [
+                $outputLangs->transnoentities('DigiriskDuUnit'),
+                $outputLangs->transnoentities('DigiriskDuRpsMethod'),
+                ['text' => $outputLangs->transnoentities('DigiriskDuRpsAssessedOn'), 'align' => 'C'],
+                ['text' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C']
+            ], $rows, [$width * 0.35, $width * 0.38, $width * 0.14, $width * 0.13], $size);
+        }
+
+        if (!empty($psychosocialScope['notConcerned'])) {
+            $rows = [];
+            foreach ($psychosocialScope['notConcerned'] as $unit) {
+                $rows[] = [['text' => $unit['label'], 'bold' => true], $unit['reason'], $date($unit['date'])];
+            }
+
+            $this->titledTable($pdf, $outputLangs->transnoentities('DigiriskDuRpsNotConcernedUnits'), [
+                $outputLangs->transnoentities('DigiriskDuUnit'),
+                $outputLangs->transnoentities('PsychosocialNonExposureReason'),
+                ['text' => $outputLangs->transnoentities('DigiriskDuRpsQualifiedOn'), 'align' => 'C']
+            ], $rows, [$width * 0.32, $width * 0.53, $width * 0.15], $size);
+        }
+    }
+
+    /**
+     * Tableau precede de son titre et, s'il y en a une, de sa phrase d'introduction. Le titre passe a la page suivante
+     * avec l'entete et la premiere ligne du tableau quand ils ne tiennent pas ensemble : il ne reste jamais seul en bas
+     * de page, meme au-dessus d'une ligne haute.
+     *
+     * @param  TCPDF  $pdf    PDF handler
+     * @param  string $title  Titre
+     * @param  array  $header Entetes, voir table()
+     * @param  array  $rows   Lignes, voir table()
+     * @param  array  $widths Largeurs de colonnes
+     * @param  float  $size   Taille de police du document
+     * @param  string $intro  Phrase d'introduction
+     * @return void
+     */
+    protected function titledTable($pdf, string $title, array $header, array $rows, array $widths, float $size, string $intro = '')
+    {
+        $tableSize = $size - 0.5;
+
+        // 19 mm : le trait d'accent, le titre et le filet de sectionTitle(). 30 mm : la limite que table() se donne aussi
+        $needed = 19 + $this->tableHeaderHeight($pdf, $header, $widths, $tableSize) + min($this->tableRowHeight($pdf, $rows[0], $widths, $tableSize - 1), 30);
+        if (dol_strlen($intro)) {
+            $pdf->SetFont('', '', $size - 1);
+            $needed += $pdf->getNumLines($intro, $this->contentWidth($pdf)) * $this->height + 1.5;
+        }
+
+        $pdf->Ln(4);
+        $this->sectionTitle($pdf, $title, $size, $needed);
+        $this->paragraph($pdf, $intro, $size - 1, '', $this->inkMuted);
+        $this->table($pdf, $header, $rows, $widths, $tableSize);
     }
 
     /**

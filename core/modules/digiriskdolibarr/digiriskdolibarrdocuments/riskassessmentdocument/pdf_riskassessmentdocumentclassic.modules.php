@@ -666,12 +666,19 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         $this->text($pdf, $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicRpsCotationIntro')), $size - 1);
         $this->psychosocialCotationTable($pdf, $outputLangs, $size);
 
+        // Methode et date d'evaluation des unites concernees, motif des autres (#5879)
+        $psychosocialScope = $this->loadPsychosocialScope($data['current']['elements'], $data['current']['psychosocialRisksByGPUT'] ?? [], $outputLangs);
+        $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuRpsConcernedUnits'), $outputLangs, $size, 40);
+        $this->psychosocialConcernedTable($pdf, $outputLangs, $size, $psychosocialScope['concerned']);
+        $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuRpsNotConcernedUnits'), $outputLangs, $size, 40);
+        $this->psychosocialNotConcernedTable($pdf, $outputLangs, $size, $psychosocialScope['notConcerned']);
+
         // Questionnaires RPS des salaries (#5324) : la methode, puis les unites evaluees par leurs reponses
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuRpsQuestionnaires'), $outputLangs, $size, 40);
         $this->psychosocialQuestionnaireTable($pdf, $outputLangs, $size);
 
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicRpsAssessment'), $outputLangs, $size, 40);
-        $this->psychosocialAssessmentTable($pdf, $outputLangs, $size, $data);
+        $this->psychosocialAssessmentTable($pdf, $outputLangs, $size, $data, $psychosocialScope);
 
         $this->heading($pdf, 2, $outputLangs->transnoentities('DigiriskDuClassicRpsByLevel'), $outputLangs, $size, 50);
         $this->psychosocialByLevelTable($pdf, $outputLangs, $data);
@@ -986,25 +993,13 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
      */
     protected function psychosocialCotationTable($pdf, Translate $outputLangs, float $size)
     {
-        global $db, $langs;
-
         require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_riskoverview.lib.php';
 
-        $digiriskElement           = new DigiriskElement($this->db);
-        $activeDigiriskElementList = $digiriskElement->getActiveDigiriskElements();
-        if (!is_array($activeDigiriskElementList)) {
-            $activeDigiriskElementList = [];
-        }
-
-        // Perimetre et evaluations RPS des unites de travail, tels que les lit la synthese publique :
-        // le gabarit remplit ces deux tableaux
-        $rpsLines         = [];
-        $rpsSubCategories = [];
-        require __DIR__ . '/../../../../tpl/riskanalysis/risk/digiriskdolibarr_rps_scope_data.tpl.php';
-
-        $factorColumns = digiriskRiskOverviewFactorColumns($rpsSubCategories, $outputLangs);
+        // Perimetre et evaluations RPS des unites de travail, tels que les lit la synthese publique
+        $rps           = $this->loadPsychosocialLines();
+        $factorColumns = digiriskRiskOverviewFactorColumns($rps['subCategories'], $outputLangs);
         // Sans les risques : le document les a deja charges, les relire doublerait la memoire
-        $overviewRows  = digiriskRiskOverviewRows($this->db, $activeDigiriskElementList, $rpsLines, $rpsSubCategories, false);
+        $overviewRows  = digiriskRiskOverviewRows($this->db, $rps['elements'], $rps['lines'], $rps['subCategories'], false);
         if (empty($overviewRows)) {
             $this->emptyNote($pdf, '-', $size);
             return;
@@ -1043,6 +1038,120 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
         $this->gridTable($pdf, $columns, $rows, 7);
         $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsLegend'), $size - 2.5, 'I', $this->inkMuted);
+    }
+
+    /**
+     * Unites concernees par les RPS : methode, date et niveau de leur derniere evaluation - issue #5879.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $concerned   Unites concernees de loadPsychosocialScope()
+     * @return void
+     */
+    protected function psychosocialConcernedTable($pdf, Translate $outputLangs, float $size, array $concerned)
+    {
+        if (empty($concerned)) {
+            $this->emptyNote($pdf, $outputLangs->transnoentities('DigiriskDuRpsConcernedUnitsNone'), $size);
+            return;
+        }
+
+        $rows = [];
+        foreach ($concerned as $unit) {
+            // La pastille du tableau de cotation : la moyenne, ou "A evaluer" sans evaluation
+            $level = $unit['level'] > 0
+                ? ['chip' => true, 'text' => digiriskRiskOverviewFormatLevel($unit['value'], $outputLangs), 'style' => 'B', 'chipFill' => $this->rpsFill[$unit['level']], 'color' => $this->rpsInk[$unit['level']]]
+                : ['chip' => true, 'text' => $outputLangs->transnoentities('RiskOverviewToAssess'), 'chipFill' => $this->rpsEmpty['fill'], 'color' => $this->rpsEmpty['ink']];
+
+            $rows[] = [
+                ['text' => $unit['label'], 'style' => 'B'],
+                dol_strlen($unit['method']) ? $unit['method'] : ['text' => '-', 'color' => $this->inkMuted],
+                $unit['date'] > 0 ? dol_print_date($unit['date'], 'day', 'tzuser', $outputLangs) : ['text' => '-', 'color' => $this->inkMuted],
+                $level
+            ];
+        }
+
+        $width = $this->contentWidth($pdf);
+        $this->gridTable($pdf, [
+            ['width' => $width - 112, 'header' => $outputLangs->transnoentities('DigiriskDuUnit')],
+            ['width' => 70, 'header' => $outputLangs->transnoentities('DigiriskDuRpsMethod')],
+            ['width' => 24, 'header' => $outputLangs->transnoentities('DigiriskDuRpsAssessedOn'), 'align' => 'C'],
+            ['width' => 18, 'header' => $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskDuClassicAverage')), 'align' => 'C']
+        ], $rows, 7);
+
+        // La cotation donne a un groupement la moyenne de ses unites : sans cette note, les deux chiffres se contredisent
+        if (in_array(true, array_column($concerned, 'groupment'), true)) {
+            $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsConcernedGroupment'), $size - 2.5, 'I', $this->inkMuted);
+        }
+    }
+
+    /**
+     * Unites non concernees par les RPS : le motif de non-exposition et la date de la qualification - issue #5879.
+     *
+     * @param  TCPDF     $pdf          PDF handler
+     * @param  Translate $outputLangs  Lang object
+     * @param  float     $size         Taille de police
+     * @param  array     $notConcerned Unites non concernees de loadPsychosocialScope()
+     * @return void
+     */
+    protected function psychosocialNotConcernedTable($pdf, Translate $outputLangs, float $size, array $notConcerned)
+    {
+        if (empty($notConcerned)) {
+            $this->emptyNote($pdf, $outputLangs->transnoentities('DigiriskDuRpsNotConcernedUnitsNone'), $size);
+            return;
+        }
+
+        $rows = [];
+        foreach ($notConcerned as $unit) {
+            $rows[] = [
+                ['text' => $unit['label'], 'style' => 'B'],
+                $unit['reason'],
+                $unit['date'] > 0 ? dol_print_date($unit['date'], 'day', 'tzuser', $outputLangs) : ['text' => '-', 'color' => $this->inkMuted]
+            ];
+        }
+
+        $width = $this->contentWidth($pdf);
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.34, 'header' => $outputLangs->transnoentities('DigiriskDuUnit')],
+            ['width' => $width * 0.66 - 24, 'header' => $outputLangs->transnoentities('PsychosocialNonExposureReason')],
+            ['width' => 24, 'header' => $outputLangs->transnoentities('DigiriskDuRpsQualifiedOn'), 'align' => 'C']
+        ], $rows, 7);
+    }
+
+    /**
+     * Contexte de prevention et impact des RPS : la derniere reponse connue, une seule fois pour l'entreprise - issue #5879.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $context     Reponses de loadPsychosocialScope()
+     * @return void
+     */
+    protected function psychosocialContextTable($pdf, Translate $outputLangs, float $size, array $context)
+    {
+        if (empty($context)) {
+            return;
+        }
+
+        $rows = [];
+        foreach ($context as $answer) {
+            $rows[] = [
+                ['text' => $answer['name'], 'style' => 'B'],
+                $this->psychosocialChip($answer['level'], $outputLangs),
+                $answer['label'],
+                $answer['date'] > 0 ? dol_print_date($answer['date'], 'day', 'tzuser', $outputLangs) : ['text' => '-', 'color' => $this->inkMuted]
+            ];
+        }
+
+        $width = $this->contentWidth($pdf);
+        $this->heading($pdf, 3, $outputLangs->transnoentities('DigiriskDuRpsContext'), $outputLangs, $size, 34);
+        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuRpsContextIntro'), $size - 1);
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.42, 'header' => $outputLangs->transnoentities('DigiriskDuRpsContextTheme')],
+            ['width' => 24, 'header' => $outputLangs->transnoentities('DigiriskDuRpsDetailLevel'), 'align' => 'C'],
+            ['width' => $width * 0.58 - 48, 'header' => $outputLangs->transnoentities('DigiriskDuRpsContextUnit')],
+            ['width' => 24, 'header' => $outputLangs->transnoentities('Date'), 'align' => 'C']
+        ], $rows, 7);
     }
 
     /**
@@ -1102,65 +1211,44 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
 
     /**
      * Evaluation des RPS par UT/GP : le dernier niveau releve sur chaque facteur, avec les outils
-     * 37 et 42 de l'INRS.
+     * 37 et 42 de l'INRS, puis le contexte de prevention et l'impact, communs a l'entreprise.
      *
-     * @param  TCPDF     $pdf         PDF handler
-     * @param  Translate $outputLangs Lang object
-     * @param  float     $size        Taille de police
-     * @param  array     $data        Donnees du document
+     * @param  TCPDF     $pdf               PDF handler
+     * @param  Translate $outputLangs       Lang object
+     * @param  float     $size              Taille de police
+     * @param  array     $data              Donnees du document
+     * @param  array     $psychosocialScope Perimetre RPS de loadPsychosocialScope()
      * @return void
      */
-    protected function psychosocialAssessmentTable($pdf, Translate $outputLangs, float $size, array $data)
+    protected function psychosocialAssessmentTable($pdf, Translate $outputLangs, float $size, array $data, array $psychosocialScope)
     {
-        $risk                    = new Risk($this->db);
-        $digiriskElement         = new DigiriskElement($this->db);
-        $psychosocialRisksByGPUT = $data['current']['psychosocialRisksByGPUT'] ?? [];
-        $subCategories           = $data['dangerSubCategories'][Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [];
+        // Les six facteurs : le contexte de prevention et l'impact (6, 7) decrivent l'entreprise et n'entrent pas dans
+        // la cotation d'une unite (#5879)
+        $subCategories = array_filter($data['dangerSubCategories'][Risk::PSYCHOSOCIAL_CATEGORY_POSITION] ?? [], function ($subCategory) {
+            return (int) $subCategory['position'] <= 5;
+        });
 
         $rows = [];
-        foreach ($psychosocialRisksByGPUT as $elementId => $byFactor) {
-            if ($digiriskElement->fetch($elementId) <= 0) {
-                continue;
-            }
-
-            // Une seule date pour la ligne : celle de l'evaluation la plus recente de l'element
-            $lastElementDate = null;
-            $values          = [];
+        foreach ($psychosocialScope['assessments'] as $assessment) {
+            $row = [
+                ['text' => $assessment['label'], 'style' => 'B'],
+                $assessment['date'] > 0 ? dol_print_date($assessment['date'], 'day', 'tzuser', $outputLangs) : '-'
+            ];
             foreach ($subCategories as $subCategory) {
-                $assessments = $byFactor[$subCategory['position']] ?? [];
-                if (!is_array($assessments) || empty($assessments)) {
-                    $values[] = ['text' => '-', 'color' => $this->inkMuted];
-                    continue;
-                }
-
-                $lastDate     = null;
-                $lastCotation = null;
-                foreach ($assessments as $date => $cotation) {
-                    if (is_null($lastCotation) || $date > $lastDate) {
-                        $lastDate     = $date;
-                        $lastCotation = $cotation;
-                    }
-                }
-                if ($lastDate > $lastElementDate) {
-                    $lastElementDate = $lastDate;
-                }
-
-                $values[] = html_entity_decode((string) $risk->getDangerSubCategoryScaleLabel($lastCotation, $outputLangs), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                $level = (int) ($assessment['levels'][(int) $subCategory['position']] ?? 0);
+                $row[] = $level > 0 ? $this->psychosocialLevelLabel($level, $outputLangs) : ['text' => '-', 'color' => $this->inkMuted];
             }
-
-            $rows[] = array_merge([
-                ['text' => $digiriskElement->ref . ' - ' . $digiriskElement->label, 'style' => 'B'],
-                !empty($lastElementDate) ? dol_print_date($lastElementDate, 'day', 'tzuser', $outputLangs) : '-'
-            ], $values);
+            $rows[] = $row;
         }
 
         $this->text($pdf, $outputLangs->transnoentities('DigiriskDuClassicRpsAssessmentIntro', (string) count($data['current']['elements']), (string) count($rows)), $size - 1);
 
         if (empty($rows) || empty($subCategories)) {
+            $this->psychosocialContextTable($pdf, $outputLangs, $size, $psychosocialScope['context']);
             return;
         }
 
-        $valueWidth = min(17, 122 / count($subCategories));
+        $valueWidth = min(19, 122 / count($subCategories));
         $columns    = [
             ['width' => $this->contentWidth($pdf) - 18 - (count($subCategories) * $valueWidth), 'header' => $outputLangs->transnoentities('DigiriskDuUnit')],
             ['width' => 18, 'header' => $outputLangs->transnoentities('Date'), 'align' => 'C']
@@ -1170,6 +1258,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         }
 
         $this->gridTable($pdf, $columns, $rows, 7);
+        $this->psychosocialContextTable($pdf, $outputLangs, $size, $psychosocialScope['context']);
     }
 
     /**
