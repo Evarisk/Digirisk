@@ -20,8 +20,8 @@
  * \ingroup digiriskdolibarr
  * \brief   Screen of a safety talk once diffused, on the success screen shared with the prevention plan:
  *          its progress, the QR code of its spread, then the people of the spread and its content.
- *          Expects: $db, $langs, $object (talk), $project (cycle), $cycleUrl, $permissiontoadd, $maxUploadKb,
- *          $chunkSize, $mediaContext, $mediaPrefix.
+ *          Expects: $db, $langs, $object (talk), $project (cycle), $cycleUrl, $permissiontoadd,
+ *          $permissiontodelete, $maxUploadKb, $chunkSize, $mediaContext, $mediaPrefix.
  */
 
 global $db, $langs;
@@ -99,19 +99,31 @@ $successShareUrl = digiriskSafetyTalkGetSpreadUrl((int) $object->id);
 $successExtraBlockFile = [__DIR__ . '/safetytalk_talk_signatories.tpl.php', __DIR__ . '/safetytalk_talk_documents.tpl.php'];
 
 // The way back and the actions sit on top of the screen, in sight: none at the bottom
-$successTopBlockFile = __DIR__ . '/safetytalk_topbar.tpl.php';
-$successViewUrl      = '';
-$successAgainUrl     = '';
+$successTopBlockFile    = __DIR__ . '/safetytalk_topbar.tpl.php';
+$successFooterBlockFile = [__DIR__ . '/safetytalk_confirm_modal.tpl.php'];
+$successViewUrl         = '';
+$successAgainUrl        = '';
 
 $topbarBackUrl   = $cycleUrl;
 $topbarBackLabel = $project->title;
 $topbarActions   = [];
 if ($permissiontoadd) {
     $topbarActions[] = ['label' => $langs->transnoentities('Modify'), 'icon' => 'fa-pen', 'url' => $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=edit'];
-    // Removal while nobody has signed: the signatures are the proof of the attendance
-    if ($signedCount == 0) {
-        $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkDeleteTalk'), 'icon' => 'fa-trash-alt', 'post' => ['action' => 'delete', 'id' => $object->id], 'confirm' => $langs->transnoentities('SafetyTalkDeleteTalkConfirm', $object->ref)];
-    }
+}
+// The signatures are the proof of the attendance: losing them takes the right to delete projects, and is
+// told before the removal
+if ($permissiontodelete || ($permissiontoadd && $signedCount == 0)) {
+    $topbarActions[] = [
+        'label'   => $langs->transnoentities('SafetyTalkDeleteTalk'),
+        'icon'    => 'fa-trash-alt',
+        'post'    => ['action' => 'delete', 'id' => $object->id, 'signed_count' => $signedCount],
+        'confirm' => $langs->transnoentities('SafetyTalkDeleteTalkConfirm', $object->ref),
+        'warning' => $signedCount > 0 ? $langs->transnoentities('SafetyTalkDeleteSignedWarning', $signedCount) : '',
+    ];
+} elseif ($permissiontoadd) {
+    $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkDeleteTalk'), 'icon' => 'fa-trash-alt', 'blocked' => $langs->transnoentities('SafetyTalkErrorDeleteSigned')];
+}
+if ($permissiontoadd) {
     $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkNewTalk'), 'icon' => 'fa-plus', 'url' => $_SERVER['PHP_SELF'] . '?project_id=' . $project->id . '&action=create', 'primary' => true];
 }
 

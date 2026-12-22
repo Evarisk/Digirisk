@@ -78,7 +78,8 @@ $project->fetch_optionals();
 if ($project->restrictedProjectArea($user) < 0) {
     accessforbidden();
 }
-$permissiontoadd = $permissiontoadd && $project->restrictedProjectArea($user, 'write') > 0;
+$permissiontoadd    = $permissiontoadd && $project->restrictedProjectArea($user, 'write') > 0;
+$permissiontodelete = $user->hasRight('projet', 'supprimer') && $project->restrictedProjectArea($user, 'delete') > 0;
 
 $cycleUrl = dol_buildpath('/digiriskdolibarr/view/safetytalk/safetytalk_project.php', 1) . '?id=' . $project->id;
 
@@ -249,13 +250,19 @@ if ($action == 'send_links' && $id > 0 && $permissiontoadd) {
     $respond(true, $_SERVER['PHP_SELF'] . '?id=' . $object->id);
 }
 
-if ($action == 'delete' && $id > 0 && $permissiontoadd) {
+// Whoever edits the talk can remove it while nobody has signed. Losing signatures takes the right to delete
+// projects, and the confirmation told how many: one more since then stops the removal
+if ($action == 'delete' && $id > 0 && ($permissiontoadd || $permissiontodelete)) {
     $talkRef = $object->ref;
-    $result  = digiriskSafetyTalkDelete($db, $object, $user);
+    $result  = digiriskSafetyTalkDelete($db, $object, $user, $permissiontodelete ? GETPOSTINT('signed_count') : 0);
     if ($result > 0) {
         $respond(true, $cycleUrl . '&saved=talk_deleted&ref=' . urlencode($talkRef));
     }
-    $respond(false, $_SERVER['PHP_SELF'] . '?id=' . $object->id, [$result == -2 ? $langs->transnoentities('SafetyTalkErrorDeleteSigned') : ($object->error ?: $langs->transnoentities('Error'))]);
+    $deleteErrors = [
+        -2 => $langs->transnoentities($permissiontodelete ? 'SafetyTalkErrorDeleteSignedSince' : 'SafetyTalkErrorDeleteSigned'),
+        -3 => $langs->transnoentities('SafetyTalkErrorDeleteTimeSpent'),
+    ];
+    $respond(false, $_SERVER['PHP_SELF'] . '?id=' . $object->id, [$deleteErrors[$result] ?? ($object->error ?: $langs->transnoentities('Error'))]);
 }
 
 /*

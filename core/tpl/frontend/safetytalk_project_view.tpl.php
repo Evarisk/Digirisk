@@ -20,7 +20,8 @@
  * \ingroup digiriskdolibarr
  * \brief   Screen of a cycle of safety talks: who takes part in it, then its talks in the order they are held,
  *          each one with its date, its theme and where its signatures stand.
- *          Expects: $db, $langs, $object (cycle), $talks, $people (digiriskSafetyTalkGetPeopleNames()), $permissiontoadd.
+ *          Expects: $db, $langs, $object (cycle), $talks, $people (digiriskSafetyTalkGetPeopleNames()), $permissiontoadd,
+ *          $permissiontodelete, $talkSignatories and $talkSignedCounts (by ID of talk), $cycleSignedCount.
  */
 
 global $db, $langs;
@@ -51,6 +52,17 @@ if ($permissiontoadd) {
     $topbarActions[] = ['label' => $langs->transnoentities('Modify'), 'icon' => 'fa-pen', 'url' => $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=edit'];
 }
 $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkPlanningPdf'), 'icon' => 'fa-file-pdf', 'url' => $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=planning&token=' . newToken(), 'target' => '_blank'];
+if ($permissiontodelete) {
+    $topbarActions[] = [
+        'label'   => $langs->transnoentities('SafetyTalkDeleteCycle'),
+        'icon'    => 'fa-trash-alt',
+        'post'    => ['action' => 'delete', 'id' => $object->id, 'signed_count' => $cycleSignedCount],
+        'confirm' => empty($talks) ? $langs->transnoentities('SafetyTalkDeleteEmptyCycleConfirm', $object->ref) : $langs->transnoentities('SafetyTalkDeleteCycleConfirm', $object->ref, count($talks)),
+        'warning' => $cycleSignedCount > 0 ? $langs->transnoentities('SafetyTalkDeleteSignedWarning', $cycleSignedCount) : '',
+    ];
+} elseif ($permissiontoadd) {
+    $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkDeleteCycle'), 'icon' => 'fa-trash-alt', 'blocked' => $langs->transnoentities('SafetyTalkErrorDeleteCycleRight')];
+}
 if ($permissiontoadd) {
     $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkNewTalk'), 'icon' => 'fa-plus', 'url' => $talkCardUrl . '?project_id=' . $object->id . '&action=create', 'primary' => true];
 }
@@ -97,8 +109,8 @@ if ($permissiontoadd) {
         <?php foreach ($talks as $talk) {
             $theme       = digiriskSafetyTalkGetTheme((string) ($talk->array_options['options_' . DIGIRISKDOLIBARR_SAFETYTALK_THEME_FIELD] ?? ''));
             $period      = digiriskSafetyTalkGetPeriod($talk);
-            $signatories = digiriskSafetyTalkGetSignatories($db, (int) $talk->id);
-            $signedCount = count(array_filter($signatories, 'digiriskSafetyTalkHasSigned'));
+            $signatories = $talkSignatories[$talk->id];
+            $signedCount = $talkSignedCounts[$talk->id];
             $fileCount   = count(digiriskSafetyTalkGetDocuments($talk)); ?>
         <a class="digirisk-safetytalk-talk digirisk-safetytalk-talk--<?php print $period; ?>" href="<?php print dol_escape_htmltag($talkCardUrl . '?id=' . $talk->id); ?>">
             <span class="digirisk-safetytalk-talk__picto">
@@ -125,4 +137,5 @@ if ($permissiontoadd) {
     </div>
     <?php } ?>
 
+    <?php require __DIR__ . '/safetytalk_confirm_modal.tpl.php'; ?>
 </div>

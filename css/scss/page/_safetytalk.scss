@@ -167,6 +167,12 @@ body.digirisk-mobile-create {
         background: #fef2f2;
         border-color: #fecaca;
       }
+
+      &--blocked {
+        color: #94a3b8;
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+      }
     }
 
     /* On a phone the secondary actions keep their icon only, the main one keeps its label */
@@ -177,6 +183,11 @@ body.digirisk-mobile-create {
 
       &__action:not(.digirisk-safetytalk-topbar__action--primary) {
         padding: 0;
+      }
+
+      /* Four actions leave no room for the way back but its arrow */
+      &.digirisk-safetytalk-topbar--full .digirisk-safetytalk-topbar__back span {
+        display: none;
       }
     }
   }
@@ -199,6 +210,25 @@ body.digirisk-mobile-create {
     &--wide {
       width: 100%;
       margin-top: 10px;
+    }
+  }
+
+  /* Confirmation of a removal: the look is the one of the prevention plan (.digirisk-mobile-confirm-modal) */
+  .digirisk-safetytalk-modal__warning {
+    margin: 12px 0 0;
+
+    &.hidden {
+      display: none;
+    }
+  }
+
+  .digirisk-safetytalk-modal__actions {
+    .digirisk-safetytalk-modal__cancel {
+      color: #334155;
+    }
+
+    .digirisk-safetytalk-modal__accept i {
+      color: #ffffff;
     }
   }
 
