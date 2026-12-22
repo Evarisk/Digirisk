@@ -171,13 +171,26 @@ if ($action == 'ajax_save_prot_comment' && $permissiontoadd) {
     exit;
 }
 
+// Photos of the risks, posted by the Saturne media block (mediaBlock.js): the folder is the one of a risk of this
+// product, as digiriskObjectMediaActions() asks for the other objects of the module
+$photoSubDir = '';
+if (in_array($action, ['uploadPhoto', 'deletePhoto'], true)) {
+    $photoRisk = new ProductRisk($object->db);
+    if (GETPOST('module_name', 'alpha') === 'digiriskdolibarr'
+        && preg_match('/^medias\/product\/' . ((int) $object->id) . '\/risks\/([0-9]+)$/D', GETPOST('sub_dir', 'alphanohtml'), $photoSubDirParts)
+        && $photoRisk->fetch((int) $photoSubDirParts[1]) > 0 && $photoRisk->fk_product == $object->id) {
+        $photoSubDir = $photoSubDirParts[0];
+    }
+
+    if (empty($photoSubDir)) {
+        http_response_code(403);
+        exit;
+    }
+}
+
 // Saturne standard: upload photo via AJAX (called by mediaBlock.js)
 if ($action == 'uploadPhoto' && $permissiontoadd && !empty($conf->global->MAIN_UPLOAD_DOC)) {
-    $uploadSubDir = GETPOST('sub_dir', 'restricthtml');
-    $uploadDir    = $conf->digiriskdolibarr->dir_output;
-    if (!empty($uploadSubDir)) {
-        $uploadDir .= '/' . $uploadSubDir;
-    }
+    $uploadDir = $conf->digiriskdolibarr->dir_output . '/' . $photoSubDir;
     if (!dol_is_dir($uploadDir)) {
         dol_mkdir($uploadDir);
     }
@@ -208,14 +221,10 @@ if ($action == 'uploadPhoto' && $permissiontoadd && !empty($conf->global->MAIN_U
 }
 
 if ($action == 'deletePhoto' && $permissiontoadd) {
-    $delFilename   = GETPOST('filename', 'restricthtml');
-    $delSubDir     = GETPOST('sub_dir', 'restricthtml');
-    $delDir        = $conf->digiriskdolibarr->dir_output;
-    if (!empty($delSubDir)) {
-        $delDir .= '/' . $delSubDir;
-    }
-    $fullPath = $delDir . '/' . $delFilename;
-    if (is_file($fullPath)) {
+    $delFilename = dol_sanitizeFileName(GETPOST('filename', 'alphanohtml'));
+    $delDir      = $conf->digiriskdolibarr->dir_output . '/' . $photoSubDir;
+    $fullPath    = $delDir . '/' . $delFilename;
+    if (dol_strlen($delFilename) > 0 && is_file($fullPath)) {
         unlink($fullPath);
         // Also remove thumbs
         foreach (['_mini', '_small', '_medium', '_large'] as $thumbSuffix) {
