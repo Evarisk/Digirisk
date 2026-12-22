@@ -45,7 +45,7 @@ $periodLabels = [
 
 // Way back and actions on top, in sight whatever the length of the list of talks
 $topbarBackUrl   = dol_buildpath('/digiriskdolibarr/view/frontend/pwa_safetytalk_list.php', 1);
-$topbarBackLabel = $langs->transnoentities('PwaNavSafetyTalks');
+$topbarBackLabel = $langs->transnoentities('SafetyTalkCycles');
 $topbarActions   = [];
 if ($permissiontoadd) {
     $topbarActions[] = ['label' => $langs->transnoentities('Modify'), 'icon' => 'fa-pen', 'url' => $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=edit'];

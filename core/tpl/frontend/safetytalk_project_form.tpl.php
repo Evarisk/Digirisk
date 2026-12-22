@@ -27,7 +27,7 @@ global $langs;
 $isEdit = ($object->id > 0);
 
 $topbarBackUrl   = $isEdit ? $_SERVER['PHP_SELF'] . '?id=' . $object->id : dol_buildpath('/digiriskdolibarr/view/frontend/pwa_safetytalk_list.php', 1);
-$topbarBackLabel = $isEdit ? $object->title : $langs->transnoentities('PwaNavSafetyTalks');
+$topbarBackLabel = $isEdit ? $object->title : $langs->transnoentities('SafetyTalkCycles');
 $topbarActions   = [];
 ?>
 <div class="pwa-container digirisk-mobile digirisk-safetytalk">
