@@ -772,38 +772,55 @@ function digiriskMobileRenderWorkflow(array $steps, string $refHtml = '', bool $
 }
 
 /**
- * Build a QR code as inline SVG, ready to be dropped in an HTML page.
+ * Build a QR code as an image tag, ready to be dropped in an HTML page.
  *
- * Inline rather than a generated file: the mobile interfaces are shown right after a creation,
- * on site, and must not depend on an extra request to display the code people scan.
+ * A PNG rather than an inline SVG, which is not an image to the browser: no "Copy image" on a right click, nothing on
+ * a long press on a phone. The page holds the image itself: the mobile interfaces are shown right after a creation, on
+ * site, and must not depend on an extra request to display the code people scan. Its white background and its margin are
+ * part of the image: the code still reads once pasted in a document or a message.
  *
- * @param  string $data  Content to encode
- * @param  string $color Foreground colour of the modules
- * @return string        SVG markup scaling to its container, empty string when nothing to encode
+ * @param  string $data Content to encode
+ * @param  string $alt  Alternative text of the image
+ * @return string       Image tag scaling to its container, empty string when nothing to encode or without GD
  */
-function digiriskGetQrCodeSvg(string $data, string $color = '#0f172a'): string
+function digiriskGetQrCodeImage(string $data, string $alt): string
 {
-    if (!dol_strlen($data)) {
+    if (!dol_strlen($data) || !function_exists('imagecreate')) {
         return '';
     }
 
     require_once DOL_DOCUMENT_ROOT . '/includes/tecnickcom/tcpdf/tcpdf_barcodes_2d.php';
 
-    $barcode = new TCPDF2DBarcode($data, 'QRCODE,M');
+    $barcode = (new TCPDF2DBarcode($data, 'QRCODE,M'))->getBarcodeArray();
+    $count   = (int) ($barcode['num_rows'] ?? 0);
+    if ($count <= 0) {
+        return '';
+    }
 
-    // One user unit per module, so the viewBox added below maps to the module grid
-    $svg = $barcode->getBarcodeSVGcode(1, 1, $color);
+    $quietZone = 3;
+    $unit      = 14;
+    $side      = $unit * ($count + 2 * $quietZone);
 
-    // TCPDF returns a standalone document: drop the XML prolog and the DOCTYPE, which are invalid inline
-    $svg = preg_replace('/^.*?(?=<svg)/s', '', $svg);
+    // The first colour of a palette image fills its background
+    $image = imagecreate($side, $side);
+    imagecolorallocate($image, 0xff, 0xff, 0xff);
+    $ink = imagecolorallocate($image, 0x0f, 0x17, 0x2a);
 
-    // Swap the fixed pixel size for a viewBox so CSS drives the rendered size
-    return preg_replace(
-        '/<svg width="([\d.]+)" height="([\d.]+)"/',
-        '<svg viewBox="0 0 $1 $2" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" focusable="false" aria-hidden="true"',
-        $svg,
-        1
-    );
+    for ($row = 0; $row < $count; $row++) {
+        for ($col = 0; $col < $count; $col++) {
+            if (!empty($barcode['bcode'][$row][$col])) {
+                $x = ($col + $quietZone) * $unit;
+                $y = ($row + $quietZone) * $unit;
+                imagefilledrectangle($image, $x, $y, $x + $unit - 1, $y + $unit - 1, $ink);
+            }
+        }
+    }
+
+    ob_start();
+    imagepng($image);
+    $png = (string) ob_get_clean();
+
+    return '<img class="digirisk-qr-code" src="data:image/png;base64,' . base64_encode($png) . '" alt="' . dol_escape_htmltag($alt) . '">';
 }
 
 /**

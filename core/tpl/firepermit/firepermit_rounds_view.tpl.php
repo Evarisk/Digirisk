@@ -30,7 +30,7 @@
  *   $fireWatchDelays    int[]             Delays the rounds will be planned at
  *   $fireWatchNow       int               Timestamp the states are computed for
  *   $fireWatchPublicUrl string            Link to the public interface of the rounds, empty when closed
- *   $fireWatchQrCode    string            Inline SVG QR code of that link
+ *   $fireWatchQrCode    string            QR code of that link, as an image tag
  */
 
 global $langs;

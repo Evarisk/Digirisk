@@ -62,7 +62,7 @@ $rpsQuestionnaireMedian = function (array $result) use ($rpsMedianBelow, $langs)
 // A link to copy and open, with its QR code: the session, or one of its work units
 $rpsQuestionnaireShare = function (string $url, string $label, string $hint) use ($langs): string {
     $out  = '<div class="rps-session__share">';
-    $out .= '<div class="rps-session__qr" title="' . dol_escape_htmltag($langs->trans('PsychosocialQuestionnaireQrCode')) . '">' . digiriskGetQrCodeSvg($url) . '</div>';
+    $out .= '<div class="rps-session__qr" title="' . dol_escape_htmltag($langs->trans('PsychosocialQuestionnaireQrCode')) . '">' . digiriskGetQrCodeImage($url, $langs->transnoentities('PsychosocialQuestionnaireQrCode')) . '</div>';
     $out .= '<div class="rps-session__share-text">';
     $out .= '<div class="rps-session__share-label">' . dol_escape_htmltag($label) . '</div>';
     $out .= '<div class="rps-session-link">';

@@ -424,7 +424,7 @@ print '</form>';
 $fireWatchPublicUrl = digiriskFirePermitRoundsPublicUrl();
 if (dol_strlen($fireWatchPublicUrl)) {
 	print '<div class="firepermit-firewatch__public">';
-	print '<div class="firepermit-firewatch__qr">' . digiriskGetQrCodeSvg($fireWatchPublicUrl) . '</div>';
+	print '<div class="firepermit-firewatch__qr">' . digiriskGetQrCodeImage($fireWatchPublicUrl, $langs->transnoentities('FireWatchPublicLink')) . '</div>';
 	print '<div>';
 	print '<div><strong>' . $langs->trans('FireWatchPublicLink') . '</strong></div>';
 	print '<div class="opacitymedium small">' . $langs->trans('FireWatchPublicLinkAdminHelp') . '</div>';
