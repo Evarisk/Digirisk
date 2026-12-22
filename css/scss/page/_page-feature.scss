@@ -110,6 +110,7 @@ $feature-blue-soft: #e1f4ff;
 
   .digirisk-features .digirisk-feature {
     @include dr-card;
+    position: relative;
     display: flex;
     align-items: flex-start;
     gap: 12px;
@@ -123,6 +124,12 @@ $feature-blue-soft: #e1f4ff;
     flex-direction: column;
     min-width: 0;
     height: 100%;
+  }
+
+  // Room for the switch, set in the corner so that the line under the text runs to the edge of the card
+  .digirisk-feature__label,
+  .digirisk-feature__description {
+    padding-right: 50px;
   }
 
   .digirisk-feature__label {
@@ -170,8 +177,9 @@ $feature-blue-soft: #e1f4ff;
   }
 
   .digirisk-features .digirisk-feature__switch {
-    position: relative;
-    flex-shrink: 0;
+    position: absolute;
+    top: 14px;
+    right: 14px;
     width: 38px;
     height: 22px;
     margin: 0;
