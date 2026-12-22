@@ -1471,14 +1471,15 @@ body.digirisk-mobile-create {
       position: relative;
       width: 200px;
       max-width: 100%;
-      padding: 14px;
       background: #ffffff;
       box-sizing: border-box;
 
+      /* The brackets lie over the image: a right click or a long press on them still reaches it */
       &::before,
       &::after {
         content: "";
         position: absolute;
+        pointer-events: none;
         width: 22px;
         height: 22px;
         border: 3px solid #2b7de9;
@@ -1498,10 +1499,6 @@ body.digirisk-mobile-create {
         border-top: none;
         border-left: none;
         border-radius: 0 0 6px 0;
-      }
-
-      svg {
-        display: block;
       }
     }
 

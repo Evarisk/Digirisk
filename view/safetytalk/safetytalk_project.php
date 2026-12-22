@@ -221,7 +221,7 @@ if ($id <= 0 && !$isForm) {
     accessforbidden();
 }
 
-$title = $langs->trans('PwaNavSafetyTalks');
+$title = $langs->trans('SafetyTalkCycle');
 digiriskPwaHeader($title);
 
 $pwaHeaderTitle = $title;

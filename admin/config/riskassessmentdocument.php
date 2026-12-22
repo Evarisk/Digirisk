@@ -591,7 +591,7 @@ print '</table>';
 $riskOverviewPublicUrl = digiriskRiskOverviewPublicUrl();
 if (dol_strlen($riskOverviewPublicUrl)) {
     print '<div class="risk-overview-public-link">';
-    print '<div class="risk-overview-public-link__qr">' . digiriskGetQrCodeSvg($riskOverviewPublicUrl) . '</div>';
+    print '<div class="risk-overview-public-link__qr">' . digiriskGetQrCodeImage($riskOverviewPublicUrl, $langs->transnoentities('RiskOverviewPublicLink')) . '</div>';
     print '<div>';
     print '<div><strong>' . $langs->trans('RiskOverviewPublicLink') . '</strong></div>';
     print '<div class="opacitymedium small">' . $langs->trans('RiskOverviewPublicLinkAdminHelp') . '</div>';

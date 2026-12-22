@@ -741,7 +741,7 @@ body#mainbody.page-public-card.digirisk-rps-questionnaire-public {
       flex: none;
       width: 112px;
       height: 112px;
-      padding: 6px;
+      overflow: hidden;
       border: 1px solid $dr-border;
       border-radius: $dr-radius-sm;
       background: #ffffff;

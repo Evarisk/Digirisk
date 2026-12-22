@@ -92,7 +92,7 @@ foreach ($cycles as $cycle) {
     $listRows[] = [
         'url'        => dol_buildpath('/digiriskdolibarr/view/safetytalk/safetytalk_project.php', 1) . '?id=' . $cycle->id,
         'editUrl'    => '',
-        'ref'        => $cycle->ref,
+        'ref'        => $langs->transnoentities('Project') . ' ' . $cycle->ref,
         'title'      => $cycle->title,
         'lines'      => $lines,
         'pictos'     => array_values($pictos),
@@ -107,7 +107,7 @@ $listCreateUrl = $permissiontoadd ? dol_buildpath('/digiriskdolibarr/view/safety
  * View
  */
 
-$title = $langs->trans('PwaNavSafetyTalks');
+$title = $langs->trans('SafetyTalkCycles');
 digiriskPwaHeader($title);
 
 $pwaHeaderTitle = $title;

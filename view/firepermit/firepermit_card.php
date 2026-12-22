@@ -1570,7 +1570,7 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 		$fireWatchNow       = dol_now();
 		// The public interface only opens signed permits: no link to hand out before that
 		$fireWatchPublicUrl = ($object->status == FirePermit::STATUS_LOCKED) ? digiriskFirePermitRoundsPublicUrl($object->id) : '';
-		$fireWatchQrCode    = digiriskGetQrCodeSvg($fireWatchPublicUrl);
+		$fireWatchQrCode    = digiriskGetQrCodeImage($fireWatchPublicUrl, $langs->transnoentities('FireWatchPublicLink'));
 		$fireWatchPhotos    = [];
 		foreach ($fireWatchRounds as $fireWatchRound) {
 			$fireWatchPhotos[$fireWatchRound->id] = digiriskFirePermitGetRoundPhotos($object, $fireWatchRound);

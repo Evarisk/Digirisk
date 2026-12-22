@@ -1785,6 +1785,23 @@ class modDigiriskdolibarr extends DolibarrModules
             'user'     => 0,
         ];
 
+        // The safety talks live in the mobile application: the entry opens their list there
+        $this->menu[$r++] = [
+            'fk_menu'  => 'fk_mainmenu=digiriskdolibarr',
+            'type'     => 'left',
+            'titre'    => $langs->transnoentities('SafetyTalks'),
+            'prefix'   => '<i class="fas fa-comments pictofixedwidth"></i>',
+            'mainmenu' => 'digiriskdolibarr',
+            'leftmenu' => 'digirisksafetytalk',
+            'url'      => '/digiriskdolibarr/view/frontend/pwa_safetytalk_list.php',
+            'langs'    => 'digiriskdolibarr@digiriskdolibarr',
+            'position' => 100 + $r,
+            'enabled'  => 'isModEnabled(\'digiriskdolibarr\') && isModEnabled(\'project\')',
+            'perms'    => '$user->rights->projet->lire',
+            'target'   => '',
+            'user'     => 0,
+        ];
+
 
 
 		$this->menu[$r++] = [

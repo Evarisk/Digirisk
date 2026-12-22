@@ -1,0 +1,6 @@
+// QR code of digiriskGetQrCodeImage(): the image holds its own white margin, its container needs none
+.digirisk-qr-code {
+  display: block;
+  width: 100%;
+  height: auto;
+}

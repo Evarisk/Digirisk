@@ -35,7 +35,7 @@
 
 global $langs;
 
-$successQrCode = dol_strlen($successShareUrl) ? digiriskGetQrCodeSvg($successShareUrl) : '';
+$successQrCode = digiriskGetQrCodeImage($successShareUrl, $langs->transnoentities('MobileSpreadShareTitle'));
 ?>
 <div class="pwa-container digirisk-mobile">
     <?php
