@@ -1381,50 +1381,81 @@ function digiriskSafetyTalkDeleteDocument(DoliDB $db, Task $talk, string $type, 
 }
 
 /**
- * Remove a talk: its spread, its documents and the task. Refused once someone has signed, the
- * signatures are the proof of the attendance.
+ * Number of people who have signed a talk.
+ *
+ * @param  DoliDB $db     Database handler
+ * @param  int    $talkId ID of the talk
+ * @return int
+ */
+function digiriskSafetyTalkCountSigned(DoliDB $db, int $talkId): int
+{
+    return count(array_filter(digiriskSafetyTalkGetSignatories($db, $talkId), 'digiriskSafetyTalkHasSigned'));
+}
+
+/**
+ * Remove the spread of a talk about to be deleted: its people, its attendance sheet and its links. To be
+ * called within a transaction.
  *
  * @param  DoliDB $db   Database handler
  * @param  Task   $talk Talk, fetched
  * @param  User   $user User doing the removal
  * @return int          Negative if KO, positive if OK
  */
-function digiriskSafetyTalkDelete(DoliDB $db, Task $talk, User $user): int
+function digiriskSafetyTalkDeleteSpread(DoliDB $db, Task $talk, User $user): int
 {
-    $signatories = digiriskSafetyTalkGetSignatories($db, (int) $talk->id);
-    foreach ($signatories as $signatory) {
-        if (digiriskSafetyTalkHasSigned($signatory)) {
-            return -2;
+    if (!digiriskSafetyTalkSpreadAvailable()) {
+        return 1;
+    }
+
+    // Soft deletion, as DoliLetter removes a person from a spread: the hard one of the attendance sheet
+    // fails on its extra fields table, which DoliLetter declares but never creates
+    foreach (digiriskSafetyTalkGetSignatories($db, (int) $talk->id) as $signatory) {
+        if ($signatory->delete($user) < 0) {
+            return -1;
         }
+    }
+
+    $attendanceSheet = digiriskSafetyTalkGetAttendanceSheet($db, (int) $talk->id);
+    if ($attendanceSheet->id > 0 && $attendanceSheet->delete($user) < 0) {
+        return -1;
+    }
+
+    foreach (digiriskSafetyTalkGetDocuments($talk) as $document) {
+        if ($document['type'] == 'link') {
+            digiriskSafetyTalkDeleteDocument($db, $talk, 'link', $document['id'], $user);
+        }
+    }
+
+    return 1;
+}
+
+/**
+ * Remove a talk: its spread, its documents and the task.
+ *
+ * The signatures are the proof of the attendance: the removal is refused when there are more of them than
+ * the user has been told about and has agreed to lose.
+ *
+ * @param  DoliDB $db               Database handler
+ * @param  Task   $talk             Talk, fetched
+ * @param  User   $user             User doing the removal
+ * @param  int    $signaturesToLose Signatures the user has agreed to lose, 0 without the right to
+ * @return int                      Positive if OK, -1 if KO, -2 if it has more signatures, -3 if it has time spent
+ */
+function digiriskSafetyTalkDelete(DoliDB $db, Task $talk, User $user, int $signaturesToLose = 0): int
+{
+    if (digiriskSafetyTalkCountSigned($db, (int) $talk->id) > $signaturesToLose) {
+        return -2;
+    }
+    // Dolibarr keeps a task with time spent
+    if ($talk->hasTimeSpent() > 0) {
+        return -3;
     }
 
     $db->begin();
 
-    // Soft deletion, as DoliLetter removes a person from a spread: the hard one of the attendance sheet
-    // fails on its extra fields table, which DoliLetter declares but never creates
-    foreach ($signatories as $signatory) {
-        if ($signatory->delete($user) < 0) {
-            $db->rollback();
-            return -1;
-        }
-    }
+    $documentDir = digiriskSafetyTalkSpreadAvailable() ? doliletter_spread_get_document_dir($talk) : '';
 
-    if (digiriskSafetyTalkSpreadAvailable()) {
-        $attendanceSheet = digiriskSafetyTalkGetAttendanceSheet($db, (int) $talk->id);
-        if ($attendanceSheet->id > 0 && $attendanceSheet->delete($user) < 0) {
-            $db->rollback();
-            return -1;
-        }
-
-        foreach (digiriskSafetyTalkGetDocuments($talk) as $document) {
-            if ($document['type'] == 'link') {
-                digiriskSafetyTalkDeleteDocument($db, $talk, 'link', $document['id'], $user);
-            }
-        }
-        $documentDir = doliletter_spread_get_document_dir($talk);
-    }
-
-    if ($talk->delete($user) <= 0) {
+    if (digiriskSafetyTalkDeleteSpread($db, $talk, $user) < 0 || $talk->delete($user) <= 0) {
         $db->rollback();
         return -1;
     }
@@ -1434,6 +1465,50 @@ function digiriskSafetyTalkDelete(DoliDB $db, Task $talk, User $user): int
     if (!empty($documentDir) && dol_is_dir($documentDir)) {
         dol_delete_dir_recursive($documentDir);
     }
+
+    return 1;
+}
+
+/**
+ * Remove a cycle: its talks with their spreads, then the project with its tasks and all its files.
+ *
+ * @param  DoliDB  $db               Database handler
+ * @param  Project $cycle            Cycle, fetched
+ * @param  User    $user             User doing the removal
+ * @param  int     $signaturesToLose Signatures of the whole cycle the user has agreed to lose
+ * @return int                       Positive if OK, -1 if KO, -2 if it has more signatures, -3 if a talk has time spent
+ */
+function digiriskSafetyTalkDeleteCycle(DoliDB $db, Project $cycle, User $user, int $signaturesToLose = 0): int
+{
+    $talks       = digiriskSafetyTalkFetchTalks($db, $cycle);
+    $signedCount = 0;
+    foreach ($talks as $talk) {
+        $signedCount += digiriskSafetyTalkCountSigned($db, (int) $talk->id);
+        // Dolibarr keeps a task with time spent, and its project with it
+        if ($talk->hasTimeSpent() > 0) {
+            return -3;
+        }
+    }
+    if ($signedCount > $signaturesToLose) {
+        return -2;
+    }
+
+    $db->begin();
+
+    // The spreads first, while the tasks they belong to are still there. The project then removes its tasks
+    // itself, and the files last, once nothing can be refused any more
+    foreach ($talks as $talk) {
+        if (digiriskSafetyTalkDeleteSpread($db, $talk, $user) < 0) {
+            $db->rollback();
+            return -1;
+        }
+    }
+    if ($cycle->delete($user) <= 0) {
+        $db->rollback();
+        return -1;
+    }
+
+    $db->commit();
 
     return 1;
 }

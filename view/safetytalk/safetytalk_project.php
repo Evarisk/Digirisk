@@ -57,8 +57,9 @@ $form   = new Form($db);
 $hookmanager->initHooks(['safetytalkproject', 'globalcard']);
 
 // Security check
-$permissiontoread = isModEnabled('project') && $user->hasRight('projet', 'lire');
-$permissiontoadd  = isModEnabled('project') && $user->hasRight('projet', 'creer');
+$permissiontoread   = isModEnabled('project') && $user->hasRight('projet', 'lire');
+$permissiontoadd    = isModEnabled('project') && $user->hasRight('projet', 'creer');
+$permissiontodelete = false;
 saturne_check_access($permissiontoread);
 
 if ($id > 0) {
@@ -69,7 +70,8 @@ if ($id > 0) {
     if ($object->restrictedProjectArea($user) < 0) {
         accessforbidden();
     }
-    $permissiontoadd = $permissiontoadd && $object->restrictedProjectArea($user, 'write') > 0;
+    $permissiontoadd    = $permissiontoadd && $object->restrictedProjectArea($user, 'write') > 0;
+    $permissiontodelete = $user->hasRight('projet', 'supprimer') && $object->restrictedProjectArea($user, 'delete') > 0;
 }
 
 /*
@@ -163,6 +165,29 @@ if ($action == 'save' && $permissiontoadd) {
     }
 }
 
+// The cycle is a project: removing it takes the same right as in Dolibarr. The confirmation told how many
+// signatures are lost with it: one more since then stops the removal
+if ($action == 'delete' && $id > 0 && $permissiontodelete) {
+    $result = digiriskSafetyTalkDeleteCycle($db, $object, $user, GETPOSTINT('signed_count'));
+    if ($result > 0) {
+        setEventMessages($langs->trans('SafetyTalkCycleDeleted', $object->ref), []);
+        header('Location: ' . dol_buildpath('/digiriskdolibarr/view/frontend/pwa_safetytalk_list.php', 1));
+        exit;
+    }
+
+    $deleteErrors = [
+        -2 => $langs->transnoentities('SafetyTalkErrorDeleteSignedSince'),
+        -3 => $langs->transnoentities('SafetyTalkErrorDeleteCycleTimeSpent'),
+    ];
+    if (isset($deleteErrors[$result])) {
+        setEventMessages($deleteErrors[$result], [], 'errors');
+    } else {
+        setEventMessages('', array_filter(array_merge([$object->error], $object->errors)) ?: [$langs->transnoentities('Error')], 'errors');
+    }
+    header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $object->id);
+    exit;
+}
+
 // PDF planning of the cycle, saved with the documents of the project and opened right away
 if ($action == 'planning' && $id > 0) {
     require_once __DIR__ . '/../../core/modules/digiriskdolibarr/digiriskdolibarrdocuments/safetytalkdocument/pdf_safetytalkdocument.modules.php';
@@ -236,6 +261,16 @@ if ($isForm) {
 } else {
     $talks  = digiriskSafetyTalkFetchTalks($db, $object);
     $people = digiriskSafetyTalkGetPeopleNames($db, $object, $langs);
+
+    // Read once: on the card of each talk, and in total in the confirmation of the removal
+    $talkSignatories  = [];
+    $talkSignedCounts = [];
+    foreach ($talks as $talk) {
+        $talkSignatories[$talk->id]  = digiriskSafetyTalkGetSignatories($db, (int) $talk->id);
+        $talkSignedCounts[$talk->id] = count(array_filter($talkSignatories[$talk->id], 'digiriskSafetyTalkHasSigned'));
+    }
+    $cycleSignedCount = array_sum($talkSignedCounts);
+
     require __DIR__ . '/../../core/tpl/frontend/safetytalk_project_view.tpl.php';
 }
 
