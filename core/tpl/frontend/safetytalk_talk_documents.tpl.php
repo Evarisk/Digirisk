@@ -20,7 +20,8 @@
  * \ingroup digiriskdolibarr
  * \brief   Content of a safety talk on its screen: the files and links its spread shows, the media block of
  *          Saturne that sends new ones as soon as they are picked, and the link form.
- *          Expects: $langs, $object (talk), $documents, $permissiontoadd, $maxUploadKb, $mediaContext, $mediaPrefix.
+ *          Expects: $langs, $object (talk), $documents, $permissiontoadd, $maxUploadKb, $chunkSize,
+ *          $mediaContext, $mediaPrefix.
  */
 
 global $langs;

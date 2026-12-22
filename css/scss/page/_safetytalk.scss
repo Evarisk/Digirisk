@@ -593,6 +593,68 @@ body.digirisk-mobile-create {
     }
   }
 
+  /* A video or a document going in pieces: its name, how far it is, and to keep the page open */
+  .digirisk-safetytalk-upload {
+    flex-basis: 100%;
+    padding: 10px 12px;
+    background: #f1f5fb;
+    border: 1px solid #d5deee;
+    border-radius: 8px;
+
+    &__text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #2d4b9b;
+    }
+
+    &__name {
+      flex: 1;
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    &__percent {
+      flex-shrink: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    &__bar {
+      display: block;
+      width: 100%;
+      height: 8px;
+      margin: 8px 0 6px;
+      appearance: none;
+      border: none;
+      border-radius: 4px;
+      background: #d5deee;
+      overflow: hidden;
+
+      &::-webkit-progress-bar {
+        background: #d5deee;
+        border-radius: 4px;
+      }
+
+      &::-webkit-progress-value {
+        background: #2d4b9b;
+        border-radius: 4px;
+        transition: width 0.2s;
+      }
+
+      &::-moz-progress-bar {
+        background: #2d4b9b;
+        border-radius: 4px;
+      }
+    }
+
+    &__hint {
+      font-size: 12px;
+      color: #475569;
+    }
+  }
+
   .digirisk-safetytalk-files__link {
     margin-top: 10px;
   }

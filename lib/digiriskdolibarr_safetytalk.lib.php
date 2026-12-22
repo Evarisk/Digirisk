@@ -873,9 +873,210 @@ function digiriskSafetyTalkMediaBlock(array $context, string $prefix): string
 }
 
 /**
+ * Biggest file a talk takes: the setting of Dolibarr (Setup > Security > Files). Videos and documents are
+ * sent in pieces (digiriskSafetyTalkReceiveChunk()): the limits of PHP on a request do not count for them.
+ *
+ * @return int Size in Kb, 0 when sending files is turned off
+ */
+function digiriskSafetyTalkMaxUploadKb(): int
+{
+    return max(0, getDolGlobalInt('MAIN_UPLOAD_DOC'));
+}
+
+/**
+ * Size of the pieces a video or a document is sent in: under what PHP takes in one request, with room for the
+ * rest of the request, and short enough to be sent again quickly on a weak phone connection.
+ *
+ * @return int Size in bytes
+ */
+function digiriskSafetyTalkChunkSize(): int
+{
+    $chunkSize = 2 * 1024 * 1024;
+    $phpMaxKb  = (int) getMaxFileSizeArray()['maxphptoshow'];
+    if ($phpMaxKb > 0) {
+        $chunkSize = min($chunkSize, ($phpMaxKb - 64) * 1024);
+    }
+
+    return max(64 * 1024, $chunkSize);
+}
+
+/**
+ * Size to show to a person: in Mb from 1 Mb on, 8192 Kb is read 8 Mb.
+ *
+ * @param  int    $sizeKb Size in Kb
+ * @return string         Size with its unit
+ */
+function digiriskSafetyTalkPrintSize(int $sizeKb): string
+{
+    global $langs;
+
+    if ($sizeKb < 1024) {
+        return $sizeKb . ' ' . $langs->transnoentities('Kb');
+    }
+
+    return price(round($sizeKb / 1024, 1), 0, $langs, 0, 0) . ' ' . $langs->transnoentities('Mb');
+}
+
+/**
+ * File where the pieces of a file being sent wait to be put together: in the temporary folder of the module
+ * and of the user, out of the documents, as a file half sent must not show anywhere.
+ *
+ * @param  User   $user     User sending the file
+ * @param  string $uploadId Id the browser gave to the sending, 32 hexadecimal characters
+ * @return string           Full path, empty when the id is not one
+ */
+function digiriskSafetyTalkChunkFile(User $user, string $uploadId): string
+{
+    global $conf;
+
+    if (!preg_match('/^[0-9a-f]{32}$/', $uploadId)) {
+        return '';
+    }
+
+    return $conf->digiriskdolibarr->dir_temp . '/safetytalk_upload/' . ((int) $user->id) . '/' . $uploadId . '.part';
+}
+
+/**
+ * Receive a piece of a video or a document (action uploadChunk), put at the end of the ones before. The pieces
+ * come one by one, in order; once the last one is in, the script of the screen asks for the file with the
+ * action uploadFile (chunked_id[], chunked_name[]).
+ *
+ * @param  User  $user User sending the file
+ * @return array       ['received' => bytes received so far], or ['error' => message]
+ */
+function digiriskSafetyTalkReceiveChunk(User $user): array
+{
+    global $langs;
+
+    $langs->load('errors');
+
+    $maxUploadKb = digiriskSafetyTalkMaxUploadKb();
+    $partFile    = digiriskSafetyTalkChunkFile($user, GETPOST('upload_id', 'aZ09'));
+    $offset      = GETPOSTINT('offset');
+    $total       = GETPOSTINT('total');
+    $chunk       = $_FILES['chunk'] ?? [];
+    if ($partFile === '' || $offset < 0 || $total <= 0 || empty($chunk['tmp_name']) || ($chunk['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file($chunk['tmp_name'])) {
+        return ['error' => $langs->transnoentities('ErrorFileNotUploaded')];
+    }
+    if ($total > $maxUploadKb * 1024) {
+        return ['error' => $langs->transnoentities('SafetyTalkErrorTooBig', digiriskSafetyTalkPrintSize($maxUploadKb))];
+    }
+
+    $partDir = dirname($partFile);
+    if ($offset == 0) {
+        dol_mkdir($partDir);
+        // Pieces left by a sending that never ended, a day ago or more
+        foreach (dol_dir_list($partDir, 'files', 0, '\.part$', null, 'name', SORT_ASC, 0, 0, '', 0, 86400) as $leftFile) {
+            dol_delete_file($leftFile['fullname'], 1, 1, 1, null, false, 0);
+        }
+    }
+
+    clearstatcache(true, $partFile);
+    $received  = ($offset > 0 && is_file($partFile)) ? (int) filesize($partFile) : 0;
+    $chunkSize = (int) filesize($chunk['tmp_name']);
+    // The answer to this piece got lost and the browser sends it again: it is already in
+    if ($offset > 0 && $received === $offset + $chunkSize) {
+        return ['received' => $received];
+    }
+    if ($received !== $offset || $offset + $chunkSize > $total) {
+        return ['error' => $langs->transnoentities('ErrorPartialFile')];
+    }
+
+    $source = fopen($chunk['tmp_name'], 'rb');
+    $target = fopen($partFile, $offset == 0 ? 'wb' : 'ab');
+    $copied = ($source && $target) ? stream_copy_to_stream($source, $target) : false;
+    if ($source) {
+        fclose($source);
+    }
+    if ($target) {
+        fclose($target);
+    }
+    if ($copied !== $chunkSize) {
+        return ['error' => $langs->transnoentities('ErrorFileNotUploaded')];
+    }
+
+    return ['received' => $offset + $chunkSize];
+}
+
+/**
+ * Put in the folder of a talk the files sent in pieces, with the checks dol_add_file_process() makes on a file
+ * sent at once: name cleaned and made free, extensions refused by the setup, virus scan, executable content
+ * renamed .noexe. Indexed on the talk once it exists, the caller diffuses them.
+ *
+ * @param  string    $dir       Folder of the media block
+ * @param  string[]  $uploadIds Ids of the sendings (digiriskSafetyTalkChunkFile())
+ * @param  string[]  $names     Names of the files, in the order of the ids
+ * @param  Task|null $talk      Talk, null on the creation form
+ * @param  User      $user      User who sent the files
+ * @return int                  Number of files stored
+ */
+function digiriskSafetyTalkStoreChunkedFiles(string $dir, array $uploadIds, array $names, ?Task $talk, User $user): int
+{
+    global $langs;
+
+    $langs->load('errors');
+
+    $maxUploadKb       = digiriskSafetyTalkMaxUploadKb();
+    $executables       = function_exists('getExecutableContent') ? implode(',', getExecutableContent()) : 'htm,html,shtml,js,phar,php,php3,php4,php5,phtml,pht,pl,py,cgi,ksh,sh,bash,bat,cmd,wpk,exe';
+    $refusedExtensions = array_filter(array_map('trim', explode(',', getDolGlobalString('MAIN_FILE_EXTENSION_UPLOAD_RESTRICTION', $executables))));
+    $names             = array_values($names);
+    $taken             = [];
+    $stored            = 0;
+    foreach (array_values($uploadIds) as $index => $uploadId) {
+        $partFile     = digiriskSafetyTalkChunkFile($user, (string) $uploadId);
+        $originalName = trim((string) ($names[$index] ?? ''));
+        if ($partFile === '' || !dol_is_file($partFile) || $originalName === '') {
+            setEventMessages($langs->trans('ErrorFileNotUploaded'), [], 'errors');
+            continue;
+        }
+        if (dol_filesize($partFile) > $maxUploadKb * 1024) {
+            dol_delete_file($partFile, 1, 1, 1, null, false, 0);
+            setEventMessages($originalName . ' : ' . $langs->trans('SafetyTalkErrorTooBig', digiriskSafetyTalkPrintSize($maxUploadKb)), [], 'errors');
+            continue;
+        }
+
+        $fileName = digiriskSafetyTalkFreeName($dir, digiriskSafetyTalkStoredName($originalName), $taken);
+        foreach ($refusedExtensions as $extension) {
+            if (preg_match('/\.' . preg_quote($extension, '/') . '$/i', $fileName)) {
+                dol_delete_file($partFile, 1, 1, 1, null, false, 0);
+                setEventMessages($langs->trans('ErrorFilenameExtensionNotAllowed', $originalName), [], 'errors');
+                continue 2;
+            }
+        }
+
+        // Same move as a file sent at once, by a rename: hooks, virus scan, .noexe, name starting with a dot
+        $result = dol_move_uploaded_file($partFile, $dir . '/' . $fileName, 0, 0, 0, 0, 'userfile', $dir, 1);
+        if (!is_numeric($result) || $result <= 0) {
+            dol_delete_file($partFile, 1, 1, 1, null, false, 0);
+            if (is_numeric($result)) {
+                setEventMessages($langs->trans('ErrorFileNotUploaded'), [], 'errors');
+            } elseif (strpos($result, 'File is a PDF with javascript inside') !== false) {
+                setEventMessages($langs->trans('ErrorFileIsAnInfectedPDFWithJSInside'), [], 'errors');
+            } elseif (strpos($result, 'ErrorFileIsInfectedWithAVirus') === 0) {
+                setEventMessages($langs->trans('ErrorFileIsInfectedWithAVirus'), [], 'errors');
+            } else {
+                setEventMessages($langs->trans($result), [], 'errors');
+            }
+            continue;
+        }
+
+        $taken[]  = $fileName;
+        $fileName .= ($result == 2 ? '.noexe' : '');
+        if ($talk !== null) {
+            addFileIntoDatabaseIndex($dir, $fileName, $originalName, 'uploaded', 0, $talk);
+        }
+        digiriskSafetyTalkPhotoThumbnails($dir . '/' . $fileName);
+        $stored++;
+    }
+
+    return $stored;
+}
+
+/**
  * Answer the actions of the Saturne media block of a talk (uploadPhoto, uploadFile, deletePhoto, deleteFile):
  * write or remove in the folder of the block, then send back the refreshed block, which its script puts in
- * place. Once the talk exists, its files are indexed on the task and diffused.
+ * place. Once the talk exists, its files are indexed on the task and diffused. The videos and documents come
+ * in pieces first (uploadChunk, answered in JSON), then uploadFile puts them together.
  *
  * @param  string    $action  Requested action
  * @param  array     $context Media context (digiriskSafetyTalkMediaContext())
@@ -888,12 +1089,18 @@ function digiriskSafetyTalkMediaAction(string $action, array $context, string $p
 {
     global $langs;
 
-    if (!in_array($action, ['uploadPhoto', 'uploadFile', 'deletePhoto', 'deleteFile'], true)) {
+    if (!in_array($action, ['uploadPhoto', 'uploadFile', 'uploadChunk', 'deletePhoto', 'deleteFile'], true)) {
         return false;
     }
     // Only the folder of this block is writable: the sub directory comes from the browser
     if (GETPOST('sub_dir', 'alphanohtml') !== $context['subdir'] || dol_strtolower(GETPOST('module_name', 'alpha')) !== $context['module']) {
         accessforbidden($langs->trans('NotEnoughPermissions'), 0, 0, 1);
+    }
+
+    if ($action == 'uploadChunk') {
+        top_httphead('application/json');
+        print json_encode(digiriskSafetyTalkReceiveChunk($user));
+        return true;
     }
 
     $talk = ($talk !== null && $talk->id > 0) ? $talk : null;
@@ -902,7 +1109,13 @@ function digiriskSafetyTalkMediaAction(string $action, array $context, string $p
         dol_mkdir($dir);
     }
 
-    if (($action == 'uploadPhoto' || $action == 'uploadFile') && getDolGlobalInt('MAIN_UPLOAD_DOC')) {
+    $chunkedIds = $action == 'uploadFile' ? GETPOST('chunked_id', 'array:aZ09') : [];
+    if ($action == 'uploadFile' && !empty($chunkedIds) && getDolGlobalInt('MAIN_UPLOAD_DOC')) {
+        $knownIds = $talk !== null ? array_column(array_filter(digiriskSafetyTalkGetDocuments($talk), fn ($document) => $document['type'] == 'file'), 'id') : [];
+        if (digiriskSafetyTalkStoreChunkedFiles($dir, $chunkedIds, GETPOST('chunked_name', 'array:alphanohtml'), $talk, $user) > 0 && $talk !== null) {
+            digiriskSafetyTalkShareNewDocuments($talk, $knownIds, $user);
+        }
+    } elseif (($action == 'uploadPhoto' || $action == 'uploadFile') && getDolGlobalInt('MAIN_UPLOAD_DOC')) {
         $uploaded = isset($_FILES['userfile']['tmp_name']) ? array_filter((array) $_FILES['userfile']['tmp_name']) : [];
         $allowed  = true;
         // The photo button only takes images, on their real type
@@ -971,16 +1184,31 @@ function digiriskSafetyTalkFreeUploadNames(string $dir)
     $names = (array) $_FILES['userfile']['name'];
     $taken = [];
     foreach ($names as $index => $name) {
-        $stored = digiriskSafetyTalkStoredName((string) $name);
-        $info   = pathinfo($stored);
-        $suffix = 1;
-        while (dol_is_file($dir . '/' . $stored) || in_array($stored, $taken, true)) {
-            $stored = $info['filename'] . '-' . $suffix++ . (isset($info['extension']) ? '.' . $info['extension'] : '');
-        }
+        $stored        = digiriskSafetyTalkFreeName($dir, digiriskSafetyTalkStoredName((string) $name), $taken);
         $taken[]       = $stored;
         $names[$index] = $stored;
     }
     $_FILES['userfile']['name'] = is_array($_FILES['userfile']['name']) ? $names : reset($names);
+}
+
+/**
+ * Name free in a folder: the one given, or with a suffix -1, -2… when a file or another file of the same
+ * sending has it.
+ *
+ * @param  string   $dir    Folder the file goes to
+ * @param  string   $stored Name of the stored file (digiriskSafetyTalkStoredName())
+ * @param  string[] $taken  Names already given to the other files of the sending
+ * @return string           Free name
+ */
+function digiriskSafetyTalkFreeName(string $dir, string $stored, array $taken): string
+{
+    $info   = pathinfo($stored);
+    $suffix = 1;
+    while (dol_is_file($dir . '/' . $stored) || in_array($stored, $taken, true)) {
+        $stored = $info['filename'] . '-' . $suffix++ . (isset($info['extension']) ? '.' . $info['extension'] : '');
+    }
+
+    return $stored;
 }
 
 /**

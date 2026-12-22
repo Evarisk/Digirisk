@@ -21,7 +21,7 @@
  * \brief   Screen of a safety talk once diffused, on the success screen shared with the prevention plan:
  *          its progress, the QR code of its spread, then the people of the spread and its content.
  *          Expects: $db, $langs, $object (talk), $project (cycle), $cycleUrl, $permissiontoadd, $maxUploadKb,
- *          $mediaContext, $mediaPrefix.
+ *          $chunkSize, $mediaContext, $mediaPrefix.
  */
 
 global $db, $langs;

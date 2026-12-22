@@ -117,7 +117,8 @@ if (!in_array($action, ['create', 'edit'], true)) {
 // The media block sends its photos and files as soon as they are picked, and expects itself back refreshed.
 // On the screen of a talk, the content of its spread comes with it, put in place by the script of the screen
 if ($permissiontoadd && digiriskSafetyTalkMediaAction($action, $mediaContext, $mediaPrefix, $id > 0 ? $object : null, $user)) {
-    if ($id > 0) {
+    // A piece of a file is answered in JSON, nothing comes after it
+    if ($id > 0 && $action != 'uploadChunk') {
         $documents = digiriskSafetyTalkGetDocuments($object);
         require __DIR__ . '/../../core/tpl/frontend/safetytalk_talk_documents_list.tpl.php';
     }
@@ -272,8 +273,10 @@ digiriskPwaHeader($title);
 $pwaHeaderTitle = $title;
 require_once __DIR__ . '/../../core/tpl/frontend/digiriskdolibarr_pwa_header.tpl.php';
 
-// Biggest file the server takes, shown and checked before sending
-$maxUploadKb = (int) getMaxFileSizeArray()['maxmin'];
+// Biggest file the setup takes, shown and checked before sending, and the pieces videos and documents are
+// sent in, under the limits of PHP on a request
+$maxUploadKb = digiriskSafetyTalkMaxUploadKb();
+$chunkSize   = digiriskSafetyTalkChunkSize();
 
 if ($isForm) {
     // Back from a refused save: what was typed stays
