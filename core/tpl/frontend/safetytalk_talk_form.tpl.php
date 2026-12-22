@@ -22,7 +22,7 @@
  *          public ticket form, and gives its title to the talk; the date is free, each talk has its own.
  *          Photos, videos and files go through the media block of Saturne, sent as soon as picked.
  *          Expects: $db, $langs, $object (talk, empty for a new one), $project (cycle), $prefill, $maxUploadKb,
- *          $mediaContext, $mediaPrefix.
+ *          $chunkSize, $mediaContext, $mediaPrefix.
  */
 
 global $db, $langs;

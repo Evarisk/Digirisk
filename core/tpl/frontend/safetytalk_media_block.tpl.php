@@ -19,16 +19,29 @@
  * \file    core/tpl/frontend/safetytalk_media_block.tpl.php
  * \ingroup digiriskdolibarr
  * \brief   Media block of Saturne for the files of a safety talk: photos through its editor, videos and
- *          documents through its file picker. The wrapper carries the biggest file the server takes, checked
- *          before sending, as an empty request would come back without a word.
- *          Expects: $langs, $mediaContext, $mediaPrefix, $maxUploadKb.
+ *          documents through its file picker or its gallery. The wrapper carries the biggest file the setup
+ *          takes, checked before sending, and the size of the pieces videos and documents are sent in: a film
+ *          of a phone is far bigger than what PHP takes in one request.
+ *          Expects: $langs, $mediaContext, $mediaPrefix, $maxUploadKb, $chunkSize.
  */
 
 global $langs;
 ?>
 <div class="digirisk-safetytalk-media"
      data-max-upload="<?php print $maxUploadKb * 1024; ?>"
-     data-too-big-label="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkErrorTooBig', dol_print_size($maxUploadKb * 1024, 1, 1))); ?>">
+     data-chunk-size="<?php print (int) $chunkSize; ?>"
+     data-too-big-label="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkErrorTooBig', digiriskSafetyTalkPrintSize($maxUploadKb))); ?>"
+     data-failed-label="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkUploadFailed')); ?>"
+     data-wait-label="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkUploadWait')); ?>">
     <?php print digiriskSafetyTalkMediaBlock($mediaContext, $mediaPrefix); ?>
+    <div class="digirisk-safetytalk-upload hidden" role="status" aria-live="polite">
+        <div class="digirisk-safetytalk-upload__text">
+            <i class="fas fa-cloud-upload-alt"></i>
+            <span class="digirisk-safetytalk-upload__name"></span>
+            <span class="digirisk-safetytalk-upload__percent"></span>
+        </div>
+        <progress class="digirisk-safetytalk-upload__bar" max="100" value="0"></progress>
+        <div class="digirisk-safetytalk-upload__hint"><?php print $langs->trans('SafetyTalkUploading'); ?></div>
+    </div>
 </div>
-<div class="digirisk-mobile-help"><?php print $langs->trans('SafetyTalkFilesHelp', dol_print_size($maxUploadKb * 1024, 1, 1)); ?></div>
+<div class="digirisk-mobile-help"><?php print $langs->trans('SafetyTalkFilesHelp', digiriskSafetyTalkPrintSize($maxUploadKb)); ?></div>
