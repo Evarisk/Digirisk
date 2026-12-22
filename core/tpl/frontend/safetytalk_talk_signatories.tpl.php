@@ -55,7 +55,7 @@ $pendingCount = count($signatories) - $signedCount;
                 $signatoryName = doliletter_spread_get_signatory_name($signatory); ?>
             <a class="digirisk-safetytalk-signatories__open" href="<?php print dol_escape_htmltag(digiriskSafetyTalkGetSpreadUrl((int) $object->id, $signatory)); ?>" target="_blank" title="<?php print dol_escape_htmltag($langs->trans('SafetyTalkOpenOwnPage')); ?>"><i class="fas fa-pen-nib"></i></a>
                 <?php if ($permissiontoadd) { ?>
-            <form method="POST" action="<?php print dol_escape_htmltag($_SERVER['PHP_SELF']); ?>" class="digirisk-safetytalk-confirm" data-confirm="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkRemovePersonConfirm', $signatoryName)); ?>">
+            <form method="POST" action="<?php print dol_escape_htmltag($_SERVER['PHP_SELF']); ?>" class="digirisk-safetytalk-confirm" data-confirm-title="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkRemovePerson')); ?>" data-confirm-button="<?php print dol_escape_htmltag($langs->transnoentities('Remove')); ?>" data-confirm="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkRemovePersonConfirm', $signatoryName)); ?>">
                 <input type="hidden" name="token" value="<?php print newToken(); ?>">
                 <input type="hidden" name="action" value="remove_person">
                 <input type="hidden" name="id" value="<?php print (int) $object->id; ?>">

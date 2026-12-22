@@ -21,21 +21,26 @@
  * \brief   Bar on top of the safety talk screens, kept in sight while scrolling: the way back on the left,
  *          the actions of the screen on the right, instead of buttons lost under a long list.
  *          Expects: $topbarBackUrl, $topbarBackLabel, $topbarActions (each ['label', 'icon', 'url'] for a link,
- *          optional 'primary', 'target'; or ['label', 'icon', 'post' => [field => value], 'confirm'] for an action
- *          sent with its token).
+ *          optional 'primary', 'target'; or ['label', 'icon', 'post' => [field => value], 'confirm', optional
+ *          'warning'] for a removal sent with its token once confirmed; or ['label', 'icon', 'blocked' => reason]
+ *          for a removal the user cannot do, greyed out, which tells why when touched).
  */
 ?>
-<div class="digirisk-safetytalk-topbar">
-    <a class="digirisk-safetytalk-topbar__back" href="<?php print dol_escape_htmltag($topbarBackUrl); ?>">
+<div class="digirisk-safetytalk-topbar<?php print count($topbarActions) > 3 ? ' digirisk-safetytalk-topbar--full' : ''; ?>">
+    <a class="digirisk-safetytalk-topbar__back" href="<?php print dol_escape_htmltag($topbarBackUrl); ?>" aria-label="<?php print dol_escape_htmltag($topbarBackLabel); ?>">
         <i class="fas fa-chevron-left"></i>
         <span><?php print dol_escape_htmltag($topbarBackLabel); ?></span>
     </a>
     <?php if (!empty($topbarActions)) { ?>
     <div class="digirisk-safetytalk-topbar__actions">
         <?php foreach ($topbarActions as $topbarAction) {
-            $topbarActionClass = 'digirisk-safetytalk-topbar__action' . (!empty($topbarAction['primary']) ? ' digirisk-safetytalk-topbar__action--primary' : '') . (!empty($topbarAction['post']) ? ' digirisk-safetytalk-topbar__action--danger' : '');
-            if (!empty($topbarAction['post'])) { ?>
-        <form method="POST" action="<?php print dol_escape_htmltag($_SERVER['PHP_SELF']); ?>" class="digirisk-safetytalk-confirm" data-confirm="<?php print dol_escape_htmltag($topbarAction['confirm'] ?? ''); ?>">
+            $topbarActionClass = 'digirisk-safetytalk-topbar__action' . (!empty($topbarAction['primary']) ? ' digirisk-safetytalk-topbar__action--primary' : '') . (!empty($topbarAction['post']) ? ' digirisk-safetytalk-topbar__action--danger' : '') . (!empty($topbarAction['blocked']) ? ' digirisk-safetytalk-topbar__action--blocked' : '');
+            if (!empty($topbarAction['blocked'])) { ?>
+        <button type="button" class="<?php print $topbarActionClass; ?>" data-reason="<?php print dol_escape_htmltag($topbarAction['blocked']); ?>" title="<?php print dol_escape_htmltag($topbarAction['blocked']); ?>" aria-label="<?php print dol_escape_htmltag($topbarAction['label']); ?>" aria-disabled="true">
+            <i class="fas <?php print dol_escape_htmltag($topbarAction['icon']); ?>"></i>
+        </button>
+            <?php } elseif (!empty($topbarAction['post'])) { ?>
+        <form method="POST" action="<?php print dol_escape_htmltag($_SERVER['PHP_SELF']); ?>" class="digirisk-safetytalk-confirm" data-confirm-title="<?php print dol_escape_htmltag($topbarAction['label']); ?>" data-confirm="<?php print dol_escape_htmltag($topbarAction['confirm'] ?? ''); ?>" data-confirm-warning="<?php print dol_escape_htmltag($topbarAction['warning'] ?? ''); ?>">
             <input type="hidden" name="token" value="<?php print newToken(); ?>">
             <?php foreach ($topbarAction['post'] as $topbarField => $topbarValue) { ?>
             <input type="hidden" name="<?php print dol_escape_htmltag($topbarField); ?>" value="<?php print dol_escape_htmltag($topbarValue); ?>">

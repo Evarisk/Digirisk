@@ -62,7 +62,7 @@ $documentModes = digiriskSafetyTalkSpreadAvailable() ? [
                 <span class="digirisk-safetytalk-pill digirisk-safetytalk-pill--<?php print dol_escape_htmltag($document['mode']); ?>"><?php print $langs->trans($document['type'] == 'link' ? 'SafetyTalkDocumentLink' : ($documentModes[$document['mode']] ?? 'SafetyTalkDocumentHidden')); ?></span>
             </span>
             <?php if ($permissiontoadd) { ?>
-            <form method="POST" action="<?php print dol_escape_htmltag($_SERVER['PHP_SELF']); ?>" class="digirisk-safetytalk-confirm" data-confirm="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkDeleteDocumentConfirm', $document['name'])); ?>">
+            <form method="POST" action="<?php print dol_escape_htmltag($_SERVER['PHP_SELF']); ?>" class="digirisk-safetytalk-confirm" data-confirm-title="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkRemovePerson')); ?>" data-confirm-button="<?php print dol_escape_htmltag($langs->transnoentities('Remove')); ?>" data-confirm="<?php print dol_escape_htmltag($langs->transnoentities('SafetyTalkDeleteDocumentConfirm', $document['name'])); ?>">
                 <input type="hidden" name="token" value="<?php print newToken(); ?>">
                 <input type="hidden" name="action" value="delete_document">
                 <input type="hidden" name="id" value="<?php print (int) $object->id; ?>">

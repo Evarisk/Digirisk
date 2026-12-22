@@ -67,6 +67,10 @@ window.digiriskdolibarr.safetytalk.event = function() {
     $(document).on('submit', '.digirisk-safetytalk-form, .digirisk-safetytalk-person-form', window.digiriskdolibarr.safetytalk.checkEmails);
     $(document).on('submit', '.digirisk-safetytalk-form', window.digiriskdolibarr.safetytalk.waitForUploads);
     $(document).on('submit', '.digirisk-safetytalk-confirm', window.digiriskdolibarr.safetytalk.confirm);
+    $(document).on('click', '.digirisk-safetytalk-modal__accept', window.digiriskdolibarr.safetytalk.acceptConfirm);
+    $(document).on('click', '.digirisk-safetytalk-modal__cancel', window.digiriskdolibarr.safetytalk.closeConfirm);
+    $(document).on('keydown', '.digirisk-safetytalk-modal', window.digiriskdolibarr.safetytalk.confirmKeys);
+    $(document).on('click', '.digirisk-safetytalk-topbar__action--blocked', window.digiriskdolibarr.safetytalk.tellBlocked);
     $(document).ajaxComplete(window.digiriskdolibarr.safetytalk.refreshMedia);
     // Before the media block, which listens on the document: the videos and documents must not reach it
     window.addEventListener('click', window.digiriskdolibarr.safetytalk.widenGallery, true);
@@ -507,13 +511,93 @@ window.digiriskdolibarr.safetytalk.refreshMedia = function(event, xhr, settings)
 };
 
 /**
- * Ask before a removal, there is no way back.
+ * Form waiting for the answer of the confirmation window.
+ *
+ * @type {HTMLFormElement|null}
+ */
+window.digiriskdolibarr.safetytalk.confirmedForm = null;
+
+/**
+ * Ask before a removal, there is no way back: open the confirmation window of the screen, filled in with
+ * the texts of the form.
  *
  * @param  {Event} event Submit event
  * @return {void}
  */
 window.digiriskdolibarr.safetytalk.confirm = function(event) {
-    if (!window.confirm($(this).data('confirm'))) {
-        event.preventDefault();
+    const form    = $(this);
+    const modal   = $('.digirisk-safetytalk-modal');
+    const accept  = modal.find('.digirisk-safetytalk-modal__accept');
+    const warning = form.attr('data-confirm-warning') || '';
+
+    event.preventDefault();
+    window.digiriskdolibarr.safetytalk.confirmedForm = this;
+
+    modal.find('.digirisk-safetytalk-modal__title').text(form.attr('data-confirm-title') || accept.attr('data-label'));
+    modal.find('.digirisk-safetytalk-modal__text').text(form.attr('data-confirm'));
+    modal.find('.digirisk-safetytalk-modal__warning').toggleClass('hidden', !warning).find('span').text(warning);
+    accept.prop('disabled', false).find('span').text(form.attr('data-confirm-button') || accept.attr('data-label'));
+    modal.removeClass('hidden');
+    modal.find('.digirisk-safetytalk-modal__actions .digirisk-safetytalk-modal__cancel').trigger('focus');
+};
+
+/**
+ * Removal confirmed: send the form, once.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.safetytalk.acceptConfirm = function() {
+    const form = window.digiriskdolibarr.safetytalk.confirmedForm;
+    if (!form) {
+        return;
     }
+    $(this).prop('disabled', true);
+    window.digiriskdolibarr.safetytalk.confirmedForm = null;
+    // Sent straight to the server: the submit event would ask again
+    HTMLFormElement.prototype.submit.call(form);
+};
+
+/**
+ * Close the confirmation window, nothing removed, and go back to the button it came from.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.safetytalk.closeConfirm = function() {
+    const form = window.digiriskdolibarr.safetytalk.confirmedForm;
+
+    window.digiriskdolibarr.safetytalk.confirmedForm = null;
+    $('.digirisk-safetytalk-modal').addClass('hidden');
+    $(form).find('button[type="submit"]').trigger('focus');
+};
+
+/**
+ * Keyboard of the confirmation window: Escape closes it, Tab stays inside.
+ *
+ * @param  {KeyboardEvent} event Key pressed
+ * @return {void}
+ */
+window.digiriskdolibarr.safetytalk.confirmKeys = function(event) {
+    if (event.key === 'Escape') {
+        window.digiriskdolibarr.safetytalk.closeConfirm();
+        return;
+    }
+    if (event.key !== 'Tab') {
+        return;
+    }
+
+    const buttons = $(this).find('button:enabled');
+    const edge    = event.shiftKey ? buttons.first() : buttons.last();
+    if (edge.is(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? buttons.last() : buttons.first()).trigger('focus');
+    }
+};
+
+/**
+ * Tell why a removal is not possible: on a phone, the title of a button is never seen.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.safetytalk.tellBlocked = function() {
+    window.digiriskdolibarr.safetytalk.notify($(this).attr('data-reason'), 'warning');
 };
