@@ -596,6 +596,24 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /**
+     * Tell a GP/UT sheet which of its lists to print: an empty one goes with its title when the setup asks for it - issue #4405
+     *
+     * Each list sits in an IF block of the templates. A template without these blocks keeps its empty lists
+     *
+     * @param  Odf                  $odfHandler Object builder odf library
+     * @param  array<string, array> $lists      Records of the lists, by variable of their IF block
+     * @return void
+     * @throws OdfException
+     */
+    private static function setListsVisibility(Odf $odfHandler, array $lists): void
+    {
+        $hideEmptyLists = getDolGlobalInt('DIGIRISKDOLIBARR_DOCUMENT_HIDE_EMPTY_LISTS') > 0;
+        foreach ($lists as $variable => $list) {
+            $odfHandler->setVars($variable, ($hideEmptyLists && empty($list)) ? '' : '1');
+        }
+    }
+
+    /**
      * Set the legend of the danger family pictograms at the end of the risk listings - issue #4316
      *
      * The segment sits in an IF block of the templates, so that nothing of it is left when the name of the family is
@@ -707,6 +725,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
                 foreach (['inherited', 'shared'] as $bucket) {
                     $moreParam['riskByRiskAssessmentLevels'] = $inheritedAndShared[$bucket]['riskByRiskAssessmentLevels'];
                     $moreParam['digiriskElements']           = $ownDigiriskElements + $inheritedAndShared[$bucket]['digiriskElements'];
+                    self::setListsVisibility($odfHandler, ['show' . ucfirst($bucket) . 'Risks' => array_filter($moreParam['riskByRiskAssessmentLevels'])]);
                     for ($i = 4; $i >= 1; $i--) {
                         $moreParam['segmentName'] = $bucket . 'Risks' . $i;
                         static::setRiskByRiskAssessmentLevelsSegment($odfHandler, $outputLangs, $moreParam);
@@ -725,6 +744,13 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
 
             $moreParam['tickets'] = $loadTicketInfos['tickets'];
             $this->setTicketsSegment($odfHandler, $outputLangs, $moreParam);
+
+            self::setListsVisibility($odfHandler, [
+                'showRiskSigns'  => $moreParam['riskSigns'],
+                'showEvaluators' => $moreParam['evaluators'],
+                'showAccidents'  => $moreParam['accidents'],
+                'showTickets'    => $moreParam['tickets'],
+            ]);
 
             static::setPictoLegendSegment($odfHandler, $outputLangs, $moreParam);
         } catch (OdfException $e) {

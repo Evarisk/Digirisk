@@ -3204,6 +3204,7 @@ class ActionsDigiriskdolibarr
 	{
 		$additionalConfig = [
 			'ShowPictoName' => 'DIGIRISKDOLIBARR_DOCUMENT_SHOW_PICTO_NAME',
+            'HideEmptyLists' => 'DIGIRISKDOLIBARR_DOCUMENT_HIDE_EMPTY_LISTS',
             'GenerateZipArchiveWithDigiriskElementDocuments' => 'DIGIRISKDOLIBARR_GENERATE_ARCHIVE_WITH_DIGIRISKELEMENT_DOCUMENTS',
 			'RiskAssessmentColor' => 'DIGIRISKDOLIBARR_PROJECTDOCUMENT_DISPLAY_RISKASSESSMENT_COLOR'
 		];
