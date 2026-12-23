@@ -185,11 +185,18 @@ class ActionsDigiriskdolibarr
             $classDir  = dirname(dol_buildpath('/digiriskdolibarr/class/accident.class.php', 0));
             $classPath = strpos($classDir, DOL_DOCUMENT_ROOT . '/') === 0 ? substr($classDir, strlen(DOL_DOCUMENT_ROOT) + 1) : 'digiriskdolibarr/class';
 
+            // The types of tag, then the elements of the objects: the generic Saturne list edits its cells in place through
+            // saturne_update_field.php, which loads the object from its element. The core reads a bare element as a module
+            // of its own, not enabled, and nothing typed in the lists was ever saved
             $map = [
                 'digiriskaccident' => ['classfile' => 'accident', 'classname' => 'Accident', 'classpath' => $classPath],
                 'digiriskpreventionplan' => ['classfile' => 'preventionplan', 'classname' => 'PreventionPlan', 'classpath' => $classPath],
                 'digiriskfirepermit' => ['classfile' => 'firepermit', 'classname' => 'FirePermit', 'classpath' => $classPath],
-                'digiriskrisk' => ['classfile' => 'risk', 'classname' => 'Risk', 'classpath' => $classPath . '/riskanalysis']
+                'digiriskrisk' => ['classfile' => 'risk', 'classname' => 'Risk', 'classpath' => $classPath . '/riskanalysis'],
+                'accident' => ['classfile' => 'accident', 'classname' => 'Accident', 'classpath' => $classPath],
+                'accidentinvestigation' => ['classfile' => 'accidentinvestigation', 'classname' => 'AccidentInvestigation', 'classpath' => $classPath, 'table_element' => 'digiriskdolibarr_accident_investigation'],
+                'preventionplan' => ['classfile' => 'preventionplan', 'classname' => 'PreventionPlan', 'classpath' => $classPath],
+                'firepermit' => ['classfile' => 'firepermit', 'classname' => 'FirePermit', 'classpath' => $classPath]
             ];
 
             if (isset($map[$elementType])) {
@@ -200,7 +207,7 @@ class ActionsDigiriskdolibarr
                     'classpath' => $map[$elementType]['classpath'],
                     'element' => $elementType,
                     'subelement' => $elementType,
-                    'table_element' => 'digiriskdolibarr_' . $map[$elementType]['classfile']
+                    'table_element' => $map[$elementType]['table_element'] ?? 'digiriskdolibarr_' . $map[$elementType]['classfile']
                 );
                 return 1; // Return 1 to replace standard code entirely
             }

@@ -125,6 +125,11 @@ if (is_array($rolesInDictionary)) {
     }
 }
 
+// Checked by the form, which refuses an end before the start and a period over the maximum. The hook of the module
+// renders them, but leaves an empty one to the generic editor
+$object->fields['date_start']['noedit'] = 1;
+$object->fields['date_end']['noedit']   = 1;
+
 // Initialize array of search criterias
 $searchAll = trim(GETPOST('search_all'));
 $search    = [];
