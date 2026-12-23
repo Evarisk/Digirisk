@@ -2174,6 +2174,7 @@ class ActionsDigiriskdolibarr
             } elseif (($parameters['search']['register'] ?? '') == Accident::WITHOUT_REGISTER_FILTER) {
                 $this->resprints .= ' AND (t.fk_ticket IS NULL OR t.fk_ticket <= 0)';
             }
+            $this->resprints .= $object->getInvestigationSqlFilter($parameters['search']['investigation'] ?? '');
         }
 
 		if (preg_match('/ticketlist|thirdpartyticket|projectticket/', $parameters['context'])) {
@@ -2274,8 +2275,10 @@ class ActionsDigiriskdolibarr
             $form = new Form($db);
 
             $workStopFilterLabels = [
-                Accident::ANY_WORK_STOP_FILTER => $langs->transnoentities('AccidentWithDIAT'),
-                Accident::NO_WORK_STOP_FILTER  => $langs->transnoentities('AccidentWithoutDIAT')
+                Accident::ANY_WORK_STOP_FILTER     => $langs->transnoentities('AccidentTypeWithWorkStop'),
+                Accident::NO_WORK_STOP_FILTER      => $langs->transnoentities('AccidentWithoutAnyWorkStop'),
+                Accident::WITHOUT_FIRST_AID_FILTER => $langs->transnoentities('AccidentTypeWithoutWorkStop'),
+                Accident::FIRST_AID_FILTER         => $langs->transnoentities('AccidentTypeFirstAid')
             ];
             foreach (array_keys(Accident::WORK_STOP_DURATION_LIMITS) as $workStopBucket) {
                 $workStopFilterLabels[$workStopBucket] = $langs->transnoentities(ucfirst($workStopBucket));
@@ -2284,12 +2287,19 @@ class ActionsDigiriskdolibarr
                 Accident::WITH_REGISTER_FILTER    => $langs->transnoentities('AccidentWithRegister'),
                 Accident::WITHOUT_REGISTER_FILTER => $langs->transnoentities('AccidentWithoutRegister')
             ];
+            $investigationFilterLabels = [
+                Accident::WITH_INVESTIGATION_FILTER    => $langs->transnoentities('AccidentWithInvestigation'),
+                Accident::WITHOUT_INVESTIGATION_FILTER => $langs->transnoentities('AccidentWithoutInvestigation')
+            ];
 
             $moreforfilter  = '<div class="divsearchfield">' . $langs->trans('WorkStopDuration') . ' ';
             $moreforfilter .= $form->selectarray('search_workstop', $workStopFilterLabels, $search['workstop'] ?? '', 1, 0, 0, '', 0, 0, 0, '', 'maxwidth200');
             $moreforfilter .= '</div>';
             $moreforfilter .= '<div class="divsearchfield">' . $langs->trans('AccidentRegister') . ' ';
             $moreforfilter .= $form->selectarray('search_register', $registerFilterLabels, $search['register'] ?? '', 1, 0, 0, '', 0, 0, 0, '', 'maxwidth200');
+            $moreforfilter .= '</div>';
+            $moreforfilter .= '<div class="divsearchfield">' . $langs->trans('AccidentInvestigation') . ' ';
+            $moreforfilter .= $form->selectarray('search_investigation', $investigationFilterLabels, $search['investigation'] ?? '', 1, 0, 0, '', 0, 0, 0, '', 'maxwidth200');
             $moreforfilter .= '</div>';
         }
 

@@ -373,3 +373,6 @@ ALTER TABLE llx_digiriskdolibarr_evaluator ADD is_referent smallint DEFAULT 0 NO
 -- MariaDB where a timestamp is not null unless told otherwise, and the investigation was refused without them (issue #6254)
 ALTER TABLE llx_digiriskdolibarr_accident_investigation MODIFY COLUMN date_start datetime NULL;
 ALTER TABLE llx_digiriskdolibarr_accident_investigation MODIFY COLUMN date_end datetime NULL;
+
+-- 23.15.x - Rate of permanent incapacity of an accident, in percent, summed up by the gravity index (issue #4346)
+ALTER TABLE llx_digiriskdolibarr_accident ADD incapacity_rate double(5,2) NULL AFTER description;
