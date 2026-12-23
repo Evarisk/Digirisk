@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Um die Daten für den gesetzlichen Aushang zu konfigu
 
 LegalDisplayDocumentGenerated       = Erzeugung des gesetzlichen Aushangs
 LabourDoctor                        = Betriebsarzt
+LegalDisplayHours                   = Öffnungszeiten auf dem Pflichtaushang
+LegalDisplayHoursHelp               = Text, der auf dem Aushang als Öffnungszeiten gedruckt wird. Leer: die auf der Karte des Geschäftspartners erfassten Öffnungszeiten, andernfalls „Siehe Website“.
+LegalDisplayHoursSeeWebsite         = Siehe Website
 LabourInspector                     = Gewerbeaufsicht
 FireBrigade                         = Feuerwehr
 AllEmergencies                      = Alle Notfälle

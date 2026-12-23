@@ -48,12 +48,14 @@ function digiriskdolibarr_completesubstitutionarray(array &$substitutionarray, T
             $substitutionarray['service_de_sante_code_postal'] = $legaldisplay->occupational_health_service->zip;
             $substitutionarray['service_de_sante_ville']       = $legaldisplay->occupational_health_service->town;
             $substitutionarray['service_de_sante_telephone']   = $legaldisplay->occupational_health_service->phone;
+            $substitutionarray['service_de_sante_horaires']    = $legaldisplay->occupational_health_service->hours ?? '';
 
             $substitutionarray['inspection_du_travail_nom']         = $legaldisplay->detective_work->name;
             $substitutionarray['inspection_du_travail_adresse']     = $legaldisplay->detective_work->address;
             $substitutionarray['inspection_du_travail_code_postal'] = $legaldisplay->detective_work->zip;
             $substitutionarray['inspection_du_travail_ville']       = $legaldisplay->detective_work->town;
             $substitutionarray['inspection_du_travail_telephone']   = $legaldisplay->detective_work->phone;
+            $substitutionarray['inspection_du_travail_horaires']    = $legaldisplay->detective_work->hours ?? '';
 
             $substitutionarray['samu']                 = $legaldisplay->emergency_service->samu;
             $substitutionarray['pompier']              = $legaldisplay->emergency_service->pompier;
@@ -88,6 +90,7 @@ function digiriskdolibarr_completesubstitutionarray(array &$substitutionarray, T
             $substitutionarray['dimanche_matin'] = $legaldisplay->working_hour->sunday_morning;
             $substitutionarray['dimanche_aprem'] = $legaldisplay->working_hour->sunday_afternoon;
 
+            // Hours day by day: the template prints them in one cell since #3233, a customized one may still have the days
             $substitutionarray['labour_mon_morning']   = $legaldisplay->occupational_health_service->monday_morning;
             $substitutionarray['labour_mon_afternoon'] = $legaldisplay->occupational_health_service->monday_afternoon;
             $substitutionarray['labour_tue_morning']   = $legaldisplay->occupational_health_service->tuesday_morning;

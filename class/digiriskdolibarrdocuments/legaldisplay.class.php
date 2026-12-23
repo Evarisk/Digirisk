@@ -51,6 +51,75 @@ class LegalDisplay extends DigiriskDocuments
 	}
 
 	/**
+	 * Opening hours of the occupational health service or of the labour inspectorate, as printed on the display - issue #3233
+	 *
+	 * The text of the setup comes first. Without it, the days of the third party that have hours, the ones in a row with
+	 * the same hours on a single line. Without any, where to find them rather than a list of empty days
+	 *
+	 * @param  string           $text      Text of the setup, empty for none
+	 * @param  SaturneSchedules $schedules Hours of the third party, empty when it has none
+	 * @return string                      One line, or several separated by a line feed
+	 */
+	public static function getServiceHours(string $text, SaturneSchedules $schedules): string
+	{
+		global $langs;
+
+		if (trim($text) !== '') {
+			return trim($text);
+		}
+
+		// The hours the module fills in when it is installed are not the ones of the service, whether they were translated or not
+		$weekDayDefaults = ['weekDayDefault', $langs->transnoentities('weekDayDefault')];
+		$weekEndDefaults = ['weekEndDefault', $langs->transnoentities('weekEndDefault')];
+
+		$periods  = [];
+		$hasHours = false;
+		foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $position => $day) {
+			$dayHours = trim((string) $schedules->$day);
+			if (in_array($dayHours, $weekDayDefaults, true)) {
+				continue;
+			}
+			$isWeekEndDefault = in_array($dayHours, $weekEndDefaults, true);
+			if ($isWeekEndDefault) {
+				$dayHours = $langs->transnoentities('weekEndDefault');
+			}
+
+			// The morning of a day opened in the afternoon only is saved as N/A, and a closed day may be saved as closed twice
+			$halfDays = array_unique(array_filter(digiriskdolibarr_split_day_hours($dayHours), function ($halfDay) {
+				return !in_array($halfDay, ['', 'N/A'], true);
+			}));
+			if (empty($halfDays)) {
+				continue;
+			}
+
+			// A text such as "By appointment" is not made of a morning and an afternoon
+			$hours    = implode(preg_match('/\d/', $dayHours) ? ' / ' : ' ', $halfDays);
+			$hasHours = $hasHours || !$isWeekEndDefault;
+
+			$last = array_key_last($periods);
+			if ($last !== null && $periods[$last]['hours'] === $hours && $periods[$last]['position'] == $position - 1) {
+				$periods[$last]['end']      = $day;
+				$periods[$last]['position'] = $position;
+			} else {
+				$periods[] = ['start' => $day, 'end' => $day, 'hours' => $hours, 'position' => $position];
+			}
+		}
+
+		if (!$hasHours) {
+			return $langs->transnoentities('LegalDisplayHoursSeeWebsite');
+		}
+
+		return implode("\n", array_map(function ($period) use ($langs) {
+			$days = $langs->transnoentities(ucfirst($period['start']));
+			if ($period['end'] != $period['start']) {
+				$days .= ' - ' . $langs->transnoentities(ucfirst($period['end']));
+			}
+
+			return $days . ' : ' . $period['hours'];
+		}, $periods));
+	}
+
+	/**
 	 * Function for JSON filling before saving in database
 	 *
 	 * @return false|string
@@ -63,6 +132,7 @@ class LegalDisplay extends DigiriskDocuments
 
 		// *** JSON FILLING ***
 		if (!empty ($digirisk_resources )) {
+			$labourDoctorHours     = new SaturneSchedules($this->db);
 			$labour_doctor_societe = new Societe($this->db);
 			$result = $labour_doctor_societe->fetch($digirisk_resources['LabourDoctorSociety']->id[0] ?? 0);
 			if ($result > 0) {
@@ -75,7 +145,7 @@ class LegalDisplay extends DigiriskDocuments
 				$morewhere .= ' AND element_type = ' . "'" . $labour_doctor_societe->element . "'";
 				$morewhere .= ' AND status = 1';
 
-				$thirdparty_openinghours = new SaturneSchedules($this->db);
+				$thirdparty_openinghours = $labourDoctorHours;
 				$thirdparty_openinghours->fetch(0, '', $morewhere);
 
                 $labourHoursMonday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->monday);
@@ -103,6 +173,8 @@ class LegalDisplay extends DigiriskDocuments
                 $json['LegalDisplay']['occupational_health_service']['sunday_afternoon']    = $labourHoursSunday[1] ?? '';
 			}
 
+			$json['LegalDisplay']['occupational_health_service']['hours'] = self::getServiceHours(getDolGlobalString('DIGIRISKDOLIBARR_LABOUR_DOCTOR_HOURS_TEXT'), $labourDoctorHours);
+
 			$labour_doctor_contact = new Contact($this->db);
 			$result = $labour_doctor_contact->fetch($digirisk_resources['LabourDoctorContact']->id[0] ?? 0);
 			if ($result > 0) {
@@ -123,6 +195,7 @@ class LegalDisplay extends DigiriskDocuments
 				$json['LegalDisplay']['occupational_health_service']['phone'] = $labour_doctor_societe->phone;
 			}
 
+			$labourInspectorHours     = new SaturneSchedules($this->db);
 			$labour_inspector_societe = new Societe($this->db);
 			$result = $labour_inspector_societe->fetch($digirisk_resources['LabourInspectorSociety']->id[0] ?? 0);
 
@@ -135,7 +208,7 @@ class LegalDisplay extends DigiriskDocuments
 				$morewhere = ' AND element_id = ' . $labour_inspector_societe->id;
 				$morewhere .= ' AND element_type = ' . "'" . $labour_inspector_societe->element . "'";
 				$morewhere .= ' AND status = 1';
-				$thirdparty_openinghours = new SaturneSchedules($this->db);
+				$thirdparty_openinghours = $labourInspectorHours;
 				$thirdparty_openinghours->fetch(0, '', $morewhere);
 
                 $detectiveHoursMonday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->monday);
@@ -162,6 +235,8 @@ class LegalDisplay extends DigiriskDocuments
                 $json['LegalDisplay']['detective_work']['saturday_afternoon']  = $detectiveHoursSaturday[1] ?? '';
                 $json['LegalDisplay']['detective_work']['sunday_afternoon']    = $detectiveHoursSunday[1] ?? '';
 			}
+
+			$json['LegalDisplay']['detective_work']['hours'] = self::getServiceHours(getDolGlobalString('DIGIRISKDOLIBARR_LABOUR_INSPECTOR_HOURS_TEXT'), $labourInspectorHours);
 
 			$labourInspectorContact = new Contact($this->db);
 			$result                 = $labourInspectorContact->fetch($digirisk_resources['LabourInspectorContact']->id[0] ?? 0);

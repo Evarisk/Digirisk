@@ -274,6 +274,9 @@ CompanySocialData             = social data
 
 LegalDisplayDocumentGenerated       = Legal display generation
 LabourDoctor                        = Occupational physician
+LegalDisplayHours                   = Opening hours on the legal display
+LegalDisplayHoursHelp               = Text printed as opening hours on the display. Empty: the opening hours entered on the third party, otherwise "See the website".
+LegalDisplayHoursSeeWebsite         = See the website
 LabourInspector                     = Labor inspector
 FireBrigade                         = Fire department
 AllEmergencies                      = All emergencies
