@@ -58,4 +58,9 @@
       }
     }
   }
+
+  /* Danger category chosen in the list: the inline select of Saturne cuts the names of the INRS list */
+  [data-colkey="danger_category"] .saturne-inline-select {
+    max-width: 300px;
+  }
 }
