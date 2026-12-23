@@ -251,6 +251,8 @@ PERCOTooltip                   = If your company has a PERCO savings plan, tick 
 PEETooltip                     = If your company has a PEE savings plan, tick this box
 ShowPictoName                  = Show the hazard pictogram name
 ShowPictoNameDescription       = Show the risk hazard pictogram name in the documents <br> Useful if you want to export the table to a spreadsheet
+HideEmptyLists                 = Hide the empty lists of the GP and WU sheets
+HideEmptyListsDescription      = The signs, the evaluators, the accidents, the registers and the inherited or shared risks are left out, title included, when there is nothing to list <br> Applies to the ODT templates provided by the module, not to a customized copy of a former version
 RiskAssessmentColor            = Risk assessment color
 RiskAssessmentColorDescription = Displays the risk assessment color in the Papripact-A3-Landscape document
 

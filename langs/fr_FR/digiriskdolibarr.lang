@@ -253,6 +253,8 @@ PERCOTooltip                   = Si votre société possède un PERCO, cochez ce
 PEETooltip                     = Si votre société possède un PEE, cochez cette case
 ShowPictoName                  = Afficher le nom du pictogramme de danger
 ShowPictoNameDescription       = Afficher le nom du pictogramme de danger de risque dans les documents <br> Utile si on souhaite transférer le tableau dans un tableur
+HideEmptyLists                 = Masquer les listes vides des fiches GP et UT
+HideEmptyListsDescription      = Les signalisations, les évaluateurs, les accidents, les registres et les risques hérités ou partagés ne sont pas imprimés, titre compris, quand il n'y a rien à lister <br> S'applique aux modèles ODT livrés avec le module, pas à une copie personnalisée d'une version antérieure
 RiskAssessmentColor            = Couleur des évaluations
 RiskAssessmentColorDescription = Affiche la couleur des évaluations dans le document Papripact-A3-Paysage
 
