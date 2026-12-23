@@ -1933,37 +1933,6 @@ function digiriskdolibarr_ticket_public_interface_type_url(string $publicInterfa
 }
 
 /**
- * What the QR code of a public ticket interface, in the configuration of the tickets, encodes, with a warning when it
- * is not the URL chosen for that interface: chosen since, or never encoded by a code generated before #4460
- *
- * @param  string $publicInterfaceType current for the interface of the entity, multicompany for the shared one
- * @return string                      HTML
- */
-function digiriskdolibarr_ticket_qrcode_url_notice(string $publicInterfaceType): string
-{
-    global $conf, $langs;
-
-    $chosenUrl  = digiriskdolibarr_ticket_public_interface_type_url($publicInterfaceType);
-    $encodedUrl = getDolGlobalString('DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_QRCODE_URL');
-
-    $out = '';
-    if ($encodedUrl !== '') {
-        $out .= '<div class="opacitymedium small wordbreak">' . $langs->transnoentities('QRCodeEncodedUrl', dol_escape_htmltag($encodedUrl)) . '</div>';
-        $changedKey = 'QRCodeUrlChanged';
-    } else {
-        // A code generated before #4460 encodes the origin URL of this server, whatever the URL chosen
-        $encodedUrl = dol_buildpath('/digiriskdolibarr/public/ticket/create_ticket.php', 2) . ($publicInterfaceType == 'multicompany' ? '' : '?entity=' . $conf->entity);
-        $changedKey = 'QRCodeUrlUnknown';
-    }
-
-    if ($encodedUrl !== $chosenUrl) {
-        $out .= '<div class="warning small wordbreak">' . img_warning('', '', 'pictowarning paddingrightonly') . $langs->transnoentities($changedKey, dol_escape_htmltag($chosenUrl)) . '</div>';
-    }
-
-    return $out;
-}
-
-/**
  * QR code of the public ticket interface, for the document being generated
  *
  * Follows the address configured at that moment: a code stored once kept pointing to an address changed
@@ -1972,8 +1941,7 @@ function digiriskdolibarr_ticket_qrcode_url_notice(string $publicInterfaceType):
  * one per groupment and work unit, all for the same address. So the code is drawn once per address, and
  * per version of the drawing, under a name made from both, then copied for each document: the ODT
  * templates resize the image in place to fit their cell, the copy keeps the drawn one intact. The drawn
- * code stays out of temp/, which Saturne empties after each ODT document, and out of ticketqrcode/, which
- * the ticket setup shows whole.
+ * code stays out of temp/, which Saturne empties after each ODT document.
  *
  * The copy goes under a name of its own: ticketqrcode.png was shared by the generations running at the same time, one
  * took the code of another or lost it. Given a generator, the copy is one of its temporary files, deleted when the

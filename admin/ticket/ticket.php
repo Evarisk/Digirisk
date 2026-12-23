@@ -34,7 +34,6 @@ global $conf, $db, $langs, $user;
 
 // Libraries
 require_once DOL_DOCUMENT_ROOT . "/core/lib/files.lib.php";
-require_once DOL_DOCUMENT_ROOT . '/core/lib/geturl.lib.php';
 require_once DOL_DOCUMENT_ROOT . "/core/lib/images.lib.php";
 require_once DOL_DOCUMENT_ROOT . "/core/lib/admin.lib.php";
 require_once DOL_DOCUMENT_ROOT . "/core/class/html.formother.class.php";
@@ -46,6 +45,7 @@ require_once DOL_DOCUMENT_ROOT . '/core/class/doleditor.class.php';
 
 require_once __DIR__ . '/../../lib/digiriskdolibarr.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_mobile.lib.php';
 
 // Translations
 saturne_load_langs(["admin"]);
@@ -315,40 +315,6 @@ if ($action == 'setPublicInterfacePin' && $permissiontowrite) {
     exit;
 }
 
-if ($action == 'generateQRCode' && $permissiontowrite) {
-    // Folder and encoded URL are computed here from the QR code type, never read from the form. The URL is the one
-    // chosen for that public interface above, short or external included: the code always encoded the origin one (#4460)
-    $qrCodeType = (GETPOST('qrcode_type', 'aZ09') == 'multicompany' && isModEnabled('multicompany')) ? 'multicompany' : 'current';
-    if ($qrCodeType == 'multicompany') {
-        $targetPath = DOL_DATA_ROOT . '/digiriskdolibarr/multicompany/ticketqrcode/';
-    } else {
-        $targetPath = $conf->digiriskdolibarr->multidir_output[$conf->entity ?: 1] . '/ticketqrcode/';
-    }
-    $urlToEncode = digiriskdolibarr_ticket_public_interface_type_url($qrCodeType);
-    ob_clean();
-
-    // quickchart replaces chart.googleapis.com, which no longer exists; text and size are two distinct parameters, so the size stays out of the encoded URL
-    $response = getURLContent('https://quickchart.io/qr?' . http_build_query(['text' => $urlToEncode, 'size' => 400]), 'GET', '', 1, [], ['https'], 0, -1, 5, 10);
-    $QR       = (($response['http_code'] ?? 0) == 200 && !empty($response['content'])) ? imagecreatefromstring($response['content']) : false;
-
-    // An unreachable or failing quickchart leaves the QR code already generated untouched
-    if ($QR === false) {
-        dol_syslog('generateQRCode quickchart error http_code=' . ($response['http_code'] ?? '?') . ' ' . ($response['curl_error_msg'] ?? ''), LOG_WARNING);
-        setEventMessages($langs->transnoentities('QRCodeGenerationFailed'), [], 'errors');
-    } else {
-        if (!is_dir($targetPath)) {
-            dol_mkdir($targetPath);
-        }
-
-        imagepng($QR, $targetPath . 'ticketQRCode.png');
-
-        // The URL encoded is kept beside the code, which the page compares with the one chosen since. The shared code
-        // is one file for all the entities, its URL is kept for all of them
-        dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($qrCodeType) . '_QRCODE_URL', $urlToEncode, 'chaine', 0, '', $qrCodeType == 'multicompany' ? 0 : $conf->entity);
-        setEventMessages($langs->transnoentities('QRCodeGenerated'), []);
-    }
-}
-
 if ($action == 'createTimeRange') {
     $comparatorPost  = GETPOST('comparator');
     $rangeNumberPost = GETPOST('range_value');
@@ -578,18 +544,32 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
         print '<tr class="oddeven"><td>' . $langs->transnoentities(dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL') . '</td>';
         print '<td class="widthcentpercentminusx">';
         foreach ($urlInfos as $urlType => $placeholder) {
+            print '<div class="ticket-public-url">';
+            print '<div class="ticket-public-url__field">';
             print '<input type="radio" id="' . $urlType . '-' . $publicInterfaceType . '-ticket-public-interface-url" name="' . $publicInterfaceType . '_ticket_public_interface_url" value="' . $urlType . dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL"' . (getDolGlobalString('DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_PUBLIC_INTERFACE_RADIO') == $urlType . dol_ucfirst($publicInterfaceType) . 'TicketPublicInterfaceURL' ? 'checked' : '') . '/>';
             $link                     = img_picto('', 'external-link-alt', 'class="paddingright"');
             $ticketPublicInterfaceURL = getDolGlobalString('DIGIRISKDOLIBARR_TICKET_' . dol_strtoupper($publicInterfaceType) . '_PUBLIC_INTERFACE_URL_' . dol_strtoupper($urlType));
             if (!empty($ticketPublicInterfaceURL)) {
-                $link = '<a href="' . $ticketPublicInterfaceURL . '" target="_blank">' . img_picto('', 'external-link-alt', 'class="paddingright"') . '</a>';
+                $link = '<a href="' . dol_escape_htmltag($ticketPublicInterfaceURL) . '" target="_blank">' . img_picto('', 'external-link-alt', 'class="paddingright"') . '</a>';
             }
             print '<label for="' . $urlType . '-' . $publicInterfaceType . '-ticket-public-interface-url" id="' . $urlType . '-' . $publicInterfaceType . '-ticket-public-interface-url-label">' . $link . $langs->transnoentities(dol_ucfirst($urlType) . 'URL');
             if (!empty($ticketPublicInterfaceURL)) {
                 print showValueWithClipboardCPButton($ticketPublicInterfaceURL, 0, 'none');
             }
             print '</label><br>';
-            print '<input type="url" name="' . $urlType . '_' . $publicInterfaceType . '_ticket_public_interface_url" id="' . $urlType . '-' . $publicInterfaceType . '-ticket-public-interface-url-input" class="marginleftonly widthcentpercentminusx" placeholder="' . $placeholder . '" pattern="https?://.*" size="30" value="' . $ticketPublicInterfaceURL . '" /><br>';
+            print '<input type="url" name="' . $urlType . '_' . $publicInterfaceType . '_ticket_public_interface_url" id="' . $urlType . '-' . $publicInterfaceType . '-ticket-public-interface-url-input" class="marginleftonly widthcentpercentminusx" placeholder="' . $placeholder . '" pattern="https?://.*" size="30" value="' . dol_escape_htmltag($ticketPublicInterfaceURL) . '" />';
+            print '</div>';
+
+            // QR code of the saved URL, drawn here at each display: it never lags behind the address (#4460) nor depends on another site
+            $qrCodeUrl = digiriskGetQrCodeDataUrl($ticketPublicInterfaceURL);
+            print '<div class="ticket-public-url__qr">';
+            if ($qrCodeUrl !== '') {
+                $qrCodeAlt = $langs->transnoentities($publicInterfaceType == 'multicompany' ? 'MultiEntityTicketPublicInterfaceQRCode' : 'TicketPublicInterfaceQRCode');
+                print '<img class="digirisk-qr-code" src="' . $qrCodeUrl . '" alt="' . dol_escape_htmltag($qrCodeAlt) . '" title="' . dol_escape_htmltag($ticketPublicInterfaceURL) . '">';
+                print '<a href="' . $qrCodeUrl . '" download="qrcode-' . $publicInterfaceType . '-' . $urlType . '.png" title="' . dol_escape_htmltag($langs->transnoentities('DownloadQRCode')) . '"><i class="fas fa-download"></i></a>';
+            }
+            print '</div>';
+            print '</div>';
         }
         print '</td></tr>';
     }
@@ -1101,121 +1081,6 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 	print '</table>';
 	print '</div>';
 
-	// Entity QR Code generation
-	print load_fiche_titre($langs->transnoentities("CompanyQRCodeGeneration"), '', '');
-
-	$qrCodePath = $conf->digiriskdolibarr->multidir_output[$conf->entity?:1] . "/ticketqrcode/";
-	$QRCodeList = dol_dir_list($qrCodePath);
-	if (is_array($QRCodeList) && !empty($QRCodeList)) {
-		$QRCode = array_shift($QRCodeList);
-	} else {
-		$QRCode = array();
-	}
-
-	print '<div class="div-table-responsive-no-min">';
-	print '<table class="noborder centpercent">';
-	print '<tr class="liste_titre">';
-	print '<td>' . $langs->transnoentities("Parameters") . '</td>';
-	print '<td class="center">' . $langs->transnoentities("Status") . '</td>';
-	print '<td class="center">' . $langs->transnoentities("Action") . '</td>';
-	print '<td class="center">' . $langs->transnoentities("ShortInfo") . '</td>';
-	print '</tr>';
-
-	print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '">';
-	print '<input type="hidden" name="token" value="' . newToken() . '">';
-	print '<input type="hidden" name="action" value="generateQRCode">';
-	print '<input type="hidden" name="backtopage" value="' . $backtopage . '">';
-    print '<input type="hidden" name="page_y">';
-
-	print '<tr class="oddeven"><td>' . $langs->transnoentities("GenerateQRCode") . '</td>';
-
-	print '<input type="hidden" name="qrcode_type" value="current">';
-
-	print '<td class="center">';
-	print array_key_exists('fullname', $QRCode) ? $langs->transnoentities('QRCodeAlreadyGenerated') : $langs->transnoentities('NotGenerated');
-	print '</td>';
-	print '<td class="center">';
-	if (array_key_exists('fullname', $QRCode)) {
-		$urladvanced = getAdvancedPreviewUrl('digiriskdolibarr', 'ticketqrcode/' . $QRCode['name']);
-		// File date in the URL: the browser shows the regenerated image, not its cached copy
-		$qrCodeVersion = '&t=' . dol_filemtime($QRCode['fullname']);
-		print '<a class="clicked-photo-preview" href="'. $urladvanced .'">' . '<img width="200" src="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" alt="' . $langs->transnoentities("TicketPublicInterfaceQRCode") . '"></a>';
-		print '<a id="download" href="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" download="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=' . $conf->entity . '&file=' . 'ticketqrcode/' . $QRCode['name'] .'"><i class="fas fa-download"></i></a>';
-		print digiriskdolibarr_ticket_qrcode_url_notice('current');
-		// Regenerating rewrites the PNG: a QR code generated before #5916 encodes a wrong URL or size
-		print '<br><input type="submit" class="button reposition smallpaddingimp" value="' . $langs->transnoentities('RegenerateQRCode') . '">';
-	} else {
-		print '<input type="submit" class="button reposition" value="'.$langs->transnoentities('Generate') .'">' ;
-	}
-	print '</td>';
-
-	print '<td class="center minwidth800">';
-	print $form->textwithpicto('', $langs->transnoentities("QRCodeGeneration"));
-	print '</td>';
-	print '</tr>';
-	print '</form>';
-
-	if (isModEnabled('multicompany')) {
-
-		// Multi Entity QR Code generation
-		print load_fiche_titre($langs->transnoentities("MultiCompanyQRCodeGeneration"), '', '');
-
-		$qrCodePath = DOL_DATA_ROOT . "/digiriskdolibarr/multicompany/ticketqrcode/";
-		$QRCodeList = dol_dir_list($qrCodePath);
-
-		if (is_array($QRCodeList) && !empty($QRCodeList)) {
-			$QRCode = array_shift($QRCodeList);
-		} else {
-			$QRCode = array();
-		}
-
-		print '<div class="div-table-responsive-no-min">';
-		print '<table class="noborder centpercent">';
-		print '<tr class="liste_titre">';
-		print '<td>' . $langs->transnoentities("Parameters") . '</td>';
-		print '<td class="center">' . $langs->transnoentities("Status") . '</td>';
-		print '<td class="center">' . $langs->transnoentities("Action") . '</td>';
-		print '<td class="center">' . $langs->transnoentities("ShortInfo") . '</td>';
-		print '</tr>';
-
-		print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '">';
-		print '<input type="hidden" name="token" value="' . newToken() . '">';
-		print '<input type="hidden" name="action" value="generateQRCode">';
-		print '<input type="hidden" name="backtopage" value="' . $backtopage . '">';
-        print '<input type="hidden" name="page_y">';
-
-		print '<tr class="oddeven"><td>' . $langs->transnoentities("GenerateQRCode") . '</td>';
-
-		print '<input type="hidden" name="qrcode_type" value="multicompany">';
-
-		print '<td class="center">';
-		print array_key_exists('fullname', $QRCode) ? $langs->transnoentities('QRCodeAlreadyGenerated') : $langs->transnoentities('NotGenerated');
-		print '</td>';
-		print '<td class="center">';
-		if (array_key_exists('fullname', $QRCode)) {
-			// The shared code is stored with the documents of the main entity: its preview opened the code of the entity (#4460)
-			$urladvanced = getAdvancedPreviewUrl('digiriskdolibarr', 'multicompany/ticketqrcode/' . $QRCode['name'], 0, 'entity=1');
-			// File date in the URL: the browser shows the regenerated image, not its cached copy
-			$qrCodeVersion = '&t=' . dol_filemtime($QRCode['fullname']);
-			print '<a class="clicked-photo-preview" href="'. $urladvanced .'">' . '<img width="200" src="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=1&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" alt="' . $langs->transnoentities("MultiEntityTicketPublicInterfaceQRCode") . '"></a>';
-			print '<a id="download" href="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr&entity=1&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] . $qrCodeVersion . '" download="'.dol_buildpath('/digiriskdolibarr/documents/viewimage.php', 1) . '?modulepart=digiriskdolibarr'. '&file=' . 'multicompany/ticketqrcode/' . $QRCode['name'] .'"><i class="fas fa-download"></i></a>';
-			print digiriskdolibarr_ticket_qrcode_url_notice('multicompany');
-			// Regenerating rewrites the PNG: a QR code generated before #5916 encodes a wrong URL or size
-			print '<br><input type="submit" class="button reposition smallpaddingimp" value="' . $langs->transnoentities('RegenerateQRCode') . '">';
-		} else {
-			print '<input type="submit" class="button reposition" value="'.$langs->transnoentities('Generate') .'">' ;
-		}
-		print '</td>';
-
-		print '<td class="center minwidth800">';
-		print $form->textwithpicto('', $langs->transnoentities("QRCodeGeneration"));
-		print '</td>';
-		print '</tr>';
-		print '</form>';
-	}
-
-	print '</table>';
-	print '</div>';
 	print '<span class="opacitymedium">' . $langs->transnoentities("TicketPublicInterfaceConfigDocumentation") . '</span> : <a href="https://wiki.dolibarr.org/index.php?title=Module_Digirisk#DigiRisk_-_Registre_de_s.C3.A9curit.C3.A9_et_Tickets" target="_blank" >' . $langs->transnoentities('DigiriskDocumentation') . '</a>';
 }
 

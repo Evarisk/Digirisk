@@ -4,3 +4,30 @@
   width: 100%;
   height: auto;
 }
+
+// URL of a public ticket interface in the ticket setup, its QR code on the right, under it on a narrow screen
+.ticket-public-url {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+
+  & + & {
+    margin-top: 6px;
+  }
+
+  &__field {
+    flex: 1 1 280px;
+  }
+
+  &__qr {
+    display: flex;
+    flex: 0 0 126px; // Kept without a QR code: the fields stay aligned
+    align-items: center;
+    gap: 10px;
+
+    .digirisk-qr-code {
+      width: 96px;
+    }
+  }
+}
