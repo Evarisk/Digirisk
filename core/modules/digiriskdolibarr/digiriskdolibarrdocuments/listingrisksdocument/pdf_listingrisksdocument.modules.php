@@ -2428,7 +2428,7 @@ class pdf_listingrisksdocument extends SaturneDocumentModel
 
         $sql  = 'SELECT ws.fk_accident, SUM(ws.workstop_days) as days';
         $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_accident_workstop as ws';
-        $sql .= ' WHERE ws.fk_accident IN (' . $ids . ')';
+        $sql .= ' WHERE ws.fk_accident IN (' . $ids . ') AND ws.status > ' . AccidentWorkStop::STATUS_DRAFT;
         $sql .= ' GROUP BY ws.fk_accident';
 
         $resql = $this->db->query($sql);
