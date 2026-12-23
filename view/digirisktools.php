@@ -709,18 +709,28 @@ if ((GETPOST('dataMigrationExportGlobal', 'alpha') || GETPOST('dataMigrationExpo
 		}
 	}
 
+	// What the export holds, told now and compared with what the import creates (#2602)
+	$nbExported = digirisk_count_export_objects($digiriskExportArray);
+	if ($exportTreeOnly) {
+		$nbExported = array_intersect_key($nbExported, ['groupment' => 0, 'workunit' => 0]);
+	}
+	$exportSite          = getDolGlobalString('MAIN_INFO_SOCIETE_NOM');
+	$digiriskExportArray = ['summary' => ['site' => $exportSite, 'date' => dol_now(), 'objects' => $nbExported]] + $digiriskExportArray;
+
 	$digiriskExportArray = json_encode($digiriskExportArray, JSON_PRETTY_PRINT);
 
 	$filedir = $upload_dir . '/temp/';
+	dol_mkdir($filedir);
 	// Name built once: the zip link is rebuilt from it below and a second dol_now() could land on the next second
 	$exportName = dol_print_date(dol_now(), 'dayhourlog', 'tzuser') . ($exportTreeOnly ? '_dolibarr_tree_export' : '_dolibarr_global_export');
 	$export_base = $filedir . $exportName;
 	$filename = $export_base . '.json';
 
-	file_put_contents($filename, $digiriskExportArray);
-
 	$zip = new ZipArchive();
-	if ($zip->open($export_base . '.zip', ZipArchive::CREATE ) === TRUE) {
+	if (file_put_contents($filename, $digiriskExportArray) === false || $zip->open($export_base . '.zip', ZipArchive::CREATE) !== true) {
+		$langs->load('errors');
+		setEventMessages($langs->trans('ErrorFailToCreateFile', $exportName . '.zip'), [], 'errors');
+	} else {
 		$zip->addFile($filename, basename($filename));
 		$zip->close();
 		$filenamezip = $exportName . '.zip';
@@ -728,12 +738,15 @@ if ((GETPOST('dataMigrationExportGlobal', 'alpha') || GETPOST('dataMigrationExpo
 		$exportDownloadUrl = $filepath;
 		$exportDownloadName = $filenamezip;
 		$fileExportGlobals = dol_dir_list($filedir, "files", 0, '', '', '', '', 1);
+
+		setEventMessages(implode('<br>', array_merge([dol_escape_htmltag($langs->transnoentities('SuccessExport', $exportSite))], digirisk_get_objects_report($nbExported))), []);
 	}
 }
 
 if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DOC)) {
 	// Submit file
-    $actionError = [];
+    $actionError         = [];
+    $digiriskExportArray = null;
     if ( ! empty($_FILES)) {
 		if ( ! preg_match('/dolibarr_(global|tree)_export\.zip/', $_FILES['file']['name'][0]) || $_FILES['file']['size'][0] < 1) {
             $actionError[] = $langs->trans('ErrorFileNotWellFormattedZIP');
@@ -768,10 +781,13 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 
 			$digiriskExportArray = digirisk_read_import_json($filedir . $filename);
 
-            if ($digiriskExportArray != null) {
-                $nbImported = ['groupment' => 0, 'workunit' => 0, 'risk' => 0, 'risksign' => 0];
+            if (isset($digiriskExportArray['digiriskelements'])) {
+                $nbImported = digirisk_count_export_objects([]);
                 if (is_array($digiriskExportArray['digiriskelements']) && !empty($digiriskExportArray['digiriskelements'])) {
-                    foreach ($digiriskExportArray['digiriskelements'] as $digiriskelementsingle) {
+                    // Elements created by this import, by id in the export: the same source id may come from an older import (#2602)
+                    $importedElementIds    = [];
+                    $elementsWithoutParent = [];
+                    foreach (digirisk_sort_exported_elements($digiriskExportArray['digiriskelements']) as $digiriskelementsingle) {
                         if ($digiriskelementsingle['element_type'] == 'groupment') {
                             $digiriskElement->ref = $refGroupmentMod->getNextValue($digiriskElement);
                         } elseif ($digiriskelementsingle['element_type'] == 'workunit') {
@@ -789,7 +805,7 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
                         $digiriskElement->array_options['wp_digi_id'] = $digiriskelementsingle['rowid'];
                         $digiriskElement->array_options['entity'] = $conf->entity;
 
-                        $digiriskElement->fk_parent = !empty($digiriskelementsingle['fk_parent']) ? ($digiriskElement->fetch_id_from_wp_digi_id($digiriskelementsingle['fk_parent']) ?: 0) : 0;
+                        $digiriskElement->fk_parent = $importedElementIds[$digiriskelementsingle['fk_parent'] ?? 0] ?? 0;
 
                         $digiriskelementid = $digiriskElement->create($user);
                         if ($digiriskelementid <= 0) {
@@ -798,6 +814,10 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
                             continue;
                         }
                         $nbImported[$digiriskElement->element_type]++;
+                        $importedElementIds[$digiriskelementsingle['rowid']] = $digiriskelementid;
+                        if (!empty($digiriskelementsingle['fk_parent']) && empty($digiriskElement->fk_parent)) {
+                            $elementsWithoutParent[] = $digiriskElement->ref . ' - ' . $digiriskElement->label;
+                        }
 
                         //Risk
                         if (array_key_exists('risks', $digiriskelementsingle)) {
@@ -832,7 +852,9 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 
                                                 $result2 = $riskAssessment->create($user, true, false);
 
-                                                if ($result2 < 0) {
+                                                if ($result2 > 0) {
+                                                    $nbImported['riskassessment']++;
+                                                } else {
                                                     // Creation evaluation KO
                                                     if (!empty($riskAssessment->errors)) {
                                                         $actionError[] = join('<br/>', $riskAssessment->errors);
@@ -862,7 +884,9 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 
                                                 $result3 = $task->create($user, true);
 
-                                                if ($result3 < 0) {
+                                                if ($result3 > 0) {
+                                                    $nbImported['task']++;
+                                                } else {
                                                     // Creation task KO
                                                     if (!empty($task->errors)) {
                                                         $actionError[] = join('<br/>', $task->errors);
@@ -931,7 +955,10 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
         setEventMessages('', $actionError, 'errors');
     }
     if (!empty($nbImported)) {
-        digirisk_import_report($nbImported, count($actionError));
+        digirisk_import_report($nbImported, count($actionError), (array) $digiriskExportArray);
+    }
+    if (!empty($elementsWithoutParent)) {
+        setEventMessages($langs->trans('ImportedElementsWithoutParent'), array_map('dol_escape_htmltag', $elementsWithoutParent), 'warnings');
     }
 
     // The page is loaded again: refreshing it must not import the same file twice

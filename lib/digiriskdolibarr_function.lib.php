@@ -3862,16 +3862,95 @@ function digirisk_read_import_json(string $filePath): ?array
 }
 
 /**
+ * Count the objects held by a Dolibarr export, by type (#2602)
+ *
+ * @param  array<string, mixed> $exportArray Content of the export
+ * @return array<string, int>                Number of objects: groupment, workunit, risk, riskassessment, task, risksign
+ */
+function digirisk_count_export_objects(array $exportArray): array
+{
+    $nbObjects = ['groupment' => 0, 'workunit' => 0, 'risk' => 0, 'riskassessment' => 0, 'task' => 0, 'risksign' => 0];
+
+    foreach ($exportArray['digiriskelements'] ?? [] as $exportedElement) {
+        $elementType = $exportedElement['element_type'] ?? '';
+        if (isset($nbObjects[$elementType])) {
+            $nbObjects[$elementType]++;
+        }
+        $nbObjects['risksign'] += count($exportedElement['risksigns'] ?? []);
+
+        foreach ($exportedElement['risks'] ?? [] as $exportedRisk) {
+            $nbObjects['risk']++;
+            $nbObjects['riskassessment'] += count($exportedRisk['riskassessments'] ?? []);
+            $nbObjects['task']           += count($exportedRisk['tasks'] ?? []);
+        }
+    }
+
+    return $nbObjects;
+}
+
+/**
+ * Sort the elements of a Dolibarr export so that a parent always comes before its children (#2602)
+ *
+ * An element whose parent is not in the file keeps its place.
+ *
+ * @param  array<int, array<string, mixed>> $exportedElements Elements of the export, each one with its rowid and its fk_parent
+ * @return array<int, array<string, mixed>>                   Same elements, sorted
+ */
+function digirisk_sort_exported_elements(array $exportedElements): array
+{
+    $exportedElements = array_column($exportedElements, null, 'rowid');
+
+    $sortedElements = [];
+    $addWithParents = function (array $exportedElement, array $children = []) use (&$addWithParents, &$sortedElements, $exportedElements) {
+        $elementId = $exportedElement['rowid'];
+        $parentId  = $exportedElement['fk_parent'] ?? 0;
+        // A file written by hand may loop: an element being the ancestor of itself is not followed again
+        if (isset($sortedElements[$elementId]) || in_array($elementId, $children)) {
+            return;
+        }
+        if (isset($exportedElements[$parentId])) {
+            $addWithParents($exportedElements[$parentId], array_merge($children, [$elementId]));
+        }
+        $sortedElements[$elementId] = $exportedElement;
+    };
+    foreach ($exportedElements as $exportedElement) {
+        $addWithParents($exportedElement);
+    }
+
+    return array_values($sortedElements);
+}
+
+/**
+ * Get the lines telling the number of objects of an export or of an import
+ *
+ * @param  array<string, int> $nbObjects  Number of objects by type
+ * @param  array<string, int> $nbExpected Number of objects expected, by type: told next to the other one
+ * @return string[]                       Lines of the report
+ */
+function digirisk_get_objects_report(array $nbObjects, array $nbExpected = []): array
+{
+    global $langs;
+
+    $report = [];
+    foreach ($nbObjects as $type => $nb) {
+        $report[] = $langs->trans('NbImported' . ucfirst($type), isset($nbExpected[$type]) ? $nb . ' / ' . $nbExpected[$type] : $nb);
+    }
+
+    return $report;
+}
+
+/**
  * Tell what an import created (#2711)
  *
  * The only message used to be the one of the core about the uploaded archive, which says nothing about its content: it
- * is replaced.
+ * is replaced. With the content of the export, what was created is compared with it (#2602).
  *
- * @param  array<string, int> $nbImported     Number of created objects by type: groupment, workunit, risk, risksign
- * @param  int                $nbImportErrors Number of creations that failed, their errors are told by the caller
+ * @param  array<string, int>   $nbImported     Number of created objects by type: groupment, workunit, risk, risksign
+ * @param  int                  $nbImportErrors Number of creations that failed, their errors are told by the caller
+ * @param  array<string, mixed> $exportArray    Content of the Dolibarr export, empty for the other imports
  * @return void
  */
-function digirisk_import_report(array $nbImported, int $nbImportErrors = 0): void
+function digirisk_import_report(array $nbImported, int $nbImportErrors = 0, array $exportArray = []): void
 {
     global $langs;
 
@@ -3879,12 +3958,23 @@ function digirisk_import_report(array $nbImported, int $nbImportErrors = 0): voi
         $_SESSION['dol_events']['mesgs'] = array_values(array_diff($_SESSION['dol_events']['mesgs'], [$langs->trans('FileTransferComplete')]));
     }
 
-    $report = [$langs->trans($nbImportErrors > 0 ? 'ImportWithErrors' : 'SuccessImport')];
-    foreach ($nbImported as $type => $nbObjects) {
-        $report[] = $langs->trans('NbImported' . ucfirst($type), $nbObjects);
+    // The summary says what the export held when it was written, a file without it is compared with its own content
+    $nbExpected = [];
+    if (!empty($exportArray)) {
+        $nbExpected = array_intersect_key(array_map('intval', $exportArray['summary']['objects'] ?? digirisk_count_export_objects($exportArray)), $nbImported);
+        // The export of the tree alone does not speak of the risks
+        $nbImported = array_intersect_key($nbImported, $nbExpected);
     }
+    $isDifferent = array_diff_assoc($nbExpected, $nbImported) !== [];
 
-    setEventMessages(implode('<br>', $report), [], $nbImportErrors > 0 ? 'warnings' : 'mesgs');
+    $result = $isDifferent ? 'ImportDiffersFromExport' : 'SuccessImport';
+    $report = [$langs->trans($nbImportErrors > 0 ? 'ImportWithErrors' : $result)];
+    if (!empty($exportArray['summary'])) {
+        $report[] = dol_escape_htmltag($langs->transnoentities('ImportedExportOrigin', $exportArray['summary']['site'] ?? '', dol_print_date($exportArray['summary']['date'] ?? '', 'dayhour', 'tzuser')));
+    }
+    $report = array_merge($report, digirisk_get_objects_report($nbImported, $nbExpected));
+
+    setEventMessages(implode('<br>', $report), [], $nbImportErrors > 0 || $isDifferent ? 'warnings' : 'mesgs');
 }
 
 /**
