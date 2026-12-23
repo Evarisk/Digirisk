@@ -114,8 +114,12 @@ if (empty($resHook)) {
         $data['success_title']         = GETPOST('success_title', 'alphanohtml');
 
         // The mail of a category goes out only with a template and recipients (#4595): one without the other is
-        // refused rather than saved as a setting that never sends anything. The empty template is posted as -1
-        if (((int) $data['mail_template'] > 0) !== ($data['recipients'] !== '')) {
+        // refused rather than saved as a setting that never sends anything, unless a category above gives the other one
+        // (#5898). The empty template is posted as -1
+        $inheritedMail = digiriskdolibarr_ticket_category_mail(array_slice($object->get_all_ways()[0], 0, -1));
+        $hasTemplate   = (int) $data['mail_template'] > 0;
+        $hasRecipients = $data['recipients'] !== '';
+        if (($hasTemplate && !$hasRecipients && empty($inheritedMail['recipients'])) || ($hasRecipients && !$hasTemplate && $inheritedMail['mail_template'] <= 0)) {
             setEventMessages($langs->transnoentities('TicketCategoryMailTemplateAndRecipients'), [], 'errors');
             header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket');
             exit;
@@ -411,6 +415,9 @@ print '</td><td class="center">';
 print '<input type="checkbox" id="show_description" name="show_description"' . (!empty($ticketCategoryConfig->show_description) ? ' checked=""' : '') . '> ';
 print '</td></tr>';
 
+// What the categories above set for the mail: taken when this one sets nothing, replaced otherwise (#5898)
+$inheritedMail = digiriskdolibarr_ticket_category_mail(array_slice($categories[0], 0, -1));
+
 // Email template
 print '<tr class="oddeven"><td>';
 print img_picto('', 'fa-envelope', 'class="paddingrightonly"') . $form->textwithpicto($langs->transnoentities('EmailTemplate'), $langs->transnoentities('EmailTemplateDescription'), 1, 'info') . '</td>';
@@ -422,6 +429,9 @@ foreach ($formMail->lines_model as $emailTemplateLine) {
 }
 if (!empty($emailTemplateLabels)) {
     print Form::selectarray('mail_template', $emailTemplateLabels, $ticketCategoryConfig->mail_template ?? '', 1);
+    if (isset($emailTemplateLabels[$inheritedMail['mail_template']])) {
+        print '<div class="opacitymedium small">' . dol_escape_htmltag($langs->transnoentities('TicketCategoryMailInherited', $inheritedMail['mail_template_source'], $emailTemplateLabels[$inheritedMail['mail_template']])) . '</div>';
+    }
 } else {
     print $langs->transnoentities('NoEmailTemplate');
 }
@@ -429,7 +439,7 @@ print '</td></tr>';
 
 // Recipient
 print '<tr class="oddeven"><td>';
-print img_picto('', 'fa-user', 'class="paddingrightonly"') . $form->textwithpicto($langs->transnoentities('Recipient'), $langs->transnoentities('RecipientDescription'), 1, 'info') . '</td>';
+print img_picto('', 'fa-user', 'class="paddingrightonly"') . $form->textwithpicto($langs->transnoentities('Recipient'), $langs->transnoentities('RecipientDescription') . '<br><br>' . $langs->transnoentities('TicketCategoryMailReplaced'), 1, 'info') . '</td>';
 print '</td><td class="center">';
 $userTmp->fetchAll('ASC', 't.lastname', 0, 0, "(t.statut:=:1) AND (t.employee:=:1) AND (t.email:isnot:NULL) AND (t.email:!=:'')", 'AND', true);
 if (is_array($userTmp->users) && !empty($userTmp->users)) {
@@ -438,6 +448,10 @@ if (is_array($userTmp->users) && !empty($userTmp->users)) {
         $recipients[$recipient->id] = dolGetFirstLastname($recipient->firstname, $recipient->lastname) . ' (' . $recipient->email . ')';
     }
     print Form::multiselectarray('recipients', $recipients, explode(',', $ticketCategoryConfig->recipients ?? ''));
+    $inheritedRecipients = array_intersect_key($recipients, array_flip($inheritedMail['recipients']));
+    if (!empty($inheritedRecipients)) {
+        print '<div class="opacitymedium small">' . dol_escape_htmltag($langs->transnoentities('TicketCategoryMailInherited', $inheritedMail['recipients_source'], implode(', ', $inheritedRecipients))) . '</div>';
+    }
 } else {
     print $langs->transnoentities('NoRecipient');
 }

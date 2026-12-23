@@ -2298,6 +2298,78 @@ function digiriskdolibarr_ticket_success_title(string $titleTemplate, array $sub
 }
 
 /**
+ * Mail a declaration sends for a ticket category, once the categories above it are read (#5898)
+ *
+ * As the other settings of the ticket categories: the deepest category that sets a value gives it, the template and the
+ * recipients each on their own. A register sends one mail, to the recipients of its deepest category that has some, and
+ * no longer one mail for each category of the path.
+ *
+ * @param  Categorie[] $categoryPath Ticket categories, from the highest one to the deepest one
+ * @return array                     mail_template (id, 0 without any) and recipients (ids of users), then the label of
+ *                                   the category that gives each one, mail_template_source and recipients_source
+ */
+function digiriskdolibarr_ticket_category_mail(array $categoryPath): array
+{
+    $mail = ['mail_template' => 0, 'recipients' => [], 'mail_template_source' => '', 'recipients_source' => ''];
+
+    foreach ($categoryPath as $category) {
+        $config = json_decode($category->array_options['options_ticket_category_config'] ?? '', true);
+        $config = is_array($config) ? $config : [];
+
+        // The empty entry of the template selector is stored as -1
+        if ((int) ($config['mail_template'] ?? 0) > 0) {
+            $mail['mail_template']        = (int) $config['mail_template'];
+            $mail['mail_template_source'] = (string) $category->label;
+        }
+        $recipients = array_values(array_filter(array_map('intval', explode(',', (string) ($config['recipients'] ?? '')))));
+        if (!empty($recipients)) {
+            $mail['recipients']        = $recipients;
+            $mail['recipients_source'] = (string) $category->label;
+        }
+    }
+
+    return $mail;
+}
+
+/**
+ * Mails a declaration sends for the ticket categories it is linked to: one for each category that has none of the
+ * others under it (#5898)
+ *
+ * @param  int[] $categoryIds Ids of the ticket categories
+ * @return array              Mails that can go, see digiriskdolibarr_ticket_category_mail()
+ */
+function digiriskdolibarr_ticket_declaration_mails(array $categoryIds): array
+{
+    global $db;
+
+    $paths = [];
+    foreach ($categoryIds as $categoryId) {
+        $category = new Categorie($db);
+        if ($category->fetch($categoryId) > 0) {
+            // From the root down to the category
+            $paths[$categoryId] = $category->get_all_ways()[0] ?? [$category];
+        }
+    }
+
+    $mails = [];
+    foreach ($paths as $categoryId => $path) {
+        foreach ($paths as $otherId => $otherPath) {
+            if ($otherId != $categoryId && in_array($categoryId, array_column($otherPath, 'id'))) {
+                // The category under this one sends the mail
+                continue 2;
+            }
+        }
+
+        $mail = digiriskdolibarr_ticket_category_mail($path);
+        if ($mail['mail_template'] > 0 && !empty($mail['recipients'])) {
+            $mails[] = $mail;
+        }
+    }
+
+    return $mails;
+}
+
+/**
  * What the preview of the public interface needs to draw a ticket category the way a declarant gets it (#5711)
  *
  * The public interface offers the children of the main category, then the children of the one picked: any

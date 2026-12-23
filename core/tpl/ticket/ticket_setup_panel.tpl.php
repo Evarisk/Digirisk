@@ -78,7 +78,7 @@ if ($isMain) {
         'title' => 'TicketSetupEmail',
         'help'  => $setup['depth'] == 1 ? 'TicketSetupEmailHelp' : 'TicketSetupEmailHelpChoice',
         'clear' => 'recipients',
-        'on'    => !empty($config['recipients'])
+        'on'    => !empty($config['recipients']) || (int) ($config['mail_template'] ?? 0) > 0
     ];
     $sections['info'] = [
         'picto'  => 'fa-info-circle',
@@ -188,6 +188,9 @@ if (!$isMain) {
             <i class="fas <?php print $section['picto']; ?> ticket-setup-section__picto"></i>
             <span class="ticket-setup-section__text">
                 <span class="ticket-setup-section__title"><?php print $langs->transnoentities($section['title']); ?></span>
+                <?php if ($sectionKey == 'recipients' && $setup['inheritedMail']['mail_template'] > 0 && !empty($setup['inheritedMail']['recipients'])) : // Hidden by the style sheet once the category has its own recipients ?>
+                    <span class="ticket-setup-section__help ticket-setup-section__inherited"><?php print dol_escape_htmltag($langs->transnoentities('TicketSetupInheritedFrom', $setup['inheritedMail']['recipients_source'])); ?></span>
+                <?php endif; ?>
                 <span class="ticket-setup-section__help"><?php print $isLocked ? dol_escape_htmltag($langs->transnoentities('TicketSetupInheritedFrom', digiriskdolibarr_ticket_setup_source_label($setup, $inherited['flags'][$section['option']]))) : $langs->transnoentities($section['help']); ?></span>
             </span>
             <input type="checkbox" class="ticket-setup-switch" role="switch"<?php print $switchData . ($isOn ? ' checked' : '') . ($isDisabled ? ' disabled' : ''); ?>>
@@ -206,14 +209,23 @@ if (!$isMain) {
                 <?php elseif ($sectionKey == 'recipients') :
                     $recipients    = digiriskdolibarr_ticket_setup_recipients();
                     $mailTemplates = digiriskdolibarr_ticket_setup_mail_templates();
+                    // What the categories above send: taken when nothing is picked here, replaced otherwise (#5898)
+                    $inheritedMail       = $setup['inheritedMail'];
+                    $inheritedRecipients = array_intersect_key($recipients, array_flip($inheritedMail['recipients']));
                     ?>
                     <?php if (empty($recipients) || empty($mailTemplates)) : ?>
                         <span class="ticket-setup-section__help"><?php print $langs->transnoentities(empty($recipients) ? 'NoRecipient' : 'NoEmailTemplate'); ?></span>
                     <?php else : ?>
                         <div class="ticket-setup-block__title"><?php print $langs->transnoentities('TicketSetupEmailPeople'); ?></div>
                         <?php print Form::multiselectarray('ticket_setup_recipients', $recipients, explode(',', (string) ($config['recipients'] ?? '')), 0, 0, 'minwidth200 ticket-setup-recipients'); ?>
+                        <?php if (!empty($inheritedRecipients)) : ?>
+                            <span class="ticket-setup-section__help"><?php print dol_escape_htmltag($langs->transnoentities('TicketCategoryMailInherited', $inheritedMail['recipients_source'], implode(', ', $inheritedRecipients))); ?></span>
+                        <?php endif; ?>
                         <label><?php print $langs->transnoentities('TicketSetupEmailTemplate'); ?>
                             <select data-option="mail_template">
+                                <?php if (isset($mailTemplates[$inheritedMail['mail_template']])) : ?>
+                                    <option value="0"><?php print dol_escape_htmltag($langs->transnoentities('TicketSetupInheritedFrom', $inheritedMail['mail_template_source'] . ' : ' . $mailTemplates[$inheritedMail['mail_template']])); ?></option>
+                                <?php endif; ?>
                                 <?php foreach ($mailTemplates as $templateId => $templateLabel) : ?>
                                     <option value="<?php print (int) $templateId; ?>"<?php print $templateId == ($config['mail_template'] ?? 0) ? ' selected' : ''; ?>><?php print dol_escape_htmltag($templateLabel); ?></option>
                                 <?php endforeach; ?>
