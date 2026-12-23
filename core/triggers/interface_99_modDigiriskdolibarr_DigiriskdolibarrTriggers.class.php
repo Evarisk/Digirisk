@@ -318,6 +318,14 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $result = $actioncomm->create($user);
 				break;
 
+            case 'DIGIRISKELEMENT_REVIEW' :
+                $actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
+                $actioncomm->elementid   = $object->id;
+                $actioncomm->label       = $langs->transnoentities('DigiriskElementReviewTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+
+                $result = $actioncomm->create($user);
+                break;
+
             case 'DIGIRISKELEMENT_MODIFY' :
                 $actioncomm->elementtype = 'digiriskelement@digiriskdolibarr';
                 $actioncomm->elementid   = $object->id;

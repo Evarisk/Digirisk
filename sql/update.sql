@@ -379,3 +379,9 @@ ALTER TABLE llx_digiriskdolibarr_accident ADD incapacity_rate double(5,2) NULL A
 
 -- 23.15.x - Danger category of the INRS an accident comes from, by its position, as the risks have it (issue #4347)
 ALTER TABLE llx_digiriskdolibarr_accident ADD danger_category integer NULL AFTER accident_date;
+
+-- 23.15.x - Last review of a GP/UT left unchanged: its date, and the user who confirmed it (issue #6154)
+ALTER TABLE llx_digiriskdolibarr_digiriskelement ADD date_review datetime NULL AFTER people_percentage;
+ALTER TABLE llx_digiriskdolibarr_digiriskelement ADD fk_user_review integer NULL AFTER date_review;
+-- Its line among the events of the agenda: the rowid of data.sql is already taken on an older installation
+INSERT INTO llx_c_digiriskdolibarr_action_trigger (entity, elementtype, ref, label, description, active, position) SELECT 0, 'digiriskelement@digiriskdolibarr', 'DIGIRISKELEMENT_REVIEW', 'DigiriskElementReviewed', 'Executed when the review of a digirisk element left unchanged is confirmed', 1, 285 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM llx_c_digiriskdolibarr_action_trigger WHERE ref = 'DIGIRISKELEMENT_REVIEW');

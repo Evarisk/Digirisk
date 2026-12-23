@@ -596,8 +596,9 @@ li.route {
   }
 }
 
-/* Dialog de confirmation de suppression */
-#confirm-delete-dialog {
+/* Dialogs de confirmation : suppression d'un element, revue des elements coches */
+#confirm-delete-dialog,
+#element-review-dialog {
   border: none;
   border-radius: 8px;
   padding: 24px 32px;
@@ -639,6 +640,18 @@ li.route {
     padding-top: 16px;
     border-top: 1px solid #eee;
   }
+}
+
+#element-review-dialog .modal-title {
+  color: #263C5C;
+}
+
+/* Revue des elements coches dans l'arbre */
+.element-review-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
 }
 
 @keyframes modalIn {
