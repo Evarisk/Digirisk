@@ -1998,7 +1998,7 @@ class ActionsDigiriskdolibarr
 
         // An accident saved without a type is a work accident: the work accident filter takes them too
         if (preg_match('/accidentlist/', $parameters['context']) && $parameters['key'] == 'accident_type' && (string) $parameters['val'] === '0') {
-            $this->resprints = " AND (t.accident_type IS NULL OR t.accident_type = '0')";
+            $this->resprints = " AND (t.accident_type IS NULL OR t.accident_type IN ('', '0'))";
 
             return 1;
         }
