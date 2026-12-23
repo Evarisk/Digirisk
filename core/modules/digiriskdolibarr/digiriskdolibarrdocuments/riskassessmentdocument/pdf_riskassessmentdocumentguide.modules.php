@@ -1057,10 +1057,10 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
 
         $this->subTitle($pdf, $outputLangs->transnoentities('DigiriskGuideReadingParts'), $size, 60);
         $steps = [];
-        for ($index = 1; $index <= 6; $index++) {
+        foreach ([1, 2, 3, 4, 'HeatWave', 5, 6] as $part) {
             $steps[] = [
-                'title' => $outputLangs->transnoentities('DigiriskGuideReadingPart' . $index),
-                'text'  => $outputLangs->transnoentities('DigiriskGuideReadingPart' . $index . 'Text')
+                'title' => $outputLangs->transnoentities('DigiriskGuideReadingPart' . $part),
+                'text'  => $outputLangs->transnoentities('DigiriskGuideReadingPart' . $part . 'Text')
             ];
         }
         $this->numberedSteps($pdf, $steps, $size);

@@ -209,6 +209,11 @@ function digiriskdolibarr_admin_prepare_head(): array
     $head[$h][2] = 'meteovigilance';
     $h++;
 
+    $head[$h][0] = dol_buildpath('/digiriskdolibarr/admin/config/heatwave.php', 1);
+    $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-temperature-high pictofixedwidth"></i>' . $langs->trans('HeatWave') : '<i class="fas fa-temperature-high"></i>';
+    $head[$h][2] = 'heatwave';
+    $h++;
+
     $head[$h][0] = dol_buildpath('/digiriskdolibarr/admin/ticket/ticket.php', 1);
     $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fa fa-ticket-alt pictofixedwidth"></i>' . $langs->trans('WHSRegister') : '<i class="fas fa-ticket-alt"></i>';
     $head[$h][2] = 'ticket';
@@ -269,7 +274,7 @@ function digiriskdolibarr_admin_prepare_head(): array
         'prevention' => [
             'label' => $langs->trans('TabGroupPrevention'),
             'picto' => 'fas fa-hard-hat',
-            'tabs'  => ['preventionplan', 'firepermit', 'meteovigilance'],
+            'tabs'  => ['preventionplan', 'firepermit', 'meteovigilance', 'heatwave'],
         ],
     ]);
 }

@@ -2906,6 +2906,155 @@ abstract class ModelePDFDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /*
+     * Fortes chaleurs
+     */
+
+    /**
+     * Mesures de l'entreprise contre les episodes de chaleur intense (#4465) : celles de chaque niveau de vigilance, les
+     * consignes communes aux trois, puis les unites dont le risque d'ambiance thermique est evalue.
+     *
+     * Les mesures sont celles que l'entreprise a enregistrees (admin/config/heatwave.php). Un texte qu'elle n'a pas ecrit
+     * est imprime « a completer » : le document n'affirme jamais une mesure que personne n'a validee.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $elements    Elements du perimetre (id => ['object' => DigiriskElement, 'depth' => int])
+     * @param  array     $riskLevels  Risques par niveau de cotation
+     * @return void
+     * @throws Exception
+     */
+    protected function heatWaveContent($pdf, Translate $outputLangs, float $size, array $elements, array $riskLevels)
+    {
+        require_once __DIR__ . '/../../../../lib/digiriskdolibarr_heatwave.lib.php';
+
+        $fields     = digiriskdolibarr_heatwave_fields();
+        $dateUpdate = getDolGlobalInt(DIGIRISK_HEATWAVE_DATE_CONST);
+        $width      = $this->contentWidth($pdf);
+        $gridSize   = $size - 2;
+
+        $this->text($pdf, $outputLangs->transnoentities('DigiriskDuHeatWaveIntro'), $size - 1);
+        if ($dateUpdate > 0) {
+            $this->text($pdf, $outputLangs->transnoentities('DigiriskDuHeatWaveSavedOn', dol_print_date($dateUpdate, 'day', 'tzuser', $outputLangs)), $size - 1, 'I', $this->inkMuted);
+        }
+
+        $rows = [];
+        foreach ($fields['levels'] as $level) {
+            $rows[] = [
+                ['chip' => true, 'text' => $outputLangs->transnoentities($level['label']), 'style' => 'B', 'chipFill' => $level['color'], 'color' => $level['ink']],
+                $outputLangs->transnoentities($level['meaning']),
+                $this->heatWaveCell($level['const'], $dateUpdate, $outputLangs)
+            ];
+        }
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.14, 'header' => $outputLangs->transnoentities('DigiriskDuHeatWaveLevel'), 'align' => 'C'],
+            ['width' => $width * 0.26, 'header' => $outputLangs->transnoentities('DigiriskDuHeatWaveMeaning')],
+            ['width' => $width * 0.60, 'header' => $outputLangs->transnoentities('DigiriskDuHeatWaveMeasures')]
+        ], $rows, $gridSize, ['valign' => 'T']);
+
+        $rows = [];
+        foreach ($fields['topics'] as $name => $topic) {
+            $cell = $this->heatWaveCell($topic['const'], $dateUpdate, $outputLangs);
+            if ($name == 'rescue') {
+                $cell['blocks'] = array_merge($cell['blocks'], $this->heatWaveContactBlocks($outputLangs));
+            }
+            $rows[] = [
+                ['blocks' => [['text' => $outputLangs->transnoentities($topic['label']), 'style' => 'B'], ['text' => $outputLangs->transnoentities('HeatWaveArticle', $topic['article']), 'color' => $this->inkMuted]]],
+                $cell
+            ];
+        }
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.30, 'header' => $outputLangs->transnoentities('DigiriskDuHeatWaveTopic')],
+            ['width' => $width * 0.70, 'header' => $outputLangs->transnoentities('DigiriskDuHeatWaveInstructions')]
+        ], $rows, $gridSize, ['valign' => 'T']);
+
+        $this->heatWaveUnits($pdf, $outputLangs, $size, $elements, $riskLevels);
+    }
+
+    /**
+     * Mesures enregistrees, une puce par mesure, ou la mention « a completer ».
+     *
+     * @param  string    $const       Constante du texte
+     * @param  int       $dateUpdate  Dernier enregistrement des mesures, 0 si l'entreprise ne les a jamais enregistrees
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Cellule de gridTable()
+     */
+    protected function heatWaveCell(string $const, int $dateUpdate, Translate $outputLangs): array
+    {
+        $lines = $dateUpdate > 0 ? digiriskdolibarr_heatwave_lines($this->plainText(getDolGlobalString($const))) : [];
+        if (empty($lines)) {
+            return ['blocks' => [['text' => $outputLangs->transnoentities('DigiriskDuHeatWaveToComplete'), 'style' => 'B', 'color' => $this->accentWarn]]];
+        }
+
+        return ['blocks' => array_map(static function (string $line): array {
+            return ['text' => '- ' . $line];
+        }, $lines)];
+    }
+
+    /**
+     * Numeros d'urgence de l'entreprise, sous les consignes de secours.
+     *
+     * @param  Translate $outputLangs Lang object
+     * @return array                  Blocs de la cellule, aucun si aucun numero n'est saisi
+     */
+    protected function heatWaveContactBlocks(Translate $outputLangs): array
+    {
+        $contacts = array_map(static function (array $contact) use ($outputLangs): string {
+            return $outputLangs->transnoentities($contact['label']) . ' : ' . $contact['phone'];
+        }, digiriskdolibarr_heatwave_contacts($this->db));
+
+        return empty($contacts) ? [] : [['gap' => 1.2], ['text' => implode('   |   ', $contacts), 'style' => 'B']];
+    }
+
+    /**
+     * Unites dont le risque d'ambiance thermique est evalue, les plus exposees en tete.
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $elements    Elements du perimetre
+     * @param  array     $riskLevels  Risques par niveau de cotation
+     * @return void
+     * @throws Exception
+     */
+    protected function heatWaveUnits($pdf, Translate $outputLangs, float $size, array $elements, array $riskLevels)
+    {
+        $risk = new Risk($this->db);
+        $rows = [];
+        foreach ([4, 3, 2, 1] as $level) {
+            foreach ($riskLevels[$level] ?? [] as $riskLine) {
+                $element = $elements[$riskLine->fk_element] ?? null;
+                if ((int) $riskLine->category != Risk::THERMAL_CATEGORY_POSITION || empty($element)) {
+                    continue;
+                }
+
+                $rows[] = [
+                    ['text' => $this->elementLabel($element, false), 'style' => 'B'],
+                    $riskLine->ref,
+                    $this->cotationChip($risk->getCotationLabel($riskLine->riskAssessmentCotation, $riskLine->riskAssessmentMethod), $level),
+                    $this->plainText((string) $riskLine->description)
+                ];
+            }
+        }
+
+        $title = $outputLangs->transnoentities('DigiriskDuHeatWaveUnits');
+        if (empty($rows)) {
+            $this->ensureSpace($pdf, 20);
+            $this->text($pdf, $title, $size, 'B', $this->ink);
+            $this->text($pdf, $outputLangs->transnoentities('DigiriskDuHeatWaveNoUnit'), $size - 1, 'I', $this->inkMuted);
+            return;
+        }
+
+        $width = $this->contentWidth($pdf);
+        $this->gridTable($pdf, [
+            ['width' => $width * 0.32, 'header' => $outputLangs->transnoentities('DigiriskDuUnit')],
+            ['width' => $width * 0.14, 'header' => $outputLangs->transnoentities('DigiriskDuClassicRiskRef')],
+            ['width' => $width * 0.10, 'header' => $outputLangs->transnoentities('DigiriskDuClassicCotationShort'), 'align' => 'C'],
+            ['width' => $width * 0.44, 'header' => $outputLangs->transnoentities('DigiriskDuClassicRiskDescription')]
+        ], $rows, $size - 2, ['valign' => 'T', 'title' => $title, 'titleSize' => $size]);
+    }
+
+    /*
      * Tableau
      */
 

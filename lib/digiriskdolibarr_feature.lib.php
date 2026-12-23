@@ -66,6 +66,7 @@ function digiriskdolibarr_features(): array
                 'view/digiriskstandard/digiriskstandard_risklibrary.php',
                 'view/digiriskstandard/digiriskstandard_riskassessmentdocument.php',
                 'view/digiriskstandard/digiriskstandard_auditreportdocument.php',
+                'admin/config/heatwave.php',
             ],
             'shared'    => ['admin/config/riskassessmentdocument.php'],
             'links'     => ['/categories/categorie_list.php?type=digiriskrisk'],

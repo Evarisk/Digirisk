@@ -107,6 +107,9 @@ class AllTests
 		require_once dirname(__FILE__) . '/MeteoVigilanceUnitTest.php';
 		$suite->addTestSuite('MeteoVigilanceUnitTest');
 
+		require_once dirname(__FILE__) . '/HeatWaveUnitTest.php';
+		$suite->addTestSuite('HeatWaveUnitTest');
+
 		return $suite;
 	}
 }

@@ -1299,7 +1299,7 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
      */
 
     /**
-     * Hierarchisation des risques et programme annuel de prevention, puis registres SST.
+     * Hierarchisation des risques et programme annuel de prevention, fortes chaleurs, puis registres SST.
      *
      * @param  TCPDF     $pdf         PDF handler
      * @param  Translate $outputLangs Lang object
@@ -1324,6 +1324,9 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
         } else {
             $this->emptyNote($pdf, $outputLangs->transnoentities('DigiriskDuClassicNoSharedRisk'), $size);
         }
+
+        $this->heading($pdf, 1, $outputLangs->transnoentities('DigiriskDuSectionHeatWave'), $outputLangs, $size, 60);
+        $this->heatWaveContent($pdf, $outputLangs, $size, $data['current']['elements'], $data['current']['riskByRiskAssessmentLevels'] ?? []);
 
         $this->heading($pdf, 1, $outputLangs->transnoentities('DigiriskDuClassicRegisters'), $outputLangs, $size, 40);
         $this->paragraph($pdf, digiriskdolibarr_ticket_period_label($data['registerPeriod'] ?? [], $outputLangs), $size - 1);
