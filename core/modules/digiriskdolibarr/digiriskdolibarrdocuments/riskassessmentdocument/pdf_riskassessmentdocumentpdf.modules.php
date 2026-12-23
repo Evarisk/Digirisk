@@ -156,6 +156,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
         $this->sectionOrganisation($pdf, $outputLangs, $size, $stats);
         $this->sectionDashboards($pdf, $outputLangs, $size, $stats);
         $this->sectionRisks($pdf, $outputLangs, $size, $stats);
+        $this->sectionHeatWave($pdf, $outputLangs, $size, $stats);
         $this->sectionRegisters($pdf, $outputLangs, $size, $stats);
         $this->sectionPsychosocialDetail($pdf, $outputLangs, $size, $stats);
 
@@ -187,8 +188,9 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             2 => 'DigiriskDuSectionOrganisation',
             3 => 'DigiriskDuSectionDashboards',
             4 => 'DigiriskDuSectionRisks',
-            5 => 'DigiriskDuSectionRegisters',
-            6 => 'DigiriskDuSectionRpsDetail'
+            5 => 'DigiriskDuSectionHeatWave',
+            6 => 'DigiriskDuSectionRegisters',
+            7 => 'DigiriskDuSectionRpsDetail'
         ];
     }
 
@@ -1059,7 +1061,23 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
-     * Section 5 : les registres sante securite.
+     * Section 5 : les fortes chaleurs, imprimees meme sans mesure saisie : leur evaluation est obligatoire (#4465).
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @param  array     $stats       Chiffres du document unique
+     * @return void
+     * @throws Exception
+     */
+    protected function sectionHeatWave($pdf, Translate $outputLangs, float $size, array $stats)
+    {
+        $this->section($pdf, 5, $outputLangs, $size, true);
+        $this->heatWaveContent($pdf, $outputLangs, $size, $stats['elements'], $stats['riskLevels']);
+    }
+
+    /**
+     * Section 6 : les registres sante securite.
      *
      * @param  TCPDF     $pdf         PDF handler
      * @param  Translate $outputLangs Lang object
@@ -1073,7 +1091,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             return;
         }
 
-        $this->section($pdf, 5, $outputLangs, $size);
+        $this->section($pdf, 6, $outputLangs, $size);
         $this->paragraph($pdf, $stats['ticketPeriod'] ?? '', $size - 1);
 
         $rows = [];
@@ -1118,7 +1136,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
-     * Section 6 : le detail de l'evaluation RPS de chaque unite - issue #6167. La cotation de chaque question,
+     * Section 7 : le detail de l'evaluation RPS de chaque unite - issue #6167. La cotation de chaque question,
      * regroupee par facteur, puis les actions de prevention avec le facteur qu'elles visent.
      *
      * @param  TCPDF     $pdf         PDF handler
@@ -1135,7 +1153,7 @@ class pdf_riskassessmentdocumentpdf extends ModelePDFDigiriskDolibarrDocument
             return;
         }
 
-        $this->section($pdf, 6, $outputLangs, $size, true);
+        $this->section($pdf, 7, $outputLangs, $size, true);
 
         foreach ($units as $unit) {
             $this->psychosocialDetailUnit($pdf, $unit, $outputLangs, $size);

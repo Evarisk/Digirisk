@@ -1,0 +1,40 @@
+/* Setup page of the measures against intense heat (admin/config/heatwave.php): each level wears the
+   colour of the Météo-France vigilance, the ones of digiriskdolibarr_heatwave_fields() in the PDF. */
+.digirisk-heatwave {
+  &__level {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-weight: 600;
+
+    &--yellow {
+      background: rgb(255, 214, 64);
+      color: rgb(70, 52, 0);
+    }
+
+    &--orange {
+      background: rgb(240, 140, 40);
+      color: rgb(60, 30, 0);
+    }
+
+    &--red {
+      background: rgb(204, 40, 40);
+      color: #fff;
+    }
+  }
+
+  // On a phone the text goes under its name: beside it, only 80 px were left to write in
+  @media (max-width: 767px) {
+    .liste_titre > td:first-child {
+      display: none;
+    }
+
+    .liste_titre > td,
+    .oddeven > td {
+      display: block;
+      width: auto;
+      height: auto;
+      box-sizing: border-box;
+    }
+  }
+}

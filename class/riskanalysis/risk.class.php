@@ -98,6 +98,11 @@ class Risk extends SaturneObject
     public const PSYCHOSOCIAL_CATEGORY_POSITION = 17;
 
     /**
+     * Position of the thermal environment category (js/json/dangerCategories.json).
+     */
+    public const THERMAL_CATEGORY_POSITION = 12;
+
+    /**
      * @var int Pseudo position of the psychosocial risks filed without any factor.
      *          Negative so it never collides with a real sub-category position, which starts at 0.
      */

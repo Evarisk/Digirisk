@@ -170,8 +170,10 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
             2 => $this->element->element_type == 'groupment' && count($stats['scopeElements']) > 1,
             3 => !empty($stats['totalRisks']),
             4 => !empty($stats['totalRisks']),
-            5 => !empty($stats['tickets']),
-            6 => !empty($stats['rpsDetail'])
+            // Les mesures fortes chaleurs valent pour toute l'entreprise : elles sont dans le DU de l'entite (#4465)
+            5 => false,
+            6 => !empty($stats['tickets']),
+            7 => !empty($stats['rpsDetail'])
         ];
 
         $keys    = parent::sections();
@@ -560,7 +562,7 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
             return;
         }
 
-        $this->section($pdf, 6, $outputLangs, $size, true);
+        $this->section($pdf, 7, $outputLangs, $size, true);
 
         // L'evaluation imprimee n'est pas toujours celle de l'element : le dire avant de la donner
         if ($this->element->element_type == 'workunit' && !isset($units[$this->element->id])) {
