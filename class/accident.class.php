@@ -1160,6 +1160,66 @@ class Accident extends SaturneObject
     }
 
     /**
+     * Get the link to the place of the accident: a GP/UT or the society, a third party or a free text
+     *
+     * The GP/UT, the society and the third parties are fetched once per page, several accidents often share them
+     *
+     * @return string Link to the place, its text for a free one, empty when it is not filled in
+     * @throws Exception
+     */
+    public function getLocationNomUrl(): string
+    {
+        global $conf;
+
+        switch ($this->external_accident) {
+            case 1:
+                if ($this->fk_standard > 0) {
+                    require_once __DIR__ . '/digiriskstandard.class.php';
+
+                    if (!isset($conf->cache['accidentListStandard'])) {
+                        $digiriskStandard = new DigiriskStandard($this->db);
+                        $digiriskStandard->fetch(getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD'));
+
+                        $conf->cache['accidentListStandard'] = $digiriskStandard;
+                    }
+
+                    return $conf->cache['accidentListStandard']->getNomUrl(1, 'blank', 0, '', -1, 1);
+                }
+                if ($this->fk_element > 0) {
+                    require_once __DIR__ . '/digiriskelement.class.php';
+
+                    if (!isset($conf->cache['accidentListElements'][$this->fk_element])) {
+                        $digiriskElement = new DigiriskElement($this->db);
+
+                        $conf->cache['accidentListElements'][$this->fk_element] = ($digiriskElement->fetch($this->fk_element) > 0 ? $digiriskElement : null);
+                    }
+
+                    $digiriskElement = $conf->cache['accidentListElements'][$this->fk_element];
+
+                    return $digiriskElement instanceof DigiriskElement ? $digiriskElement->getNomUrl(1, 'blank', 0, '', -1, 1) : '';
+                }
+                break;
+            case 2:
+                if ($this->fk_soc > 0) {
+                    if (!isset($conf->cache['accidentListThirdparties'][$this->fk_soc])) {
+                        $thirdparty = new Societe($this->db);
+
+                        $conf->cache['accidentListThirdparties'][$this->fk_soc] = ($thirdparty->fetch($this->fk_soc) > 0 ? $thirdparty : null);
+                    }
+
+                    $thirdparty = $conf->cache['accidentListThirdparties'][$this->fk_soc];
+
+                    return $thirdparty instanceof Societe ? getNomUrlSociety($thirdparty, 1, 'blank') : '';
+                }
+                break;
+            case 3:
+                return dol_htmlentitiesbr((string) $this->accident_location);
+        }
+
+        return '';
+    }
+
+    /**
      * Get the share of the accident information filled in, as counted by the gauge of the card
      *
      * The location counts only when the accident has a kind of location, through the field matching that kind

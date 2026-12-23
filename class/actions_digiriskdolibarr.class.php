@@ -2093,7 +2093,7 @@ class ActionsDigiriskdolibarr
             // no field of their own, a non-breaking space keeps an empty cell empty
             switch ($key) {
                 case 'fk_element':
-                    $out[$key] = $this->getAccidentLocationNomUrl($object) ?: '&nbsp;';
+                    $out[$key] = $object->getLocationNomUrl() ?: '&nbsp;';
                     break;
                 case 'accident_type':
                     // An accident saved without a type is a work accident
@@ -2120,65 +2120,6 @@ class ActionsDigiriskdolibarr
         }
 
         return 0; // or return 1 to replace standard code
-    }
-
-    /**
-     * Get the link to the place of an accident: a GP/UT or the society, a third party or a free text
-     *
-     * The GP/UT, the society and the third parties are fetched once per page, several accidents often share them
-     *
-     * @param  Accident $accident Accident
-     * @return string             Link to the place, its text for a free one, empty when it is not filled in
-     * @throws Exception
-     */
-    private function getAccidentLocationNomUrl(Accident $accident): string
-    {
-        global $conf;
-
-        switch ($accident->external_accident) {
-            case 1:
-                if ($accident->fk_standard > 0) {
-                    if (!isset($conf->cache['accidentListStandard'])) {
-                        $digiriskStandard = new DigiriskStandard($this->db);
-                        $digiriskStandard->fetch(getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD'));
-
-                        $conf->cache['accidentListStandard'] = $digiriskStandard;
-                    }
-
-                    return $conf->cache['accidentListStandard']->getNomUrl(1, 'blank', 0, '', -1, 1);
-                }
-                if ($accident->fk_element > 0) {
-                    if (!isset($conf->cache['accidentListElements'][$accident->fk_element])) {
-                        $digiriskElement = new DigiriskElement($this->db);
-
-                        $conf->cache['accidentListElements'][$accident->fk_element] = ($digiriskElement->fetch($accident->fk_element) > 0 ? $digiriskElement : null);
-                    }
-
-                    $digiriskElement = $conf->cache['accidentListElements'][$accident->fk_element];
-
-                    return $digiriskElement instanceof DigiriskElement ? $digiriskElement->getNomUrl(1, 'blank', 0, '', -1, 1) : '';
-                }
-                break;
-            case 2:
-                if ($accident->fk_soc > 0) {
-                    require_once DOL_DOCUMENT_ROOT . '/societe/class/societe.class.php';
-
-                    if (!isset($conf->cache['accidentListThirdparties'][$accident->fk_soc])) {
-                        $thirdparty = new Societe($this->db);
-
-                        $conf->cache['accidentListThirdparties'][$accident->fk_soc] = ($thirdparty->fetch($accident->fk_soc) > 0 ? $thirdparty : null);
-                    }
-
-                    $thirdparty = $conf->cache['accidentListThirdparties'][$accident->fk_soc];
-
-                    return $thirdparty instanceof Societe ? getNomUrlSociety($thirdparty, 1, 'blank') : '';
-                }
-                break;
-            case 3:
-                return dol_htmlentitiesbr((string) $accident->accident_location);
-        }
-
-        return '';
     }
 
 	/**
