@@ -95,6 +95,9 @@ if (!$sortorder) {
     $sortorder = 'DESC';
 }
 
+// The card does not edit the creation date, the list must not either
+$object->fields['date_creation']['noedit'] = 1;
+
 // Initialize array of search criterias
 $searchAll = trim(GETPOST('search_all'));
 $search    = [];

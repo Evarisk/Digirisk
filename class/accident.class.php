@@ -256,6 +256,18 @@ class Accident extends SaturneObject
         return parent::__construct($db, $this->module, $this->element);
     }
 
+    /**
+     * Can the object be modified?
+     *
+     * Only a draft can, as on the card: a cell changed from the list would otherwise alter what is being signed.
+     *
+     * @return bool True if the object can be modified
+     */
+    public function isModifiable(): bool
+    {
+        return (int) $this->status === self::STATUS_DRAFT;
+    }
+
 
 	/**
 	 * Clone an object into another one.
