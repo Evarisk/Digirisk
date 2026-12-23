@@ -3371,6 +3371,7 @@ ListingRisksShowTaskBudget         = Afficher le budget des tâches
 ListingRisksElementPhotoTitle      = Photo de l'élément
 ListingRisksPerimeterTreeTitle     = Arborescence du périmètre
 ListingRisksPerimeterTreeLegend    = GP = groupement de travail, UT = unité de travail. Le document couvre le groupement ci-dessus et tout ce qui en dépend.
+ListingRisksPictoLegendTitle       = Légende des pictogrammes
 ListingRisksGlossaryTitle          = Lexique
 ListingRisksGlossaryAbbreviation   = Abréviation
 ListingRisksGlossaryGPShort        = GP

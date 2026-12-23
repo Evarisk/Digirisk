@@ -50,6 +50,11 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
     ];
 
     /**
+     * @var int Number of pictograms on a row of the legend, each with its {pictoN} and {categoryNameN} tags in the templates
+     */
+    public const PICTO_LEGEND_COLUMNS = 4;
+
+    /**
      * Exposed headcount tags of a GP/UT sheet (#5837), both empty when no exposure group works in the GP/UT: the
      * default templates show their block under [!-- IF {exposedPeople_nocheck} --], so a sheet without group shows nothing
      *   - exposedPeople_nocheck  : exposed headcount, formatted (3,5)
@@ -591,6 +596,44 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /**
+     * Set the legend of the danger family pictograms at the end of the risk listings - issue #4316
+     *
+     * The segment sits in an IF block of the templates, so that nothing of it is left when the name of the family is
+     * already printed under each pictogram. A template without the segment is left as it is
+     *
+     * @param  Odf       $odfHandler  Object builder odf library
+     * @param  Translate $outputLangs Lang object to use for output
+     * @param  array     $moreParam   More param (pictoLegendRiskType)
+     * @return void
+     * @throws OdfException
+     */
+    protected static function setPictoLegendSegment(Odf $odfHandler, Translate $outputLangs, array $moreParam): void
+    {
+        $dangerCategories = Risk::getDangerCategoriesLegend($moreParam['pictoLegendRiskType'] ?? 'risk');
+        $odfHandler->setVars('showPictoLegend', empty($dangerCategories) ? '' : '1');
+        if (empty($dangerCategories)) {
+            return;
+        }
+
+        try {
+            $listLines = $odfHandler->setSegment('pictoLegend');
+        } catch (OdfExceptionSegmentNotFound $e) {
+            return; // Most of the templates have no legend
+        }
+
+        foreach (array_chunk($dangerCategories, static::PICTO_LEGEND_COLUMNS) as $row) {
+            $tmpArray = [];
+            for ($column = 0; $column < static::PICTO_LEGEND_COLUMNS; $column++) {
+                // A space for the cells left over on the last row: setTmpArrayVars() writes "N/A" in an empty one
+                $tmpArray['picto' . ($column + 1)]        = $row[$column]['picto'] ?? '';
+                $tmpArray['categoryName' . ($column + 1)] = $row[$column]['name'] ?? ' ';
+            }
+            static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
+        }
+        $odfHandler->mergeSegment($listLines);
+    }
+
+    /**
      * Fill all odt tags for segments lines
      *
      * @param  Odf       $odfHandler  Object builder odf library
@@ -682,6 +725,8 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
 
             $moreParam['tickets'] = $loadTicketInfos['tickets'];
             $this->setTicketsSegment($odfHandler, $outputLangs, $moreParam);
+
+            static::setPictoLegendSegment($odfHandler, $outputLangs, $moreParam);
         } catch (OdfException $e) {
             $this->error = $e->getMessage();
             dol_syslog($this->error, LOG_WARNING);

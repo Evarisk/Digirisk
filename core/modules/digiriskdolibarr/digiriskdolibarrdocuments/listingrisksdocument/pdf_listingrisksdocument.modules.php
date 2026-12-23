@@ -774,6 +774,7 @@ class pdf_listingrisksdocument extends SaturneDocumentModel
         $this->sectionRegisters($pdf, $object, $outputLangs, $size, $moreParam);
         $this->sectionAccidents($pdf, $object, $outputLangs, $size, $moreParam);
         $this->sectionGlossary($pdf, $outputLangs, $size);
+        $this->sectionPictoLegend($pdf, $outputLangs, $size);
 
         $this->_pagefooter($pdf, $object, $outputLangs, $size);
 
@@ -1415,6 +1416,49 @@ class pdf_listingrisksdocument extends SaturneDocumentModel
         }
 
         $this->table($pdf, [$outputLangs->transnoentities('ListingRisksGlossaryAbbreviation'), $outputLangs->transnoentities('Description')], $rows, [40, 360], $size);
+    }
+
+    /**
+     * Legende des pictogrammes : la colonne « Risque » du tableau n'imprime que le pictogramme de la
+     * famille de danger, son nom ne s'y ajoute que sur reglage - issue #4316
+     *
+     * @param  TCPDF     $pdf         PDF handler
+     * @param  Translate $outputLangs Lang object
+     * @param  float     $size        Taille de police
+     * @return void
+     */
+    protected function sectionPictoLegend($pdf, Translate $outputLangs, float $size)
+    {
+        $dangerCategories = Risk::getDangerCategoriesLegend();
+        if (empty($dangerCategories)) {
+            return;
+        }
+
+        $columns   = 5;
+        $picto     = 10;
+        $rowHeight = 12;
+        $cellWidth = $this->contentWidth($pdf) / $columns;
+        $rows      = array_chunk($dangerCategories, $columns);
+
+        // La legende se consulte d'un coup d'oeil : elle se garde d'un seul tenant, titre compris
+        $this->flowSection($pdf, 18 + (count($rows) * $rowHeight));
+        $this->sectionTitle($pdf, $outputLangs->transnoentities('ListingRisksPictoLegendTitle'), $size);
+
+        $pdf->SetFont('', '', $size - 1);
+        foreach ($rows as $row) {
+            $this->reserveSpace($pdf, $rowHeight);
+            $y = $pdf->GetY();
+
+            foreach ($row as $column => $dangerCategory) {
+                $x = $this->marge_gauche + ($column * $cellWidth);
+                if (is_readable($dangerCategory['picto'])) {
+                    $pdf->Image($dangerCategory['picto'], $x, $y + (($rowHeight - $picto) / 2), $picto, $picto, '', '', '', false, 300, '', false, false, 0, 'CM');
+                }
+                $pdf->MultiCell($cellWidth - $picto - 5, $rowHeight, $dangerCategory['name'], 0, 'L', false, 1, $x + $picto + 2, $y, true, 0, false, true, $rowHeight, 'M');
+            }
+
+            $pdf->SetXY($this->marge_gauche, $y + $rowHeight);
+        }
     }
 
     /**

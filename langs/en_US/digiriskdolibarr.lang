@@ -3356,6 +3356,7 @@ ListingRisksShowTaskBudget         = Show the budget of the tasks
 ListingRisksElementPhotoTitle      = Element photo
 ListingRisksPerimeterTreeTitle     = Perimeter tree
 ListingRisksPerimeterTreeLegend    = GP = work grouping, UT = work unit. This document covers the grouping above and everything below it.
+ListingRisksPictoLegendTitle       = Pictogram legend
 ListingRisksGlossaryTitle          = Glossary
 ListingRisksGlossaryAbbreviation   = Abbreviation
 ListingRisksGlossaryGPShort        = GP
