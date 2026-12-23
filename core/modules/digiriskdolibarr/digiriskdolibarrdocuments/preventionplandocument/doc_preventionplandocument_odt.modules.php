@@ -36,6 +36,7 @@ require_once __DIR__ . '/../../../../../class/evaluator.class.php';
 require_once __DIR__ . '/../../../../../class/riskanalysis/risk.class.php';
 require_once __DIR__ . '/../../../../../class/riskanalysis/riskassessment.class.php';
 require_once __DIR__ . '/../../../../../class/riskanalysis/risksign.class.php';
+require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_function.lib.php';
 
 /**
  *	Class to build documents using ODF templates generator
@@ -303,13 +304,13 @@ class doc_preventionplandocument_odt extends SaturneDocumentModel
 
         $saturneSchedules->fetch(0, '', $morewhere);
 
-        $opening_hours_monday    = explode(' ', $saturneSchedules->monday);
-        $opening_hours_tuesday   = explode(' ', $saturneSchedules->tuesday);
-        $opening_hours_wednesday = explode(' ', $saturneSchedules->wednesday);
-        $opening_hours_thursday  = explode(' ', $saturneSchedules->thursday);
-        $opening_hours_friday    = explode(' ', $saturneSchedules->friday);
-        $opening_hours_saturday  = explode(' ', $saturneSchedules->saturday);
-        $opening_hours_sunday    = explode(' ', $saturneSchedules->sunday);
+        $opening_hours_monday    = digiriskdolibarr_split_day_hours($saturneSchedules->monday);
+        $opening_hours_tuesday   = digiriskdolibarr_split_day_hours($saturneSchedules->tuesday);
+        $opening_hours_wednesday = digiriskdolibarr_split_day_hours($saturneSchedules->wednesday);
+        $opening_hours_thursday  = digiriskdolibarr_split_day_hours($saturneSchedules->thursday);
+        $opening_hours_friday    = digiriskdolibarr_split_day_hours($saturneSchedules->friday);
+        $opening_hours_saturday  = digiriskdolibarr_split_day_hours($saturneSchedules->saturday);
+        $opening_hours_sunday    = digiriskdolibarr_split_day_hours($saturneSchedules->sunday);
 
         $tmpArray['lundi_matin']    = $opening_hours_monday[0] ?? '';
         $tmpArray['lundi_aprem']    = $opening_hours_monday[1] ?? '';

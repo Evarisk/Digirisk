@@ -3530,6 +3530,53 @@ function digiriskdolibarr_taken_refs(string $table, string $where)
 }
 
 /**
+ * Hours without the spaces that separate nothing: around a dash or before the h, "8 h - 12 h" becomes "8h-12h"
+ *
+ * @param  string $hours Hours as typed
+ * @return string        Same hours, trimmed
+ */
+function digiriskdolibarr_tidy_hours(string $hours): string
+{
+    $hours = trim($hours);
+
+    // Null on a text that is not UTF-8: the hours stay as they were typed
+    return preg_replace(['/(?<=\d)\s+(?=h(?:\d|\b))/iu', '/(?<=[\dh])\s*[-–—]\s*(?=\d)/iu'], ['', '-'], $hours) ?? $hours;
+}
+
+/**
+ * Hours of a day as stored in SaturneSchedules, from its morning and its afternoon typed separately
+ *
+ * A plain space separates the two, so those left inside a half day ("on appointment") become non-breaking: it reads the
+ * same. An afternoon alone comes after N/A, it would be read back as the morning.
+ *
+ * @param  string $morning   Hours of the morning, empty when none
+ * @param  string $afternoon Hours of the afternoon, empty when none
+ * @return string            Hours of the day, empty when both are
+ */
+function digiriskdolibarr_join_day_hours(string $morning, string $afternoon): string
+{
+    $morning   = str_replace(' ', "\u{00A0}", digiriskdolibarr_tidy_hours($morning));
+    $afternoon = str_replace(' ', "\u{00A0}", digiriskdolibarr_tidy_hours($afternoon));
+
+    if ($morning === '' && $afternoon !== '') {
+        $morning = 'N/A';
+    }
+
+    return trim($morning . ' ' . $afternoon);
+}
+
+/**
+ * Morning and afternoon of the hours of a day ("8-12 14-18"), typed on one line or joined by digiriskdolibarr_join_day_hours()
+ *
+ * @param  string $dayHours Hours of the day
+ * @return array{0: string, 1: string} Morning then afternoon, empty when the day has none
+ */
+function digiriskdolibarr_split_day_hours(string $dayHours): array
+{
+    return array_pad(preg_split('/ +/', digiriskdolibarr_tidy_hours($dayHours), 2), 2, '');
+}
+
+/**
  * Current holder of a single-person signatory role of an object (EU or EE responsible).
  *
  * fetchSignatory() lists the rows of a role in no fixed order. Saving a plan or a permit from its

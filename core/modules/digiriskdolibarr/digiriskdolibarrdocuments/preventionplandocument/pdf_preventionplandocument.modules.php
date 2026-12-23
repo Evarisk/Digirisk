@@ -1121,8 +1121,7 @@ class pdf_preventionplandocument extends SaturneDocumentModel
             $pdf->Cell($firstWidth, 7, $slotLabel, 1, 0, 'L', true);
             $pdf->SetFont('', '', $size - 2);
             foreach ($days as $value) {
-                $parts = explode(' ', (string) $value);
-                $pdf->Cell($dayWidth, 7, $parts[$slot] ?? '', 1, 0, 'C');
+                $pdf->Cell($dayWidth, 7, digiriskdolibarr_split_day_hours((string) $value)[$slot], 1, 0, 'C');
             }
             $pdf->Ln(7);
         }
