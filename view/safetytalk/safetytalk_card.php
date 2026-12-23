@@ -35,7 +35,7 @@ if (file_exists('../digiriskdolibarr.main.inc.php')) {
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../../lib/digiriskdolibarr_pwa.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_mobile.lib.php';
-require_once __DIR__ . '/../../lib/digiriskdolibarr_safetytalk.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_safetytalk_calendar.lib.php';
 
 // Load Saturne libraries: the media block of the files of a talk
 dol_include_once('/saturne/lib/medias.lib.php');
@@ -70,6 +70,7 @@ if ($id > 0) {
     }
     $object->fetch_optionals();
     $projectId = (int) $object->fk_project;
+    $talkDate  = (int) $object->date_start;
 }
 if ($projectId <= 0 || $project->fetch($projectId) <= 0 || !digiriskSafetyTalkIsCycle($db, $project)) {
     accessforbidden($langs->trans('SafetyTalkCycleNotFound'));
@@ -198,6 +199,29 @@ if ($action == 'save' && $permissiontoadd) {
         }
         $respond(true, $redirect);
     }
+}
+
+// Talk moved to another day from the planning, which comes back on the month of its new date
+if ($action == 'move' && $id > 0 && $permissiontoadd) {
+    $dateStart   = digiriskSafetyTalkParseDate(GETPOST('date_start', 'alpha'));
+    $signedCount = digiriskSafetyTalkCountSignatures($db, [$object->id])[$object->id]['signed'] ?? 0;
+    $moveError   = '';
+    if ($dateStart <= 0) {
+        $moveError = $langs->transnoentities('SafetyTalkErrorDateRequired');
+    } elseif ($signedCount > 0) {
+        $moveError = $langs->transnoentities('SafetyTalkErrorMoveSigned');
+    } else {
+        $object->date_start = $dateStart;
+        if ($object->update($user) <= 0) {
+            $moveError = $object->error ?: $langs->transnoentities('Error');
+        }
+    }
+
+    if (!dol_strlen($moveError)) {
+        setEventMessages(dol_escape_htmltag($langs->transnoentities('SafetyTalkMoved', $object->label, digiriskSafetyTalkDateText($dateStart, '%A %d %B %Y'), dol_print_date($dateStart, '%H:%M', 'tzuserrel'))), []);
+    }
+    $shownDate = dol_strlen($moveError) ? ((int) $talkDate ?: dol_now()) : $dateStart;
+    $respond(!dol_strlen($moveError), digiriskSafetyTalkPlanningUrl(GETPOSTINT('from_plan') ? (int) $project->id : 0, GETPOST('view', 'aZ09') === 'year' ? 'year' : 'month', dol_print_date($shownDate, '%Y-%m', 'tzuserrel')), [$moveError]);
 }
 
 if ($action == 'add_link' && $id > 0 && $permissiontoadd) {

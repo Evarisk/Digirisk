@@ -18,10 +18,11 @@
 /**
  * \file    core/tpl/frontend/safetytalk_project_view.tpl.php
  * \ingroup digiriskdolibarr
- * \brief   Screen of a cycle of safety talks: who takes part in it, then its talks in the order they are held,
- *          each one with its date, its theme and where its signatures stand.
+ * \brief   Screen of a cycle of safety talks: its name, then two tabs, its planning, and its talks in the order
+ *          they are held with the people who take part in them.
  *          Expects: $db, $langs, $object (cycle), $talks, $people (digiriskSafetyTalkGetPeopleNames()), $permissiontoadd,
- *          $permissiontodelete, $talkSignatories and $talkSignedCounts (by ID of talk), $cycleSignedCount.
+ *          $permissiontodelete, $cycleSignedCount, $safetyTalkTab ('planning' or 'talks'), $calendar, $calendarCycles
+ *          and $calendarCreate for the planning, $talkEvents for the talks.
  */
 
 global $db, $langs;
@@ -36,13 +37,6 @@ if (GETPOST('saved', 'aZ09') === 'created') {
 } elseif (GETPOST('saved', 'aZ09') === 'talk_deleted') {
     $savedBanner = $langs->trans('SafetyTalkTalkDeleted', GETPOST('ref', 'alphanohtml'));
 }
-
-$periodLabels = [
-    'upcoming' => 'SafetyTalkPeriodUpcoming',
-    'today'    => 'SafetyTalkPeriodToday',
-    'done'     => 'SafetyTalkPeriodDone',
-    'undated'  => 'SafetyTalkPeriodUndated',
-];
 
 // Way back and actions on top, in sight whatever the length of the list of talks
 $topbarBackUrl   = dol_buildpath('/digiriskdolibarr/view/frontend/pwa_safetytalk_list.php', 1);
@@ -67,7 +61,7 @@ if ($permissiontoadd) {
     $topbarActions[] = ['label' => $langs->transnoentities('SafetyTalkNewTalk'), 'icon' => 'fa-plus', 'url' => $talkCardUrl . '?project_id=' . $object->id . '&action=create', 'primary' => true];
 }
 ?>
-<div class="pwa-container digirisk-mobile digirisk-safetytalk">
+<div class="pwa-container digirisk-mobile digirisk-safetytalk digirisk-safetytalk--wide">
     <?php require __DIR__ . '/safetytalk_topbar.tpl.php'; ?>
 
     <?php if (dol_strlen($savedBanner)) { ?>
@@ -87,53 +81,34 @@ if ($permissiontoadd) {
             <?php print digiriskSafetyTalkCycleStatusHtml($object); ?>
         </div>
         <div class="digirisk-safetytalk-cycle__title"><?php print dol_escape_htmltag($object->title); ?></div>
-        <?php if (dol_strlen(dol_string_nohtmltag((string) $object->description))) { ?>
+        <?php if ($safetyTalkTab === 'talks') {
+            if (dol_strlen(dol_string_nohtmltag((string) $object->description))) { ?>
         <div class="digirisk-safetytalk-cycle__description"><?php print dol_escape_htmltag(dol_string_nohtmltag((string) $object->description, 0), 0, 1); ?></div>
-        <?php } ?>
+            <?php } ?>
 
         <div class="digirisk-safetytalk-cycle__label"><i class="fas fa-users"></i> <?php print $langs->trans('SafetyTalkCardParticipants', count($people)); ?></div>
-        <?php require __DIR__ . '/safetytalk_people_chips.tpl.php'; ?>
+            <?php require __DIR__ . '/safetytalk_people_chips.tpl.php';
+        } ?>
     </div>
 
-    <div class="digirisk-safetytalk-section">
-        <span class="digirisk-safetytalk-section__title"><i class="fas fa-comments"></i> <?php print $langs->trans('SafetyTalks'); ?></span>
-    </div>
+    <?php
+    $safetyTalkTabUrl = $_SERVER['PHP_SELF'] . '?id=' . $object->id;
+    require __DIR__ . '/safetytalk_tabs.tpl.php';
 
-    <?php if (empty($talks)) { ?>
+    if ($safetyTalkTab === 'planning') {
+        require __DIR__ . '/safetytalk_calendar.tpl.php';
+    } elseif (empty($talkEvents)) { ?>
     <div class="digirisk-pwa-empty">
         <i class="fas fa-comments"></i>
         <div><?php print $langs->trans('SafetyTalkNoTalk'); ?></div>
     </div>
     <?php } else { ?>
     <div class="digirisk-safetytalk-timeline">
-        <?php foreach ($talks as $talk) {
-            $theme       = digiriskSafetyTalkGetTheme((string) ($talk->array_options['options_' . DIGIRISKDOLIBARR_SAFETYTALK_THEME_FIELD] ?? ''));
-            $period      = digiriskSafetyTalkGetPeriod($talk);
-            $signatories = $talkSignatories[$talk->id];
-            $signedCount = $talkSignedCounts[$talk->id];
-            $fileCount   = count(digiriskSafetyTalkGetDocuments($talk)); ?>
-        <a class="digirisk-safetytalk-talk digirisk-safetytalk-talk--<?php print $period; ?>" href="<?php print dol_escape_htmltag($talkCardUrl . '?id=' . $talk->id); ?>">
-            <span class="digirisk-safetytalk-talk__picto">
-                <?php if ($theme !== null) { ?>
-                <img src="<?php print dol_escape_htmltag($theme['src']); ?>" alt="<?php print dol_escape_htmltag($theme['name']); ?>" loading="lazy">
-                <?php } else { ?>
-                <i class="fas fa-comments"></i>
-                <?php } ?>
-            </span>
-            <span class="digirisk-safetytalk-talk__body">
-                <span class="digirisk-safetytalk-talk__date">
-                    <i class="fas fa-calendar-alt"></i> <?php print !empty($talk->date_start) ? dol_print_date($talk->date_start, 'dayhour', 'tzuserrel') : '-'; ?>
-                    <span class="digirisk-safetytalk-pill digirisk-safetytalk-pill--<?php print $period; ?>"><?php print $langs->trans($periodLabels[$period]); ?></span>
-                </span>
-                <span class="digirisk-safetytalk-talk__title"><?php print dol_escape_htmltag($talk->label); ?></span>
-                <span class="digirisk-safetytalk-talk__meta">
-                    <span class="<?php print ($signatories && $signedCount == count($signatories)) ? 'digirisk-safetytalk-talk__signed' : ''; ?>"><i class="fas fa-signature"></i> <?php print $langs->trans('SafetyTalkSignedCount', $signedCount, count($signatories)); ?></span>
-                    <span><i class="fas fa-photo-video"></i> <?php print $fileCount; ?></span>
-                </span>
-            </span>
-            <i class="fas fa-chevron-right digirisk-safetytalk-talk__chevron"></i>
-        </a>
-        <?php } ?>
+        <?php
+        $talkEventCycle = false;
+        foreach ($talkEvents as $talkEvent) {
+            require __DIR__ . '/safetytalk_talk_item.tpl.php';
+        } ?>
     </div>
     <?php } ?>
 

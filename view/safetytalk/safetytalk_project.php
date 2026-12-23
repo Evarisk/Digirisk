@@ -37,7 +37,7 @@ require_once DOL_DOCUMENT_ROOT . '/core/class/html.form.class.php';
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../../lib/digiriskdolibarr_pwa.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_mobile.lib.php';
-require_once __DIR__ . '/../../lib/digiriskdolibarr_safetytalk.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_safetytalk_calendar.lib.php';
 
 // Global variables definitions
 global $conf, $db, $hookmanager, $langs, $user;
@@ -270,6 +270,16 @@ if ($isForm) {
         $talkSignedCounts[$talk->id] = count(array_filter($talkSignatories[$talk->id], 'digiriskSafetyTalkHasSigned'));
     }
     $cycleSignedCount = array_sum($talkSignedCounts);
+
+    $safetyTalkTab = GETPOST('tab', 'aZ09') === 'talks' ? 'talks' : 'planning';
+    if ($safetyTalkTab === 'planning') {
+        // A plan is a programme over months: it opens on its year, that shows it whole
+        $calendar       = digiriskSafetyTalkBuildCalendar($db, $user, $object);
+        $calendarCycles = $permissiontoadd ? [$object] : [];
+        $calendarCreate = false;
+    } else {
+        $talkEvents = digiriskSafetyTalkCycleEvents($db, $object, $permissiontoadd);
+    }
 
     require __DIR__ . '/../../core/tpl/frontend/safetytalk_project_view.tpl.php';
 }

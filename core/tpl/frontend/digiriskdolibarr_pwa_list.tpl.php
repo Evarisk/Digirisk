@@ -24,11 +24,15 @@
  *                                        'pictos'?=>[['src','title']],'foot'?,'statusHtml'])
  *            $listSearch, $listStatus, $listStatusOptions, $listPage, $listTotalPages, $listTotal
  *            $listCreateUrl (string, empty when the user may not create)
+ *            $listCreateLabel (optional, text of the button when what it creates is not obvious)
+ *            $listCardsFile (optional, path of a template showing $listRows in place of the cards)
+ *            $listExtraParams (optional, parameters of the screen kept by the search and the pages)
  */
 
 global $langs;
 
-$listBaseUrl = $_SERVER['PHP_SELF'];
+$listBaseUrl     = $_SERVER['PHP_SELF'];
+$listExtraParams = $listExtraParams ?? [];
 
 /**
  * Build a URL of the current screen keeping the search and status filters.
@@ -36,8 +40,8 @@ $listBaseUrl = $_SERVER['PHP_SELF'];
  * @param  int    $page Target page
  * @return string       URL
  */
-$listPageUrl = function (int $page) use ($listBaseUrl, $listSearch, $listStatus) {
-    $params = ['page' => $page];
+$listPageUrl = function (int $page) use ($listBaseUrl, $listSearch, $listStatus, $listExtraParams) {
+    $params = $listExtraParams + ['page' => $page];
     if ($listSearch !== '') {
         $params['search'] = $listSearch;
     }
@@ -50,6 +54,9 @@ $listPageUrl = function (int $page) use ($listBaseUrl, $listSearch, $listStatus)
 ?>
 <div class="digirisk-pwa-toolbar">
     <form method="GET" action="<?php print dol_escape_htmltag($listBaseUrl); ?>" class="digirisk-pwa-search">
+        <?php foreach ($listExtraParams as $listParam => $listParamValue) { ?>
+        <input type="hidden" name="<?php print dol_escape_htmltag($listParam); ?>" value="<?php print dol_escape_htmltag($listParamValue); ?>">
+        <?php } ?>
         <div class="digirisk-pwa-search__field">
             <input type="search" name="search" value="<?php print dol_escape_htmltag($listSearch); ?>" placeholder="<?php print dol_escape_htmltag($langs->trans('PwaSearchPlaceholder')); ?>">
         </div>
@@ -61,7 +68,7 @@ $listPageUrl = function (int $page) use ($listBaseUrl, $listSearch, $listStatus)
         <button type="submit" class="digirisk-pwa-search__submit" aria-label="<?php print dol_escape_htmltag($langs->trans('Search')); ?>"><i class="fas fa-search"></i></button>
     </form>
     <?php if (!empty($listCreateUrl)) { ?>
-        <a href="<?php print dol_escape_htmltag($listCreateUrl); ?>" class="digirisk-pwa-create" aria-label="<?php print dol_escape_htmltag($langs->trans('Add')); ?>"><i class="fas fa-plus"></i></a>
+        <a href="<?php print dol_escape_htmltag($listCreateUrl); ?>" class="digirisk-pwa-create<?php print !empty($listCreateLabel) ? ' digirisk-pwa-create--labelled' : ''; ?>" aria-label="<?php print dol_escape_htmltag(!empty($listCreateLabel) ? $listCreateLabel : $langs->trans('Add')); ?>"><i class="fas fa-plus"></i><?php print !empty($listCreateLabel) ? '<span>' . dol_escape_htmltag($listCreateLabel) . '</span>' : ''; ?></a>
     <?php } ?>
 </div>
 
@@ -72,7 +79,10 @@ $listPageUrl = function (int $page) use ($listBaseUrl, $listSearch, $listStatus)
         <i class="fas fa-inbox"></i>
         <div><?php print $langs->trans('NoRecordFound'); ?></div>
     </div>
-<?php } else { ?>
+<?php } else {
+    if (!empty($listCardsFile)) {
+        require $listCardsFile;
+    } else { ?>
     <div class="digirisk-pwa-cards">
         <?php foreach ($listRows as $listRow) { ?>
         <div class="digirisk-pwa-card">
@@ -104,6 +114,7 @@ $listPageUrl = function (int $page) use ($listBaseUrl, $listSearch, $listStatus)
         </div>
         <?php } ?>
     </div>
+    <?php } ?>
 
     <?php if ($listTotalPages > 1) { ?>
     <div class="digirisk-pwa-pagination">

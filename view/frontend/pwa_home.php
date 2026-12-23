@@ -115,7 +115,7 @@ if ($canReadSafetyTalk) {
         'icon'  => 'fa-comments',
         'label' => $langs->transnoentities('PwaTileSafetyTalkUpcoming'),
         'count' => $safetyTalkCounters['upcoming'],
-        'url'   => $listSafetyTalkUrl,
+        'url'   => dol_buildpath('/digiriskdolibarr/view/frontend/pwa_safetytalk_list.php', 1) . '?tab=planning',
     ];
     $homeTiles[] = [
         'icon'  => 'fa-pen-nib',
