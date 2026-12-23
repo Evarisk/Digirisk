@@ -116,8 +116,11 @@ $object->fields['fk_element']['noedit']    = 1;
 $object->fields['accident_type']['noedit'] = 1;
 $object->fields['accident_date']['noedit'] = 1;
 
-// The editor of the list has no empty choice: an accident without danger category would show the first one (#4347)
-$object->fields['danger_category']['noedit'] = 1;
+// In a Saturne older than this function, the editor of the list has no empty choice: an accident without danger category
+// would show the first one (#4347)
+if (!function_exists('saturne_get_inline_select_options')) {
+    $object->fields['danger_category']['noedit'] = 1;
+}
 
 // Checked by the card, which refuses a rate over 100
 $object->fields['incapacity_rate']['noedit'] = 1;
