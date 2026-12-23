@@ -1210,8 +1210,8 @@ class pdf_riskassessmentdocumentclassic extends ModelePDFDigiriskDolibarrDocumen
     }
 
     /**
-     * Evaluation des RPS par UT/GP : le dernier niveau releve sur chaque facteur, avec les outils
-     * 37 et 42 de l'INRS, puis le contexte de prevention et l'impact, communs a l'entreprise.
+     * Evaluation des RPS par UT/GP : le dernier niveau releve sur chaque facteur, avec la grille RPS-DU
+     * ou les outils 37 et 42 de l'INRS, puis le contexte de prevention et l'impact, communs a l'entreprise.
      *
      * @param  TCPDF     $pdf               PDF handler
      * @param  Translate $outputLangs       Lang object
