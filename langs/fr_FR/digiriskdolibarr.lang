@@ -4827,3 +4827,18 @@ TicketSetupDeleteConfirm            = Supprimer « %s » ?
 TicketSetupDeleteWithChoicesConfirm = Supprimer « %s » et ses %s choix ?
 TicketSetupDeleteRefused            = Suppression impossible : %s déclaration(s) y sont classées.
 NoEmailTemplate                     = Aucun modèle d'e-mail
+
+# État des signatures des plans de prévention et des permis de feu (#4345)
+PreventionPlans               = Plans de prévention
+FirePermits                   = Permis de feu
+SignatureStatePending         = À signer
+SignatureStateComplete        = Toutes les signatures obtenues
+SignatureSignedOn             = Signé le %s
+SignatureRequestedOn          = En attente de signature, demande envoyée le %s
+SignatureNoSignatory          = Aucun signataire
+SignatureWidgetPending        = En attente de signature
+SignatureWidgetPendingTooltip = Validés, avec au moins une signature manquante
+SignatureWidgetStarted        = Commencés sans toutes les signatures
+SignatureWidgetStartedTooltip = Parmi ceux en attente de signature, ceux dont la date de début est aujourd'hui ou passée
+SignatureWidgetToLock         = Signés, à verrouiller
+SignatureWidgetToLockTooltip  = Toutes les signatures sont obtenues, il reste à verrouiller

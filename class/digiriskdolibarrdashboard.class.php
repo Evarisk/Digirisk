@@ -58,6 +58,8 @@ class DigiriskDolibarrDashboard
             ['type' => 'DigiriskResources',      'classPath' => '/digiriskresources.class.php'],
             ['type' => 'DigiriskElement',        'classPath' => '/digiriskelement.class.php'],
             ['type' => 'SaturneTask',            'classPath' => '/../../saturne/class/task/saturnetask.class.php'],
+            ['type' => 'PreventionPlan',         'classPath' => '/preventionplan.class.php'],
+            ['type' => 'FirePermit',             'classPath' => '/firepermit.class.php'],
             ['type' => 'TicketDashboard',        'classPath' => '/ticketdashboard.class.php'],
             ['type' => 'TicketStatsDashboard',   'classPath' => '/ticketstatsdashboard.class.php'],
             ['type' => 'MeteoVigilance',         'classPath' => '/meteovigilance.class.php']

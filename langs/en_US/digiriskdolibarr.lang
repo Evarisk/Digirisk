@@ -4818,3 +4818,18 @@ TicketSetupDeleteConfirm            = Delete "%s"?
 TicketSetupDeleteWithChoicesConfirm = Delete "%s" and its %s choices?
 TicketSetupDeleteRefused            = Can not be deleted: %s declaration(s) are filed in it.
 NoEmailTemplate                     = No email template
+
+# State of the signatures of the prevention plans and of the fire permits (#4345)
+PreventionPlans               = Prevention plans
+FirePermits                   = Fire permits
+SignatureStatePending         = To be signed
+SignatureStateComplete        = All signatures obtained
+SignatureSignedOn             = Signed on %s
+SignatureRequestedOn          = Pending signature, request sent on %s
+SignatureNoSignatory          = No signatory
+SignatureWidgetPending        = Pending signature
+SignatureWidgetPendingTooltip = Validated, with at least one signature missing
+SignatureWidgetStarted        = Started without all signatures
+SignatureWidgetStartedTooltip = Among those pending signature, those whose start date is today or in the past
+SignatureWidgetToLock         = Signed, to be locked
+SignatureWidgetToLockTooltip  = All the signatures are obtained, it only remains to lock

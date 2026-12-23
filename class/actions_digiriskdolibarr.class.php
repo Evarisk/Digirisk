@@ -1988,6 +1988,14 @@ class ActionsDigiriskdolibarr
             return 1;
         }
 
+        if (preg_match('/preventionplanlist|firepermitlist/', $parameters['context']) && $parameters['key'] == 'signatures') {
+            require_once __DIR__ . '/../lib/digiriskdolibarr_signature.lib.php';
+
+            $this->resprints = digiriskSignatureStateSqlFilter($this->db, (string) $parameters['val'], $object->element);
+
+            return 1;
+        }
+
         // An accident saved without a type is a work accident: the work accident filter takes them too
         if (preg_match('/accidentlist/', $parameters['context']) && $parameters['key'] == 'accident_type' && (string) $parameters['val'] === '0') {
             $this->resprints = " AND (t.accident_type IS NULL OR t.accident_type = '0')";
@@ -2050,10 +2058,15 @@ class ActionsDigiriskdolibarr
             require_once DOL_DOCUMENT_ROOT . '/user/class/user.class.php';
             require_once DOL_DOCUMENT_ROOT . '/contact/class/contact.class.php';
 
+            // Load DigiriskDolibarr libraries
+            require_once __DIR__ . '/../lib/digiriskdolibarr_signature.lib.php';
+
             $out = [];
             $key = $parameters['key'];
 
-            if (in_array($key, ['date_start', 'date_end'])) {
+            if ($key == 'signatures') {
+                $out[$key] = digiriskGetSignatureStateBadge($object, $conf->cache['riskObjectListSignatories'] ?? []);
+            } elseif (in_array($key, ['date_start', 'date_end'])) {
                 // Both dates carry the hour the intervention starts and ends, which the generic date renderer drops
                 $out[$key] = dol_print_date($object->$key, 'dayhour', 'tzserver');
             } elseif (!empty($conf->cache['riskObjectListSignatories'][$key])) {
@@ -2075,7 +2088,7 @@ class ActionsDigiriskdolibarr
 
                     $attendant = $conf->cache['riskObjectListAttendants'][$attendantType][$attendantId];
                     if ($attendant instanceof CommonObject) {
-                        $links[] = $attendant->getNomUrl(1);
+                        $links[] = '<span class="nowraponall">' . digiriskGetSignatureStateIcon($signatory, $object->status == $object::STATUS_DRAFT) . $attendant->getNomUrl(1) . '</span>';
                     }
                 }
 
