@@ -99,6 +99,49 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
     }
 
     /**
+     * Heading tags of a document (#4379): its reference, its print date, and the GP/UT it is about. The reference tag was
+     * written in the risk listing templates and filled by nobody, "{object_document_ref}" was printed as such
+     *   - object_document_ref        : reference of the document
+     *   - printDate_nocheck          : date and hour of the generation
+     *   - elementTitle_nocheck       : reference and label of the GP/UT, the company name for the whole company
+     *   - elementDescription_nocheck : description of the GP/UT, empty for the whole company
+     *
+     * @param  SaturneDocuments      $objectDocument Document being written
+     * @param  CommonObject|null     $object         Object the document is about
+     * @param  Translate             $outputLangs    Lang object to use for output
+     * @return array<string, string>                 Tags, to merge into the tmparray of the document
+     */
+    protected function headingTags(SaturneDocuments $objectDocument, ?CommonObject $object, Translate $outputLangs): array
+    {
+        $isElement = $object instanceof DigiriskElement;
+
+        return [
+            'object_document_ref'        => (string) $objectDocument->ref,
+            'printDate_nocheck'          => dol_print_date(dol_now(), 'dayhour', 'tzuser', $outputLangs),
+            'elementTitle_nocheck'       => $isElement ? implode(' - ', array_filter([$object->ref, $object->label])) : getDolGlobalString('MAIN_INFO_SOCIETE_NOM'),
+            'elementDescription_nocheck' => $isElement ? (string) $object->description : ''
+        ];
+    }
+
+    /**
+     * Fill all odt tags of a document, its heading ones included: only then does it have its reference
+     *
+     * @param  Odf       $odfHandler  Object builder odf library
+     * @param  Translate $outputLangs Lang object to use for output
+     * @param  array     $tmpArray    Temp array contains all document data
+     * @param  array     $moreParam   More param (objectDocument, object)
+     * @param  bool      $segmentVars Fill the segment lines as well
+     * @return void
+     * @throws Exception
+     */
+    public function fillTags(Odf $odfHandler, Translate $outputLangs, array $tmpArray, array $moreParam, bool $segmentVars = true)
+    {
+        $tmpArray += $this->headingTags($moreParam['objectDocument'], $moreParam['object'] ?? null, $outputLangs);
+
+        parent::fillTags($odfHandler, $outputLangs, $tmpArray, $moreParam, $segmentVars);
+    }
+
+    /**
      * Set risk by risk assessment levels segment
      *
      * @param Odf       $odfHandler  Object builder odf library

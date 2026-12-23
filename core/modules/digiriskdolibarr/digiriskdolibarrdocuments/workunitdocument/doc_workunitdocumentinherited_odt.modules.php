@@ -65,8 +65,11 @@ class doc_workunitdocumentinherited_odt extends ModeleODTDigiriskDolibarrDocumen
      */
     public function fillTagsLines(Odf $odfHandler, Translate $outputLangs, array $moreParam): int
     {
+        // Load DigiriskDolibarr libraries
+        require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_ticket.lib.php';
+
         $moreParam['filterEvaluator']           = ' AND t.fk_parent = ' . $moreParam['object']->id;
-        $moreParam['filterTicket']              = ' AND eft.digiriskdolibarr_ticket_service = ' . $moreParam['object']->id;
+        $moreParam['filterTicket']              = digiriskdolibarr_ticket_service_filter((int) $moreParam['object']->id);
         $moreParam['filter']                    = ' AND t.fk_element = ' . $moreParam['object']->id;
         $moreParam['includeInheritedAndShared'] = true;
 
