@@ -803,6 +803,18 @@ function digiriskdolibarr_ticket_set_digirisk_elements(array $tickets): void
 }
 
 /**
+ * SQL filter of the registers of a GP/UT. The extrafield is a chkbxlst: it holds a list of ids, and a register attached to
+ * several GP/UT was missing from the sheet of each of them with an equality (#4379)
+ *
+ * @param  int    $elementId Digirisk element id
+ * @return string            SQL filter, starting with AND
+ */
+function digiriskdolibarr_ticket_service_filter(int $elementId): string
+{
+    return ' AND FIND_IN_SET(' . $elementId . ', eft.digiriskdolibarr_ticket_service)';
+}
+
+/**
  * Read the digirisk element ids stored in the chkbxlst ticket_service extrafield
  *
  * @param  object $ticket Ticket carrying the extrafield
