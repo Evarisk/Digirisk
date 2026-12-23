@@ -57,6 +57,13 @@ if ($isMain) {
         'global' => 'send_email',
         'on'     => getDolGlobalInt('DIGIRISKDOLIBARR_SEND_EMAIL_ON_TICKET_SUBMIT') > 0
     ];
+    $sections['declarant'] = [
+        'picto'  => 'fa-reply',
+        'title'  => 'TicketSetupDeclarantMail',
+        'help'   => 'TicketSetupDeclarantMailHelp',
+        'global' => 'declarant_mail',
+        'on'     => getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL') > 0
+    ];
     $sections['pin'] = [
         'picto'  => 'fa-lock',
         'title'  => 'TicketSetupPin',
@@ -196,7 +203,7 @@ if (!$isMain) {
             <input type="checkbox" class="ticket-setup-switch" role="switch"<?php print $switchData . ($isOn ? ' checked' : '') . ($isDisabled ? ' disabled' : ''); ?>>
         </label>
 
-        <?php if ($sectionKey != 'logo') : ?>
+        <?php if (!in_array($sectionKey, ['declarant', 'logo'], true)) : ?>
             <div class="ticket-setup-section__body">
                 <?php if ($sectionKey == 'email') : ?>
                     <label><?php print $langs->transnoentities('TicketSetupEmailAddresses'); ?>
