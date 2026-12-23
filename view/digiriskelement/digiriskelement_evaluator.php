@@ -770,6 +770,11 @@ if ($object->id > 0 || $fromid > 0) {
 	print '</div>' . "\n";
 	print '<!-- End div class="fichecenter" -->';
 
+	// Evaluators of the GP/UT above (#3510), not on the tab of a user nor for a GP/UT without parent
+	if (empty($fromid) && $object->fk_parent > 0 && getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_INHERITED_EVALUATORS')) {
+		require __DIR__ . '/../../core/tpl/digiriskelement/digiriskelement_inherited_evaluators_view.tpl.php';
+	}
+
 	print dol_get_fiche_end();
 }
 

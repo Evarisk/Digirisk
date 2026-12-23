@@ -659,10 +659,7 @@ class Risk extends SaturneObject
      * Fetch the risks every ancestor of an element carries
      *
      * "Inherited" is what the element card shows under ShowInheritedRisksInListings: declared
-     * higher in the tree and applying downwards. The parent chain is read from the validated
-     * elements, which one cached query already holds, so an unvalidated element ends the walk -
-     * its own risks are excluded by the status filter anyway, and those of its parents are then
-     * left out too.
+     * higher in the tree and applying downwards.
      *
      * @param  array  $moreParam   More param (object/filterRisk/filterRiskDate)
      * @param  string $join        Join on the owning element and the risk assessment
@@ -675,20 +672,7 @@ class Risk extends SaturneObject
     {
         global $conf;
 
-        $digiriskElement  = new DigiriskElement($this->db);
-        $digiriskElements = $digiriskElement->getActiveDigiriskElements('all');
-        if (!is_array($digiriskElements)) {
-            $digiriskElements = [];
-        }
-
-        $ancestorIds = [];
-        $parentId    = (int) $moreParam['object']->fk_parent;
-        // An id already seen means fk_parent forms a cycle: stop rather than loop forever
-        while ($parentId > 0 && !isset($ancestorIds[$parentId])) {
-            $ancestorIds[$parentId] = $parentId;
-            $parentId               = isset($digiriskElements[$parentId]) ? (int) $digiriskElements[$parentId]->fk_parent : 0;
-        }
-
+        $ancestorIds = $moreParam['object']->getAncestorIds();
         if (empty($ancestorIds)) {
             return ['risks' => [], 'digiriskElements' => []];
         }
@@ -707,6 +691,8 @@ class Risk extends SaturneObject
 
         // The row renderer names a risk's element from moreParam['digiriskElements']; a document
         // scoped on one element only knows that one, and would skip every inherited row
+        $digiriskElement  = new DigiriskElement($this->db);
+        $digiriskElements = $digiriskElement->getActiveDigiriskElements('all');
         $ancestorElements = [];
         foreach ($ancestorIds as $ancestorId) {
             if (isset($digiriskElements[$ancestorId])) {

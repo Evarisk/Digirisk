@@ -165,18 +165,55 @@ class Evaluator extends SaturneObject
     }
 
     /**
+     * Get the evaluators of the GP/UT above an element, those of the nearest one first - issue #3510
+     *
+     * @param  DigiriskElement $object GP/UT
+     * @return self[]                  Evaluators by id, empty when the setup does not ask for them
+     * @throws Exception
+     */
+    public static function getInheritedEvaluators(DigiriskElement $object): array
+    {
+        $ancestorIds = getDolGlobalInt('DIGIRISKDOLIBARR_SHOW_INHERITED_EVALUATORS') ? $object->getAncestorIds() : [];
+        if (empty($ancestorIds)) {
+            return [];
+        }
+
+        $evaluators = self::loadEvaluatorInfos(['filterEvaluator' => ' AND t.fk_parent IN (' . implode(',', $ancestorIds) . ')'])['evaluators'];
+        $distances  = array_flip(array_values($ancestorIds));
+        uasort($evaluators, static fn ($first, $second): int => $distances[(int) $first->fk_parent] <=> $distances[(int) $second->fk_parent]);
+
+        return $evaluators;
+    }
+
+    /**
      * Get the evaluators a document names: the referents first, or the referents only according to the setup - issue #4353
      *
      * The counts of the documents are left out of it: they give the number of employees involved in the assessment
      *
-     * @param  self[] $evaluators Evaluators, by id
-     * @return self[]             Evaluators to name, by id, in the order received apart from the referents
+     * @param  self[]               $evaluators Evaluators, by id
+     * @param  DigiriskElement|null $object     GP/UT of the document, to name its inherited evaluators after its own - issue #3510
+     * @return self[]                           Evaluators to name, by id, in the order received apart from the referents
+     * @throws Exception
      */
-    public static function getDocumentEvaluators(array $evaluators): array
+    public static function getDocumentEvaluators(array $evaluators, ?DigiriskElement $object = null): array
     {
-        $referents = array_filter($evaluators, static fn ($evaluator): bool => !empty($evaluator->is_referent));
+        $onlyReferents = getDolGlobalInt('DIGIRISKDOLIBARR_EVALUATOR_SHOW_ONLY_REFERENTS') > 0;
+        $isReferent    = static fn ($evaluator): bool => !empty($evaluator->is_referent);
 
-        return getDolGlobalInt('DIGIRISKDOLIBARR_EVALUATOR_SHOW_ONLY_REFERENTS') ? $referents : $referents + $evaluators;
+        $referents          = array_filter($evaluators, $isReferent);
+        $documentEvaluators = $onlyReferents ? $referents : $referents + $evaluators;
+
+        // Someone already named is not named again for a GP/UT above
+        $namedUsers = array_flip(array_map(static fn ($evaluator): int => (int) $evaluator->fk_user, $documentEvaluators));
+        foreach ($object !== null ? self::getInheritedEvaluators($object) : [] as $evaluatorId => $evaluator) {
+            if (isset($namedUsers[(int) $evaluator->fk_user]) || ($onlyReferents && !$isReferent($evaluator))) {
+                continue;
+            }
+            $namedUsers[(int) $evaluator->fk_user] = true;
+            $documentEvaluators[$evaluatorId]      = $evaluator;
+        }
+
+        return $documentEvaluators;
     }
 
     /**

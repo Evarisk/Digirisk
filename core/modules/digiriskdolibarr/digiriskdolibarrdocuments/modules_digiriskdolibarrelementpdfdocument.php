@@ -270,8 +270,9 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
             'totalRisks'    => (int) ($riskInfos['current']['totalRisks'] ?? 0),
             'elements'      => $elements,
             'scopeElements' => $scope,
-            // Ceux que le document nomme : les referents d'abord, ou eux seuls selon le reglage - issue #4353
-            'evaluators'    => Evaluator::getDocumentEvaluators($evaluators),
+            // Ceux que le document nomme : les referents d'abord, ou eux seuls selon le reglage - issue #4353. Puis ceux
+            // des GP au-dessus, selon le reglage : ils ne comptent pas dans les evaluateurs de l'element - issue #3510
+            'evaluators'    => Evaluator::getDocumentEvaluators($evaluators, $object),
             'nbEvaluators'  => count($evaluators),
             'levelCounts'   => [1 => 0, 2 => 0, 3 => 0, 4 => 0],
             'auditStart'    => 0,
@@ -482,9 +483,10 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
             return;
         }
 
-        // Un groupement nomme le GP/UT de chaque evaluateur, une unite n'a que les siens
-        $withUnit = count($stats['scopeElements']) > 1;
-        $rows     = [];
+        // Un groupement nomme le GP/UT de chaque evaluateur, une unite aussi des qu'elle en herite d'un groupement
+        $inherited = array_filter($stats['evaluators'], static fn ($evaluator): bool => !isset($stats['scopeElements'][(int) $evaluator->fk_parent]));
+        $withUnit  = count($stats['scopeElements']) > 1 || !empty($inherited);
+        $rows      = [];
         foreach ($stats['evaluators'] as $evaluator) {
             $row = [];
             if ($withUnit) {

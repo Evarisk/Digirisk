@@ -490,6 +490,13 @@ if (digiriskdolibarr_feature_enabled('riskassessment')) {
     print '<td></td>';
     print '</tr>';
 
+    // Evaluators of the groupments above, on the evaluator tab and in the sheets (#3510)
+    print '<tr class="oddeven"><td>' . $langs->trans('ShowInheritedEvaluators') . '</td>';
+    print '<td>' . $langs->trans('ShowInheritedEvaluatorsDescription') . '</td>';
+    print '<td>' . saturne_constant_onoff('DIGIRISKDOLIBARR_SHOW_INHERITED_EVALUATORS', $permissiontowrite) . '</td>';
+    print '<td></td>';
+    print '</tr>';
+
     print '</table>';
     print '</form>';
 }

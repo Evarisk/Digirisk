@@ -717,7 +717,8 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
             $moreParam['riskSigns'] = $loadRiskSignInfos['riskSigns'];
             static::setRiskSignsSegment($odfHandler, $outputLangs, $moreParam);
 
-            $moreParam['evaluators'] = empty($moreParam['nameAllEvaluators']) ? Evaluator::getDocumentEvaluators($loadEvaluatorInfos['evaluators']) : $loadEvaluatorInfos['evaluators'];
+            $digiriskElement         = $moreParam['object'] instanceof DigiriskElement ? $moreParam['object'] : null;
+            $moreParam['evaluators'] = empty($moreParam['nameAllEvaluators']) ? Evaluator::getDocumentEvaluators($loadEvaluatorInfos['evaluators'], $digiriskElement) : $loadEvaluatorInfos['evaluators'];
             static::setEvaluatorsSegment($odfHandler, $outputLangs, $moreParam);
 
             $moreParam['accidents'] = $loadAccidentInfos['accidents'];
