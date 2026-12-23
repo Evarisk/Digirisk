@@ -1123,6 +1123,13 @@ TrashGroupment             = Trash grouping
 DeletedElements            = Trash
 DeletedDigiriskElement     = Groupings / Work units moved to the trash
 ShowDeletedDigiriskElement = Show the groupings / work units that are in the trash
+EmptyTrash                 = Empty the trash
+ConfirmEmptyTrash          = The trash holds %s element(s), sub-elements included. They will be permanently deleted with their risks and can no longer be restored.
+ConfirmEmptyTrashNumber    = To confirm, type the number of elements to delete
+TrashEmptied               = Trash emptied: %s element(s) deleted
+ErrorEmptyTrashNumber      = Nothing was deleted: the number typed is not the number of elements in the trash (%s)
+TrashIsEmpty               = The trash is empty
+DigiriskElementEmptyTrashTrigger = %s %s permanently deleted, trash emptied
 
 #
 # WorkUnit - Work unit

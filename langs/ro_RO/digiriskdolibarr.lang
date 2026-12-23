@@ -989,6 +989,13 @@ TrashGroupment             = Grupare coș de gunoi
 DeletedElements            = Coș de gunoi
 DeletedDigiriskElement     = Grupări / Unități de lucru mutate în coșul de gunoi
 ShowDeletedDigiriskElement = Afișați grupările / unitățile de lucru care se află în coșul de gunoi
+EmptyTrash                 = Goliți coșul de gunoi
+ConfirmEmptyTrash          = Coșul de gunoi conține %s element(e), inclusiv subelementele. Vor fi șterse definitiv împreună cu riscurile lor și nu vor mai putea fi restaurate.
+ConfirmEmptyTrashNumber    = Pentru confirmare, introduceți numărul de elemente de șters
+TrashEmptied               = Coș de gunoi golit: %s element(e) șters(e)
+ErrorEmptyTrashNumber      = Nu s-a șters nimic: numărul introdus nu este cel al elementelor din coșul de gunoi (%s)
+TrashIsEmpty               = Coșul de gunoi este gol
+DigiriskElementEmptyTrashTrigger = %s %s șters(ă) definitiv, coș de gunoi golit
 
 #
 # WorkUnit - Unitate de lucru

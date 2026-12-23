@@ -253,6 +253,20 @@ $constArray[$moduleNameLowerCase] = [
 ];
 require dol_buildpath('/saturne/core/tpl/admin/object/object_const_view.tpl.php');
 
+// The bin is emptied from its card, reachable from here even when it is hidden from the navigation panel (#3271)
+$trashID = $digiriskelement->getTrashID();
+if ($trashID > 0) {
+    $nbInTrash = count($digiriskelement->getTrashContentIds());
+
+    print '<div class="tabsAction">';
+    if ($nbInTrash > 0 && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete')) {
+        print '<a class="butActionDelete" href="' . dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php', 1) . '?id=' . $trashID . '&action=empty_trash&token=' . newToken() . '">' . $langs->trans('EmptyTrash') . ' (' . $nbInTrash . ')</a>';
+    } else {
+        print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans($nbInTrash > 0 ? 'NotEnoughPermissions' : 'TrashIsEmpty')) . '">' . $langs->trans('EmptyTrash') . '</a>';
+    }
+    print '</div>';
+}
+
 // Page end
 print dol_get_fiche_end();
 llxFooter();

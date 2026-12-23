@@ -462,7 +462,7 @@ li.route {
       display: flex;
       gap: 8px;
 
-      a {
+      a:not(.wpeo-button) {
         text-decoration: none;
         padding: 4px 10px;
         font-size: 12px;
@@ -477,9 +477,11 @@ li.route {
         }
       }
 
-      /* Keep the trash icon white on the red delete button */
+      /* Keep the icon white on the red buttons */
       .delete-element-btn,
-      .delete-element-btn i {
+      .delete-element-btn i,
+      .empty-trash-btn,
+      .empty-trash-btn i {
         color: #fff;
       }
     }

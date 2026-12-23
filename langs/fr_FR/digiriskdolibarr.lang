@@ -1125,6 +1125,13 @@ TrashGroupment             = Groupement poubelle
 DeletedElements            = Corbeille
 DeletedDigiriskElement     = Groupements / Unités de travail placés dans la corbeille
 ShowDeletedDigiriskElement = Afficher les groupements / unités de travail qui se trouvent dans la corbeille
+EmptyTrash                 = Vider la corbeille
+ConfirmEmptyTrash          = La corbeille contient %s élément(s), sous-éléments compris. Ils seront supprimés définitivement avec leurs risques et ne pourront plus être restaurés.
+ConfirmEmptyTrashNumber    = Pour confirmer, saisissez le nombre d'éléments à supprimer
+TrashEmptied               = Corbeille vidée : %s élément(s) supprimé(s)
+ErrorEmptyTrashNumber      = Rien n'a été supprimé : le nombre saisi n'est pas celui des éléments de la corbeille (%s)
+TrashIsEmpty               = La corbeille est vide
+DigiriskElementEmptyTrashTrigger = %s %s supprimé(e) définitivement, corbeille vidée
 
 #
 # WorkUnit - Unité de travail

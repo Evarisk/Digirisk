@@ -102,6 +102,11 @@ $cloneRights = [
 	'tasks'     => $user->hasRight('digiriskdolibarr', 'risk', 'write') && $user->hasRight('projet', 'creer') && getDolGlobalInt('DIGIRISKDOLIBARR_TASK_MANAGEMENT') > 0,
 ];
 
+// The bin of the entity: its card is where it is emptied (#3271)
+$trashID       = $object->getTrashID();
+$isTrash       = $object->id > 0 && $object->id == $trashID;
+$nbInTrash     = $isTrash ? count($object->getTrashContentIds()) : 0;
+
 // Les elements n'ont pas de liste, ils se parcourent dans l'arborescence : c'est la que renvoie
 // un element introuvable, plutot que sur l'accueil du module
 $elementTreeUrl = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_card.php?id=1', 1);
@@ -211,6 +216,23 @@ if (empty($reshook)) {
     require_once dol_buildpath('/saturne/core/tpl/documents/saturne_manual_pdf_generation_action.tpl.php');
 
     $object->element = 'digiriskelement';
+
+	// The number of elements is typed by the user, and compared to what the bin holds now and not when the box was
+	// opened: an element put in the bin meanwhile must not go with the others unseen
+	if ($action == 'confirm_empty_trash' && $confirm == 'yes' && $permissiontodelete && $isTrash) {
+		if ($nbInTrash > 0 && trim(GETPOST('nb_elements', 'alphanohtml')) === (string) $nbInTrash) {
+			$result = $object->emptyTrash($user);
+			if ($result > 0) {
+				setEventMessages($langs->trans('TrashEmptied', $result), []);
+				header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $object->id);
+				exit;
+			}
+			setEventMessages($object->error, $object->errors, 'errors');
+		} else {
+			setEventMessages($langs->trans('ErrorEmptyTrashNumber', $nbInTrash), [], 'errors');
+			$action = 'empty_trash';
+		}
+	}
 
 	// Archiving is not deleting: the element leaves the organization tree but stays reachable from
 	// the archive tab of its parent, with its risks and its documents
@@ -484,6 +506,15 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 		$formconfirm = $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . $object->id, $langs->trans('DeleteObject', $langs->transnoentities('The' . ucfirst($object->element))), $langs->trans('ConfirmDeleteObject'), 'confirm_delete', '', 0, 1);
 	}
 
+	// Confirmation to empty the bin: typing the number of elements makes sure it was read (#3271)
+	if ($action == 'empty_trash' && $permissiontodelete && $nbInTrash > 0) {
+		$emptyTrashQuestions = [
+			'text' => $langs->trans('ConfirmEmptyTrash', $nbInTrash),
+			['type' => 'text', 'name' => 'nb_elements', 'label' => $langs->trans('ConfirmEmptyTrashNumber'), 'value' => '', 'morecss' => 'maxwidth75', 'moreattr' => 'autocomplete="off" inputmode="numeric"'],
+		];
+		$formconfirm = $form->formconfirm($_SERVER['PHP_SELF'] . '?id=' . $object->id, $langs->trans('EmptyTrash'), '', 'confirm_empty_trash', $emptyTrashQuestions, 'yes', 1, 300, 560);
+	}
+
 	// Confirmation to archive
 	if ($action == 'archive') {
 		$formconfirm = $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . $object->id, $langs->trans('ArchiveObject', $object->ref), $langs->trans('ConfirmArchiveDigiriskElement'), 'confirm_archive', '', 'yes', 1);
@@ -660,7 +691,14 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 				print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans('CanNotDoThis')) . '">' . $langs->trans('Archive') . '</a>' . "\n";
 			}
 
-			if ($permissiontodelete && ! array_key_exists($object->id, $trashList) && $object->id != $conf->global->DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH) {
+			// The bin itself is never deleted, it is emptied
+			if ($isTrash) {
+				if ($permissiontodelete && $nbInTrash > 0) {
+					print '<a class="butActionDelete" id="actionButtonEmptyTrash" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=empty_trash&token=' . newToken() . '">' . $langs->trans('EmptyTrash') . ' (' . $nbInTrash . ')</a>';
+				} else {
+					print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans($permissiontodelete ? 'TrashIsEmpty' : 'NotEnoughPermissions')) . '">' . $langs->trans('EmptyTrash') . '</a>';
+				}
+			} elseif ($permissiontodelete && ! array_key_exists($object->id, $trashList) && $object->id != $conf->global->DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH) {
 				print '<a class="butActionDelete" href="' . $_SERVER["PHP_SELF"] . '?id=' . $object->id . '&action=delete&token='.newToken().'">' . $langs->trans("Delete") . '</a>';
 			} else {
 				print '<a class="butActionRefused classfortooltip" href="#" title="' . $langs->trans("CanNotDoThis") . '">' . $langs->trans('Delete') . '</a>';

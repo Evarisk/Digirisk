@@ -989,6 +989,13 @@ TrashGroupment             = Raggruppamento cestino
 DeletedElements            = Cestino
 DeletedDigiriskElement     = Raggruppamenti / Unità di lavoro spostati nel cestino
 ShowDeletedDigiriskElement = Mostra i raggruppamenti / le unità di lavoro che si trovano nel cestino
+EmptyTrash                 = Svuota il cestino
+ConfirmEmptyTrash          = Il cestino contiene %s elemento/i, sottoelementi compresi. Saranno eliminati definitivamente con i loro rischi e non potranno più essere ripristinati.
+ConfirmEmptyTrashNumber    = Per confermare, digitare il numero di elementi da eliminare
+TrashEmptied               = Cestino svuotato: %s elemento/i eliminato/i
+ErrorEmptyTrashNumber      = Non è stato eliminato nulla: il numero digitato non è quello degli elementi del cestino (%s)
+TrashIsEmpty               = Il cestino è vuoto
+DigiriskElementEmptyTrashTrigger = %s %s eliminato/a definitivamente, cestino svuotato
 
 #
 # WorkUnit - Unità di lavoro

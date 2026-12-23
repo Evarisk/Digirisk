@@ -989,6 +989,13 @@ TrashGroupment             = Agrupación papelera
 DeletedElements            = Papelera
 DeletedDigiriskElement     = Agrupaciones / Unidades de trabajo colocadas en la papelera
 ShowDeletedDigiriskElement = Mostrar las agrupaciones / unidades de trabajo que se encuentran en la papelera
+EmptyTrash                 = Vaciar la papelera
+ConfirmEmptyTrash          = La papelera contiene %s elemento(s), subelementos incluidos. Se eliminarán definitivamente con sus riesgos y ya no se podrán restaurar.
+ConfirmEmptyTrashNumber    = Para confirmar, escriba el número de elementos que se van a eliminar
+TrashEmptied               = Papelera vaciada: %s elemento(s) eliminado(s)
+ErrorEmptyTrashNumber      = No se ha eliminado nada: el número escrito no es el de los elementos de la papelera (%s)
+TrashIsEmpty               = La papelera está vacía
+DigiriskElementEmptyTrashTrigger = %s %s eliminado(a) definitivamente, papelera vaciada
 
 #
 # WorkUnit - Unidad de trabajo

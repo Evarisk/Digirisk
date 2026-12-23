@@ -989,6 +989,13 @@ TrashGroupment             = Agrupamento reciclagem
 DeletedElements            = Reciclagem
 DeletedDigiriskElement     = Agrupamentos / Unidades de trabalho colocados na reciclagem
 ShowDeletedDigiriskElement = Mostrar os agrupamentos / unidades de trabalho que se encontram na reciclagem
+EmptyTrash                 = Esvaziar a reciclagem
+ConfirmEmptyTrash          = A reciclagem contém %s elemento(s), subelementos incluídos. Serão eliminados definitivamente com os seus riscos e já não poderão ser restaurados.
+ConfirmEmptyTrashNumber    = Para confirmar, escreva o número de elementos a eliminar
+TrashEmptied               = Reciclagem esvaziada: %s elemento(s) eliminado(s)
+ErrorEmptyTrashNumber      = Nada foi eliminado: o número escrito não é o dos elementos da reciclagem (%s)
+TrashIsEmpty               = A reciclagem está vazia
+DigiriskElementEmptyTrashTrigger = %s %s eliminado(a) definitivamente, reciclagem esvaziada
 
 #
 # WorkUnit - Unidade de trabalho
