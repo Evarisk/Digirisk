@@ -967,6 +967,18 @@ foreach (digiriskdolibarr_ticket_card_custom_fields($ticketExtraFields, $object)
     print '<tr><td class="dtc-reg-label" title="' . dol_escape_htmltag($customLabel) . '">' . $fieldPicto('clipboard-list') . dol_escape_htmltag($customLabel) . '</td><td colspan="3">' . $customOutput . '</td></tr>';
 }
 
+// Whether the documents print the ticket, whatever its status (#4344): missing until the module is activated again
+if (isset($ticketExtraFields->attributes['ticket']['label']['digiriskdolibarr_document_visibility'])) {
+    $visibilityOptions = ['' => $langs->transnoentities('TicketDocumentVisibilityDefault')];
+    foreach (($ticketExtraFields->attributes['ticket']['param']['digiriskdolibarr_document_visibility']['options'] ?? []) as $visibilityKey => $visibilityLabel) {
+        $visibilityOptions[$visibilityKey] = $langs->transnoentities($visibilityLabel);
+    }
+    $regVisibility  = (string) ($extra['digiriskdolibarr_document_visibility'] ?? '');
+    $visibilityName = $regVisibility === '' ? '' : dol_escape_htmltag($visibilityOptions[$regVisibility] ?? $regVisibility);
+    print '<tr><td class="dtc-reg-label" title="' . dol_escape_htmltag($langs->transnoentities('TicketDocumentVisibility') . ' : ' . $langs->transnoentities('TicketDocumentVisibilityHelp')) . '">' . $fieldPicto('print') . $langs->trans('TicketDocumentVisibilityShort') . '</td>';
+    print '<td colspan="3">' . $renderInlineEditable('digiriskdolibarr_document_visibility', 'select', $visibilityName, $visibilityOptions[''], $regVisibility, $visibilityOptions) . '</td></tr>';
+}
+
 // "Registre signé": disabled indicator. TODO (#4443 step 2): reflect real SaturneSignature state
 // and add the "Conditions à accepter pour la signature" (ValidateText) + category-scoped
 // "Date de départ anticipé" rows (see actions_digiriskdolibarr.class.php printCommonFooter:324-337 / 291-310).

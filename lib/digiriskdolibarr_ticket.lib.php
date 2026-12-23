@@ -593,7 +593,10 @@ function ticketstats_prepare_head(): array
  * condition, a ticket whose GP/UT had been deleted disappeared too. The elements are now
  * resolved in PHP, so a register is always listed whatever its GP/UT — issue #4459.
  *
- * @param  array     $moreParam More param (filterTicket)
+ * The documents leave out the registers digiriskdolibarr_ticket_filter_documents() tells, a report of the activity
+ * asks for all of them (everyTicket) — issue #4344.
+ *
+ * @param  array     $moreParam More param (filterTicket, everyTicket)
  * @return array     $array     Array of tickets
  * @throws Exception
  */
@@ -607,13 +610,40 @@ function load_ticket_infos(array $moreParam = []): array
         $array['tickets'] = [];
     }
 
-    digiriskdolibarr_ticket_set_digirisk_elements($array['tickets']);
     digiriskdolibarr_ticket_set_status($array['tickets']);
+    if (empty($moreParam['everyTicket'])) {
+        $array['tickets'] = digiriskdolibarr_ticket_filter_documents($array['tickets']);
+    }
+    digiriskdolibarr_ticket_set_digirisk_elements($array['tickets']);
     digiriskdolibarr_ticket_set_assigned_users($array['tickets']);
 
     $array['nbTickets'] = count($array['tickets']);
 
     return $array;
+}
+
+/**
+ * Registers printed in the documents — issue #4344
+ *
+ * A closed or abandoned register stays in the documents, unless the setup leaves it out. The register itself may tell
+ * otherwise, whatever its status: always printed, or never. Done on the tickets and not in the request, which would
+ * find no register at all as long as the extrafield is not created by the activation of the module.
+ *
+ * @param  array $tickets Tickets, with their status and extrafields
+ * @return array          Tickets to print
+ */
+function digiriskdolibarr_ticket_filter_documents(array $tickets): array
+{
+    $hideClosed = getDolGlobalInt('DIGIRISKDOLIBARR_DOCUMENT_HIDE_CLOSED_TICKETS') > 0;
+
+    return array_filter($tickets, function ($ticket) use ($hideClosed): bool {
+        $visibility = $ticket->array_options['options_digiriskdolibarr_document_visibility'] ?? '';
+        if (in_array($visibility, ['always', 'never'], true)) {
+            return $visibility == 'always';
+        }
+
+        return !$hideClosed || !in_array((int) $ticket->status, [Ticket::STATUS_CLOSED, Ticket::STATUS_CANCELED], true);
+    });
 }
 
 /**

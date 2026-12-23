@@ -265,6 +265,8 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
         $moreParam['filter']          = $filter;
         $moreParam['filterRiskDate']  = $filterRisk;
         $moreParam['filterTicket']    = $filterTicket;
+        // The report tells what happened over the period: a register closed meanwhile is part of it (#4344)
+        $moreParam['everyTicket']     = true;
         $moreParam['filterEvaluator'] = ' AND t.entity = ' . $conf->entity . $filter;
 
         return $moreParam;
