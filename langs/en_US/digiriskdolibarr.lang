@@ -1039,6 +1039,7 @@ RiskAssessmentDocumentContent = Please find attached the ZIP and the PDF of the 
 
 # Data
 AuditReportDocument     = Evolution report
+AuditReportDocumentGenerated    = Generation of the evolution report
 Auditreportdocument     = Evolution report
 AuditReportDocumentsMin = evolution reports
 auditreportdocument.odt = Evolution report

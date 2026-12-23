@@ -1041,6 +1041,7 @@ RiskAssessmentDocumentContent = Veuillez trouver ci-joint le ZIP et le PDF du do
 
 # Data - Donnée
 AuditReportDocument     = Rapport d'évolution
+AuditReportDocumentGenerated    = Génération du rapport d'évolution
 Auditreportdocument     = Rapport d'évolution
 AuditReportDocumentsMin = rapports d'évolution
 auditreportdocument.odt = Rapport d'évolution

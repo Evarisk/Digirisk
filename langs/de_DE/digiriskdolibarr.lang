@@ -910,6 +910,7 @@ RiskAssessmentDocumentContent = Anbei finden Sie das ZIP-Archiv und das PDF der 
 
 # Daten
 AuditReportDocument     = Entwicklungsbericht
+AuditReportDocumentGenerated    = Erzeugung des Entwicklungsberichts
 Auditreportdocument     = Entwicklungsbericht
 AuditReportDocumentsMin = Entwicklungsberichte
 auditreportdocument.odt = Entwicklungsbericht
