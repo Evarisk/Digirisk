@@ -476,6 +476,7 @@ AccidentWorkStopDeleteTrigger = Baixa médica %s eliminada do acidente
 AccidentModifyTrigger         = Acidente %s modificado
 AccidentDeleteTrigger         = Acidente %s eliminado
 AccidentMetaDataCreateTrigger = Registo dos dados complementares do acidente
+AccidentMetaDataModifyTrigger = Dados complementares do acidente modificados
 AccidentLesionCreateTrigger   = Lesão %s adicionada ao acidente
 AccidentLesionModifyTrigger   = Lesão %s modificada no acidente
 AccidentLesionDeleteTrigger   = Lesão %s eliminada do acidente

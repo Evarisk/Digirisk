@@ -557,6 +557,7 @@ AccidentWorkStopDeleteTrigger = Work stoppage %s deleted from the accident
 AccidentModifyTrigger         = Accident %s modified
 AccidentDeleteTrigger         = Accident %s deleted
 AccidentMetaDataCreateTrigger = Accident additional data saved
+AccidentMetaDataModifyTrigger = Additional data of the accident modified
 AccidentLesionCreateTrigger   = Injury %s added to the accident
 AccidentLesionModifyTrigger   = Injury %s modified on the accident
 AccidentLesionDeleteTrigger   = Injury %s deleted from the accident

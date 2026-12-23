@@ -476,6 +476,7 @@ AccidentWorkStopDeleteTrigger = Ziekteverzuim %s verwijderd uit het ongeval
 AccidentModifyTrigger         = Ongeval %s gewijzigd
 AccidentDeleteTrigger         = Ongeval %s verwijderd
 AccidentMetaDataCreateTrigger = Opslaan van de aanvullende gegevens van het ongeval
+AccidentMetaDataModifyTrigger = Aanvullende gegevens van het ongeval gewijzigd
 AccidentLesionCreateTrigger   = Letsel %s toegevoegd aan het ongeval
 AccidentLesionModifyTrigger   = Letsel %s gewijzigd bij het ongeval
 AccidentLesionDeleteTrigger   = Letsel %s verwijderd uit het ongeval

@@ -476,6 +476,7 @@ AccidentWorkStopDeleteTrigger = Arbeitsunfähigkeit %s vom Unfall gelöscht
 AccidentModifyTrigger         = Unfall %s geändert
 AccidentDeleteTrigger         = Unfall %s gelöscht
 AccidentMetaDataCreateTrigger = Speicherung der ergänzenden Unfalldaten
+AccidentMetaDataModifyTrigger = Zusätzliche Daten des Unfalls geändert
 AccidentLesionCreateTrigger   = Verletzung %s zum Unfall hinzugefügt
 AccidentLesionModifyTrigger   = Verletzung %s am Unfall geändert
 AccidentLesionDeleteTrigger   = Verletzung %s vom Unfall gelöscht
