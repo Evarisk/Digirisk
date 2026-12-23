@@ -380,7 +380,7 @@ class Accident extends SaturneObject
 
         $select             = ', SUM(aw.workstop_days) AS nbAccidentWorkStop';
         $moreSelects        = ['nbAccidentWorkStop'];
-        $join               = ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_accident_workstop AS aw ON t.rowid = aw.fk_accident';
+        $join               = ' INNER JOIN ' . MAIN_DB_PREFIX . 'digiriskdolibarr_accident_workstop AS aw ON t.rowid = aw.fk_accident AND aw.status > ' . AccidentWorkStop::STATUS_DRAFT;
         $filter             = 't.status = ' . self::STATUS_VALIDATED . ($moreParam['filter'] ?? '');
         $groupBy            = ' GROUP BY ' . $this->getFieldList('t');
         $array['accidents'] = saturne_fetch_all_object_type('Accident', '', '', 0, 0, ['customsql' => $filter], 'AND', false, true, false, $join, [], $select, $moreSelects, $groupBy);
@@ -399,6 +399,9 @@ class Accident extends SaturneObject
      * The accidents past the draft status and the work stops that started between two dates, or all of them when
      * no range is given. Every count of the dashboard is made on them, the API routes included.
      *
+     * A work stop deleted from the card keeps its line with a negative status: it is left out, as is the work stop
+     * of an accident the counts leave out (#6260).
+     *
      * @param  int   $startDate Start of the range, included (0 for no range)
      * @param  int   $endDate   End of the range, excluded (0 for no range)
      * @return array            Accidents ('accidents') and work stops of accidents ('accidentsWithWorkStops')
@@ -406,15 +409,15 @@ class Accident extends SaturneObject
      */
     public function getDashboardAccidents(int $startDate = 0, int $endDate = 0): array
     {
-        $workStopFilter = [];
+        $workStopFilter = ' t.status > ' . AccidentWorkStop::STATUS_DRAFT . ' AND a.status > ' . self::STATUS_DRAFT;
         $accidentFilter = ' t.status > ' . self::STATUS_DRAFT;
         if ($startDate > 0 && $endDate > 0) {
-            $workStopFilter  = ['customsql' => ' t.date_start_workstop >= \'' . dol_print_date($startDate, '%Y/%m/%d') . '\' AND t.date_start_workstop < \'' . dol_print_date($endDate, '%Y/%m/%d') . '\''];
+            $workStopFilter .= ' AND t.date_start_workstop >= \'' . dol_print_date($startDate, '%Y/%m/%d') . '\' AND t.date_start_workstop < \'' . dol_print_date($endDate, '%Y/%m/%d') . '\'';
             $accidentFilter .= ' AND t.accident_date >= \'' . dol_print_date($startDate, '%Y/%m/%d') . '\' AND t.accident_date < \'' . dol_print_date($endDate, '%Y/%m/%d') . '\'';
         }
 
         $join                   = ' LEFT JOIN ' . MAIN_DB_PREFIX . $this->table_element . ' as a ON a.rowid = t.fk_accident';
-        $accidentsWithWorkStops = saturne_fetch_all_object_type('AccidentWorkStop', 'DESC', 't.rowid', 0, 0, $workStopFilter, 'AND', false, true, false, $join);
+        $accidentsWithWorkStops = saturne_fetch_all_object_type('AccidentWorkStop', 'DESC', 't.rowid', 0, 0, ['customsql' => $workStopFilter], 'AND', false, true, false, $join);
         $accidents              = $this->fetchAll('', '', 0, 0, ['customsql' => $accidentFilter]);
 
         // A failed fetch returns -1, which the counts can not take
@@ -605,9 +608,7 @@ class Accident extends SaturneObject
             ],
         ];
 
-        // Counted on the accidents rather than on their work stops: an accident stopping work twice is one
-        // accident, and counting the work stops made the other part of the pie negative
-        $array['data']['accidents']            = count(array_unique(array_column($accidentsWithWorkStops, 'fk_accident')));
+        $array['data']['accidents']            = $this->countAccidentsWithWorkStop($accidentsWithWorkStops);
         $array['data']['accidentswithoutDIAT'] = max(0, count($accidents) - $array['data']['accidents']);
 
         $array['morehtmlright'] = SaturneDashboard::getGraphOptionsInput(['links' => [
@@ -797,6 +798,20 @@ class Accident extends SaturneObject
     }
 
     /**
+     * Count the accidents a list of work stops belongs to
+     *
+     * An accident stopping work twice, the second time as an extension of the first for instance, is one accident:
+     * counting the work stops raised the frequencies and made the other part of the pie negative (#6260)
+     *
+     * @param  array $accidentsWithWorkStops Array of work stops
+     * @return int                           Number of accidents
+     */
+    protected function countAccidentsWithWorkStop(array $accidentsWithWorkStops): int
+    {
+        return count(array_unique(array_column($accidentsWithWorkStops, 'fk_accident')));
+    }
+
+    /**
      * Get frequency index (number accidents with DIAT by employees) x 1000
      *
      * @param  array $accidentsWithWorkStops Array of accidents with work stops
@@ -806,7 +821,7 @@ class Accident extends SaturneObject
     public function getFrequencyIndex(array $accidentsWithWorkStops = [], array $employees = []): array
     {
         if ($employees['nbemployees'] > 0) {
-            $frequencyIndex = (count($accidentsWithWorkStops) / $employees['nbemployees']) * 1000;
+            $frequencyIndex = ($this->countAccidentsWithWorkStop($accidentsWithWorkStops) / $employees['nbemployees']) * 1000;
             if ($frequencyIndex > 0) {
                 $array['frequencyindex'] = price2Num($frequencyIndex, 2);
             } else {
@@ -828,7 +843,7 @@ class Accident extends SaturneObject
     {
         $workHours = getWorkedHours();
         if ($workHours > 0) {
-            $frequencyRate = (count($accidentsWithWorkStops) / $workHours) * 1000000;
+            $frequencyRate = ($this->countAccidentsWithWorkStop($accidentsWithWorkStops) / $workHours) * 1000000;
             if ($frequencyRate > 0) {
                 $array['frequencyrate'] = price2Num($frequencyRate, 2);
             } else {
@@ -1088,7 +1103,7 @@ class Accident extends SaturneObject
 
         return ' AND t.rowid ' . ($bucket == self::NO_WORK_STOP_FILTER ? 'NOT IN' : 'IN')
              . ' (SELECT ws.fk_accident FROM ' . MAIN_DB_PREFIX . (new AccidentWorkStop($this->db))->table_element . ' as ws'
-             . ' WHERE ws.fk_accident > 0' . $durationFilter . ')';
+             . ' WHERE ws.fk_accident > 0 AND ws.status > ' . AccidentWorkStop::STATUS_DRAFT . $durationFilter . ')';
     }
 
     /**
