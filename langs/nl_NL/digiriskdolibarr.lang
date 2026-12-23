@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Ga naar Start - Instellingen - Bedrijf/Organisatie - 
 
 LegalDisplayDocumentGenerated       = Genereren van de wettelijke aanplakking
 LabourDoctor                        = Bedrijfsarts
+LegalDisplayHours                   = Openingstijden op het verplichte aanplakbiljet
+LegalDisplayHoursHelp               = Tekst die als openingstijden op het biljet wordt afgedrukt. Leeg: de openingstijden van de relatie, anders „Zie de website”.
+LegalDisplayHoursSeeWebsite         = Zie de website
 LabourInspector                     = Arbeidsinspectie
 FireBrigade                         = Brandweer
 AllEmergencies                      = Elke noodsituatie

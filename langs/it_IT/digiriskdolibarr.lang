@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Per configurare i dati dell'affissione obbligatoria, 
 
 LegalDisplayDocumentGenerated       = Generazione dell'affissione obbligatoria
 LabourDoctor                        = Medico competente
+LegalDisplayHours                   = Orari sull'affissione obbligatoria
+LegalDisplayHoursHelp               = Testo stampato come orario sull'affissione. Vuoto: gli orari inseriti nella scheda del soggetto terzo, in mancanza «Vedere il sito internet».
+LegalDisplayHoursSeeWebsite         = Vedere il sito internet
 LabourInspector                     = Ispettorato del lavoro
 FireBrigade                         = Vigili del fuoco
 AllEmergencies                      = Qualsiasi emergenza

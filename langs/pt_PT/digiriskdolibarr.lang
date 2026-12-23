@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Para configurar os dados da afixação legal, aceda a
 
 LegalDisplayDocumentGenerated       = Geração da afixação legal
 LabourDoctor                        = Médico do trabalho
+LegalDisplayHours                   = Horários na afixação obrigatória
+LegalDisplayHoursHelp               = Texto impresso como horário na afixação. Vazio: os horários introduzidos na ficha do terceiro; na sua falta, «Ver o sítio web».
+LegalDisplayHoursSeeWebsite         = Ver o sítio web
 LabourInspector                     = Inspetor do trabalho
 FireBrigade                         = Bombeiros
 AllEmergencies                      = Qualquer emergência

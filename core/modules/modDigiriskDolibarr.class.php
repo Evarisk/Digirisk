@@ -552,6 +552,8 @@ class modDigiriskdolibarr extends DolibarrModules
 
 			// CONST LEGAL DISPLAY
 			$i++ => ['DIGIRISKDOLIBARR_LOCATION_OF_DETAILED_INSTRUCTION', 'chaine', $langs->transnoentities('LocationOfDetailedInstructionsValue'), '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_LABOUR_DOCTOR_HOURS_TEXT', 'chaine', '', '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_LABOUR_INSPECTOR_HOURS_TEXT', 'chaine', '', '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_DEROGATION_SCHEDULE_PERMANENT', 'chaine', $langs->transnoentities('PermanentDerogationValue'), '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_DEROGATION_SCHEDULE_OCCASIONAL', 'chaine', $langs->transnoentities('OccasionalDerogationValue'), '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_COLLECTIVE_AGREEMENT_TITLE', 'chaine', '', '', 0, 'current'],

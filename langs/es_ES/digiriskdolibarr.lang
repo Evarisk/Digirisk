@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Para configurar los datos de la información legal ob
 
 LegalDisplayDocumentGenerated       = Generación de la información legal obligatoria
 LabourDoctor                        = Médico del trabajo
+LegalDisplayHours                   = Horarios en el cartel obligatorio
+LegalDisplayHoursHelp               = Texto impreso como horario en el cartel. Vacío: los horarios introducidos en la ficha del tercero; en su defecto, «Ver el sitio web».
+LegalDisplayHoursSeeWebsite         = Ver el sitio web
 LabourInspector                     = Inspector de trabajo
 FireBrigade                         = Bomberos
 AllEmergencies                      = Cualquier emergencia

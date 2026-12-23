@@ -113,6 +113,12 @@ if (($action == 'update' && ! GETPOST("cancel", 'alpha')) || ($action == 'update
 	$preventionOfficerIds = array_filter(array_map('intval', GETPOST('PreventionOfficer', 'array')));
 	$resources->setDigiriskResources($db, $user->id, 'PreventionOfficer', 'user', $preventionOfficerIds, $conf->entity);
 
+	foreach (['labourdoctor_hours' => 'DIGIRISKDOLIBARR_LABOUR_DOCTOR_HOURS_TEXT', 'labourinspector_hours' => 'DIGIRISKDOLIBARR_LABOUR_INSPECTOR_HOURS_TEXT'] as $hoursField => $hoursConst) {
+		if (GETPOSTISSET($hoursField)) {
+			dolibarr_set_const($db, $hoursConst, trim(GETPOST($hoursField, 'alphanohtml')), 'chaine', 0, '', $conf->entity);
+		}
+	}
+
 	dolibarr_set_const($db, "DIGIRISKDOLIBARR_LOCATION_OF_DETAILED_INSTRUCTION", GETPOST("emplacementCD", 'none'), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, "DIGIRISKDOLIBARR_SOCIETY_DESCRIPTION", GETPOST("description", 'none'), 'chaine', 0, '', $conf->entity);
 	dolibarr_set_const($db, "DIGIRISKDOLIBARR_RULES_LOCATION", GETPOST("emplacementRI", 'none'), 'chaine', 0, '', $conf->entity);
@@ -227,6 +233,11 @@ if (isModEnabled('societe')) {
 	}
 	print '</td></tr>';
 
+	// * Hours printed on the legal display - Horaires imprimes sur l'affichage legal (#3233) *
+	print '<tr class="oddeven"><td class="nowrap"><label for="labourdoctor_hours">' . $form->textwithpicto($langs->trans('LegalDisplayHours'), $langs->trans('LegalDisplayHoursHelp')) . '</label></td><td>';
+	print '<input type="text" class="minwidth300 quatrevingtpercent" name="labourdoctor_hours" id="labourdoctor_hours" maxlength="255" value="' . dol_escape_htmltag(getDolGlobalString('DIGIRISKDOLIBARR_LABOUR_DOCTOR_HOURS_TEXT')) . '" placeholder="' . dol_escape_htmltag($langs->trans('LegalDisplayHoursSeeWebsite')) . '">';
+	print '</td></tr>';
+
 	/*
 	 *** Labour Inspector -- Inspecteur du travail ***
 	*/
@@ -271,6 +282,11 @@ if (isModEnabled('societe')) {
 		if (GETPOST('labourinspector_contactid', 'array')) $labourInspectorPreselectedIds[GETPOST('labourinspector_contactid', 'array')] = GETPOST('labourinspector_contactid', 'array');
 		print $form->selectcontacts(empty(GETPOST('labourinspector_socid', 'int')) ? -1 : GETPOST('labourinspector_socid', 'int'), $labourInspectorPreselectedIds, 'labourinspector_contactid[]', 0, '', '', 0, 'quatrevingtpercent', false, 0, array(), false, 'multiple', 'labourinspector_contactid');
 	}
+	print '</td></tr>';
+
+	// * Hours printed on the legal display - Horaires imprimes sur l'affichage legal (#3233) *
+	print '<tr class="oddeven"><td class="nowrap"><label for="labourinspector_hours">' . $form->textwithpicto($langs->trans('LegalDisplayHours'), $langs->trans('LegalDisplayHoursHelp')) . '</label></td><td>';
+	print '<input type="text" class="minwidth300 quatrevingtpercent" name="labourinspector_hours" id="labourinspector_hours" maxlength="255" value="' . dol_escape_htmltag(getDolGlobalString('DIGIRISKDOLIBARR_LABOUR_INSPECTOR_HOURS_TEXT')) . '" placeholder="' . dol_escape_htmltag($langs->trans('LegalDisplayHoursSeeWebsite')) . '">';
 	print '</td></tr>';
 
 	/*

@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Pentru a configura datele afișajului legal, accesaț
 
 LegalDisplayDocumentGenerated       = Generarea afișajului legal
 LabourDoctor                        = Medic de medicina muncii
+LegalDisplayHours                   = Program pe afișajul legal
+LegalDisplayHoursHelp               = Text tipărit ca program pe afișaj. Gol: programul introdus pe fișa terțului, în lipsă „Vezi site-ul web”.
+LegalDisplayHoursSeeWebsite         = Vezi site-ul web
 LabourInspector                     = Inspector de muncă
 FireBrigade                         = Pompieri
 AllEmergencies                      = Orice urgență

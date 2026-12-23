@@ -276,6 +276,9 @@ CompanySocialData             = données sociales
 
 LegalDisplayDocumentGenerated       = Génération de l'affichage légal
 LabourDoctor                        = Médecin du travail
+LegalDisplayHours                   = Horaires sur l'affichage légal
+LegalDisplayHoursHelp               = Texte imprimé comme horaires sur l'affichage. Vide : les horaires saisis sur la fiche du tiers, à défaut « Voir le site internet ».
+LegalDisplayHoursSeeWebsite         = Voir le site internet
 LabourInspector                     = Inspecteur du travail
 FireBrigade                         = Pompiers
 AllEmergencies                      = Toute Urgence

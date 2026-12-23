@@ -199,6 +199,9 @@ HowToSetDataLegalDisplay = Aby skonfigurować dane informacji ustawowej, przejd�
 
 LegalDisplayDocumentGenerated       = Generowanie informacji ustawowej
 LabourDoctor                        = Lekarz medycyny pracy
+LegalDisplayHours                   = Godziny na obowiązkowej tablicy informacyjnej
+LegalDisplayHoursHelp               = Tekst drukowany jako godziny na tablicy. Puste: godziny wpisane na karcie kontrahenta, a w ich braku „Zobacz stronę internetową”.
+LegalDisplayHoursSeeWebsite         = Zobacz stronę internetową
 LabourInspector                     = Inspektor pracy
 FireBrigade                         = Straż pożarna
 AllEmergencies                      = Wszelkie zagrożenia
