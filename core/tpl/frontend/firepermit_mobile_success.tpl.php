@@ -73,7 +73,6 @@ $successExtraInfoHtml .= '</div></div></div>';
 // signature (responsible changed from Dolibarr, not signed yet)
 $fpEuSignatory = digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $object->id, 'firepermit');
 $fpEuSigned    = is_object($fpEuSignatory) && !empty($fpEuSignatory->signature);
-$fpEuName      = is_object($fpEuSignatory) ? trim($fpEuSignatory->firstname . ' ' . $fpEuSignatory->lastname) : '';
 
 $successEuBlockHtml  = '<div class="digirisk-mobile-card digirisk-mobile-extsign" style="margin-top: 15px;">';
 $successEuBlockHtml .= '<div class="digirisk-mobile-extsign__title digirisk-mobile-extsign__title--split">';
@@ -88,7 +87,7 @@ $successEuBlockHtml .= '<div><span>' . $langs->trans('ThirdParty') . ' :</span> 
 $successEuBlockHtml .= '<div><span>' . $langs->transcountry('ProfId1Short', $mysoc->country_code) . ' :</span> ' . dol_escape_htmltag($mysoc->idprof1) . '</div>';
 $successEuBlockHtml .= '</div>';
 $successEuBlockHtml .= '<div class="digirisk-mobile-extsign__line">';
-$successEuBlockHtml .= '<div><span>' . $langs->trans('MobileResponsibleShort') . '</span> <strong>' . dol_escape_htmltag($fpEuName) . '</strong></div>';
+$successEuBlockHtml .= '<div><span>' . $langs->trans('MobileResponsibleShort') . '</span> <strong>' . digiriskMobileSignatoryNomUrl($db, $fpEuSignatory) . '</strong></div>';
 $successEuBlockHtml .= '<div><span>' . $langs->trans('PhoneShort') . ' :</span> ' . dol_escape_htmltag(is_object($fpEuSignatory) ? $fpEuSignatory->phone : '') . '</div>';
 $successEuBlockHtml .= '</div>';
 $successEuBlockHtml .= '<div class="digirisk-mobile-extsign__line">';
