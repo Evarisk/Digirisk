@@ -138,7 +138,7 @@ if (empty($reshook)) {
 		}
 	}
 
-	if ($action == 'confirm_set_validate') {
+	if ($action == 'confirm_set_validate' && $permissiontoadd) {
 		$result = $object->validate($user);
 
 		if ($result > 0) {

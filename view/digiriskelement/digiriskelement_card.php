@@ -267,20 +267,6 @@ if (empty($reshook)) {
 			setEventMessages($object->error, $object->errors, 'errors');
 		}
 	}
-
-	if ($action == 'confirm_delete' && GETPOST("confirm") == "yes") {
-		$object->fetch($id);
-		$result = $object->delete($user);
-
-		if ($result > 0) {
-			setEventMessages($langs->trans("RecordDeleted"), null, 'mesgs');
-			header('Location: ' . $backurlforlist);
-			exit;
-		} else {
-			dol_syslog($object->error, LOG_DEBUG);
-			setEventMessages($object->error, $object->errors, 'errors');
-		}
-	}
 }
 
 /*

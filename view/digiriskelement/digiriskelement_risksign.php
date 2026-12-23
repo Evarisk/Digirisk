@@ -250,7 +250,7 @@ if (empty($reshook)) {
 	}
 
 	// Action import shared risk signs
-	if ($action == 'confirm_import_shared_risksigns' && $confirm == 'yes') {
+	if ($action == 'confirm_import_shared_risksigns' && $confirm == 'yes' && $permissiontoadd) {
 
 		$digiriskelementtmp = new DigiriskElement($db);
 
