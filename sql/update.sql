@@ -376,3 +376,6 @@ ALTER TABLE llx_digiriskdolibarr_accident_investigation MODIFY COLUMN date_end d
 
 -- 23.15.x - Rate of permanent incapacity of an accident, in percent, summed up by the gravity index (issue #4346)
 ALTER TABLE llx_digiriskdolibarr_accident ADD incapacity_rate double(5,2) NULL AFTER description;
+
+-- 23.15.x - Danger category of the INRS an accident comes from, by its position, as the risks have it (issue #4347)
+ALTER TABLE llx_digiriskdolibarr_accident ADD danger_category integer NULL AFTER accident_date;

@@ -167,7 +167,7 @@ if (empty($resHook)) {
     }
 
     // A field added from this page is edited and deleted from it (#5986), never one of the module
-    if (in_array($action, ['editExtraField', 'updateExtraField', 'deleteExtraField', 'confirm_deleteExtraField']) && !digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $extraFieldName)) {
+    if (in_array($action, ['editExtraField', 'updateExtraField', 'deleteExtraField', 'confirm_deleteExtraField']) && !digiriskdolibarr_ticket_is_editable_extrafield($extraFields, $extraFieldName)) {
         setEventMessages($langs->transnoentities('ErrorRecordNotFound'), [], 'errors');
         header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket');
         exit;
@@ -718,7 +718,7 @@ if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE')) {
 
                 // A field added from this page is edited and deleted from it, never one of the module (#5986)
                 print '<td class="right nowraponall">';
-                if (digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $key)) {
+                if (digiriskdolibarr_ticket_is_editable_extrafield($extraFields, $key)) {
                     $extraFieldUrl = $_SERVER['PHP_SELF'] . '?id=' . $id . '&type=ticket&attrname=' . urlencode($key) . '&token=' . newToken();
                     print '<a class="editfielda paddingright" href="' . dol_sanitizeUrl($extraFieldUrl . '&action=editExtraField') . '">' . img_edit($langs->transnoentities('EditExtraField')) . '</a>';
                     print '<a class="paddingleft" href="' . dol_sanitizeUrl($extraFieldUrl . '&action=deleteExtraField') . '">' . img_delete($langs->transnoentities('DeleteExtraField')) . '</a>';

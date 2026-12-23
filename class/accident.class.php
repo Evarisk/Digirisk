@@ -30,6 +30,8 @@ require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
 dol_include_once('/saturne/class/saturneobject.class.php');
 dol_include_once('/saturne/class/saturnesignature.class.php');
 
+require_once __DIR__ . '/riskanalysis/risk.class.php';
+
 require_once __DIR__ . '/../lib/digiriskdolibarr_function.lib.php';
 require_once __DIR__ . '/digiriskdocuments.class.php';
 require_once __DIR__ . '/digiriskdolibarrdashboard.class.php';
@@ -195,6 +197,7 @@ class Accident extends SaturneObject
 		'fk_soc'            => ['type' => 'integer',      'label' => 'ExtSociety',       'enabled' => '1', 'position' => 95, 'notnull' => -1, 'visible' => 3,],
 		'accident_location' => ['type' => 'html',         'label' => 'AccidentLocation', 'enabled' => '1', 'position' => 96, 'notnull' => -1, 'visible' => 3,  'css' => 'minwidth150',],
 		'accident_date'     => ['type' => 'datetime',     'label' => 'AccidentDate',     'enabled' => '1', 'position' => 100, 'notnull' => -1, 'visible' => 1, 'css' => 'minwidth150',],
+		'danger_category'   => ['type' => 'integer',      'label' => 'AccidentDangerCategory', 'enabled' => '1', 'position' => 105, 'notnull' => 0, 'visible' => 1, 'help' => 'AccidentDangerCategoryHelp', 'css' => 'minwidth150 maxwidth300', 'csslist' => 'minwidth200'],
 		'description'       => ['type' => 'html',         'label' => 'Description',      'enabled' => '1', 'position' => 110, 'notnull' => -1, 'visible' => 1,],
 		'incapacity_rate'   => ['type' => 'double(5,2)',  'label' => 'IncapacityRate',   'enabled' => '1', 'position' => 115, 'notnull' => 0, 'visible' => -1, 'help' => 'IncapacityRateHelp', 'csslist' => 'right'],
 		'photo'             => ['type' => 'text',         'label' => 'Photo',            'enabled' => '1', 'position' => 120, 'notnull' => -1, 'visible' => 3,],
@@ -207,6 +210,11 @@ class Accident extends SaturneObject
 
 	public $label;
 	public $accident_date;
+
+	/**
+	 * @var int|string|null Position of the danger category the accident comes from, 0 being the first one, null when it is not told
+	 */
+	public $danger_category;
 	public $description;
 
 	/**
@@ -236,6 +244,10 @@ class Accident extends SaturneObject
         if (!getDolGlobalInt('DIGIRISKDOLIBARR_ACCIDENT_REMOVE_FK_USER_VICTIM')) {
             $this->fields['fk_user_victim'] = ['type' => 'integer:User:user/class/user.class.php', 'label' => 'UserVictim',   'enabled' => '1', 'position' => 81, 'notnull' => -1, 'visible' => 1,];
         }
+
+        // Same reference list as the risks of the risk assessment document (#4347)
+        $this->fields['danger_category']['arrayofkeyval'] = Risk::getDangerCategoryNames();
+
         return parent::__construct($db, $this->module, $this->element);
     }
 
@@ -644,6 +656,11 @@ class Accident extends SaturneObject
         } else {
             $array['disabledGraphs']['AccidentRegister'] = $langs->transnoentities('AccidentRegister');
         }
+        if (empty($dashboardConfig->graphs->AccidentsByDangerCategory->hide)) {
+            $array['graphs'][] = $this->getNbAccidentsByDangerCategory($accidents);
+        } else {
+            $array['disabledGraphs']['AccidentsByDangerCategory'] = $langs->transnoentities('AccidentsByDangerCategory');
+        }
         if (empty($dashboardConfig->graphs->AccidentsByWorkStops->hide)) {
             $array['graphs'][] = $this->getNbAccidentsByWorkStops($accidents, $accidentsWithWorkStops);
         } else {
@@ -1048,6 +1065,53 @@ class Accident extends SaturneObject
     }
 
     /**
+     * Get the graph of the accidents by danger category (#4347)
+     *
+     * Only the categories holding accidents are drawn. The accidents without category have no part: the list can not be
+     * filtered on them.
+     *
+     * @param  Accident[] $accidents Accidents
+     * @return array<string, mixed>  Graph
+     */
+    public function getNbAccidentsByDangerCategory(array $accidents = []): array
+    {
+        global $langs;
+
+        $array['title'] = $langs->transnoentities('AccidentsByDangerCategory');
+        $array['name']  = 'AccidentsByDangerCategory';
+        $array['picto'] = $this->picto;
+
+        // Graph parameters
+        $array['width']      = '100%';
+        $array['height']     = 400;
+        $array['type']       = 'pie';
+        $array['showlegend'] = 2;
+        $array['dataset']    = 1;
+        $array['labels']     = [];
+        $array['data']       = [];
+
+        // A category of 0 is the first one, not an empty one
+        $filledCategories = array_filter(array_column($accidents, 'danger_category'), static fn ($dangerCategory): bool => dol_strlen((string) $dangerCategory) > 0);
+        $nbAccidents      = array_count_values(array_map('intval', $filledCategories));
+        arsort($nbAccidents);
+
+        $links         = [];
+        $categoryNames = Risk::getDangerCategoryNames();
+        foreach ($nbAccidents as $dangerCategory => $nb) {
+            $array['labels'][$dangerCategory] = [
+                'label' => $langs->transnoentities($categoryNames[$dangerCategory] ?? (string) $dangerCategory),
+                'color' => SaturneDashboard::getColorRange(count($links))
+            ];
+            $array['data'][$dangerCategory] = $nb;
+            $links[]                        = $this->getAccidentListUrl(['search_danger_category=' . $dangerCategory]);
+        }
+
+        $array['morehtmlright'] = SaturneDashboard::getGraphOptionsInput(['links' => $links]);
+
+        return $array;
+    }
+
+    /**
      * Get graph of NbAccidentsByWorkStops
      *
      * @param  array $accidents             Array of accidents
@@ -1422,6 +1486,37 @@ class Accident extends SaturneObject
     }
 
     /**
+     * Get the fields whose value differs from the one of oldcopy
+     *
+     * An empty value and 0 are the same one for a number and not for a text, which is wrong here: the danger category 0 is
+     * the first one of the list, and an accident without type is an accident at work, whose value is 0.
+     *
+     * @return array<string, array{label: string, old: string, new: string}> Changes by field
+     */
+    public function getChangedFields(): array
+    {
+        $changes = parent::getChangedFields();
+        if (!is_object($this->oldcopy)) {
+            return $changes;
+        }
+
+        if ((int) $this->oldcopy->accident_type === (int) $this->accident_type) {
+            unset($changes['accident_type']);
+        }
+
+        $oldCategory = $this->oldcopy->danger_category;
+        if ((string) $oldCategory !== (string) $this->danger_category && !isset($changes['danger_category'])) {
+            $changes['danger_category'] = [
+                'label' => $this->getReadableFieldLabel('danger_category'),
+                'old'   => $this->getReadableFieldValue('danger_category', $oldCategory, $this->oldcopy),
+                'new'   => $this->getReadableFieldValue('danger_category', $this->danger_category, $this)
+            ];
+        }
+
+        return $changes;
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private
@@ -1472,6 +1567,7 @@ class Accident extends SaturneObject
         $ret .= $langs->trans('UserEmployer') . ' : ' . $userEmployer->firstname . $userEmployer->lastname . '<br>';
         $ret .= $langs->trans('AccidentLocation') . ' : ' . $accidentLocation  . '<br>';
         $ret .= $langs->trans('AccidentType') . ' : ' . ($this->accident_type ? $langs->trans('CommutingAccident') : $langs->trans('WorkAccidentStatement')) . '<br>';
+        $ret .= isset($this->fields['danger_category']['arrayofkeyval'][$this->danger_category]) ? $langs->trans('AccidentDangerCategory') . ' : ' . $this->fields['danger_category']['arrayofkeyval'][$this->danger_category] . '<br>' : '';
         $ret .= (dol_strlen($this->accident_date) > 0 ? $langs->trans('AccidentDate') . ' : ' . dol_print_date($this->accident_date, 'dayhoursec') . '<br>' : '');
 
         return $ret;

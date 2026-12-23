@@ -1094,6 +1094,26 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Get the names of the danger categories, in the order of the INRS reference list (#4347)
+     *
+     * Read once: the accidents have their list among their fields, whatever the number of them a page loads.
+     *
+     * @param  string             $riskType Type of risk ('risk', 'riskenvironmental', etc.)
+     * @return array<int, string>           Names by position, the first position being 0
+     */
+    public static function getDangerCategoryNames(string $riskType = 'risk'): array
+    {
+        static $names = [];
+
+        if (!isset($names[$riskType])) {
+            $names[$riskType] = array_column(self::getDangerCategories($riskType), 'name', 'position');
+            ksort($names[$riskType]);
+        }
+
+        return $names[$riskType];
+    }
+
+    /**
      * Get the danger families to explain in the legend of a document, in the order of the INRS reference list - issue #4316
      *
      * The legend is of no use when the name of the family is already printed under each pictogram

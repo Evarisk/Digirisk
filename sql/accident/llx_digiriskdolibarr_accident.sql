@@ -23,6 +23,7 @@ CREATE TABLE llx_digiriskdolibarr_accident(
 	status            smallint,
 	label             varchar(255) NOT NULL,
   accident_date     datetime NOT NULL,
+	danger_category   integer,
 	description       text,
 	incapacity_rate   double(5,2),
 	photo             text,

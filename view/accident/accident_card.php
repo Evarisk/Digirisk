@@ -45,6 +45,7 @@ require_once __DIR__ . '/../../class/digiriskstandard.class.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_function.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_accident.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_media.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
 
 global $conf, $db, $hookmanager, $langs, $moduleNameLowerCase, $mysoc, $user;
 
@@ -188,6 +189,11 @@ if (empty($reshook)) {
         $object->fk_project        = $conf->global->DIGIRISKDOLIBARR_ACCIDENT_PROJECT;
         $object->fk_ticket         = $fkTicket;
 
+		// -1 when none is picked: a category of 0 is the first one, not an empty one
+		if (GETPOSTISSET('danger_category')) {
+			$object->danger_category = GETPOSTINT('danger_category') >= 0 ? GETPOSTINT('danger_category') : null;
+		}
+
 		$accident_date = dol_mktime(GETPOST('dateohour', 'int'), GETPOST('dateomin', 'int'), 0, GETPOST('dateomonth', 'int'), GETPOST('dateoday', 'int'), GETPOST('dateoyear', 'int'));
 
 		$object->accident_date = $accident_date;
@@ -283,6 +289,11 @@ if (empty($reshook)) {
 		$object->accident_location = $accident_location;
         $object->fk_project        = $conf->global->DIGIRISKDOLIBARR_ACCIDENT_PROJECT;
         $object->fk_ticket         = $fkTicket;
+
+		// -1 when none is picked: a category of 0 is the first one, not an empty one
+		if (GETPOSTISSET('danger_category')) {
+			$object->danger_category = GETPOSTINT('danger_category') >= 0 ? GETPOSTINT('danger_category') : null;
+		}
 
 		$accident_date = dol_mktime(GETPOST('dateohour', 'int'), GETPOST('dateomin', 'int'), 0, GETPOST('dateomonth', 'int'), GETPOST('dateoday', 'int'), GETPOST('dateoyear', 'int'));
 
@@ -773,6 +784,12 @@ if ($action == 'create') {
     }
 	print '</td></tr>';
 
+	//DangerCategory -- Risque à l'origine de l'accident
+	$registerCategory = $registerTicket ? digiriskdolibarr_ticket_danger_category($registerTicket->array_options) : null;
+	print '<tr><td class="minwidth300"><label for="danger_category">' . $form->textwithpicto($langs->trans('AccidentDangerCategory'), $langs->trans('AccidentDangerCategoryHelp')) . '</label></td><td>';
+	print $form->selectarray('danger_category', $object->fields['danger_category']['arrayofkeyval'], GETPOSTISSET('danger_category') ? GETPOSTINT('danger_category') : ($registerCategory ?? -1), 1, 0, 0, '', 1, 0, 0, '', 'minwidth300 maxwidth500');
+	print '</td></tr>';
+
 	//Description -- Description
 	print '<tr class="content_field"><td><label for="content">' . $langs->trans("Description") . '</label></td><td>';
 	$doleditor = new DolEditor('description', GETPOSTISSET('description') ? GETPOST('description', 'restricthtml') : ($registerTicket ? $registerTicket->message : ''), '', 90, 'dolibarr_details', '', false, true, $conf->global->FCKEDITOR_ENABLE_SOCIETE, ROWS_3, '90%');
@@ -888,6 +905,11 @@ if (($id || $ref) && $action == 'edit') {
 	//Accident Date -- Date de l'accident
 	print '<tr><td class="minwidth400"><label for="accident_date">' . $langs->trans("AccidentDate") . '</label></td><td>';
 	print $form->selectDate(GETPOST('dateo') ? dol_mktime(GETPOST('dateohour', 'int'),GETPOST('dateomin', 'int'),0,GETPOST('dateomonth', 'int'), GETPOST('dateoday', 'int'), GETPOST('dateoyear', 'int')) : ($object->accident_date ?: dol_now('tzuser')), 'dateo', 1, 1, 0, '', 1);
+	print '</td></tr>';
+
+	//DangerCategory -- Risque à l'origine de l'accident
+	print '<tr><td class="minwidth400"><label for="danger_category">' . $form->textwithpicto($langs->trans('AccidentDangerCategory'), $langs->trans('AccidentDangerCategoryHelp')) . '</label></td><td>';
+	print $form->selectarray('danger_category', $object->fields['danger_category']['arrayofkeyval'], $object->danger_category ?? -1, 1, 0, 0, '', 1, 0, 0, '', 'minwidth300 maxwidth500');
 	print '</td></tr>';
 
 	//Description -- Description
@@ -1126,6 +1148,17 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 		case 3:
 			print dolPrintHTML($object->accident_location);
 			break;
+	}
+	print '</td></tr>';
+
+	//DangerCategory -- Risque à l'origine de l'accident
+	print '<tr><td class="titlefield">';
+	print $form->textwithpicto($langs->trans('AccidentDangerCategory'), $langs->trans('AccidentDangerCategoryHelp'));
+	print '</td><td>';
+	if (isset($object->fields['danger_category']['arrayofkeyval'][$object->danger_category])) {
+		$dangerCategoryName  = $langs->trans($object->fields['danger_category']['arrayofkeyval'][$object->danger_category]);
+		$dangerCategoryPicto = (new Risk($db))->getDangerCategoryByPosition((int) $object->danger_category);
+		print '<img class="danger-category-pic pictofixedwidth" width="30" src="' . dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $dangerCategoryPicto . '.png', 1) . '" alt=""> ' . $dangerCategoryName;
 	}
 	print '</td></tr>';
 
