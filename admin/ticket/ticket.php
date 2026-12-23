@@ -41,6 +41,7 @@ include_once DOL_DOCUMENT_ROOT . '/core/class/extrafields.class.php';
 include_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
 include_once DOL_DOCUMENT_ROOT . '/ticket/class/ticket.class.php';
 require_once DOL_DOCUMENT_ROOT . "/core/class/html.formprojet.class.php";
+require_once DOL_DOCUMENT_ROOT . '/core/class/html.formticket.class.php';
 require_once DOL_DOCUMENT_ROOT . '/core/class/doleditor.class.php';
 
 require_once __DIR__ . '/../../lib/digiriskdolibarr.lib.php';
@@ -312,6 +313,17 @@ if ($action == 'setPublicInterfacePin' && $permissiontowrite) {
         setEventMessages($langs->transnoentities($publicInterfacePin === '' ? 'TicketPublicInterfacePinRemoved' : 'TicketPublicInterfacePinSet'), []);
     }
     header('Location: ' . $_SERVER['PHP_SELF']);
+    exit;
+}
+
+// Type, group and assigned user of the declared tickets (#3158, #2954): empty, they stay « Other » and nobody
+if ($action == 'setPublicTicketDefaults' && $permissiontowrite) {
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_PUBLIC_TYPE_CODE', GETPOST('public_ticket_type', 'alphanohtml'), 'chaine', 0, '', $conf->entity);
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_PUBLIC_GROUP_CODE', GETPOST('public_ticket_group', 'alphanohtml'), 'chaine', 0, '', $conf->entity);
+    dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_PUBLIC_USER_ASSIGN', max(0, GETPOSTINT('public_ticket_user_assign')), 'integer', 0, '', $conf->entity);
+
+    setEventMessages('SavedConfig', []);
+    header('Location: ' . $_SERVER['PHP_SELF'] . '?page_y=' . $pageY);
     exit;
 }
 
@@ -593,6 +605,43 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
     print '<td class="center">' . ($permissiontowrite ? '<button type="submit" class="button">' . $langs->trans('Save') . '</button>' : '') . '</td>';
     print '</tr>';
     print '</table>';
+    print '</form>';
+
+    // Type, group and assigned user the declarant is not asked for (#3158, #2954)
+    $formticket     = new FormTicket($db);
+    $assignedUserID = getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_PUBLIC_USER_ASSIGN');
+
+    print load_fiche_titre($langs->transnoentities('TicketPublicDefaults'), '', '');
+
+    print '<form method="POST" action="' . $_SERVER['PHP_SELF'] . '" name="ticket_public_defaults_form">';
+    print '<input type="hidden" name="token" value="' . newToken() . '">';
+    print '<input type="hidden" name="action" value="setPublicTicketDefaults">';
+    print '<input type="hidden" name="page_y">';
+    print '<table class="noborder centpercent">';
+    print '<tr class="liste_titre">';
+    print '<td>' . $langs->transnoentities('Name') . '</td>';
+    print '<td>' . $langs->transnoentities('Description') . '</td>';
+    print '<td>' . $langs->transnoentities('Value') . '</td>';
+    print '</tr>';
+
+    print '<tr class="oddeven"><td><label for="selectpublic_ticket_type">' . $langs->transnoentities('TicketPublicDefaultType') . '</label></td>';
+    print '<td>' . $langs->transnoentities('TicketPublicDefaultTypeHelp') . '</td><td>';
+    $formticket->selectTypesTickets(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PUBLIC_TYPE_CODE') ?: 'OTHER', 'public_ticket_type', '', 2, 0, 0, 0, 'minwidth300 maxwidth500');
+    print '</td></tr>';
+
+    print '<tr class="oddeven"><td><label for="selectpublic_ticket_group">' . $langs->transnoentities('TicketPublicDefaultGroup') . '</label></td>';
+    print '<td>' . $langs->transnoentities('TicketPublicDefaultGroupHelp') . '</td><td>';
+    $formticket->selectGroupTickets(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PUBLIC_GROUP_CODE') ?: 'OTHER', 'public_ticket_group', '', 2, 0, 0, 0, 'minwidth300 maxwidth500');
+    print '</td></tr>';
+
+    print '<tr class="oddeven"><td><label for="public_ticket_user_assign">' . $langs->transnoentities('TicketPublicDefaultUserAssign') . '</label></td>';
+    print '<td>' . $langs->transnoentities('TicketPublicDefaultUserAssignHelp') . '</td><td>';
+    print img_picto('', 'user', 'class="pictofixedwidth"');
+    print $form->select_dolusers($assignedUserID > 0 ? $assignedUserID : -1, 'public_ticket_user_assign', 1, null, 0, '', '', (string) $conf->entity, 0, 0, '', 0, '', 'minwidth300 maxwidth500', 1);
+    print '</td></tr>';
+
+    print '</table>';
+    print '<div class="tabsAction reposition">' . ($permissiontowrite ? '<button type="submit" class="butAction">' . $langs->trans('Save') . '</button>' : '') . '</div>';
     print '</form>';
 
     print load_fiche_titre($langs->transnoentities('Config'), '', '');
