@@ -1267,9 +1267,14 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 		// Linked prevention plan Lines
 		$preventionplanlines = $preventionplanline->fetchAll('', '', 0, 0, ['fk_preventionplan' => $object->fk_preventionplan], 'AND');
 
+		// The risks of a prevention plan no longer have a location: the column is left to the plans written before (#3524)
+		$showPlanElement = $object->fk_preventionplan > 0 && is_array($preventionplanlines) && !empty(array_filter($preventionplanlines, function ($line) {
+			return $line->fk_element > 0;
+		}));
+
 		print '<tr class="liste_titre">';
 		print '<td><span>' . $langs->trans('Ref.') . '</span></td>';
-		print '<td>' . $langs->trans('GP/UT') . '</td>';
+		print $showPlanElement ? '<td>' . $langs->trans('GP/UT') . '</td>' : '';
 		print '<td>' . $form->textwithpicto($langs->trans('ActionsDescription'), $langs->trans("ActionsDescriptionTooltip")) . '</td>';
 		print '<td class="center">' . $form->textwithpicto($langs->trans('INRSRisk'), $langs->trans('INRSRiskTooltip')) . '</td>';
 		print '<td>' . $form->textwithpicto($langs->trans('PreventionMethod'), $langs->trans('PreventionMethodTooltip')) . '</td>';
@@ -1285,10 +1290,12 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 					print $item->ref;
 					print '</td>';
 
-					print '<td>';
-					$digiriskelement->fetch($item->fk_element);
-					print $digiriskelement->getNomUrl(1, 'blank', 0, '', -1, 1);
-					print '</td>';
+					if ($showPlanElement) {
+						print '<td>';
+						// Without a location the element read before would be shown
+						print $item->fk_element > 0 && $digiriskelement->fetch($item->fk_element) > 0 ? $digiriskelement->getNomUrl(1, 'blank', 0, '', -1, 1) : '';
+						print '</td>';
+					}
 
 					print '<td>';
 					print $item->description;
@@ -1330,7 +1337,6 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 				print '<td></td>';
 				print '<td></td>';
 				print '<td></td>';
-				print '<td></td>';
 				print '</tr>';
 			}
 		} else {
@@ -1338,7 +1344,6 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 			print '<td>';
 			print $langs->trans('NoPreventionPlanLinked');
 			print '</td>';
-			print '<td></td>';
 			print '<td></td>';
 			print '<td></td>';
 			print '<td></td>';

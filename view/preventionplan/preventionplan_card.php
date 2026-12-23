@@ -539,7 +539,7 @@ if (empty($reshook)) {
 
 		// Check parameters
 		if ($parentId < 1) {
-			setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('Location')), null, 'errors');
+			setEventMessages($langs->trans('ErrorFieldRequired', $langs->transnoentitiesnoconv('PreventionPlan')), null, 'errors');
 			$error++;
 		}
 		if ($riskCategoryId < 0) {
@@ -1420,7 +1420,8 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
 					print $item->ref;
 					print '</td>';
 
-print '<input type="hidden" name="fk_element" value="0">';
+					// The location is no longer asked for: the one of a risk entered before stays, changing its text does not erase it (#3524)
+					print '<input type="hidden" name="fk_element" value="' . ((int) $item->fk_element) . '">';
 
 					$coldisplay++;
 					print '<td>';
