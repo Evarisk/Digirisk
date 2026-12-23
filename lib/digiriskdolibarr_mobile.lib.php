@@ -948,6 +948,56 @@ function digiriskGetQrCodePng(string $data, string $filePath, int $size = 600): 
 }
 
 /**
+ * Name of a signatory, linked to the card of the user or of the contact when it can be read
+ *
+ * @param  DoliDB                $db        Database handler
+ * @param  SaturneSignature|null $signatory Signatory, null when the role has none
+ * @return string                           HTML of the name, empty without signatory
+ */
+function digiriskMobileSignatoryNomUrl(DoliDB $db, ?SaturneSignature $signatory): string
+{
+    global $user;
+
+    if ($signatory === null) {
+        return '';
+    }
+
+    if ($signatory->element_type == 'user') {
+        $signatoryUser = new User($db);
+        // getNomUrl() leaves the link out by itself when the user card cannot be read
+        if ($signatoryUser->fetch($signatory->element_id) > 0) {
+            return $signatoryUser->getNomUrl(1, '', 0, 0, 0);
+        }
+    } elseif ($signatory->element_type == 'socpeople' && $user->hasRight('societe', 'contact', 'lire')) {
+        require_once DOL_DOCUMENT_ROOT . '/contact/class/contact.class.php';
+
+        $contact = new Contact($db);
+        if ($contact->fetch($signatory->element_id) > 0) {
+            return $contact->getNomUrl(1);
+        }
+    }
+
+    return dol_escape_htmltag(trim($signatory->firstname . ' ' . $signatory->lastname));
+}
+
+/**
+ * Name of a third party, linked to its card when it can be read
+ *
+ * @param  Societe|null $thirdParty Third party, null or not fetched when there is none
+ * @return string                   HTML of the name, empty without third party
+ */
+function digiriskMobileThirdPartyNomUrl(?Societe $thirdParty): string
+{
+    global $user;
+
+    if ($thirdParty === null || $thirdParty->id <= 0) {
+        return '';
+    }
+
+    return $user->hasRight('societe', 'lire') ? $thirdParty->getNomUrl(1) : dol_escape_htmltag($thirdParty->name);
+}
+
+/**
  * People who joined the public spread of a prevention plan or a fire permit, with their answers, for the
  * mobile screen of the object: the same list as at the bottom of the spread page.
  *

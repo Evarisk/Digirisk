@@ -51,11 +51,11 @@ $fpExtName = trim($fpExtSignatory->firstname . ' ' . $fpExtSignatory->lastname);
 
     <div class="digirisk-mobile-extsign__who">
         <div class="digirisk-mobile-extsign__line">
-            <div><span><?php print $langs->trans('ThirdParty'); ?> :</span> <strong><?php print !empty($thirdparty) ? dol_escape_htmltag($thirdparty->name) : ''; ?></strong></div>
+            <div><span><?php print $langs->trans('ThirdParty'); ?> :</span> <strong><?php print digiriskMobileThirdPartyNomUrl($thirdparty); ?></strong></div>
             <div><span><?php print $langs->transcountry('ProfId1Short', !empty($thirdparty) ? $thirdparty->country_code : ''); ?> :</span> <?php print !empty($thirdparty) ? dol_escape_htmltag($thirdparty->idprof1) : ''; ?></div>
         </div>
         <div class="digirisk-mobile-extsign__line">
-            <div><span><?php print $langs->trans('MobileResponsibleShort'); ?></span> <strong><?php print dol_escape_htmltag(dol_strlen($fpExtName) ? $fpExtName : $langs->trans('ExtSocietyResponsible')); ?></strong></div>
+            <div><span><?php print $langs->trans('MobileResponsibleShort'); ?></span> <strong><?php print dol_strlen($fpExtName) ? digiriskMobileSignatoryNomUrl($db, $fpExtSignatory) : $langs->trans('ExtSocietyResponsible'); ?></strong></div>
             <div><span><?php print $langs->trans('PhoneShort'); ?> :</span> <?php print !empty($fpExtSignatory->phone) ? dol_escape_htmltag($fpExtSignatory->phone) : ''; ?></div>
         </div>
         <?php if (dol_strlen($fpExtSignatory->email) || !empty($fpExtSignatory->job)) { ?>

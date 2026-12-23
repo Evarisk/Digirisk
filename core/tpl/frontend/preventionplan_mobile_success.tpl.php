@@ -83,7 +83,6 @@ $successExtraInfoHtml .= '</div></div></div>';
 // de signature EU (responsable change depuis Dolibarr, pas encore signe)
 $ppEuSignatory = digiriskGetCurrentSignatory($signatory, 'MasterWorker', (int) $object->id, 'preventionplan');
 $ppEuSigned    = is_object($ppEuSignatory) && !empty($ppEuSignatory->signature);
-$ppEuName      = is_object($ppEuSignatory) ? trim($ppEuSignatory->firstname . ' ' . $ppEuSignatory->lastname) : '';
 
 $euBadgeHtml = $ppEuSigned
     ? '<div class="digirisk-mobile-extsign__signed"><i class="fas fa-check"></i> ' . $langs->trans('MobilePPExtAlreadySigned', dol_print_date($ppEuSignatory->signature_date, 'dayhour', 'tzuser')) . '</div>'
@@ -100,7 +99,7 @@ $successEuBlockHtml .= '<div><span style="color: #666;">Tiers :</span> <span sty
 $successEuBlockHtml .= '<div><span style="color: #666;">Siren :</span> <span style="color: #000;">' . dol_escape_htmltag($mysoc->idprof1) . '</span></div>';
 $successEuBlockHtml .= '</div>';
 $successEuBlockHtml .= '<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">';
-$successEuBlockHtml .= '<div><span style="color: #666;">Resp.</span> <span style="color: #000; font-weight: 500;">' . dol_escape_htmltag($ppEuName) . '</span></div>';
+$successEuBlockHtml .= '<div><span style="color: #666;">Resp.</span> <span style="color: #000; font-weight: 500;">' . digiriskMobileSignatoryNomUrl($db, $ppEuSignatory) . '</span></div>';
 $successEuBlockHtml .= '<div><span style="color: #666;">Tél :</span> <span style="color: #000;">' . dol_escape_htmltag(is_object($ppEuSignatory) ? $ppEuSignatory->phone : '') . '</span></div>';
 $successEuBlockHtml .= '</div>';
 $successEuBlockHtml .= '<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">';

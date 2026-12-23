@@ -48,11 +48,11 @@ $ppExtName = trim($ppExtSignatory->firstname . ' ' . $ppExtSignatory->lastname);
 
     <div class="digirisk-mobile-extsign__who" style="display: flex; flex-direction: column; gap: 4px; font-size: 0.9em; margin-bottom: 12px; margin-top: 10px;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
-            <div><span style="color: #666;">Tiers :</span> <span style="color: #000; font-weight: 500;"><?php print !empty($thirdparty) ? dol_escape_htmltag($thirdparty->name) : ''; ?></span></div>
+            <div><span style="color: #666;">Tiers :</span> <span style="color: #000; font-weight: 500;"><?php print digiriskMobileThirdPartyNomUrl($thirdparty ?? null); ?></span></div>
             <div><span style="color: #666;">Siren :</span> <span style="color: #000;"><?php print !empty($thirdparty) ? dol_escape_htmltag($thirdparty->idprof1) : ''; ?></span></div>
         </div>
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;">
-            <div><span style="color: #666;">Resp.</span> <span style="color: #000; font-weight: 500;"><?php print dol_escape_htmltag(dol_strlen($ppExtName) ? $ppExtName : $langs->trans('ExtSocietyResponsible')); ?></span></div>
+            <div><span style="color: #666;">Resp.</span> <span style="color: #000; font-weight: 500;"><?php print dol_strlen($ppExtName) ? digiriskMobileSignatoryNomUrl($db, $ppExtSignatory) : $langs->trans('ExtSocietyResponsible'); ?></span></div>
             <div><span style="color: #666;">Tél :</span> <span style="color: #000;"><?php print !empty($ppExtSignatory->phone) ? dol_escape_htmltag($ppExtSignatory->phone) : ''; ?></span></div>
         </div>
         <?php if (dol_strlen($ppExtSignatory->email) || !empty($ppExtSignatory->job)) { ?>
