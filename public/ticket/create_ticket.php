@@ -414,6 +414,13 @@ if (empty($resHook) && $publicInterfaceUsable) {
                 $object->fk_user_assign = $publicDefaults['fk_user_assign'];
                 $object->status         = Ticket::STATUS_ASSIGNED;
             }
+            // The declarant whose e-mail is the one of a user is the author of the ticket (#3110)
+            if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_DECLARANT_AS_AUTHOR')) {
+                $declarantUserId = digiriskdolibarr_ticket_declarant_user_id((string) $object->origin_email);
+                if ($declarantUserId > 0) {
+                    $object->fk_user_create = $declarantUserId;
+                }
+            }
             try {
                 $result = $object->create($user);
             } finally {

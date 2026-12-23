@@ -491,6 +491,9 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 if (getDolGlobalInt('DIGIRISKDOLIBARR_SEND_EMAIL_ON_TICKET_SUBMIT')) {
                     $this->sendTicketSubmittedMail($object, $user, $langs);
                 }
+                if (getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL')) {
+                    $this->sendTicketDeclarantMail($object, $user, $langs);
+                }
 
                 dol_include_once('/saturne/class/saturnemail.class.php');
 
@@ -1083,7 +1086,6 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         global $conf;
 
         require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
-        require_once DOL_DOCUMENT_ROOT . '/comm/action/class/actioncomm.class.php';
 
         $langs->load('mails');
 
@@ -1131,6 +1133,104 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         // Un evenement pour l'envoi, et non un par destinataire : c'est le meme message.
         // L'ancien code sortait de sa boucle des le premier succes, donc les adresses
         // suivantes de la liste n'etaient jamais servies
+        $this->logTicketMail($object, $user, $langs->transnoentities('TicketCreationMailWellSent'), $langs->transnoentities('TicketCreationMailSent', implode(', ', $sent)));
+    }
+
+    /**
+     * Confirm to the declarant that the declaration is recorded, with the number of the ticket (#2955)
+     *
+     * The address is the one typed on the public form: without one, nothing leaves and nothing is traced, the field is
+     * optional. The default content does not repeat the text typed: the address is not checked, and the form would let
+     * anybody send a text of their own to a third party from the address of the company.
+     *
+     * @param  CommonObject $object Declared ticket
+     * @param  User         $user   User at the origin of the action
+     * @param  Translate    $langs  Lang object
+     * @return void
+     */
+    protected function sendTicketDeclarantMail($object, User $user, Translate $langs)
+    {
+        require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
+
+        $sendto = trim((string) $object->origin_email);
+        if (!isValidEmail($sendto)) {
+            return;
+        }
+
+        $from = getDolGlobalString('MAIN_MAIL_EMAIL_FROM');
+        if (!dol_strlen($from)) {
+            $langs->load('errors');
+            $this->logTicketMailFailure($object, $user, $langs, $langs->transnoentities('ErrorFieldRequired', $langs->transnoentitiesnoconv('MailFrom')));
+            return;
+        }
+
+        $substitutions  = $this->ticketSubmittedSubstitutions($object, $langs);
+        $defaultSubject = $langs->transnoentities('TicketDeclarantMailSubject', getDolGlobalString('MAIN_INFO_SOCIETE_NOM'), $object->ref);
+
+        list($subject, $message) = $this->ticketMailModelContent(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL_MODEL'), $user, $langs, $substitutions, $defaultSubject)
+            ?? [$defaultSubject, $this->ticketDeclarantDefaultBody($object, $langs, $substitutions)];
+
+        $mailfile = new CMailFile($subject, $sendto, $from, $message, [], [], [], '', '', 0, -1, '', '', 'tic' . $object->id, '', 'ticket');
+        if ($mailfile->error || !$mailfile->sendfile()) {
+            $langs->load('other');
+            $this->logTicketMailFailure($object, $user, $langs, $langs->transnoentities('ErrorFailedToSendMail', dol_escape_htmltag($from), dol_escape_htmltag($sendto)) . ($mailfile->error ? '<br>' . $mailfile->error : ''));
+            return;
+        }
+
+        $this->logTicketMail($object, $user, $langs->transnoentities('TicketDeclarantMailWellSent'), $langs->transnoentities('TicketCreationMailSent', $sendto));
+    }
+
+    /**
+     * Default content of the confirmation of the declarant, the lines without a value left out
+     *
+     * @param  CommonObject $object        Declared ticket
+     * @param  Translate    $langs         Lang object
+     * @param  array        $substitutions Substitutions already resolved
+     * @return string                      Body of the mail, in HTML
+     */
+    protected function ticketDeclarantDefaultBody($object, Translate $langs, array $substitutions): string
+    {
+        require_once DOL_DOCUMENT_ROOT . '/categories/class/categorie.class.php';
+
+        // The main category holds every register: left out, it says nothing to the declarant
+        $registers  = [];
+        $categories = (new Categorie($this->db))->containing($object->id, Categorie::TYPE_TICKET);
+        foreach (is_array($categories) ? $categories : [] as $category) {
+            if ((int) $category->id !== getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_MAIN_CATEGORY')) {
+                $registers[] = $category->label;
+            }
+        }
+
+        $message  = $langs->trans('Hello') . ',<br><br>';
+        $message .= $langs->trans('TicketDeclarantMailIntro', '<strong>' . $object->ref . '</strong>') . '<br><br>';
+
+        $lines = [
+            'Register' => implode(', ', $registers),
+            'GP/UT'    => $substitutions['__TICKET_DIGIRISK_ELEMENT__'],
+            'Date'     => $substitutions['__TICKET_DECLARATION_DATE__']
+        ];
+        foreach (array_filter($lines) as $labelKey => $value) {
+            $message .= '<strong>' . $langs->trans($labelKey) . ' : </strong>' . dol_escape_htmltag($value) . '<br>';
+        }
+
+        $message .= '<br>' . $langs->trans('WithKindRegards') . ',<br>' . dol_escape_htmltag(getDolGlobalString('MAIN_INFO_SOCIETE_NOM')) . '<br>';
+
+        return $message;
+    }
+
+    /**
+     * Trace on the ticket a mail of its declaration
+     *
+     * @param  CommonObject $object Declared ticket
+     * @param  User         $user   User at the origin of the action
+     * @param  string       $label  Label of the event
+     * @param  string       $note   Detail of the event
+     * @return void
+     */
+    protected function logTicketMail($object, User $user, string $label, string $note)
+    {
+        require_once DOL_DOCUMENT_ROOT . '/comm/action/class/actioncomm.class.php';
+
         $actioncomm               = new ActionComm($this->db);
         $actioncomm->type_code    = 'AC_OTH_AUTO';
         $actioncomm->code         = 'AC_TICKET_CREATE';
@@ -1139,8 +1239,8 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
         $actioncomm->datep        = dol_now();
         $actioncomm->userownerid  = $user->id;
         $actioncomm->percentage   = -1;
-        $actioncomm->label        = $langs->transnoentities('TicketCreationMailWellSent');
-        $actioncomm->note_private = $langs->transnoentities('TicketCreationMailSent', implode(', ', $sent));
+        $actioncomm->label        = $label;
+        $actioncomm->note_private = $note;
 
         $actioncomm->create($user);
     }
@@ -1160,22 +1260,9 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
      */
     protected function logTicketMailFailure($object, User $user, Translate $langs, string $detail)
     {
-        require_once DOL_DOCUMENT_ROOT . '/comm/action/class/actioncomm.class.php';
-
         dol_syslog(__METHOD__ . ' : ticket ' . $object->ref . ' : ' . $detail, LOG_ERR);
 
-        $actioncomm               = new ActionComm($this->db);
-        $actioncomm->type_code    = 'AC_OTH_AUTO';
-        $actioncomm->code         = 'AC_TICKET_CREATE';
-        $actioncomm->elementtype  = 'ticket';
-        $actioncomm->fk_element   = $object->id;
-        $actioncomm->datep        = dol_now();
-        $actioncomm->userownerid  = $user->id;
-        $actioncomm->percentage   = -1;
-        $actioncomm->label        = $langs->transnoentities('TicketCreationMailNotSent');
-        $actioncomm->note_private = $detail;
-
-        $actioncomm->create($user);
+        $this->logTicketMail($object, $user, $langs->transnoentities('TicketCreationMailNotSent'), $detail);
     }
 
     /**
@@ -1203,8 +1290,6 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
      */
     protected function ticketSubmittedMailContent($object, User $user, Translate $langs): array
     {
-        require_once DOL_DOCUMENT_ROOT . '/core/class/html.formmail.class.php';
-
         // TICKET_CREATE peut partir d'ailleurs que de l'interface publique - API, back-office -
         // et rien ne garantit alors que les domaines de langue du message soient charges. Un
         // domaine absent laisserait la cle brute dans le mail, ce qui arrivait deja a
@@ -1217,28 +1302,47 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 
         $substitutions  = $this->ticketSubmittedSubstitutions($object, $langs);
         $defaultSubject = $langs->transnoentities('ANewTicketHasBeenSubmitted', getDolGlobalString('MAIN_INFO_SOCIETE_NOM'));
-        $mailModelLabel = getDolGlobalString('DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL');
 
-        if (dol_strlen($mailModelLabel)) {
-            $formmail = new FormMail($this->db);
+        return $this->ticketMailModelContent(getDolGlobalString('DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL'), $user, $langs, $substitutions, $defaultSubject)
+            ?? [$defaultSubject, $this->ticketSubmittedDefaultBody($object, $langs, $substitutions)];
+    }
 
-            // getEMailTemplate() rend l'entier -1 sur erreur SQL et un modele vide quand le
-            // libelle ne correspond a rien : dans les deux cas on retombe sur le contenu
-            // historique plutot que de partir avec un sujet nul
-            $template = $formmail->getEMailTemplate($this->db, 'ticket', $user, $langs, 0, 1, $mailModelLabel);
-            if (is_object($template) && $template->id > 0) {
-                $subject = make_substitutions($template->topic, $substitutions, $langs);
-
-                return [
-                    dol_strlen($subject) ? $subject : $defaultSubject,
-                    make_substitutions($template->content, $substitutions, $langs)
-                ];
-            }
-
-            dol_syslog(__METHOD__ . ' : mail model "' . $mailModelLabel . '" not found, falling back on the built-in content', LOG_WARNING);
+    /**
+     * Subject and body of the mail model picked in the setup for a mail of the declaration
+     *
+     * @param  string     $mailModelLabel Label of the mail model, empty when none is picked
+     * @param  User       $user           User at the origin of the action
+     * @param  Translate  $langs          Lang object
+     * @param  array      $substitutions  Substitutions already resolved
+     * @param  string     $defaultSubject Subject used when the one of the model is empty
+     * @return array|null                 [subject, body], null for the built-in content: no model picked, or not found
+     */
+    protected function ticketMailModelContent(string $mailModelLabel, User $user, Translate $langs, array $substitutions, string $defaultSubject): ?array
+    {
+        if (!dol_strlen($mailModelLabel)) {
+            return null;
         }
 
-        return [$defaultSubject, $this->ticketSubmittedDefaultBody($object, $langs, $substitutions)];
+        require_once DOL_DOCUMENT_ROOT . '/core/class/html.formmail.class.php';
+
+        $formmail = new FormMail($this->db);
+
+        // getEMailTemplate() rend l'entier -1 sur erreur SQL et un modele vide quand le
+        // libelle ne correspond a rien : dans les deux cas on retombe sur le contenu
+        // historique plutot que de partir avec un sujet nul
+        $template = $formmail->getEMailTemplate($this->db, 'ticket', $user, $langs, 0, 1, $mailModelLabel);
+        if (is_object($template) && $template->id > 0) {
+            $subject = make_substitutions($template->topic, $substitutions, $langs);
+
+            return [
+                dol_strlen($subject) ? $subject : $defaultSubject,
+                make_substitutions($template->content, $substitutions, $langs)
+            ];
+        }
+
+        dol_syslog(__METHOD__ . ' : mail model "' . $mailModelLabel . '" not found, falling back on the built-in content', LOG_WARNING);
+
+        return null;
     }
 
     /**

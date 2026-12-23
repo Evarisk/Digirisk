@@ -165,6 +165,7 @@ if ($action == 'setEmails') {
 		// 'chaine' et non 'integer' : la valeur est une liste d'adresses, le type etait mal renseigne
 		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_SUBMITTED_SEND_MAIL_TO', implode(';', $emails), 'chaine', 0, '', $conf->entity);
 		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL', GETPOST('ticket_submitted_mail_model', 'restricthtml'), 'chaine', 0, '', $conf->entity);
+		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL_MODEL', GETPOST('ticket_declarant_mail_model', 'restricthtml'), 'chaine', 0, '', $conf->entity);
 		setEventMessages($langs->transnoentities('EmailsToNotifySet'), array());
 	}
 }
@@ -823,7 +824,44 @@ if ($conf->global->DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE == 1) {
 	print $form->textwithpicto('', $langs->transnoentities('TicketSubmittedMailModelHelp'));
 	print '</td>';
 	print '</tr>';
+
+	// Confirmation of the declarant (#2955), its mail model saved with the ones above
+	print '<tr class="oddeven"><td>' . $langs->transnoentities('TicketDeclarantMail') . '</td>';
+	print '<td class="center"></td>';
+	print '<td class="center">';
+	print saturne_constant_onoff('DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL', $permissiontowrite);
+	print '</td>';
+	print '<td class="center"></td>';
+	print '<td class="center">';
+	print $form->textwithpicto('', $langs->transnoentities('TicketDeclarantMailHelp'));
+	print '</td>';
+	print '</tr>';
+
+	print '<tr class="oddeven"><td>' . $langs->transnoentities('TicketDeclarantMailModel') . '</td>';
+	print '<td class="center"></td>';
+	print '<td class="center">';
+	print $form::selectarray('ticket_declarant_mail_model', digiriskdolibarr_ticket_mail_models(), getDolGlobalString('DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL_MODEL'));
+	print '</td>';
+	print '<td class="center">';
+	print '<input type="submit" class="button reposition" value="' . $langs->transnoentities('Save') . '">';
+	print '</td>';
+	print '<td class="center">';
+	print $form->textwithpicto('', $langs->transnoentities('TicketDeclarantMailModelHelp'));
+	print '</td>';
+	print '</tr>';
 	print '</form>';
+
+	// Declarant recognised as a user from the e-mail typed (#3110)
+	print '<tr class="oddeven"><td>' . $langs->transnoentities('TicketDeclarantAsAuthor') . '</td>';
+	print '<td class="center"></td>';
+	print '<td class="center">';
+	print saturne_constant_onoff('DIGIRISKDOLIBARR_TICKET_DECLARANT_AS_AUTHOR', $permissiontowrite);
+	print '</td>';
+	print '<td class="center"></td>';
+	print '<td class="center">';
+	print $form->textwithpicto('', $langs->transnoentities('TicketDeclarantAsAuthorHelp'));
+	print '</td>';
+	print '</tr>';
 
 	print '</div>';
 

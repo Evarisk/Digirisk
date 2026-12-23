@@ -597,6 +597,7 @@ function digiriskdolibarr_ticket_setup_set_global_option(string $option, string 
     $switches = [
         'public_interface' => 'DIGIRISKDOLIBARR_TICKET_ENABLE_PUBLIC_INTERFACE',
         'send_email'       => 'DIGIRISKDOLIBARR_SEND_EMAIL_ON_TICKET_SUBMIT',
+        'declarant_mail'   => 'DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL',
         'show_logo'        => 'DIGIRISKDOLIBARR_TICKET_SHOW_COMPANY_LOGO'
     ];
     if (isset($switches[$option])) {

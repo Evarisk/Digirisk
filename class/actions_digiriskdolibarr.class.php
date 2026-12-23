@@ -596,12 +596,14 @@ class ActionsDigiriskdolibarr
             }
         }
 
-        // Holds a label, looked up by getEMailTemplate() among the ticket templates
-        $this->results['DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL'] = [
-            'label' => 'Digirisk · ' . $langs->transnoentities('Ticket') . ' · ' . $langs->transnoentities('TicketSubmittedMailModel'),
-            'url'   => dol_buildpath('/digiriskdolibarr/admin/ticket/ticket.php', 1),
-            'type'  => 'ticket',
-        ];
+        // Each holds a label, looked up by getEMailTemplate() among the ticket templates
+        foreach (['DIGIRISKDOLIBARR_TICKET_SUBMITTED_MAIL_MODEL' => 'TicketSubmittedMailModel', 'DIGIRISKDOLIBARR_TICKET_DECLARANT_MAIL_MODEL' => 'TicketDeclarantMailModel'] as $constName => $labelKey) {
+            $this->results[$constName] = [
+                'label' => 'Digirisk · ' . $langs->transnoentities('Ticket') . ' · ' . $langs->transnoentities($labelKey),
+                'url'   => dol_buildpath('/digiriskdolibarr/admin/ticket/ticket.php', 1),
+                'type'  => 'ticket',
+            ];
+        }
 
         return 0;
     }

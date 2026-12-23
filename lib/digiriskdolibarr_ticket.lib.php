@@ -1068,6 +1068,38 @@ function digiriskdolibarr_ticket_location_use_list(array $locations): bool
 }
 
 /**
+ * User a declarant is, from the e-mail typed on the public form (#3110)
+ *
+ * @param  string $email E-mail of the declarant
+ * @return int           User id, 0 when no active user has this e-mail or when several do: nobody is picked at random
+ */
+function digiriskdolibarr_ticket_declarant_user_id(string $email): int
+{
+    global $db;
+
+    $email = trim($email);
+    if ($email === '') {
+        return 0;
+    }
+
+    $sql  = 'SELECT rowid FROM ' . MAIN_DB_PREFIX . 'user';
+    $sql .= " WHERE email = '" . $db->escape($email) . "'";
+    $sql .= ' AND statut = 1 AND entity IN (' . getEntity('user') . ')';
+    $sql .= $db->plimit(2);
+
+    $resql = $db->query($sql);
+    if (!$resql) {
+        dol_syslog(__FUNCTION__ . ' ' . $db->lasterror(), LOG_ERR);
+        return 0;
+    }
+
+    $userId = $db->num_rows($resql) == 1 ? (int) $db->fetch_object($resql)->rowid : 0;
+    $db->free($resql);
+
+    return $userId;
+}
+
+/**
  * Modèles d'email utilisables pour un ticket, pour un sélecteur de configuration — issue #5235
  *
  * Même périmètre que le socle : les types de modèle ticket, ticket_send et all, actifs et
