@@ -1601,7 +1601,7 @@ class DigiriskElement extends SaturneObject
         $array = ['graphs' => [], 'disabledGraphs' => []];
 
         // No risk is shown when their module is off (Digirisk > Modules)
-        require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+        require_once __DIR__ . '/../lib/digiriskdolibarr_features.lib.php';
         $areRisksShown = digiriskdolibarr_feature_enabled('riskassessment');
 
         $digiriskElements = $this->fetchDigiriskElementFlat(GETPOSTISSET('id') ? GETPOST('id') : 0);

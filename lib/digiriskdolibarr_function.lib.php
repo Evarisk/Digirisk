@@ -690,7 +690,7 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
     $riskType    = GETPOSTISSET('risk_type') && !empty(GETPOST('risk_type')) ? GETPOST('risk_type') : 'risk';
     $lastUpdates = digirisk_element_last_updates();
 
-    require_once __DIR__ . '/digiriskdolibarr_feature.lib.php';
+    require_once __DIR__ . '/digiriskdolibarr_features.lib.php';
     $areRisksShown = digiriskdolibarr_feature_url_visible('/digiriskdolibarr/view/digiriskelement/digiriskelement_risk.php?risk_type=' . $riskType);
 
     foreach ($digiriskElementTree as $element) {

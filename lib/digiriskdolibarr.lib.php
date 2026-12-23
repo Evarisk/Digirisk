@@ -151,15 +151,10 @@ function digiriskdolibarr_admin_prepare_head(): array
     // Load translation files required by the page
     saturne_load_langs();
 
-    // Initialize values
-    $h    = 0;
-    $head = [];
-
-    // The tabs of the modules turned off here are removed by completeTabsHead() (class/actions_digiriskdolibarr.class.php)
-    $head[$h][0] = dol_buildpath('/digiriskdolibarr/admin/modules.php', 1);
-    $head[$h][1] = $conf->browser->layout != 'phone' ? '<i class="fas fa-puzzle-piece pictofixedwidth"></i>' . $langs->trans('FeatureModules') : '<i class="fas fa-puzzle-piece"></i>';
-    $head[$h][2] = 'modules';
-    $h++;
+    // Initialize values: the Modules tab first. The tabs of the modules turned off there are removed by Saturne
+    // (completeTabsHead)
+    $head = saturne_feature_admin_head('DigiriskDolibarr');
+    $h    = count($head);
 
     if (!getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_MENU_HIDDEN') || !getDolGlobalInt('DIGIRISKDOLIBARR_RISKENVIRONMENTAL_MENU_HIDDEN')) {
         $head[$h][0] = dol_buildpath('/digiriskdolibarr/admin/config/riskassessmentdocument.php', 1);

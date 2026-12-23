@@ -34,6 +34,5 @@ if (file_exists(__DIR__ . '/../saturne/saturne.main.inc.php')) {
     die('Include of saturne main fails: install Saturne next to this module (same parent folder, usually custom/; if this module is a symbolic link, next to its target)');
 }
 
-// A page whose module is off in this entity says so instead of running
-require_once __DIR__ . '/lib/digiriskdolibarr_feature.lib.php';
-digiriskdolibarr_feature_guard();
+// Modules turned on or off in this entity: Saturne answered in place of the page when its module is off
+require_once __DIR__ . '/lib/digiriskdolibarr_features.lib.php';

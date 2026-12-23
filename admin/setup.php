@@ -208,11 +208,11 @@ print '</table>';
 // Click on a tuto image to display it full size
 digiriskdolibarr_tuto_overlay();
 
-print load_fiche_titre($langs->trans("FeatureModules"), '', '');
+print load_fiche_titre($langs->trans('SaturneFeatureModules'), '', '');
 
 // The switches of the menu entries are now the ones of the modules, on their own page
-print '<p>' . $langs->trans('FeatureModulesHelp') . '</p>';
-print '<p><a class="butAction" href="' . dol_buildpath('/digiriskdolibarr/admin/modules.php', 1) . '">' . $langs->trans('FeatureSeeModules') . '</a></p>';
+print '<p>' . $langs->trans('SaturneFeatureModulesHelp') . '</p>';
+print '<p><a class="butAction" href="' . saturne_feature_page_url('DigiriskDolibarr') . '">' . $langs->trans('SaturneFeatureSeeModules') . '</a></p>';
 
 print load_fiche_titre($langs->trans("MediaData"), '', '');
 

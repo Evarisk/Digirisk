@@ -645,15 +645,6 @@ class ActionsDigiriskdolibarr
             $this->addTicketQqoqcpTab($parameters['head'], $object);
         }
 
-        // Tabs leading to a module that is off (Digirisk > Modules), on the Digirisk objects and setup pages as well as on
-        // the native cards Digirisk adds tabs to. 'head' is a reference to the tabs of complete_head_from_modules()
-        if (($parameters['mode'] ?? '') === 'remove') {
-            require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
-            $parameters['head'] = array_filter($parameters['head'], function ($tab) {
-                return !is_array($tab) || digiriskdolibarr_feature_url_visible((string) ($tab[0] ?? ''));
-            });
-        }
-
         return 0; // or return 1 to replace standard code
     }
 
@@ -2534,7 +2525,7 @@ class ActionsDigiriskdolibarr
             return '';
         }
 
-        require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+        require_once __DIR__ . '/../lib/digiriskdolibarr_features.lib.php';
         if (!digiriskdolibarr_feature_enabled('safetytalk')) {
             return '';
         }
@@ -3147,7 +3138,7 @@ class ActionsDigiriskdolibarr
 		// Do something only for the current context.
 		if (strpos($parameters['context'], 'digiriskdolibarradmindocuments') !== false) {
             // The documents of a module that is off (Digirisk > Modules) have no settings to show
-            require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+            require_once __DIR__ . '/../lib/digiriskdolibarr_features.lib.php';
 
 			$this->results = array_filter($types, function ($documentType) {
                 return digiriskdolibarr_feature_object_visible($documentType['documentType']);
@@ -3253,7 +3244,7 @@ class ActionsDigiriskdolibarr
             'accidentinvestigation' => ['search',               'AccidentInvestigation', 'view/accidentinvestigation/accidentinvestigation_list.php']
         ];
 
-        require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+        require_once __DIR__ . '/../lib/digiriskdolibarr_features.lib.php';
 
         $moduleNum     = 436302;
         $position      = 0;

@@ -111,7 +111,7 @@ function digiriskRiskOverviewPublicEnabled(): bool
  */
 function digiriskRiskOverviewTabs(): array
 {
-    require_once __DIR__ . '/digiriskdolibarr_feature.lib.php';
+    require_once __DIR__ . '/digiriskdolibarr_features.lib.php';
 
     $tabFeatures = ['rps' => 'psychosocial', 'register' => 'register'];
 
