@@ -766,6 +766,7 @@ GravityRateTooltip                 = Número de dias de baixa médica por horas 
 FrequencyRateTF2Tooltip            = Número de acidentes com e sem baixa médica, primeiros socorros excluídos, por horas trabalhadas x 1 000 000
 FrequencyRateTF3Tooltip            = Número de acidentes com baixa, sem baixa e de primeiros socorros por horas trabalhadas x 1 000 000<br>Primeiros socorros: acidente sem baixa inscrito no registo de acidentes ligeiros
 GravityIndexTooltip                = Soma das taxas de incapacidade permanente por horas trabalhadas x 1 000 000
+CommutingAccidentsExcluded         = Acidentes in itinere excluídos
 NbWorkedHoursTooltip               = O número de horas trabalhadas foi introduzido manualmente
 DocumentGeneratedWithVersioning    = Documento gerado durante a criação de versão
 

@@ -766,6 +766,7 @@ GravityRateTooltip                 = Numero di giorni di assenza dal lavoro per 
 FrequencyRateTF2Tooltip            = Numero di infortuni con e senza assenza dal lavoro, primo soccorso escluso, per ore lavorate x 1 000 000
 FrequencyRateTF3Tooltip            = Numero di infortuni con assenza, senza assenza e di primo soccorso per ore lavorate x 1 000 000<br>Primo soccorso: infortunio senza assenza iscritto nel registro degli infortuni lievi
 GravityIndexTooltip                = Somma dei gradi di inabilità permanente per ore lavorate x 1 000 000
+CommutingAccidentsExcluded         = Infortuni in itinere esclusi
 NbWorkedHoursTooltip               = Il numero di ore lavorate è stato inserito manualmente
 DocumentGeneratedWithVersioning    = Documento generato durante il versionamento
 

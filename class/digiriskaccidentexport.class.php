@@ -738,6 +738,9 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
 
         $nbAccidents    = count($records);
         $commuting      = 0;
+        // The indicators leave the commuting accidents out, as on the dashboard (#6268)
+        $workAccidents  = 0;
+        $workDays       = 0;
         $withWorkStop   = 0;
         $nbWorkStops    = 0;
         $days           = 0;
@@ -753,7 +756,10 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
         $first          = 0;
         $last           = 0;
         foreach ($records as $record) {
-            $commuting      += $record['accident']->accident_type == 1 ? 1 : 0;
+            $isCommuting     = $record['accident']->accident_type == Accident::TYPE_COMMUTING;
+            $commuting      += $isCommuting ? 1 : 0;
+            $workAccidents  += !$isCommuting && !empty($record['workStops']) ? 1 : 0;
+            $workDays       += $isCommuting ? 0 : $record['days'];
             $withWorkStop   += !empty($record['workStops']) ? 1 : 0;
             $nbWorkStops    += count($record['workStops']);
             $days           += $record['days'];
@@ -785,6 +791,7 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
         $employees   = (new Evaluator($this->db))->getNbEmployees();
         $nbEmployees = (int) ($employees['nbemployees'] ?? 0);
         $workedHours = (float) getWorkedHours();
+        $commutingHelp = '. ' . $langs->transnoentities('CommutingAccidentsExcluded');
 
         $row = $this->writeSummaryKeyFigures($row, [
             ['label' => $langs->transnoentities('AccidentXlsxAccidentsNumber'), 'value' => $nbAccidents],
@@ -803,9 +810,9 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
             ['label' => $langs->transnoentities('DigiriskXlsxActions'), 'value' => $nbActions],
             ['label' => $langs->transnoentities('DigiriskXlsxActionsDone'), 'value' => $nbDone, 'total' => $nbActions],
             ['label' => $langs->transnoentities('DigiriskXlsxActionsOverdue'), 'value' => $nbOverdue, 'total' => $nbActions],
-            ['label' => $langs->transnoentities('FrequencyIndex'), 'value' => $nbEmployees > 0 ? round($withWorkStop / $nbEmployees * 1000, 2) : null, 'format' => 'decimal2', 'help' => $langs->transnoentities('AccidentXlsxFrequencyIndexHelp', $nbEmployees)],
-            ['label' => $langs->transnoentities('FrequencyRate'), 'value' => $workedHours > 0 ? round($withWorkStop / $workedHours * 1000000, 2) : null, 'format' => 'decimal2', 'help' => $langs->transnoentities('AccidentXlsxFrequencyRateHelp', price2num($workedHours, 0))],
-            ['label' => $langs->transnoentities('GravityRate'), 'value' => $workedHours > 0 ? round($days / $workedHours * 1000, 2) : null, 'format' => 'decimal2', 'help' => $langs->transnoentities('AccidentXlsxGravityRateHelp', price2num($workedHours, 0))],
+            ['label' => $langs->transnoentities('FrequencyIndex'), 'value' => $nbEmployees > 0 ? round($workAccidents / $nbEmployees * 1000, 2) : null, 'format' => 'decimal2', 'help' => $langs->transnoentities('AccidentXlsxFrequencyIndexHelp', $nbEmployees) . $commutingHelp],
+            ['label' => $langs->transnoentities('FrequencyRate'), 'value' => $workedHours > 0 ? round($workAccidents / $workedHours * 1000000, 2) : null, 'format' => 'decimal2', 'help' => $langs->transnoentities('AccidentXlsxFrequencyRateHelp', price2num($workedHours, 0)) . $commutingHelp],
+            ['label' => $langs->transnoentities('GravityRate'), 'value' => $workedHours > 0 ? round($workDays / $workedHours * 1000, 2) : null, 'format' => 'decimal2', 'help' => $langs->transnoentities('AccidentXlsxGravityRateHelp', price2num($workedHours, 0)) . $commutingHelp],
         ]);
 
         if (!empty($buckets)) {

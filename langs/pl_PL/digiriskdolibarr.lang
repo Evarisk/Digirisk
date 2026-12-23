@@ -766,6 +766,7 @@ GravityRateTooltip                 = Liczba dni zwolnienia lekarskiego na przepr
 FrequencyRateTF2Tooltip            = Liczba wypadków ze zwolnieniem lekarskim i bez, z wyłączeniem pierwszej pomocy, na przepracowane godziny x 1 000 000
 FrequencyRateTF3Tooltip            = Liczba wypadków ze zwolnieniem, bez zwolnienia i z pierwszą pomocą na przepracowane godziny x 1 000 000<br>Pierwsza pomoc: wypadek bez zwolnienia lekarskiego wpisany do rejestru lekkich wypadków
 GravityIndexTooltip                = Suma stopni trwałej niezdolności do pracy na przepracowane godziny x 1 000 000
+CommutingAccidentsExcluded         = Bez wypadków w drodze do pracy
 NbWorkedHoursTooltip               = Liczba przepracowanych godzin została wprowadzona ręcznie
 DocumentGeneratedWithVersioning    = Dokument wygenerowany podczas wersjonowania
 

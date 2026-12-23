@@ -766,6 +766,7 @@ GravityRateTooltip                 = Aantal dagen ziekteverzuim per gewerkte ure
 FrequencyRateTF2Tooltip            = Aantal ongevallen met en zonder werkverzuim, eerste hulp niet inbegrepen, per gewerkte uren x 1 000 000
 FrequencyRateTF3Tooltip            = Aantal ongevallen met verzuim, zonder verzuim en met eerste hulp per gewerkte uren x 1 000 000<br>Eerste hulp: ongeval zonder verzuim, ingeschreven in het register van lichte ongevallen
 GravityIndexTooltip                = Som van de percentages blijvende arbeidsongeschiktheid per gewerkte uren x 1 000 000
+CommutingAccidentsExcluded         = Woon-werkongevallen niet meegerekend
 NbWorkedHoursTooltip               = Het aantal gewerkte uren is handmatig ingevoerd
 DocumentGeneratedWithVersioning    = Document gegenereerd bij het versiebeheer
 

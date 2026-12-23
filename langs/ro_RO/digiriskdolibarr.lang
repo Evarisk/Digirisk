@@ -766,6 +766,7 @@ GravityRateTooltip                 = Numărul de zile de concediu medical per or
 FrequencyRateTF2Tooltip            = Numărul de accidente cu și fără concediu medical, fără prim ajutor, per ore lucrate x 1 000 000
 FrequencyRateTF3Tooltip            = Numărul de accidente cu concediu, fără concediu și de prim ajutor per ore lucrate x 1 000 000<br>Prim ajutor: accident fără incapacitate de muncă înscris în registrul accidentelor ușoare
 GravityIndexTooltip                = Suma gradelor de incapacitate permanentă per ore lucrate x 1 000 000
+CommutingAccidentsExcluded         = Fără accidentele de traseu
 NbWorkedHoursTooltip               = Numărul de ore lucrate a fost introdus manual
 DocumentGeneratedWithVersioning    = Document generat la crearea versiunii
 

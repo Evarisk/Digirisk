@@ -108,6 +108,11 @@ class Accident extends SaturneObject
     public const WITHOUT_FIRST_AID_FILTER = 'nofirstaid';
 
     /**
+     * @var int Value of the field accident_type of a commuting accident, the others being accidents at work
+     */
+    public const TYPE_COMMUTING = 1;
+
+    /**
      * @var string Criteria of the accident list matching the accidents declared from a register
      */
     public const WITH_REGISTER_FILTER = 'with';
@@ -428,10 +433,15 @@ class Accident extends SaturneObject
      * A work stop deleted from the card keeps its line with a negative status: it is left out, as is the work stop
      * of an accident the counts leave out (#6260).
      *
+     * The frequency and gravity indicators measure the accidents at work: they are made on the same accidents without
+     * the commuting ones (#6268), given apart so that the other counts still hold every accident.
+     *
      * @param  int   $startDate Start of the range, included (0 for no range)
      * @param  int   $endDate   End of the range, excluded (0 for no range)
      * @return array            Accidents ('accidents'), the same ones by type ('accidentsByType', see
-     *                          getAccidentsByType()) and work stops of accidents ('accidentsWithWorkStops')
+     *                          getAccidentsByType()) and work stops of accidents ('accidentsWithWorkStops'); then the
+     *                          three of them without the commuting accidents ('workAccidents', 'workAccidentsByType',
+     *                          'workAccidentsWithWorkStops')
      * @throws Exception
      */
     public function getDashboardAccidents(int $startDate = 0, int $endDate = 0): array
@@ -448,12 +458,27 @@ class Accident extends SaturneObject
         $accidents              = $this->fetchAll('', '', 0, 0, ['customsql' => $accidentFilter]);
 
         // A failed fetch returns -1, which the counts can not take
-        $accidents = is_array($accidents) ? $accidents : [];
+        $accidents              = is_array($accidents) ? $accidents : [];
+        $accidentsWithWorkStops = is_array($accidentsWithWorkStops) ? $accidentsWithWorkStops : [];
+        $accidentsByType        = $this->getAccidentsByType($accidents);
+
+        // Read from the table and not from the accidents above: a work stop of the range may be the one of an older accident
+        $commutingAccidentIds = $this->getFilteredAccidentIds(' AND t.accident_type = \'' . self::TYPE_COMMUTING . '\'');
+        $isWorkAccident       = static function (SaturneObject $accident) use ($commutingAccidentIds): bool {
+            return !isset($commutingAccidentIds[$accident->id]);
+        };
 
         return [
-            'accidents'              => $accidents,
-            'accidentsByType'        => $this->getAccidentsByType($accidents),
-            'accidentsWithWorkStops' => is_array($accidentsWithWorkStops) ? $accidentsWithWorkStops : [],
+            'accidents'                  => $accidents,
+            'accidentsByType'            => $accidentsByType,
+            'accidentsWithWorkStops'     => $accidentsWithWorkStops,
+            'workAccidents'              => array_filter($accidents, $isWorkAccident),
+            'workAccidentsByType'        => array_map(static function (array $accidentsOfType) use ($isWorkAccident): array {
+                return array_filter($accidentsOfType, $isWorkAccident);
+            }, $accidentsByType),
+            'workAccidentsWithWorkStops' => array_filter($accidentsWithWorkStops, static function (AccidentWorkStop $workStop) use ($commutingAccidentIds): bool {
+                return !isset($commutingAccidentIds[$workStop->fk_accident]);
+            }),
         ];
     }
 
@@ -562,14 +587,16 @@ class Accident extends SaturneObject
         $evaluator                   = new Evaluator($this->db);
         $employees                   = $evaluator->getNbEmployees();
         $arrayNbAccidentsByEmployees = $this->getNbAccidentsByEmployees($accidents, $employees);
-        $arrayFrequencyIndex         = $this->getFrequencyIndex($accidentsByType['withWorkStop'], $employees);
-        $arrayFrequencyRate          = $this->getFrequencyRate($accidentsByType['withWorkStop']);
-        $arrayFrequencyRateTF2       = $this->getFrequencyRate($accidentsByType['withWorkStop'] + $accidentsByType['withoutWorkStop']);
-        $arrayFrequencyRateTF3       = $this->getFrequencyRate($accidents);
-        $arrayGravityRate            = $this->getGravityRate($accidentsWithWorkStops);
-        $arrayGravityIndex           = $this->getGravityIndex($accidents);
+        $workAccidentsByType         = $dashboardAccidents['workAccidentsByType'];
+        $arrayFrequencyIndex         = $this->getFrequencyIndex($workAccidentsByType['withWorkStop'], $employees);
+        $arrayFrequencyRate          = $this->getFrequencyRate($workAccidentsByType['withWorkStop']);
+        $arrayFrequencyRateTF2       = $this->getFrequencyRate($workAccidentsByType['withWorkStop'] + $workAccidentsByType['withoutWorkStop']);
+        $arrayFrequencyRateTF3       = $this->getFrequencyRate($dashboardAccidents['workAccidents']);
+        $arrayGravityRate            = $this->getGravityRate($dashboardAccidents['workAccidentsWithWorkStops']);
+        $arrayGravityIndex           = $this->getGravityIndex($dashboardAccidents['workAccidents']);
 
-        $workedHoursTooltip = ($conf->global->DIGIRISKDOLIBARR_NB_WORKED_HOURS > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_WORKED_HOURS) ? '<br>' . $langs->transnoentities('NbWorkedHoursTooltip') : '';
+        $commutingTooltip   = '<br>' . $langs->transnoentities('CommutingAccidentsExcluded');
+        $workedHoursTooltip = $commutingTooltip . (($conf->global->DIGIRISKDOLIBARR_NB_WORKED_HOURS > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_WORKED_HOURS) ? '<br>' . $langs->transnoentities('NbWorkedHoursTooltip') : '');
 
         // dol_time_plus_duree
 
@@ -616,7 +643,7 @@ class Accident extends SaturneObject
                     $arrayFrequencyRateTF3['frequencyrate'], $arrayGravityRate['gravityrate'], $arrayGravityIndex['gravityindex']
                 ],
                 'tooltip'    => [
-                    (($conf->global->DIGIRISKDOLIBARR_NB_EMPLOYEES > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES) ? $langs->transnoentities('FrequencyIndexTooltip') . '<br>' . $langs->transnoentities('NbEmployeesConfTooltip') : $langs->transnoentities('FrequencyIndexTooltip')),
+                    (($conf->global->DIGIRISKDOLIBARR_NB_EMPLOYEES > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES) ? $langs->transnoentities('FrequencyIndexTooltip') . $commutingTooltip . '<br>' . $langs->transnoentities('NbEmployeesConfTooltip') : $langs->transnoentities('FrequencyIndexTooltip') . $commutingTooltip),
                     $langs->transnoentities('FrequencyRateTooltip') . $workedHoursTooltip,
                     $langs->transnoentities('FrequencyRateTF2Tooltip') . $workedHoursTooltip,
                     $langs->transnoentities('FrequencyRateTF3Tooltip') . $workedHoursTooltip,

@@ -2697,7 +2697,7 @@ class DigiriskDolibarr extends SaturneApi
 	}
 
 	/**
-	 * Get frequency index (number accidents with DIAT by employees) x 1000.
+	 * Get frequency index (number accidents with DIAT by employees) x 1000, commuting accidents left out.
 	 *
 	 * @param  integer       $entity Entity ID
 	 *
@@ -2723,11 +2723,11 @@ class DigiriskDolibarr extends SaturneApi
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
 		$employees          = (new Evaluator($this->db))->getNbEmployees();
-		return $accident->getFrequencyIndex($dashboardAccidents['accidentsByType']['withWorkStop'], $employees);
+		return $accident->getFrequencyIndex($dashboardAccidents['workAccidentsByType']['withWorkStop'], $employees);
 	}
 
 	/**
-	 * Get frequency rate (number accidents with DIAT by working hours) x 1 000 000.
+	 * Get frequency rate (number accidents with DIAT by working hours) x 1 000 000, commuting accidents left out.
 	 *
 	 * @param  integer       $entity Entity ID
 	 *
@@ -2752,11 +2752,11 @@ class DigiriskDolibarr extends SaturneApi
 
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
-		return $accident->getFrequencyRate($dashboardAccidents['accidentsByType']['withWorkStop']);
+		return $accident->getFrequencyRate($dashboardAccidents['workAccidentsByType']['withWorkStop']);
 	}
 
 	/**
-	 * Get gravity rate (number workstop days by working hours) x 1 000.
+	 * Get gravity rate (number workstop days by working hours) x 1 000, commuting accidents left out.
 	 *
 	 * @param  integer       $entity Entity ID
 	 *
@@ -2781,7 +2781,7 @@ class DigiriskDolibarr extends SaturneApi
 
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
-		return $accident->getGravityRate($dashboardAccidents['accidentsWithWorkStops']);
+		return $accident->getGravityRate($dashboardAccidents['workAccidentsWithWorkStops']);
 	}
 
 	// DIGIRISKRESOURCES
