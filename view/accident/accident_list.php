@@ -115,6 +115,9 @@ $object->fields['fk_element']['type']      = 'integer:DigiriskElement:digiriskdo
 $object->fields['fk_element']['noedit']    = 1;
 $object->fields['accident_type']['noedit'] = 1;
 $object->fields['accident_date']['noedit'] = 1;
+
+// Checked by the card, which refuses a rate over 100
+$object->fields['incapacity_rate']['noedit'] = 1;
 $object->fields['description']['csslist']  = 'minwidth300';
 
 // The card does not edit the creation date, the list must not either
@@ -137,9 +140,9 @@ foreach ($object->fields as $key => $val) {
     }
 }
 
-// Criteria carried by no field of the accident: the work stops and the register are read on other tables by the
-// printFieldListWhere hook. Kept in $search so the list carries them over when sorted or paged
-foreach (['workstop', 'register'] as $key) {
+// Criteria carried by no field of the accident: the work stops, the register and the investigation are read on other
+// tables by the printFieldListWhere hook. Kept in $search so the list carries them over when sorted or paged
+foreach (['workstop', 'register', 'investigation'] as $key) {
     if (GETPOST('search_' . $key, 'aZ09') !== '') {
         $search[$key] = GETPOST('search_' . $key, 'aZ09');
     }
@@ -222,12 +225,13 @@ if (empty($resHook)) {
                 $search[$key . '_dtend']   = '';
             }
         }
-        $search['workstop']   = '';
-        $search['register']   = '';
-        $searchAll            = '';
-        $toselect             = [];
-        $search_array_options = [];
-        $searchCategories     = [];
+        $search['workstop']      = '';
+        $search['register']      = '';
+        $search['investigation'] = '';
+        $searchAll               = '';
+        $toselect                = [];
+        $search_array_options    = [];
+        $searchCategories        = [];
     }
     if (GETPOST('button_removefilter_x', 'alpha') || GETPOST('button_removefilter.x', 'alpha') || GETPOST('button_removefilter', 'alpha')
         || GETPOST('button_search_x', 'alpha') || GETPOST('button_search.x', 'alpha') || GETPOST('button_search', 'alpha')) {
@@ -278,7 +282,12 @@ if (empty($resHook)) {
         $export->addExtraFieldFilters($extrafields, $object->table_element, $extraFieldCriteria);
 
         // Criteria the list reads on other tables than the accident one
-        $workStopFilterLabels = [Accident::ANY_WORK_STOP_FILTER => 'AccidentWithDIAT', Accident::NO_WORK_STOP_FILTER => 'AccidentWithoutDIAT'];
+        $workStopFilterLabels = [
+            Accident::ANY_WORK_STOP_FILTER     => 'AccidentTypeWithWorkStop',
+            Accident::NO_WORK_STOP_FILTER      => 'AccidentWithoutAnyWorkStop',
+            Accident::WITHOUT_FIRST_AID_FILTER => 'AccidentTypeWithoutWorkStop',
+            Accident::FIRST_AID_FILTER         => 'AccidentTypeFirstAid'
+        ];
         foreach (array_keys(Accident::WORK_STOP_DURATION_LIMITS) as $workStopBucket) {
             $workStopFilterLabels[$workStopBucket] = ucfirst($workStopBucket);
         }
@@ -288,6 +297,10 @@ if (empty($resHook)) {
         }
         if (isset($registerFilterLabels[$search['register'] ?? ''])) {
             $export->filters[$langs->transnoentities('AccidentRegister')] = $langs->transnoentities($registerFilterLabels[$search['register']]);
+        }
+        $investigationFilterLabels = [Accident::WITH_INVESTIGATION_FILTER => 'AccidentWithInvestigation', Accident::WITHOUT_INVESTIGATION_FILTER => 'AccidentWithoutInvestigation'];
+        if (isset($investigationFilterLabels[$search['investigation'] ?? ''])) {
+            $export->filters[$langs->transnoentities('AccidentInvestigation')] = $langs->transnoentities($investigationFilterLabels[$search['investigation']]);
         }
         if ($fromId > 0) {
             $digiriskElement = new DigiriskElement($db);

@@ -2573,7 +2573,12 @@ class DigiriskDolibarr extends SaturneApi
 
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
-		return $accident->getNbAccidents($dashboardAccidents['accidents'], $dashboardAccidents['accidentsWithWorkStops'])['data'];
+		$nbAccidents        = $accident->getNbAccidents($dashboardAccidents['accidentsByType'])['data'];
+
+		// This figure held every accident without work stop before the first aid ones were counted apart: it still does
+		$nbAccidents['accidentswithoutDIAT'] += $nbAccidents['firstaid'];
+
+		return $nbAccidents;
 	}
 
 	/**
@@ -2632,7 +2637,7 @@ class DigiriskDolibarr extends SaturneApi
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
 		$employees          = (new Evaluator($this->db))->getNbEmployees();
-		return $accident->getNbAccidentsByEmployees($dashboardAccidents['accidents'], $dashboardAccidents['accidentsWithWorkStops'], $employees);
+		return $accident->getNbAccidentsByEmployees($dashboardAccidents['accidents'], $employees);
 	}
 
 	/**
@@ -2718,7 +2723,7 @@ class DigiriskDolibarr extends SaturneApi
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
 		$employees          = (new Evaluator($this->db))->getNbEmployees();
-		return $accident->getFrequencyIndex($dashboardAccidents['accidentsWithWorkStops'], $employees);
+		return $accident->getFrequencyIndex($dashboardAccidents['accidentsByType']['withWorkStop'], $employees);
 	}
 
 	/**
@@ -2747,7 +2752,7 @@ class DigiriskDolibarr extends SaturneApi
 
 		$accident           = new Accident($this->db);
 		$dashboardAccidents = $accident->getDashboardAccidents();
-		return $accident->getFrequencyRate($dashboardAccidents['accidentsWithWorkStops']);
+		return $accident->getFrequencyRate($dashboardAccidents['accidentsByType']['withWorkStop']);
 	}
 
 	/**

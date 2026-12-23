@@ -98,6 +98,16 @@ class Accident extends SaturneObject
     public const ANY_WORK_STOP_FILTER = 'any';
 
     /**
+     * @var string Criteria of the accident list matching the accidents without work stop that needed first aid only
+     */
+    public const FIRST_AID_FILTER = 'firstaid';
+
+    /**
+     * @var string Criteria of the accident list matching the accidents without work stop that needed more than first aid
+     */
+    public const WITHOUT_FIRST_AID_FILTER = 'nofirstaid';
+
+    /**
      * @var string Criteria of the accident list matching the accidents declared from a register
      */
     public const WITH_REGISTER_FILTER = 'with';
@@ -106,6 +116,16 @@ class Accident extends SaturneObject
      * @var string Criteria of the accident list matching the accidents declared outside a register
      */
     public const WITHOUT_REGISTER_FILTER = 'without';
+
+    /**
+     * @var string Criteria of the accident list matching the accidents with an investigation, even in draft
+     */
+    public const WITH_INVESTIGATION_FILTER = 'with';
+
+    /**
+     * @var string Criteria of the accident list matching the accidents no investigation was opened for
+     */
+    public const WITHOUT_INVESTIGATION_FILTER = 'without';
 
     /**
      * @var int Timestamp of the first day the dashboard covers, 0 when it covers every year
@@ -176,6 +196,7 @@ class Accident extends SaturneObject
 		'accident_location' => ['type' => 'html',         'label' => 'AccidentLocation', 'enabled' => '1', 'position' => 96, 'notnull' => -1, 'visible' => 3,  'css' => 'minwidth150',],
 		'accident_date'     => ['type' => 'datetime',     'label' => 'AccidentDate',     'enabled' => '1', 'position' => 100, 'notnull' => -1, 'visible' => 1, 'css' => 'minwidth150',],
 		'description'       => ['type' => 'html',         'label' => 'Description',      'enabled' => '1', 'position' => 110, 'notnull' => -1, 'visible' => 1,],
+		'incapacity_rate'   => ['type' => 'double(5,2)',  'label' => 'IncapacityRate',   'enabled' => '1', 'position' => 115, 'notnull' => 0, 'visible' => -1, 'help' => 'IncapacityRateHelp', 'csslist' => 'right'],
 		'photo'             => ['type' => 'text',         'label' => 'Photo',            'enabled' => '1', 'position' => 120, 'notnull' => -1, 'visible' => 3,],
 		'external_accident' => ['type' => 'smallint',     'label' => 'ExternalAccident', 'enabled' => '1', 'position' => 130, 'notnull' => -1, 'visible' => 3, 'arrayofkeyval' => ['1' => 'No', '2' => 'Yes', '3' => 'Other'],],
 		'fk_project'        => ['type' => 'integer',      'label' => 'FKProject',        'enabled' => '1', 'position' => 140, 'notnull' => 1, 'visible' => 0,],
@@ -187,6 +208,11 @@ class Accident extends SaturneObject
 	public $label;
 	public $accident_date;
 	public $description;
+
+	/**
+	 * @var float|string|null Rate of permanent incapacity of the victim, in percent, null as long as it is not notified
+	 */
+	public $incapacity_rate;
 	public $photo;
 	public $accident_type;
 	public $external_accident;
@@ -404,7 +430,8 @@ class Accident extends SaturneObject
      *
      * @param  int   $startDate Start of the range, included (0 for no range)
      * @param  int   $endDate   End of the range, excluded (0 for no range)
-     * @return array            Accidents ('accidents') and work stops of accidents ('accidentsWithWorkStops')
+     * @return array            Accidents ('accidents'), the same ones by type ('accidentsByType', see
+     *                          getAccidentsByType()) and work stops of accidents ('accidentsWithWorkStops')
      * @throws Exception
      */
     public function getDashboardAccidents(int $startDate = 0, int $endDate = 0): array
@@ -421,10 +448,69 @@ class Accident extends SaturneObject
         $accidents              = $this->fetchAll('', '', 0, 0, ['customsql' => $accidentFilter]);
 
         // A failed fetch returns -1, which the counts can not take
+        $accidents = is_array($accidents) ? $accidents : [];
+
         return [
-            'accidents'              => is_array($accidents) ? $accidents : [],
+            'accidents'              => $accidents,
+            'accidentsByType'        => $this->getAccidentsByType($accidents),
             'accidentsWithWorkStops' => is_array($accidentsWithWorkStops) ? $accidentsWithWorkStops : [],
         ];
+    }
+
+    /**
+     * Sort accidents by the type the frequency rates are made on (#4346)
+     *
+     * With a work stop, whatever the day it starts; without work stop but entered in the register of minor accidents,
+     * on the CERFA tab, which holds the accidents that needed first aid only; without work stop otherwise. The types
+     * are read with the criteria of the accident list, so a figure and the list it opens hold the same accidents.
+     *
+     * @param  array $accidents Array of accidents
+     * @return array            Accidents of each type ('withWorkStop', 'withoutWorkStop', 'firstAid')
+     */
+    public function getAccidentsByType(array $accidents): array
+    {
+        $accidentsByType = ['withWorkStop' => [], 'withoutWorkStop' => [], 'firstAid' => []];
+        if (empty($accidents)) {
+            return $accidentsByType;
+        }
+
+        $withWorkStop = $this->getFilteredAccidentIds($this->getWorkStopSqlFilter(self::ANY_WORK_STOP_FILTER));
+        $firstAid     = $this->getFilteredAccidentIds($this->getWorkStopSqlFilter(self::FIRST_AID_FILTER));
+        foreach ($accidents as $key => $accident) {
+            if (isset($withWorkStop[$accident->id])) {
+                $type = 'withWorkStop';
+            } else {
+                $type = isset($firstAid[$accident->id]) ? 'firstAid' : 'withoutWorkStop';
+            }
+            $accidentsByType[$type][$key] = $accident;
+        }
+
+        return $accidentsByType;
+    }
+
+    /**
+     * Get the ids of the accidents matching a criteria of the accident list
+     *
+     * @param  string $sqlFilter SQL criteria, starting with AND, on the accident table aliased "t"
+     * @return array             Ids of the accidents, as keys and values
+     */
+    protected function getFilteredAccidentIds(string $sqlFilter): array
+    {
+        $accidentIds = [];
+
+        $sql   = 'SELECT t.rowid FROM ' . MAIN_DB_PREFIX . $this->table_element . ' as t';
+        $sql  .= ' WHERE t.entity IN (' . getEntity($this->element) . ')' . $sqlFilter;
+        $resql = $this->db->query($sql);
+        if (!$resql) {
+            dol_syslog(__METHOD__ . ' ' . $this->db->lasterror(), LOG_ERR);
+            return $accidentIds;
+        }
+        while ($obj = $this->db->fetch_object($resql)) {
+            $accidentIds[(int) $obj->rowid] = (int) $obj->rowid;
+        }
+        $this->db->free($resql);
+
+        return $accidentIds;
     }
 
     /**
@@ -461,6 +547,7 @@ class Accident extends SaturneObject
         $dashboardAccidents     = $year == -1 ? $this->getDashboardAccidents() : $this->getDashboardAccidents($startDate, $endDate);
         $accidents              = $dashboardAccidents['accidents'];
         $accidentsWithWorkStops = $dashboardAccidents['accidentsWithWorkStops'];
+        $accidentsByType        = $dashboardAccidents['accidentsByType'];
         $digiriskElement        = new DigiriskElement($db);
         $digiriskElements       = $digiriskElement->fetchDigiriskElementFlat(0);
 
@@ -469,13 +556,20 @@ class Accident extends SaturneObject
 
         $arrayNbPresquAccidents        = $this->getNbPresquAccidents();
         $arrayNbAccidentInvestigations = $this->getNbAccidentInvestigations();
+        $nbAccidentsToInvestigate      = $this->getNbAccidentsWithoutInvestigation($accidents)['nbaccidentswithoutinvestigation'];
+        $accidentsToInvestigateLink    = '<a href="' . dol_escape_htmltag($this->getAccidentListUrl(['search_investigation=' . self::WITHOUT_INVESTIGATION_FILTER])) . '">' . $nbAccidentsToInvestigate . '</a>';
 
         $evaluator                   = new Evaluator($this->db);
         $employees                   = $evaluator->getNbEmployees();
-        $arrayNbAccidentsByEmployees = $this->getNbAccidentsByEmployees($accidents, $accidentsWithWorkStops, $employees);
-        $arrayFrequencyIndex         = $this->getFrequencyIndex($accidentsWithWorkStops, $employees);
-        $arrayFrequencyRate          = $this->getFrequencyRate($accidentsWithWorkStops);
+        $arrayNbAccidentsByEmployees = $this->getNbAccidentsByEmployees($accidents, $employees);
+        $arrayFrequencyIndex         = $this->getFrequencyIndex($accidentsByType['withWorkStop'], $employees);
+        $arrayFrequencyRate          = $this->getFrequencyRate($accidentsByType['withWorkStop']);
+        $arrayFrequencyRateTF2       = $this->getFrequencyRate($accidentsByType['withWorkStop'] + $accidentsByType['withoutWorkStop']);
+        $arrayFrequencyRateTF3       = $this->getFrequencyRate($accidents);
         $arrayGravityRate            = $this->getGravityRate($accidentsWithWorkStops);
+        $arrayGravityIndex           = $this->getGravityIndex($accidents);
+
+        $workedHoursTooltip = ($conf->global->DIGIRISKDOLIBARR_NB_WORKED_HOURS > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_WORKED_HOURS) ? '<br>' . $langs->transnoentities('NbWorkedHoursTooltip') : '';
 
         // dol_time_plus_duree
 
@@ -505,27 +599,36 @@ class Accident extends SaturneObject
                 'title'      => $langs->transnoentities('Accidents'),
                 'picto'      => 'fas fa-user-injured',
                 'pictoColor' => '#F39B1F',
-                'label'      => [$langs->transnoentities('DayWithoutAccident') ?? '', $langs->transnoentities('WorkStopDays') ?? '', $langs->transnoentities('NbAccidentsByEmployees') ?? '', $langs->transnoentities('NbPresquAccidents') ?? '', $langs->transnoentities('NbAccidentInvestigations') ?? ''],
-                'content'    => [$arrayNbDaysWithoutAccident['daywithoutaccident'] ?? 0, $arrayNbWorkstopDays['nbworkstopdays'] ?? 0, $arrayNbAccidentsByEmployees['nbaccidentsbyemployees'] ?? 0, $arrayNbPresquAccidents['nbpresquaccidents'] ?? 0, $arrayNbAccidentInvestigations['nbaccidentinvestigations'] ?? 0],
+                'label'      => [$langs->transnoentities('DayWithoutAccident') ?? '', $langs->transnoentities('WorkStopDays') ?? '', $langs->transnoentities('NbAccidentsByEmployees') ?? '', $langs->transnoentities('NbPresquAccidents') ?? '', $langs->transnoentities('NbAccidentInvestigations') ?? '', $langs->transnoentities('NbAccidentsWithoutInvestigation')],
+                'content'    => [$arrayNbDaysWithoutAccident['daywithoutaccident'] ?? 0, $arrayNbWorkstopDays['nbworkstopdays'] ?? 0, $arrayNbAccidentsByEmployees['nbaccidentsbyemployees'] ?? 0, $arrayNbPresquAccidents['nbpresquaccidents'] ?? 0, $arrayNbAccidentInvestigations['nbaccidentinvestigations'] ?? 0, $accidentsToInvestigateLink],
                 'widgetName' => $langs->transnoentities('Accident')
             ],
             'accidentrateindicator' => [
                 'title'      => $langs->transnoentities('Frequency'),
                 'picto'      => 'fas fa-chart-bar',
                 'pictoColor' => '#9735FF',
-                'label'      => [$langs->transnoentities('FrequencyIndex') ?? '', $langs->transnoentities('FrequencyRate') ?? '', $langs->transnoentities('GravityRate') ?? ''],
-                'content'    => [$arrayFrequencyIndex['frequencyindex'] ?? 0, $arrayFrequencyRate['frequencyrate'] ?? 0, $arrayGravityRate['gravityrate'] ?? 0],
+                'label'      => [
+                    $langs->transnoentities('FrequencyIndex'), $langs->transnoentities('FrequencyRate'), $langs->transnoentities('FrequencyRateTF2'),
+                    $langs->transnoentities('FrequencyRateTF3'), $langs->transnoentities('GravityRate'), $langs->transnoentities('GravityIndex')
+                ],
+                'content'    => [
+                    $arrayFrequencyIndex['frequencyindex'], $arrayFrequencyRate['frequencyrate'], $arrayFrequencyRateTF2['frequencyrate'],
+                    $arrayFrequencyRateTF3['frequencyrate'], $arrayGravityRate['gravityrate'], $arrayGravityIndex['gravityindex']
+                ],
                 'tooltip'    => [
                     (($conf->global->DIGIRISKDOLIBARR_NB_EMPLOYEES > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_EMPLOYEES) ? $langs->transnoentities('FrequencyIndexTooltip') . '<br>' . $langs->transnoentities('NbEmployeesConfTooltip') : $langs->transnoentities('FrequencyIndexTooltip')),
-                    (($conf->global->DIGIRISKDOLIBARR_NB_WORKED_HOURS > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_WORKED_HOURS) ? $langs->transnoentities('FrequencyRateTooltip') . '<br>' . $langs->transnoentities('NbWorkedHoursTooltip') : $langs->transnoentities('FrequencyRateTooltip')),
-                    (($conf->global->DIGIRISKDOLIBARR_NB_WORKED_HOURS > 0 && $conf->global->DIGIRISKDOLIBARR_MANUAL_INPUT_NB_WORKED_HOURS) ? $langs->transnoentities('GravityRateTooltip') . '<br>' . $langs->transnoentities('NbWorkedHoursTooltip') : $langs->transnoentities('GravityRateTooltip'))
+                    $langs->transnoentities('FrequencyRateTooltip') . $workedHoursTooltip,
+                    $langs->transnoentities('FrequencyRateTF2Tooltip') . $workedHoursTooltip,
+                    $langs->transnoentities('FrequencyRateTF3Tooltip') . $workedHoursTooltip,
+                    $langs->transnoentities('GravityRateTooltip') . $workedHoursTooltip,
+                    $langs->transnoentities('GravityIndexTooltip') . $workedHoursTooltip
                 ],
                 'widgetName' => $langs->transnoentities('AccidentRateIndicator')
             ],
         ];
 
         if (empty($dashboardConfig->graphs->AccidentRepartition->hide)) {
-            $array['graphs'][] = $this->getNbAccidents($accidents, $accidentsWithWorkStops);
+            $array['graphs'][] = $this->getNbAccidents($accidentsByType);
         } else {
             $array['disabledGraphs']['AccidentRepartition'] = $langs->transnoentities('AccidentRepartition');
         }
@@ -575,13 +678,12 @@ class Accident extends SaturneObject
     }
 
     /**
-     * Get number accidents
+     * Get number accidents by type: with a work stop, without one, first aid only
      *
-     * @param array $accidents              Array of accidents
-     * @param array $accidentsWithWorkStops Array of accidents with work stops
+     * @param  array $accidentsByType Accidents of each type, as getAccidentsByType() sorts them
      * @return array
      */
-    public function getNbAccidents(array $accidents = [], array $accidentsWithWorkStops = []): array
+    public function getNbAccidents(array $accidentsByType): array
     {
         global $conf, $langs;
 
@@ -599,21 +701,27 @@ class Accident extends SaturneObject
 
         $array['labels'] = [
             'accidents' => [
-                'label' => $langs->transnoentities('AccidentWithDIAT'),
+                'label' => $langs->transnoentities('AccidentTypeWithWorkStop'),
                 'color' => '#e05353'
             ],
             'accidentswithoutDIAT' => [
-                'label' => $langs->transnoentities('AccidentWithoutDIAT'),
+                'label' => $langs->transnoentities('AccidentTypeWithoutWorkStop'),
                 'color' => '#e9ad4f'
+            ],
+            'firstaid' => [
+                'label' => $langs->transnoentities('AccidentTypeFirstAid'),
+                'color' => '#4caf50'
             ],
         ];
 
-        $array['data']['accidents']            = $this->countAccidentsWithWorkStop($accidentsWithWorkStops);
-        $array['data']['accidentswithoutDIAT'] = max(0, count($accidents) - $array['data']['accidents']);
+        $array['data']['accidents']            = count($accidentsByType['withWorkStop']);
+        $array['data']['accidentswithoutDIAT'] = count($accidentsByType['withoutWorkStop']);
+        $array['data']['firstaid']             = count($accidentsByType['firstAid']);
 
         $array['morehtmlright'] = SaturneDashboard::getGraphOptionsInput(['links' => [
             $this->getAccidentListUrl(['search_workstop=' . self::ANY_WORK_STOP_FILTER]),
-            $this->getAccidentListUrl(['search_workstop=' . self::NO_WORK_STOP_FILTER])
+            $this->getAccidentListUrl(['search_workstop=' . self::WITHOUT_FIRST_AID_FILTER]),
+            $this->getAccidentListUrl(['search_workstop=' . self::FIRST_AID_FILTER])
         ]]);
 
         return $array;
@@ -726,17 +834,14 @@ class Accident extends SaturneObject
     /**
      * Get number accidents by employees
      *
-     * @param  array $accidents              Array of accidents
-     * @param  array $accidentsWithWorkStops Array of accidents with work stops
-     * @param  array $employees              Array of employees
+     * @param  array $accidents Array of accidents
+     * @param  array $employees Array of employees
      * @return array
      */
-    public function getNbAccidentsByEmployees(array $accidents = [], array $accidentsWithWorkStops = [], array $employees = []): array
+    public function getNbAccidentsByEmployees(array $accidents = [], array $employees = []): array
     {
-        $arrayNbAccidents = $this->getNbAccidents($accidents, $accidentsWithWorkStops);
-        if ($employees['nbemployees'] > 0 && ($arrayNbAccidents['data']['accidents'] + $arrayNbAccidents['data']['accidentswithoutDIAT']) > 0) {
-            $nbAccidentsByEmployees          = ($arrayNbAccidents['data']['accidents'] + $arrayNbAccidents['data']['accidentswithoutDIAT']) / $employees['nbemployees'];
-            $array['nbaccidentsbyemployees'] = price2Num($nbAccidentsByEmployees, 2);
+        if ($employees['nbemployees'] > 0 && count($accidents) > 0) {
+            $array['nbaccidentsbyemployees'] = price2Num(count($accidents) / $employees['nbemployees'], 2);
         } else {
             $array['nbaccidentsbyemployees'] = 'N/A';
         }
@@ -798,30 +903,30 @@ class Accident extends SaturneObject
     }
 
     /**
-     * Count the accidents a list of work stops belongs to
+     * Get number accidents without investigation
      *
-     * An accident stopping work twice, the second time as an extension of the first for instance, is one accident:
-     * counting the work stops raised the frequencies and made the other part of the pie negative (#6260)
-     *
-     * @param  array $accidentsWithWorkStops Array of work stops
-     * @return int                           Number of accidents
+     * @param  array $accidents Array of accidents
+     * @return array
      */
-    protected function countAccidentsWithWorkStop(array $accidentsWithWorkStops): int
+    public function getNbAccidentsWithoutInvestigation(array $accidents = []): array
     {
-        return count(array_unique(array_column($accidentsWithWorkStops, 'fk_accident')));
+        $accidentIds = $this->getFilteredAccidentIds($this->getInvestigationSqlFilter(self::WITHOUT_INVESTIGATION_FILTER));
+
+        return ['nbaccidentswithoutinvestigation' => count(array_intersect(array_column($accidents, 'id'), $accidentIds))];
     }
 
     /**
      * Get frequency index (number accidents with DIAT by employees) x 1000
      *
-     * @param  array $accidentsWithWorkStops Array of accidents with work stops
-     * @param  array $employees              Array of employees
+     * @param  array $accidentsWithWorkStop Array of accidents with a work stop, one line per accident and not per work
+     *                                      stop: an accident extended by a second work stop is still one accident
+     * @param  array $employees             Array of employees
      * @return array
      */
-    public function getFrequencyIndex(array $accidentsWithWorkStops = [], array $employees = []): array
+    public function getFrequencyIndex(array $accidentsWithWorkStop = [], array $employees = []): array
     {
         if ($employees['nbemployees'] > 0) {
-            $frequencyIndex = ($this->countAccidentsWithWorkStop($accidentsWithWorkStops) / $employees['nbemployees']) * 1000;
+            $frequencyIndex = (count($accidentsWithWorkStop) / $employees['nbemployees']) * 1000;
             if ($frequencyIndex > 0) {
                 $array['frequencyindex'] = price2Num($frequencyIndex, 2);
             } else {
@@ -834,16 +939,18 @@ class Accident extends SaturneObject
     }
 
     /**
-     * Get frequency rate (number accidents with DIAT by working hours) x 1 000 000
+     * Get frequency rate (number accidents by working hours) x 1 000 000
      *
-     * @param  array $accidentsWithWorkStops Array of accidents with work stops
+     * TF1 counts the accidents with a work stop, TF2 the ones without work stop as well, TF3 the first aid ones as well
+     *
+     * @param  array $accidents Array of accidents the rate counts, one line per accident and not per work stop
      * @return array
      */
-    public function getFrequencyRate(array $accidentsWithWorkStops = []): array
+    public function getFrequencyRate(array $accidents = []): array
     {
         $workHours = getWorkedHours();
         if ($workHours > 0) {
-            $frequencyRate = ($this->countAccidentsWithWorkStop($accidentsWithWorkStops) / $workHours) * 1000000;
+            $frequencyRate = (count($accidents) / $workHours) * 1000000;
             if ($frequencyRate > 0) {
                 $array['frequencyrate'] = price2Num($frequencyRate, 2);
             } else {
@@ -876,6 +983,20 @@ class Accident extends SaturneObject
             $array['gravityrate'] = 'N/A';
         }
         return $array;
+    }
+
+    /**
+     * Get gravity index (sum of the rates of permanent incapacity by working hours) x 1 000 000
+     *
+     * @param  array $accidents Array of accidents
+     * @return array
+     */
+    public function getGravityIndex(array $accidents = []): array
+    {
+        $workHours      = getWorkedHours();
+        $incapacityRate = array_sum(array_map('floatval', array_column($accidents, 'incapacity_rate')));
+
+        return ['gravityindex' => $workHours > 0 && $incapacityRate > 0 ? price2num($incapacityRate / $workHours * 1000000, 2) : 'N/A'];
     }
 
     /**
@@ -1073,11 +1194,20 @@ class Accident extends SaturneObject
      * the same accidents. An accident stopping work twice inside the same bucket counts once here and twice in
      * the graph, which counts work stops.
      *
-     * @param  string $bucket Key of a bucket of WORK_STOP_DURATION_LIMITS, or the none / any criteria
+     * @param  string $bucket Key of a bucket of WORK_STOP_DURATION_LIMITS, or one of the none / any / first aid criteria
      * @return string         SQL criteria, empty when the bucket is unknown
      */
     public function getWorkStopSqlFilter(string $bucket): string
     {
+        // Two parts of the accidents without work stop, told apart by the register of minor accidents. The CERFA tab
+        // keeps the line of each save, only the last one is active
+        if (in_array($bucket, [self::FIRST_AID_FILTER, self::WITHOUT_FIRST_AID_FILTER])) {
+            return $this->getWorkStopSqlFilter(self::NO_WORK_STOP_FILTER)
+                 . ' AND t.rowid ' . ($bucket == self::FIRST_AID_FILTER ? 'IN' : 'NOT IN')
+                 . ' (SELECT md.fk_accident FROM ' . MAIN_DB_PREFIX . (new AccidentMetaData($this->db))->table_element . ' as md'
+                 . ' WHERE md.fk_accident > 0 AND md.status = ' . AccidentMetaData::STATUS_VALIDATED . ' AND md.registered_in_accident_register = 1)';
+        }
+
         $isBucketOfDuration = isset(self::WORK_STOP_DURATION_LIMITS[$bucket]);
         if (!$isBucketOfDuration && !in_array($bucket, [self::NO_WORK_STOP_FILTER, self::ANY_WORK_STOP_FILTER])) {
             return '';
@@ -1104,6 +1234,25 @@ class Accident extends SaturneObject
         return ' AND t.rowid ' . ($bucket == self::NO_WORK_STOP_FILTER ? 'NOT IN' : 'IN')
              . ' (SELECT ws.fk_accident FROM ' . MAIN_DB_PREFIX . (new AccidentWorkStop($this->db))->table_element . ' as ws'
              . ' WHERE ws.fk_accident > 0 AND ws.status > ' . AccidentWorkStop::STATUS_DRAFT . $durationFilter . ')';
+    }
+
+    /**
+     * Get the SQL criteria restricting an accident list to the accidents with, or without, an investigation
+     *
+     * An investigation in draft is already opened: its accident is no longer waiting for one
+     *
+     * @param  string $criteria WITH_INVESTIGATION_FILTER or WITHOUT_INVESTIGATION_FILTER
+     * @return string           SQL criteria, empty when the criteria is unknown
+     */
+    public function getInvestigationSqlFilter(string $criteria): string
+    {
+        if (!in_array($criteria, [self::WITH_INVESTIGATION_FILTER, self::WITHOUT_INVESTIGATION_FILTER])) {
+            return '';
+        }
+
+        return ' AND t.rowid ' . ($criteria == self::WITH_INVESTIGATION_FILTER ? 'IN' : 'NOT IN')
+             . ' (SELECT ai.fk_accident FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_accident_investigation as ai'
+             . ' WHERE ai.fk_accident > 0 AND ai.status >= ' . self::STATUS_DRAFT . ')';
     }
 
     /**

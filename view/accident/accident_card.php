@@ -322,6 +322,16 @@ if (empty($reshook)) {
 			$error++;
 		}
 
+		// Empty as long as the health insurance has not notified it, which is not a rate of 0
+		if (GETPOSTISSET('incapacity_rate')) {
+			$incapacityRate          = GETPOST('incapacity_rate', 'alphanohtml');
+			$object->incapacity_rate = dol_strlen($incapacityRate) > 0 ? (float) price2num($incapacityRate) : null;
+		}
+		if ($object->incapacity_rate < 0 || $object->incapacity_rate > 100) {
+			setEventMessages($langs->trans('ErrorIncapacityRate'), [], 'errors');
+			$error++;
+		}
+
         if (isModEnabled('categorie')) {
             $categories = GETPOST('categories', 'array');
             if (method_exists($object, 'setCategories')) {
@@ -886,6 +896,11 @@ if (($id || $ref) && $action == 'edit') {
 	$doleditor->Create();
 	print '</td></tr>';
 
+	//IncapacityRate -- Taux d'incapacité permanente
+	print '<tr><td class="minwidth400"><label for="incapacity_rate">' . $form->textwithpicto($langs->trans('IncapacityRate'), $langs->trans('IncapacityRateHelp')) . '</label></td><td>';
+	print '<input type="number" id="incapacity_rate" name="incapacity_rate" class="flat width75 right" min="0" max="100" step="0.01" value="' . dol_escape_htmltag((string) $object->incapacity_rate) . '"> %';
+	print '</td></tr>';
+
     //Fk Ticket -- Fk Ticket
     print '<tr class="content_field"><td><label for="content">' . $langs->trans("FkTicket") . '</label></td><td>';
     print img_picto('', 'ticket', 'class="pictofixedwidth"') . $form->selectarray('fk_ticket', $ticketsArray, $object->fk_ticket, 1, 0, 0, 0, '', 0, 0, 0, 'minwidth300');
@@ -1120,6 +1135,13 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 	print '</td>';
 	print '<td>';
 	print dolPrintHTML($object->description);
+	print '</td></tr>';
+
+	//IncapacityRate -- Taux d'incapacité permanente
+	print '<tr><td class="titlefield">';
+	print $form->textwithpicto($langs->trans('IncapacityRate'), $langs->trans('IncapacityRateHelp'));
+	print '</td><td>';
+	print dol_strlen((string) $object->incapacity_rate) > 0 ? price($object->incapacity_rate, 0, $langs, 0, 0) . ' %' : '';
 	print '</td></tr>';
 
     print '</table>';
