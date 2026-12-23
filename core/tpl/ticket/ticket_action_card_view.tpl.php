@@ -195,6 +195,7 @@ foreach (($extrafieldsObj->attributes[$object->table_element]['label'] ?? []) as
         'label' => $label,
         'type'  => $extrafieldsObj->attributes[$object->table_element]['type'][$key] ?? 'varchar',
         'value' => $extra[$key] ?? null,
+        'param' => $extrafieldsObj->attributes[$object->table_element]['param'][$key]['options'] ?? [],
     ];
 }
 
@@ -868,9 +869,11 @@ if (!in_array($severityKey, ['low', 'normal', 'high', 'blocking'], true)) {
                             $uiType = 'longtext';
                         } elseif ($type === 'date' || $type === 'datetime') {
                             $uiType = $type;
-                        } elseif (in_array($type, ['boolean', 'checkbox'], true)) {
+                        } elseif (in_array($type, ['boolean', 'checkbox', 'select', 'radio'], true)) {
                             $uiType = 'select';
                         }
+                        // A single choice list is shown and edited by its labels, not by the key it stores (#4344)
+                        $isChoiceList = in_array($type, ['select', 'radio'], true);
                         // Build display value.
                         $display = '';
                         if ($val !== null && $val !== '') {
@@ -880,12 +883,19 @@ if (!in_array($severityKey, ['low', 'normal', 'high', 'blocking'], true)) {
                                 $val       = digiriskdolibarr_ticket_card_date_input_value($timestamp, $uiType);
                             } elseif ($uiType === 'longtext') {
                                 $display = dolPrintHTML((string) $val);
+                            } elseif ($isChoiceList) {
+                                $display = dol_escape_htmltag($langs->transnoentities($info['param'][$val] ?? (string) $val));
                             } else {
                                 $display = dol_escape_htmltag((string) $val);
                             }
                         }
                         $opts = [];
-                        if ($uiType === 'select') {
+                        if ($isChoiceList) {
+                            $opts['options'] = [['id' => '', 'label' => '']];
+                            foreach ($info['param'] as $choiceKey => $choiceLabel) {
+                                $opts['options'][] = ['id' => (string) $choiceKey, 'label' => $langs->transnoentities($choiceLabel)];
+                            }
+                        } elseif ($uiType === 'select') {
                             $opts['options'] = [
                                 ['id' => '0', 'label' => $langs->transnoentities('No')],
                                 ['id' => '1', 'label' => $langs->transnoentities('Yes')],

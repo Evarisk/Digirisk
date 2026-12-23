@@ -946,6 +946,7 @@ class modDigiriskdolibarr extends DolibarrModules
 			// CONST DIGIRISK DOCUMENTS
 			$i++ => ['DIGIRISKDOLIBARR_DOCUMENT_SHOW_PICTO_NAME', 'integer', 0, '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_DOCUMENT_HIDE_EMPTY_LISTS', 'integer', 0, '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_DOCUMENT_HIDE_CLOSED_TICKETS', 'integer', 0, '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_AUTOMATIC_PDF_GENERATION', 'integer', 0, '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_MANUAL_PDF_GENERATION', 'integer', 0, '', 0, 'current'],
 
@@ -2869,6 +2870,10 @@ class modDigiriskdolibarr extends DolibarrModules
 
             // Danger category of a register (#4347), shown on the public interface by the categories that ask for it
             'digiriskdolibarr_ticket_danger_category' => ['Label' => 'AccidentDangerCategory', 'type' => 'select', 'elementtype' => ['ticket'], 'position' => $this->numero . 65, 'params' => digiriskdolibarr_ticket_danger_category_choices(), 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('ticket')"],
+
+            // Whether the documents print the register, whatever its status (#4344): chosen on its card, never by the declarant.
+            // Not prefixed with 'digiriskdolibarr_ticket_', which would offer it to the categories of the public interface
+            'digiriskdolibarr_document_visibility' => ['Label' => 'TicketDocumentVisibility', 'type' => 'select', 'elementtype' => ['ticket'], 'position' => $this->numero . 66, 'list' => -4, 'help' => 'TicketDocumentVisibilityHelp', 'params' => ['always' => 'TicketDocumentVisibilityAlways', 'never' => 'TicketDocumentVisibilityNever'], 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('ticket')"],
 
             // QQOQCCP analysis of the ticket (#5549): filled and shown by its own tab and document, hidden from the native card
             'digiriskdolibarr_qqoqcp_what'    => ['Label' => 'QQOQCPWhat',    'type' => 'text',     'elementtype' => ['ticket'], 'position' => $this->numero . 80, 'list' => 0, 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('ticket')", 'moreparams' => []],

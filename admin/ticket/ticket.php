@@ -1169,6 +1169,17 @@ print '</td>';
 print '</tr>';
 print '</form>';
 
+// Closed registers left out of the documents
+print '<tr class="oddeven"><td>' . $langs->transnoentities('HideClosedTicketsInDocuments') . '</td>';
+print '<td class="center">';
+print saturne_constant_onoff('DIGIRISKDOLIBARR_DOCUMENT_HIDE_CLOSED_TICKETS', $permissiontowrite);
+print '</td>';
+print '<td class="center"></td>';
+print '<td class="center">';
+print $form->textwithpicto('', $langs->transnoentities('HideClosedTicketsInDocumentsHelp'));
+print '</td>';
+print '</tr>';
+
 print '</table>';
 print '</div>';
 

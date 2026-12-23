@@ -752,8 +752,15 @@ switch ($action) {
                         $display = $de->getNomUrl(1, '', 0, '', -1, 1);
                     }
                 }
+            } elseif (in_array($efType, ['select', 'radio'], true)) {
+                // The label of the choice, as the card shows it once reloaded (#4344)
+                $display = dol_escape_htmltag($langs->transnoentities($efTmp->attributes[$object->table_element]['param'][$extraKey]['options'][$valueToStore] ?? (string) $valueToStore));
             } else {
                 $display = dol_escape_htmltag((string) $valueToStore);
+            }
+            // The page keeps showing the former value when it gets nothing: an emptied field is told by its dash (#4344)
+            if ($display === '') {
+                $display = '<span class="tac-field__empty">—</span>';
             }
         } else {
             respond(false, $langs->transnoentities('UnknownFieldToUpdate', $field));
