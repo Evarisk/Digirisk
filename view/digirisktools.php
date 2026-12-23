@@ -97,6 +97,12 @@ saturne_check_access($permissiontoread);
  * Actions
  */
 
+// Created objects by type, and creations that failed, told at the end of an import (#2711)
+$nbImported     = [];
+$nbImportErrors = 0;
+// Folder of the archive, set once it is accepted: a refused file has none to clean
+$filedir        = '';
+
 if (GETPOST('dataMigrationImport', 'alpha') && ! empty($conf->global->MAIN_UPLOAD_DOC)) {
 	// Submit file
 	if ( ! empty($_FILES)) {
@@ -143,6 +149,9 @@ if (GETPOST('dataMigrationImport', 'alpha') && ! empty($conf->global->MAIN_UPLOA
 				exit;
 			}
 
+			$nbImported['groupment'] = 0;
+			$nbImported['workunit']  = 0;
+
 			$it = new RecursiveIteratorIterator(new RecursiveArrayIterator($digiriskExportArray['digiriskelements']['digiriskelements']));
 			foreach ($it as $key => $v) {
 				$element[$key][] = $v;
@@ -168,7 +177,14 @@ if (GETPOST('dataMigrationImport', 'alpha') && ! empty($conf->global->MAIN_UPLOA
 
 					$digiriskElement->fk_parent = $digiriskElement->fetch_id_from_wp_digi_id($element['parent_id'][$i]) ?: 0;
 
-					$digiriskElement->create($user);
+					if ($digiriskElement->create($user) > 0) {
+						$nbImported[$digiriskElement->element_type]++;
+					} else {
+						// Creation element KO
+						$nbImportErrors++;
+						if ( ! empty($digiriskElement->errors)) setEventMessages(null, $digiriskElement->errors, 'errors');
+						else setEventMessages($digiriskElement->error, null, 'errors');
+					}
 				}
 			}
 		}
@@ -180,7 +196,15 @@ if (GETPOST('dataMigrationImport', 'alpha') && ! empty($conf->global->MAIN_UPLOA
 			}
 		}
 
-		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_TREE_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+		// A refused file imported nothing
+		if (!empty($nbImported)) {
+			dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_TREE_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+			digirisk_import_report($nbImported, $nbImportErrors);
+		}
+
+		// The page is loaded again: refreshing it must not import the same file twice
+		header('Location: ' . $_SERVER['PHP_SELF']);
+		exit;
 	}
 }
 
@@ -231,6 +255,7 @@ if (GETPOST('dataMigrationImportRisks', 'alpha') && ! empty($conf->global->MAIN_
 			}
 
 			//Risk
+			$nbImported['risk'] = 0;
 			foreach ($digiriskExportArray['risks'] as $digiriskExportRisk) {
 				$risk->ref           = $refRiskMod->getNextValue($risk);
                 $risk->status        = Risk::STATUS_VALIDATED;
@@ -242,6 +267,8 @@ if (GETPOST('dataMigrationImportRisks', 'alpha') && ! empty($conf->global->MAIN_
 				if (!$error) {
 					$result = $risk->create($user, true);
 					if ($result > 0) {
+						$nbImported['risk']++;
+
 						$riskAssessment->ref                 = $refRiskAssessmentMod->getNextValue($riskAssessment);
 						$riskAssessment->date_riskassessment = $digiriskExportRisk['evaluation']['date']['raw'];
                         $riskAssessment->date_creation       = $digiriskExportRisk['evaluation']['date']['raw'];
@@ -270,11 +297,13 @@ if (GETPOST('dataMigrationImportRisks', 'alpha') && ! empty($conf->global->MAIN_
 
 						if ($result2 < 0) {
 							// Creation evaluation KO
+							$nbImportErrors++;
 							if ( ! empty($riskAssessment->errors)) setEventMessages(null, $riskAssessment->errors, 'errors');
 							else setEventMessages($riskAssessment->error, null, 'errors');
 						}
 					} else {
 						// Creation risk KO
+						$nbImportErrors++;
 						if ( ! empty($risk->errors)) setEventMessages(null, $risk->errors, 'errors');
 						else setEventMessages($risk->error, null, 'errors');
 					}
@@ -289,7 +318,15 @@ if (GETPOST('dataMigrationImportRisks', 'alpha') && ! empty($conf->global->MAIN_
 			}
 		}
 
-		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_RISKS_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+		// A refused file imported nothing
+		if (!empty($nbImported)) {
+			dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_RISKS_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+			digirisk_import_report($nbImported, $nbImportErrors);
+		}
+
+		// The page is loaded again: refreshing it must not import the same file twice
+		header('Location: ' . $_SERVER['PHP_SELF']);
+		exit;
 	}
 }
 
@@ -340,6 +377,7 @@ if (GETPOST('dataMigrationImportRiskSigns', 'alpha') && ! empty($conf->global->M
 			}
 
 			//RiskSign
+			$nbImported['risksign'] = 0;
 			foreach ($digiriskExportArray['risksigns'] as $digiriskExportRiskSign) {
 				$risksign->ref         = $refRiskSignMod->getNextValue($risksign);
 				$risksign->category    = $risksign->getRiskSignCategoryPositionByName($digiriskExportRiskSign['recommendation_category']['name']);
@@ -348,8 +386,11 @@ if (GETPOST('dataMigrationImportRiskSigns', 'alpha') && ! empty($conf->global->M
 
 				if ( ! $error) {
 					$result = $risksign->create($user, true);
-					if ($result < 0) {
+					if ($result > 0) {
+						$nbImported['risksign']++;
+					} else {
 						// Creation risksign KO
+						$nbImportErrors++;
 						if ( ! empty($risksign->errors)) setEventMessages(null, $risksign->errors, 'errors');
 						else setEventMessages($risksign->error, null, 'errors');
 					}
@@ -364,7 +405,15 @@ if (GETPOST('dataMigrationImportRiskSigns', 'alpha') && ! empty($conf->global->M
 			}
 		}
 
-		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_RISKSIGNS_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+		// A refused file imported nothing
+		if (!empty($nbImported)) {
+			dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_RISKSIGNS_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+			digirisk_import_report($nbImported, $nbImportErrors);
+		}
+
+		// The page is loaded again: refreshing it must not import the same file twice
+		header('Location: ' . $_SERVER['PHP_SELF']);
+		exit;
 	}
 }
 
@@ -414,6 +463,9 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
 				exit;
 			}
 
+			$nbImported['groupment'] = 0;
+			$nbImported['workunit']  = 0;
+
 			$it = new RecursiveIteratorIterator(new RecursiveArrayIterator($digiriskExportArray['digiriskelements']['digiriskelements']));
 			foreach ($it as $key => $v) {
 				$element[$key][] = $v;
@@ -439,11 +491,19 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
 
 					$digiriskElement->fk_parent = $digiriskElement->fetch_id_from_wp_digi_id($element['parent_id'][$i]) ?: 0;
 
-					$digiriskElement->create($user);
+					if ($digiriskElement->create($user) > 0) {
+						$nbImported[$digiriskElement->element_type]++;
+					} else {
+						// Creation element KO
+						$nbImportErrors++;
+						if ( ! empty($digiriskElement->errors)) setEventMessages(null, $digiriskElement->errors, 'errors');
+						else setEventMessages($digiriskElement->error, null, 'errors');
+					}
 				}
 			}
 
 			//Risk
+			$nbImported['risk'] = 0;
 			foreach ($digiriskExportArray['risks'] as $digiriskExportRisk) {
 				$risk->ref           = $refRiskMod->getNextValue($risk);
                 $risk->status        = Risk::STATUS_VALIDATED;
@@ -455,6 +515,8 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
                 if (!$error) {
 					$result = $risk->create($user, true);
 					if ($result > 0) {
+						$nbImported['risk']++;
+
 						$riskAssessment->ref                 = $refRiskAssessmentMod->getNextValue($riskAssessment);
                         $riskAssessment->date_riskassessment = $digiriskExportRisk['evaluation']['date']['raw'];
                         $riskAssessment->date_creation       = $digiriskExportRisk['evaluation']['date']['raw'];
@@ -483,11 +545,13 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
 
 						if ($result2 < 0) {
 							// Creation evaluation KO
+							$nbImportErrors++;
 							if ( ! empty($riskAssessment->errors)) setEventMessages(null, $riskAssessment->errors, 'errors');
 							else setEventMessages($riskAssessment->error, null, 'errors');
 						}
 					} else {
 						// Creation risk KO
+						$nbImportErrors++;
 						if ( ! empty($risk->errors)) setEventMessages(null, $risk->errors, 'errors');
 						else setEventMessages($risk->error, null, 'errors');
 					}
@@ -495,6 +559,7 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
 			}
 
 			//RiskSign
+			$nbImported['risksign'] = 0;
 			foreach ($digiriskExportArray['risksigns'] as $digiriskExportRiskSign) {
 				$risksign->ref         = $refRiskSignMod->getNextValue($risksign);
 				$risksign->category    = $risksign->getRiskSignCategoryPositionByName($digiriskExportRiskSign['recommendation_category']['name']);
@@ -503,8 +568,11 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
 
 				if ( ! $error) {
 					$result = $risksign->create($user, true);
-					if ($result < 0) {
+					if ($result > 0) {
+						$nbImported['risksign']++;
+					} else {
 						// Creation risksign KO
+						$nbImportErrors++;
 						if ( ! empty($risksign->errors)) setEventMessages(null, $risksign->errors, 'errors');
 						else setEventMessages($risksign->error, null, 'errors');
 					}
@@ -519,7 +587,15 @@ if (GETPOST('dataMigrationImportGlobal', 'alpha') && ! empty($conf->global->MAIN
 			}
 		}
 
-		dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_GLOBAL_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+		// A refused file imported nothing
+		if (!empty($nbImported)) {
+			dolibarr_set_const($db, 'DIGIRISKDOLIBARR_TOOLS_GLOBAL_ALREADY_IMPORTED', 1, 'integer', 0, '', $conf->entity);
+			digirisk_import_report($nbImported, $nbImportErrors);
+		}
+
+		// The page is loaded again: refreshing it must not import the same file twice
+		header('Location: ' . $_SERVER['PHP_SELF']);
+		exit;
 	}
 }
 
@@ -675,7 +751,8 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 			if ( ! $error) {
 				$filedir = $upload_dir . '/temp/';
 				if ( ! empty($filedir)) {
-					$result = dol_add_file_process($filedir, 0, 1, 'file', '', null, '', 0, null);
+					// The export of this same entity may still be there: its older content was imported instead of the sent file
+					$result = dol_add_file_process($filedir, 1, 1, 'file', '', null, '', 0, null);
 				}
 			}
 
@@ -692,6 +769,7 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 			$digiriskExportArray = digirisk_read_import_json($filedir . $filename);
 
             if ($digiriskExportArray != null) {
+                $nbImported = ['groupment' => 0, 'workunit' => 0, 'risk' => 0, 'risksign' => 0];
                 if (is_array($digiriskExportArray['digiriskelements']) && !empty($digiriskExportArray['digiriskelements'])) {
                     foreach ($digiriskExportArray['digiriskelements'] as $digiriskelementsingle) {
                         if ($digiriskelementsingle['element_type'] == 'groupment') {
@@ -714,6 +792,12 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
                         $digiriskElement->fk_parent = !empty($digiriskelementsingle['fk_parent']) ? ($digiriskElement->fetch_id_from_wp_digi_id($digiriskelementsingle['fk_parent']) ?: 0) : 0;
 
                         $digiriskelementid = $digiriskElement->create($user);
+                        if ($digiriskelementid <= 0) {
+                            // Creation element KO: its risks and its risk signs would be attached to nothing
+                            $actionError[] = !empty($digiriskElement->errors) ? join('<br/>', $digiriskElement->errors) : $digiriskElement->error;
+                            continue;
+                        }
+                        $nbImported[$digiriskElement->element_type]++;
 
                         //Risk
                         if (array_key_exists('risks', $digiriskelementsingle)) {
@@ -729,6 +813,7 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
                                 if (!$error) {
                                     $result = $risk->create($user, true);
                                     if ($result > 0) {
+                                        $nbImported['risk']++;
                                         if (array_key_exists('riskassessments', $digiriskExportRisk)) {
                                             foreach ($digiriskExportRisk['riskassessments'] as $digiriskExportRiskAssessement) {
                                                 $riskAssessment->ref = $refRiskAssessmentMod->getNextValue($riskAssessment);
@@ -811,7 +896,9 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 
                                 if (!$error) {
                                     $result = $risksign->create($user, true);
-                                    if ($result < 0) {
+                                    if ($result > 0) {
+                                        $nbImported['risksign']++;
+                                    } else {
                                         // Creation risksign KO
                                         if (!empty($risksign->errors)) {
                                             $actionError[] = join('<br/>', $risksign->errors);
@@ -835,12 +922,21 @@ if ($action == 'import_global_dolibarr' && ! empty($conf->global->MAIN_UPLOAD_DO
 				unlink($fileImportGlobal['fullname']);
 			}
 		}
-        if (empty($actionError)) {
-            $actionSuccess = $langs->transnoentities('SuccessImport');
-        }
 	} else {
         $actionError[] = $langs->trans("ErrorFieldRequired", $langs->transnoentitiesnoconv("File"));
     }
+
+    // Nothing told how the import went: the message was left in the page for a script that no longer read it
+    if (!empty($actionError)) {
+        setEventMessages('', $actionError, 'errors');
+    }
+    if (!empty($nbImported)) {
+        digirisk_import_report($nbImported, count($actionError));
+    }
+
+    // The page is loaded again: refreshing it must not import the same file twice
+    header('Location: ' . $_SERVER['PHP_SELF']);
+    exit;
 }
 
 if ($action == 'repair_category') {
@@ -990,12 +1086,6 @@ saturne_header(0,"", $title, $helpUrl);
 
 print load_fiche_titre($title, '', 'wrench');
 
-if (!empty($actionError)) {
-    echo '<input name="error" value="' . join('<br>', $actionError) . '" data-title="' . $langs->transnoentities('Error') . '" type="hidden">';
-} elseif (isset($actionSuccess)) {
-    echo '<input name="success" value="' . $actionSuccess . '" data-title="' . $langs->transnoentities('Success') . '" type="hidden">';
-}
-
 if (!empty($exportDownloadUrl) && !empty($exportDownloadName)) {
     print '<script>
         var alink = document.createElement("a");
@@ -1105,8 +1195,6 @@ if ($user->hasRight('digiriskdolibarr', 'adminpage', 'read')) {
 	print '</tr>';
 	print '</table>';
 	print '</form>';
-
-    print saturne_show_notice('', '', '', 'migration-dolibarr-notice');
 
 	print load_fiche_titre($langs->trans("DataMigrationDolibarrToDolibarr"), '', '');
 

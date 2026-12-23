@@ -3858,6 +3858,32 @@ function digirisk_read_import_json(string $filePath): ?array
 }
 
 /**
+ * Tell what an import created (#2711)
+ *
+ * The only message used to be the one of the core about the uploaded archive, which says nothing about its content: it
+ * is replaced.
+ *
+ * @param  array<string, int> $nbImported     Number of created objects by type: groupment, workunit, risk, risksign
+ * @param  int                $nbImportErrors Number of creations that failed, their errors are told by the caller
+ * @return void
+ */
+function digirisk_import_report(array $nbImported, int $nbImportErrors = 0): void
+{
+    global $langs;
+
+    if (!empty($_SESSION['dol_events']['mesgs'])) {
+        $_SESSION['dol_events']['mesgs'] = array_values(array_diff($_SESSION['dol_events']['mesgs'], [$langs->trans('FileTransferComplete')]));
+    }
+
+    $report = [$langs->trans($nbImportErrors > 0 ? 'ImportWithErrors' : 'SuccessImport')];
+    foreach ($nbImported as $type => $nbObjects) {
+        $report[] = $langs->trans('NbImported' . ucfirst($type), $nbObjects);
+    }
+
+    setEventMessages(implode('<br>', $report), [], $nbImportErrors > 0 ? 'warnings' : 'mesgs');
+}
+
+/**
  * Delete an uploaded import archive and the files it extracted next to it
  *
  * @param  string $dir         Directory holding the archive and its extracted files, with a trailing slash
