@@ -66,18 +66,8 @@ $stepsCreation = [
         <!-- Theme of the talk: a Digirisk danger category, picked in tiles like the category of a public ticket -->
         <div class="digirisk-mobile-card">
             <div class="digirisk-mobile-card__title"><i class="fas fa-th-large"></i> <?php print $langs->trans('SafetyTalkChooseTheme'); ?></div>
-            <div class="digirisk-safetytalk-themes">
-                <button type="button" class="digirisk-safetytalk-theme<?php print ($prefill['theme'] === '') ? ' active' : ''; ?>" data-theme="" data-name="">
-                    <span class="digirisk-safetytalk-theme__picto"><i class="fas fa-comments"></i></span>
-                    <span class="digirisk-safetytalk-theme__label"><?php print $langs->trans('SafetyTalkThemeNone'); ?></span>
-                </button>
-                <?php foreach (Risk::getDangerCategories() as $dangerCategory) { ?>
-                <button type="button" class="digirisk-safetytalk-theme<?php print ($prefill['theme'] !== '' && (int) $prefill['theme'] === (int) $dangerCategory['position']) ? ' active' : ''; ?>" data-theme="<?php print (int) $dangerCategory['position']; ?>" data-name="<?php print dol_escape_htmltag($dangerCategory['name']); ?>">
-                    <span class="digirisk-safetytalk-theme__picto"><img src="<?php print dol_escape_htmltag(dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $dangerCategory['thumbnail_name'] . '.png', 1)); ?>" alt="" loading="lazy"></span>
-                    <span class="digirisk-safetytalk-theme__label"><?php print dol_escape_htmltag($dangerCategory['name']); ?></span>
-                </button>
-                <?php } ?>
-            </div>
+            <?php $selectedTheme = $prefill['theme'];
+            require __DIR__ . '/safetytalk_theme_tiles.tpl.php'; ?>
             <div class="digirisk-mobile-help"><?php print $langs->trans('SafetyTalkThemeHelp'); ?></div>
         </div>
 

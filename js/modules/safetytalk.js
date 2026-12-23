@@ -61,6 +61,8 @@ window.digiriskdolibarr.safetytalk.event = function() {
     window.digiriskdolibarr.safetytalk.bound = true;
 
     $(document).on('click', '.digirisk-safetytalk-theme', window.digiriskdolibarr.safetytalk.selectTheme);
+    $(document).on('input', '.digirisk-safetytalk-theme-search input', window.digiriskdolibarr.safetytalk.filterThemes);
+    $(document).on('keydown', '.digirisk-safetytalk-theme-search input', window.digiriskdolibarr.safetytalk.searchThemeKeys);
     $(document).on('click', '.digirisk-safetytalk-guest-add', window.digiriskdolibarr.safetytalk.addGuest);
     $(document).on('click', '.digirisk-safetytalk-guest-remove', window.digiriskdolibarr.safetytalk.removeGuest);
     $(document).on('input focusout', '.digirisk-safetytalk-email', window.digiriskdolibarr.safetytalk.checkEmail);
@@ -95,6 +97,44 @@ window.digiriskdolibarr.safetytalk.selectTheme = function() {
 
     if (label.val().trim() === '' || label.val() === previousName) {
         label.val(tile.data('name') || '');
+    }
+};
+
+/**
+ * Keep the themes whose name holds the search, whatever the accents and the case.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.safetytalk.filterThemes = function() {
+    const normalize = window.digiriskdolibarr.riskAddStepper.normalize;
+    const form      = $(this).closest('form');
+    const search    = normalize($(this).val());
+    let found       = 0;
+
+    form.find('.digirisk-safetytalk-theme').each(function() {
+        const match = normalize($(this).find('.digirisk-safetytalk-theme__label').text()).includes(search);
+        $(this).toggleClass('digirisk-safetytalk-theme--out', !match);
+        found += match ? 1 : 0;
+    });
+    form.find('.digirisk-safetytalk-themes').scrollTop(0);
+    form.find('.digirisk-safetytalk-themes__empty').toggleClass('hidden', found > 0);
+};
+
+/**
+ * Enter in the search picks the theme when only one is left, and never sends the form.
+ *
+ * @param  {KeyboardEvent} event Key pressed
+ * @return {void}
+ */
+window.digiriskdolibarr.safetytalk.searchThemeKeys = function(event) {
+    if (event.key !== 'Enter') {
+        return;
+    }
+    event.preventDefault();
+
+    const themes = $(this).closest('form').find('.digirisk-safetytalk-theme:not(.digirisk-safetytalk-theme--out)');
+    if (themes.length === 1) {
+        themes.trigger('click');
     }
 };
 

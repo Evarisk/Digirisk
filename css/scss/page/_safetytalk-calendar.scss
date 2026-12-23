@@ -1,0 +1,990 @@
+/* Copyright (C) 2026 EVARISK <technique@evarisk.com>
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/* Planning of the safety talks (core/tpl/frontend/safetytalk_calendar.tpl.php) and its two tabs. */
+
+/* States of a talk: line, background, ink */
+$safetytalk-states: (
+  upcoming: (#2b7de9, #eaf2fd, #1e4f9c),
+  today: (#f59e0b, #fef3c7, #92400e),
+  unsigned: (#dc2626, #fdecec, #b42318),
+  done: (#16a34a, #e4f6ea, #166534)
+);
+
+$safetytalk-line: #e2e8f0;
+
+body.digirisk-mobile-create {
+  .digirisk-safetytalk .hidden {
+    display: none;
+  }
+
+  /* A calendar needs room: wider than the other screens of the application, but on a phone */
+  .pwa-container.digirisk-safetytalk--wide {
+    max-width: 1280px;
+  }
+
+  /* Tabs */
+  .digirisk-safetytalk-tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 10px;
+    padding: 4px;
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  }
+
+  .digirisk-safetytalk-tab {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #475569;
+    text-decoration: none;
+    border-radius: 7px;
+
+    &:hover {
+      color: #2b7de9;
+      background: #f1f5f9;
+    }
+
+    &--active,
+    &--active:hover {
+      color: #ffffff;
+      background: #2b7de9;
+    }
+  }
+
+  @media (min-width: 768px) {
+    .digirisk-safetytalk-tab {
+      flex: 0 0 auto;
+      padding: 9px 22px;
+    }
+
+    .digirisk-pwa-create--labelled {
+      gap: 8px;
+      width: auto;
+      padding: 0 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .digirisk-pwa-create--labelled span {
+      display: none;
+    }
+  }
+
+  .digirisk-safetytalk-start {
+    margin: 0 0 10px;
+    box-sizing: border-box;
+  }
+
+  /* Bar of the calendar */
+  .digirisk-safetytalk-calendar {
+    padding: 12px;
+    background: #ffffff;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+
+    &__bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px 14px;
+      margin-bottom: 12px;
+    }
+
+    &__nav {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    &__arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      height: 34px;
+      color: #475569;
+      border-radius: 50%;
+
+      &:hover {
+        color: #2b7de9;
+        background: #eff6ff;
+      }
+    }
+
+    &__title {
+      margin-left: 6px;
+      font-size: 20px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    &__coming {
+      font-size: 13px;
+      font-weight: 600;
+      color: #2b7de9;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    &__tools {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    &__today,
+    &__views a {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 12px;
+      box-sizing: border-box;
+      font-size: 13px;
+      font-weight: 600;
+      color: #475569;
+      text-decoration: none;
+    }
+
+    &__today {
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+
+      &:hover {
+        color: #2b7de9;
+        border-color: #2b7de9;
+      }
+    }
+
+    &__views {
+      display: inline-flex;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+
+      a {
+        height: 30px;
+
+        &:hover {
+          background: #f1f5f9;
+        }
+
+        &.active {
+          color: #2b7de9;
+          background: #eaf2fd;
+        }
+      }
+    }
+
+    &__create {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: #ffffff;
+      white-space: nowrap;
+      background: #2b7de9;
+      border: none;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    /* Talks of the month in full, on a phone only */
+    &__agenda {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    &__empty {
+      padding: 14px;
+      font-size: 13px;
+      text-align: center;
+      color: #64748b;
+    }
+
+    &__legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    &__key {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+
+      &::before {
+        content: "";
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+      }
+    }
+
+    &__hint {
+      margin-left: auto;
+      color: #64748b;
+    }
+  }
+
+  /* Month: one line per week, its number on the left */
+  .digirisk-safetytalk-month {
+    border: 1px solid $safetytalk-line;
+    border-radius: 8px;
+    overflow: hidden;
+
+    &__week {
+      display: grid;
+      grid-template-columns: 30px repeat(7, minmax(0, 1fr));
+      border-top: 1px solid $safetytalk-line;
+
+      &--head {
+        background: #f8fafc;
+        border-top: none;
+      }
+    }
+
+    &__name {
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+      color: #475569;
+      border-left: 1px solid $safetytalk-line;
+
+      span:last-child {
+        display: none;
+      }
+    }
+
+    &__number {
+      padding-top: 9px;
+      font-size: 11px;
+      text-align: center;
+      color: #94a3b8;
+      background: #f8fafc;
+    }
+  }
+
+  .digirisk-safetytalk-day {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    min-height: 108px;
+    padding: 4px;
+    box-sizing: border-box;
+    border-left: 1px solid $safetytalk-line;
+
+    &--weekend {
+      background: #f8fafc;
+    }
+
+    &--outside {
+      background: #f8fafc;
+
+      .digirisk-safetytalk-day__number {
+        color: #b6c2d1;
+      }
+
+      .digirisk-safetytalk-event {
+        opacity: 0.6;
+      }
+    }
+
+    &--open {
+      cursor: pointer;
+
+      &:hover .digirisk-safetytalk-day__add {
+        opacity: 1;
+      }
+    }
+
+    &--target {
+      background: #dbeafe;
+      box-shadow: inset 0 0 0 2px #2b7de9;
+    }
+
+    &__head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 24px;
+    }
+
+    &__number {
+      min-width: 24px;
+      height: 24px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 24px;
+      text-align: center;
+      color: #334155;
+      border-radius: 50%;
+    }
+
+    &--today .digirisk-safetytalk-day__number {
+      color: #ffffff;
+      background: #2b7de9;
+    }
+
+    &__add {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      font-size: 11px;
+      color: #2b7de9;
+      background: #eaf2fd;
+      border: none;
+      border-radius: 50%;
+      cursor: pointer;
+      opacity: 0;
+
+      &:focus-visible {
+        opacity: 1;
+      }
+    }
+  }
+
+  .digirisk-safetytalk-event {
+    display: flex;
+    gap: 6px;
+    padding: 5px 6px;
+    text-decoration: none;
+    border: 0 solid #94a3b8;
+    border-left-width: 3px;
+    border-radius: 5px;
+    cursor: pointer;
+
+    &:hover {
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
+    }
+
+    &--movable {
+      cursor: grab;
+    }
+
+    &--dragged {
+      opacity: 0.4;
+    }
+
+    &__picto {
+      flex-shrink: 0;
+      width: 24px;
+      font-size: 15px;
+      text-align: center;
+
+      img {
+        display: block;
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+      }
+    }
+
+    &__body {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+    }
+
+    &__line {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    &__signed {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    &__title {
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.25;
+      color: #0f172a;
+      overflow-wrap: anywhere;
+    }
+
+    /* The plan comes first: beside it, the title of the talk is lighter */
+    &__cycle {
+      margin-bottom: 1px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 1.25;
+      color: #0f172a;
+      overflow-wrap: anywhere;
+    }
+
+    &__cycle ~ .digirisk-safetytalk-event__title {
+      font-weight: 500;
+      color: #334155;
+    }
+  }
+
+  /* Year: twelve small months, with their talks */
+  .digirisk-safetytalk-year {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .digirisk-safetytalk-mini {
+    padding: 10px;
+    border: 1px solid $safetytalk-line;
+    border-radius: 8px;
+
+    &--current {
+      border-color: #2b7de9;
+      box-shadow: 0 0 0 1px #2b7de9;
+    }
+
+    &__title {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #0f172a;
+      text-decoration: none;
+
+      &:hover {
+        color: #2b7de9;
+      }
+    }
+
+    &__grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 1px;
+      justify-items: center;
+    }
+
+    &__name {
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+    }
+
+    &__day {
+      width: 24px;
+      height: 24px;
+      font-size: 12px;
+      line-height: 24px;
+      text-align: center;
+      color: #334155;
+      text-decoration: none;
+      border-radius: 50%;
+
+      &--weekend {
+        color: #a3b1c2;
+      }
+
+      &--now {
+        font-weight: 700;
+        box-shadow: inset 0 0 0 2px #2b7de9;
+      }
+    }
+
+    /* Day with talks, and the bubble that tells them: the padding of the bubble leads the pointer into it */
+    &__slot {
+      position: relative;
+    }
+
+    &__slot > a {
+      display: block;
+    }
+
+    &__bubble {
+      position: absolute;
+      bottom: 100%;
+      z-index: 20;
+      display: none;
+      width: 250px;
+      padding-bottom: 6px;
+      text-align: left;
+
+      .digirisk-safetytalk-event {
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.22);
+      }
+
+      .digirisk-safetytalk-event + .digirisk-safetytalk-event {
+        margin-top: 4px;
+      }
+    }
+
+    /* From Monday, on its left edge, to Sunday, on its right edge: the bubble stays over its month */
+    @for $weekday from 0 through 6 {
+      &__slot--#{$weekday} .digirisk-safetytalk-mini__bubble {
+        left: $weekday * 4px;
+        transform: translateX(percentage(-$weekday * 0.1666));
+      }
+    }
+  }
+
+  /* With a mouse or the keyboard. A finger opens the talk itself */
+  @media (min-width: 768px) {
+    .digirisk-safetytalk-mini__slot > a:focus-visible + .digirisk-safetytalk-mini__bubble {
+      display: block;
+    }
+  }
+
+  @media (min-width: 768px) and (hover: hover) {
+    .digirisk-safetytalk-mini__slot:hover .digirisk-safetytalk-mini__bubble {
+      display: block;
+    }
+  }
+
+  /* Colour of the states, the same everywhere */
+  @each $state, $colors in $safetytalk-states {
+    .digirisk-safetytalk-calendar__key--#{$state}::before {
+      background: nth($colors, 1);
+    }
+
+    .digirisk-safetytalk-event--#{$state} {
+      color: nth($colors, 3);
+      background: nth($colors, 2);
+      border-color: nth($colors, 1);
+    }
+
+    .digirisk-safetytalk-mini__day--#{$state} {
+      font-weight: 700;
+      color: #ffffff;
+      background: nth($colors, 1);
+    }
+
+    .digirisk-safetytalk-talk--#{$state} .digirisk-safetytalk-leaf__month {
+      background: nth($colors, 1);
+    }
+  }
+
+  .digirisk-safetytalk-pill--unsigned {
+    color: #b42318;
+    background: #fdecec;
+  }
+
+  /* Talks tab: a calendar leaf in place of the date, on as many columns as there is room for */
+  .digirisk-safetytalk--wide .digirisk-safetytalk-timeline {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 370px), 1fr));
+  }
+
+  .digirisk-safetytalk--wide .digirisk-safetytalk-talk {
+    border-left: none;
+  }
+
+  .digirisk-safetytalk-talk__cycle {
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: #0f172a;
+
+    ~ .digirisk-safetytalk-talk__title {
+      font-size: 14px;
+      font-weight: 500;
+      color: #334155;
+    }
+  }
+
+  .digirisk-safetytalk-leaf {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 52px;
+    overflow: hidden;
+    text-align: center;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+
+    &__month {
+      padding: 2px 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: #ffffff;
+      background: #94a3b8;
+    }
+
+    &__day {
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.2;
+      color: #0f172a;
+    }
+
+    &__year {
+      padding-bottom: 2px;
+      font-size: 10px;
+      color: #64748b;
+    }
+  }
+
+  .digirisk-safetytalk-plan {
+    margin-bottom: 18px;
+
+    &__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 12px;
+      padding: 4px 2px 8px;
+      color: #64748b;
+      text-decoration: none;
+
+      > i:last-child {
+        color: #94a3b8;
+      }
+    }
+
+    &__title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+
+    &__head:hover .digirisk-safetytalk-plan__title {
+      color: #2b7de9;
+    }
+
+    &__info {
+      font-size: 12px;
+    }
+
+    &__empty {
+      padding: 8px 2px;
+      font-size: 13px;
+      color: #64748b;
+    }
+
+    &__done {
+      margin-top: 8px;
+
+      summary {
+        display: inline-block;
+        padding: 6px 2px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #166534;
+        cursor: pointer;
+      }
+    }
+  }
+
+  /* Windows of the planning */
+  .digirisk-safetytalk-window {
+    .digirisk-mobile-risk-modal__dialog {
+      max-width: 460px;
+    }
+
+    &--create .digirisk-mobile-risk-modal__dialog {
+      max-width: 540px;
+    }
+
+    .digirisk-mobile-confirm-modal__body {
+      overflow-y: auto;
+    }
+
+    /* Two rows and a half: the cut one tells there are more themes below */
+    .digirisk-safetytalk-themes {
+      align-content: start;
+      height: 235px;
+    }
+
+    select,
+    &__date {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 14px;
+      color: #1e293b;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+    }
+
+    &__head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    &__picto {
+      flex-shrink: 0;
+      width: 56px;
+      font-size: 30px;
+      text-align: center;
+      color: #2b7de9;
+
+      img {
+        display: block;
+        width: 56px;
+        height: 56px;
+        border-radius: 8px;
+      }
+
+      img.hidden {
+        display: none;
+      }
+    }
+
+    &__title,
+    &__cycle {
+      display: block;
+    }
+
+    &__cycle {
+      font-size: 17px;
+      font-weight: 700;
+      line-height: 1.3;
+      color: #0f172a;
+    }
+
+    &__title {
+      margin-top: 2px;
+      font-size: 15px;
+      font-weight: 500;
+      line-height: 1.3;
+      color: #334155;
+    }
+
+    &__line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 0;
+      font-size: 14px;
+
+      i {
+        width: 18px;
+        text-align: center;
+        color: #2b7de9;
+      }
+    }
+
+    &__signatures progress {
+      width: 110px;
+      height: 8px;
+      overflow: hidden;
+      appearance: none;
+      background: $safetytalk-line;
+      border: none;
+      border-radius: 4px;
+
+      &::-webkit-progress-bar {
+        background: $safetytalk-line;
+      }
+
+      &::-webkit-progress-value,
+      &::-moz-progress-bar {
+        background: #16a34a;
+      }
+    }
+
+    &__move {
+      margin-top: 10px;
+      padding-top: 12px;
+      border-top: 1px solid $safetytalk-line;
+
+      label {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      > span {
+        display: flex;
+        gap: 8px;
+      }
+
+      input {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
+    .digirisk-safetytalk-window__save {
+      padding: 0 14px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      color: #2b7de9;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .digirisk-mobile-confirm-modal__actions .digirisk-safetytalk-window__open {
+      color: #ffffff;
+      background: #2b7de9;
+    }
+  }
+
+  @media (max-width: 1100px) {
+    .digirisk-safetytalk-year {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .digirisk-safetytalk-mini__bubble {
+      width: 210px;
+    }
+  }
+
+  /* Phone and small tablet: the days keep the pictogram of their talks, told in full under the month */
+  @media (max-width: 767px) {
+    .digirisk-safetytalk-window .digirisk-safetytalk-themes {
+      height: 290px;
+    }
+
+    .digirisk-safetytalk-calendar {
+      padding: 10px 8px;
+
+      &__title {
+        font-size: 17px;
+      }
+
+      &__tools {
+        width: 100%;
+        margin-left: 0;
+      }
+
+      &__create {
+        margin-left: auto;
+      }
+
+      &__agenda {
+        display: flex;
+      }
+
+      &__agenda .digirisk-safetytalk-talk {
+        border: 1px solid $safetytalk-line;
+        box-shadow: none;
+      }
+
+      &__hint {
+        display: none;
+      }
+    }
+
+    .digirisk-safetytalk-year {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .digirisk-safetytalk-month {
+      &__week {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+
+      &__number {
+        display: none;
+      }
+
+      &__name span:first-child {
+        display: none;
+      }
+
+      &__name span:last-child {
+        display: inline;
+      }
+
+      &__name:nth-child(2) {
+        border-left: none;
+      }
+    }
+
+    .digirisk-safetytalk-day {
+      align-items: center;
+      min-height: 62px;
+      padding: 2px;
+
+      &:nth-child(2) {
+        border-left: none;
+      }
+
+      &__add {
+        display: none;
+      }
+    }
+
+    .digirisk-safetytalk-event {
+      padding: 2px;
+      border-width: 0 0 3px;
+
+      &__body {
+        display: none;
+      }
+
+      &__picto {
+        width: 28px;
+
+        img {
+          width: 28px;
+          height: 28px;
+        }
+      }
+    }
+  }
+
+  @media (max-width: 520px) {
+    .digirisk-safetytalk-year {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .digirisk-safetytalk-calendar__views {
+      flex-shrink: 0;
+    }
+
+    .digirisk-safetytalk-calendar__create {
+      width: 40px;
+      padding: 0;
+      justify-content: center;
+
+      span {
+        display: none;
+      }
+    }
+  }
+}

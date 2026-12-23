@@ -19,8 +19,9 @@
  * \file    core/modules/digiriskdolibarr/digiriskdolibarrdocuments/safetytalkdocument/pdf_safetytalkdocument.modules.php
  * \ingroup digiriskdolibarr
  * \brief   Planning of a cycle of safety talks, A4 landscape, in the charter of the DigiRisk access notice:
- *          blue gradient band, cards, pills, QR tiles. One card per talk on its line of a month grid, like a
- *          Gantt chart, with where its signatures stand and the QR code and short link of its spread.
+ *          blue gradient band, cards, pills, QR tiles. First a calendar of the whole plan, one small month next to
+ *          another, to pin on a wall; then one card per talk on its line of a month grid, like a Gantt chart, with
+ *          where its signatures stand and the QR code and short link of its spread.
  *
  *          Generated on demand from the screen of the cycle in the mobile application, saved with the
  *          documents of the project.
@@ -28,6 +29,7 @@
 
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../modules_digiriskdolibarrpdfdocument.php';
+require_once __DIR__ . '/../../../../../lib/digiriskdolibarr_safetytalk_calendar.lib.php';
 
 /**
  * Class to build the planning of a cycle of safety talks.
@@ -76,6 +78,7 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
     protected array $kickerFill     = [44, 104, 222];
     protected array $teal           = [42, 157, 143];
     protected array $orange         = [247, 147, 30];
+    protected array $red            = [214, 48, 49];
     protected array $white          = [255, 255, 255];
     protected array $cardBorder     = [214, 224, 243];
     protected array $monthTint      = [243, 246, 252];
@@ -84,6 +87,11 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
     protected array $amberInk       = [146, 64, 14];
     protected array $greenFill      = [220, 245, 238];
     protected array $greenInk       = [22, 101, 82];
+
+    /**
+     * @var array Talks as the planning of the application shows them (digiriskSafetyTalkToEvent()), by ID
+     */
+    protected array $events = [];
 
     /**
      * @var Translate Lang object of the document
@@ -133,8 +141,16 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
         $months = $this->months($talks);
         $width  = $this->contentWidth($pdf);
 
+        $counts = digiriskSafetyTalkCountSignatures($this->db, array_column($talks, 'id'));
+        foreach ($talks as $talk) {
+            $this->events[$talk->id] = digiriskSafetyTalkToEvent($talk, $cycle, $counts[$talk->id] ?? [], false);
+        }
+
         $y = $this->band($pdf, $cycle, $talks, $width);
-        $y = $this->gridHeader($pdf, $y, $months, $width);
+        $this->calendar($pdf, $y, $cycle, $months, $width);
+
+        $this->newSheet($pdf);
+        $y = $this->gridHeader($pdf, $this->compactBand($pdf, $cycle, $width), $months, $width);
         foreach ($talks as $index => $talk) {
             if ($y + self::ROW_HEIGHT > self::CONTENT_LIMIT) {
                 $this->newSheet($pdf);
@@ -536,14 +552,148 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
-     * Colour of a talk by when it stands: teal once held, orange today, blue still to come.
+     * Calendar of the plan: its months side by side as small calendars, the days of the talks in the colour of
+     * their state, and the talks of each month under it. More than eighteen months go on over several pages.
      *
-     * @param  string $period Period, from digiriskSafetyTalkGetPeriod()
+     * @param  TCPDF   $pdf    PDF handler
+     * @param  float   $y      Ordinate
+     * @param  Project $cycle  Plan
+     * @param  array   $months Months shown, built by months()
+     * @param  float   $width  Width of the content
+     * @return void
+     */
+    protected function calendar($pdf, float $y, Project $cycle, array $months, float $width)
+    {
+        $columnCount = max(4, min(6, (int) ceil(count($months) / 3)));
+        $gap         = 3;
+        $boxWidth    = ($width - ($columnCount - 1) * $gap) / $columnCount;
+
+        $events = [];
+        foreach ($this->events as $event) {
+            $events[$event['date']][] = $event;
+        }
+
+        foreach (array_chunk($months, $columnCount * 3) as $page => $pageMonths) {
+            if ($page > 0) {
+                $this->newSheet($pdf);
+                $y = $this->compactBand($pdf, $cycle, $width);
+            }
+            // The legend takes the last line
+            $boxHeight = (self::CONTENT_LIMIT - 7 - $y - 2 * $gap) / 3;
+            foreach ($pageMonths as $index => $month) {
+                $this->calendarMonth($pdf, $this->marge_gauche + ($index % $columnCount) * ($boxWidth + $gap), $y + intdiv($index, $columnCount) * ($boxHeight + $gap), $boxWidth, $boxHeight, $month, $events);
+            }
+
+            $legendX = $this->marge_gauche;
+            foreach (['upcoming', 'today', 'unsigned', 'done'] as $state) {
+                $label = $this->outputLangs->transnoentities(digiriskSafetyTalkStateLabels()[$state]);
+                $pdf->SetFont('', '', 7.5);
+                $pdf->SetTextColor($this->footerInk[0], $this->footerInk[1], $this->footerInk[2]);
+                $pdf->Circle($legendX + 1.6, self::CONTENT_LIMIT - 2, 1.4, 0, 360, 'F', [], $this->periodColor($state));
+                $pdf->SetXY($legendX + 4.2, self::CONTENT_LIMIT - 4.5);
+                $pdf->Cell(40, 5, $label, 0, 0, 'L');
+                $legendX += $pdf->GetStringWidth($label) + 10;
+            }
+        }
+        $pdf->SetTextColor(0, 0, 0);
+    }
+
+    /**
+     * One month of the calendar.
+     *
+     * @param  TCPDF $pdf    PDF handler
+     * @param  float $x      Abscissa
+     * @param  float $y      Ordinate
+     * @param  float $width  Width
+     * @param  float $height Height
+     * @param  array $month  Month, built by months()
+     * @param  array $events Day (YYYY-MM-DD) => events
+     * @return void
+     */
+    protected function calendarMonth($pdf, float $x, float $y, float $width, float $height, array $month, array $events)
+    {
+        $padding     = 2.5;
+        $columnWidth = ($width - 2 * $padding) / 7;
+        $rowHeight   = 3.9;
+
+        $pdf->RoundedRect($x, $y, $width, $height, 2, '1111', 'DF', ['width' => 0.3, 'dash' => 0, 'color' => $this->cardBorder], $this->white);
+        $pdf->SetFont('', 'B', 9);
+        $pdf->SetTextColor($this->navy[0], $this->navy[1], $this->navy[2]);
+        $pdf->SetXY($x + $padding, $y + 1.2);
+        $pdf->Cell($width - 2 * $padding, 4.6, digiriskSafetyTalkMonthLabel($month['year'], $month['month'], $this->outputLangs), 0, 0, 'L');
+
+        $lineY = $y + 6;
+        foreach (digiriskSafetyTalkWeekDays() as $index => $weekDay) {
+            $pdf->SetFont('', 'B', 5.5);
+            $pdf->SetTextColor($this->footerInk[0], $this->footerInk[1], $this->footerInk[2]);
+            $pdf->SetXY($x + $padding + $index * $columnWidth, $lineY);
+            $pdf->Cell($columnWidth, 3, $this->outputLangs->transnoentities('Short' . $weekDay), 0, 0, 'C');
+        }
+        $lineY += 3.2;
+
+        $monthEvents = [];
+        foreach (digiriskSafetyTalkMonthWeeks($month['year'], $month['month']) as $week) {
+            foreach ($week['days'] as $index => $day) {
+                if ($day['outside']) {
+                    continue;
+                }
+                $dayX      = $x + $padding + $index * $columnWidth;
+                $dayEvents = $events[$day['date']] ?? [];
+                $ink       = $day['weekend'] ? [160, 170, 184] : $this->navyInk;
+                if (!empty($dayEvents)) {
+                    $pdf->Circle($dayX + $columnWidth / 2, $lineY + $rowHeight / 2, $rowHeight / 2, 0, 360, 'F', [], $this->periodColor(digiriskSafetyTalkDayState($dayEvents)));
+                    $ink         = $this->white;
+                    $monthEvents = array_merge($monthEvents, $dayEvents);
+                }
+                $pdf->SetFont('', empty($dayEvents) ? '' : 'B', 6.5);
+                $pdf->SetTextColor($ink[0], $ink[1], $ink[2]);
+                $pdf->SetXY($dayX, $lineY);
+                $pdf->Cell($columnWidth, $rowHeight, (string) $day['day'], 0, 0, 'C', false, '', 0, false, 'T', 'M');
+            }
+            $lineY += $rowHeight;
+        }
+
+        // Talks of the month, as many as the box holds: the next pages give them all
+        $lineY     += 0.8;
+        $lineHeight = 3.2;
+        $bottom     = $y + $height - 0.8;
+        $textWidth  = $width - 2 * $padding - 5;
+        foreach ($monthEvents as $index => $event) {
+            $pdf->SetFont('', '', 6.5);
+            $isLast    = ($index === count($monthEvents) - 1);
+            $room      = (int) floor(($bottom - $lineY) / $lineHeight + 0.01) - ($isLast ? 0 : 1);
+            $label     = $this->fitLines($pdf, $event['label'], $textWidth, max(1, min(2, $room)));
+            $lineCount = min(2, $pdf->getNumLines($label, $textWidth));
+            if ($room < 1) {
+                $pdf->SetFont('', 'I', 6.5);
+                $pdf->SetTextColor($this->footerInk[0], $this->footerInk[1], $this->footerInk[2]);
+                $pdf->SetXY($x + $padding + 5, $lineY);
+                $pdf->Cell($textWidth, $lineHeight, $this->outputLangs->transnoentities('SafetyTalkPlanningMore', (string) (count($monthEvents) - $index)), 0, 0, 'L');
+                break;
+            }
+
+            $color = $this->periodColor($event['state']);
+            $pdf->SetTextColor($this->navy[0], $this->navy[1], $this->navy[2]);
+            $pdf->MultiCell($textWidth, $lineHeight, $label, 0, 'L', false, 1, $x + $padding + 5, $lineY, true, 0, false, false, $lineCount * $lineHeight + 0.4, 'T');
+            $pdf->SetFont('', 'B', 6.5);
+            $pdf->SetTextColor($color[0], $color[1], $color[2]);
+            $pdf->SetXY($x + $padding, $lineY);
+            $pdf->Cell(4, $lineHeight, (string) (int) substr($event['date'], 8, 2), 0, 0, 'R');
+            $lineY += $lineCount * $lineHeight;
+        }
+        $pdf->SetTextColor(0, 0, 0);
+    }
+
+    /**
+     * Colour of a talk by where it stands: teal once held and signed, red when signatures are missing, orange
+     * today, blue still to come.
+     *
+     * @param  string $period State, from digiriskSafetyTalkGetState()
      * @return array
      */
     protected function periodColor(string $period): array
     {
-        $colors = ['done' => $this->teal, 'today' => $this->orange, 'upcoming' => $this->kickerFill];
+        $colors = ['done' => $this->teal, 'unsigned' => $this->red, 'today' => $this->orange, 'upcoming' => $this->kickerFill];
 
         return $colors[$period] ?? $this->footerInk;
     }
@@ -568,8 +718,7 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
         $x      = $this->marge_gauche;
         $height = self::ROW_HEIGHT;
         $middle = $y + $height / 2;
-        $period = digiriskSafetyTalkGetPeriod($talk);
-        $color  = $this->periodColor($period);
+        $color  = $this->periodColor($this->events[$talk->id]['state']);
         list($gridX, $gridWidth) = $this->gridBox($width);
         $monthWidth = $gridWidth / count($months);
 
@@ -717,7 +866,7 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
     }
 
     /**
-     * Navy strip under the talks, on one line: how to join a talk in three steps, and what the colours mean.
+     * Navy strip under the talks, on one line: how to join a talk in three steps.
      * Kept low so that it stays on the page of the last talks instead of taking a page of its own.
      *
      * @param  TCPDF $pdf   PDF handler
@@ -739,23 +888,10 @@ class pdf_safetytalkdocument extends ModelePDFDigiriskDolibarrDocument
 
         $tagWidth = $this->tag($pdf, $x + 6, $middle - 2.9, 5.8, $this->outputLangs->transnoentities('SafetyTalkPlanningHowTo'), $this->teal, $this->white, 7, 40);
 
-        // Legend of the colours on the right, the steps share what is left
-        $legend      = [[$this->teal, 'SafetyTalkPeriodDone'], [$this->orange, 'SafetyTalkPeriodToday'], [$this->kickerFill, 'SafetyTalkPeriodUpcoming']];
-        $legendWidth = 21;
-        $legendX     = $x + $width - (3 * $legendWidth) - 2;
-        foreach ($legend as $index => $item) {
-            $itemX = $legendX + $index * $legendWidth;
-            $pdf->RoundedRect($itemX, $middle - 1.8, 7, 3.6, 1.8, '1111', 'F', [], $item[0]);
-            $pdf->SetFont('', '', 7);
-            $pdf->SetTextColor($this->pale[0], $this->pale[1], $this->pale[2]);
-            $pdf->SetXY($itemX + 8.5, $middle - 2.3);
-            $pdf->Cell($legendWidth - 9, 4.6, $this->outputLangs->transnoentities($item[1]), 0, 0, 'L', false, '', 1);
-        }
-
         $steps     = ['SafetyTalkPlanningStep1', 'SafetyTalkPlanningStep2', 'SafetyTalkPlanningStep3'];
         $stepInk   = [$this->teal, $this->orange, $this->kickerFill];
         $stepsX    = $x + 6 + $tagWidth + 6;
-        $stepWidth = ($legendX - $stepsX - 4) / 3;
+        $stepWidth = ($x + $width - $stepsX - 4) / 3;
         foreach ($steps as $index => $step) {
             $stepX = $stepsX + $index * $stepWidth;
             $pdf->Circle($stepX + 2.6, $middle, 2.6, 0, 360, 'F', [], $stepInk[$index]);

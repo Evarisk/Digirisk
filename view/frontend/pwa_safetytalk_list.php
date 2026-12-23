@@ -18,7 +18,7 @@
 /**
  * \file    view/frontend/pwa_safetytalk_list.php
  * \ingroup digiriskdolibarr
- * \brief   PWA list of the safety talk cycles, each one opening on its talks.
+ * \brief   Safety talks of every plan, in two tabs: their planning, and the talks plan by plan.
  */
 
 // Load DigiriskDolibarr environment
@@ -32,7 +32,8 @@ if (file_exists('../digiriskdolibarr.main.inc.php')) {
 
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../../lib/digiriskdolibarr_pwa.lib.php';
-require_once __DIR__ . '/../../lib/digiriskdolibarr_safetytalk.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_mobile.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_safetytalk_calendar.lib.php';
 
 // Global variables definitions
 global $conf, $db, $langs, $user;
@@ -49,6 +50,11 @@ saturne_check_access($permissiontoread);
 $listSearch = trim(GETPOST('search', 'alphanohtml'));
 $listStatus = GETPOST('status', 'alphanohtml');
 $listPage   = max(0, GETPOSTINT('page'));
+// A search or a filter is about the list, the rest opens on the planning
+$safetyTalkTab = GETPOST('tab', 'aZ09');
+if (!in_array($safetyTalkTab, ['planning', 'talks'], true)) {
+    $safetyTalkTab = (GETPOSTISSET('search') || GETPOSTISSET('status') || GETPOSTISSET('page')) ? 'talks' : 'planning';
+}
 
 $listStatusOptions = [
     ''                              => $langs->transnoentities('AllStatus'),
@@ -59,46 +65,28 @@ if (!array_key_exists($listStatus, $listStatusOptions)) {
     $listStatus = '';
 }
 
-list($cycles, $listTotal, $listTotalPages) = digiriskSafetyTalkFetchCycles($db, $user, $listSearch, $listStatus, $listPage, DIGIRISKDOLIBARR_PWA_LIST_LIMIT);
+$calendar = [];
+if ($safetyTalkTab === 'planning') {
+    $calendar       = digiriskSafetyTalkBuildCalendar($db, $user, null);
+    $calendarCycles = $permissiontoadd ? digiriskSafetyTalkWritableCycles($db, $user) : [];
+    $calendarCreate = true;
+} else {
+    list($cycles, $listTotal, $listTotalPages) = digiriskSafetyTalkFetchCycles($db, $user, $listSearch, $listStatus, $listPage, DIGIRISKDOLIBARR_PWA_LIST_LIMIT);
 
-$listRows = [];
-foreach ($cycles as $cycle) {
-    $talks     = digiriskSafetyTalkFetchTalks($db, $cycle);
-    $heldCount = 0;
-    $nextTalk  = null;
-    $pictos    = [];
-    foreach ($talks as $talk) {
-        $period = digiriskSafetyTalkGetPeriod($talk);
-        if ($period == 'done') {
-            $heldCount++;
-        } elseif ($nextTalk === null && ($period == 'today' || $period == 'upcoming')) {
-            $nextTalk = $talk;
-        }
-
-        $theme = digiriskSafetyTalkGetTheme((string) ($talk->array_options['options_' . DIGIRISKDOLIBARR_SAFETYTALK_THEME_FIELD] ?? ''));
-        if ($theme !== null) {
-            $pictos[$theme['position']] = ['src' => $theme['src'], 'title' => $theme['name']];
-        }
+    $listRows = [];
+    foreach ($cycles as $cycle) {
+        $listRows[] = [
+            'cycle'       => $cycle,
+            'url'         => dol_buildpath('/digiriskdolibarr/view/safetytalk/safetytalk_project.php', 1) . '?id=' . $cycle->id,
+            'peopleCount' => count(digiriskSafetyTalkGetPeopleNames($db, $cycle, $langs)),
+            'events'      => digiriskSafetyTalkCycleEvents($db, $cycle, false),
+        ];
     }
 
-    $lines = [
-        ['icon' => 'fa-users', 'text' => $langs->transnoentities('SafetyTalkCardParticipants', count(digiriskSafetyTalkGetPeopleNames($db, $cycle, $langs)))],
-        ['icon' => 'fa-comments', 'text' => $langs->transnoentities('SafetyTalkCardTalks', count($talks), $heldCount)],
-    ];
-    $lines[] = $nextTalk !== null
-        ? ['icon' => 'fa-calendar-alt', 'text' => $langs->transnoentities('SafetyTalkCardNext', dol_print_date($nextTalk->date_start, 'dayhour', 'tzuserrel') . ' - ' . $nextTalk->label), 'class' => 'next']
-        : ['icon' => 'fa-calendar-times', 'text' => $langs->transnoentities('SafetyTalkCardNoTalk')];
-
-    $listRows[] = [
-        'url'        => dol_buildpath('/digiriskdolibarr/view/safetytalk/safetytalk_project.php', 1) . '?id=' . $cycle->id,
-        'editUrl'    => '',
-        'ref'        => $langs->transnoentities('Project') . ' ' . $cycle->ref,
-        'title'      => $cycle->title,
-        'lines'      => $lines,
-        'pictos'     => array_values($pictos),
-        'foot'       => $langs->transnoentities('PwaCardCreatedOn', dol_print_date($cycle->date_c, 'day', 'tzuserrel')),
-        'statusHtml' => digiriskSafetyTalkCycleStatusHtml($cycle),
-    ];
+    // The list of the PWA screens, with the talks of each plan in place of its cards
+    $listCardsFile   = __DIR__ . '/../../core/tpl/frontend/safetytalk_plan_list.tpl.php';
+    $listExtraParams = ['tab' => 'talks'];
+    $listCreateLabel = $langs->transnoentities('SafetyTalkNewCycle');
 }
 
 $listCreateUrl = $permissiontoadd ? dol_buildpath('/digiriskdolibarr/view/safetytalk/safetytalk_project.php', 1) . '?action=create' : '';
@@ -107,17 +95,26 @@ $listCreateUrl = $permissiontoadd ? dol_buildpath('/digiriskdolibarr/view/safety
  * View
  */
 
-$title = $langs->trans('SafetyTalkCycles');
+$title = $langs->trans('SafetyTalks');
 digiriskPwaHeader($title);
 
 $pwaHeaderTitle = $title;
 require_once __DIR__ . '/../../core/tpl/frontend/digiriskdolibarr_pwa_header.tpl.php';
 
-print '<div class="pwa-container digirisk-pwa">';
+print '<div class="pwa-container digirisk-pwa digirisk-safetytalk digirisk-safetytalk--wide">';
+$safetyTalkTabUrl = $_SERVER['PHP_SELF'];
+require __DIR__ . '/../../core/tpl/frontend/safetytalk_tabs.tpl.php';
 if (!digiriskSafetyTalkSpreadAvailable()) {
     print '<div class="digirisk-safetytalk-warning"><i class="fas fa-exclamation-triangle"></i> ' . $langs->trans('SafetyTalkSpreadMissing') . '</div>';
 }
-require __DIR__ . '/../../core/tpl/frontend/digiriskdolibarr_pwa_list.tpl.php';
+if ($safetyTalkTab === 'planning') {
+    if (empty($calendarCycles) && !dol_strlen($calendar['comingUrl']) && dol_strlen($listCreateUrl)) {
+        print '<a class="digirisk-safetytalk-button digirisk-safetytalk-button--wide digirisk-safetytalk-start" href="' . dol_escape_htmltag($listCreateUrl) . '"><i class="fas fa-plus"></i> ' . $langs->trans('SafetyTalkNewCycle') . '</a>';
+    }
+    require __DIR__ . '/../../core/tpl/frontend/safetytalk_calendar.tpl.php';
+} else {
+    require __DIR__ . '/../../core/tpl/frontend/digiriskdolibarr_pwa_list.tpl.php';
+}
 print '</div>';
 
 require_once __DIR__ . '/../../core/tpl/frontend/digiriskdolibarr_pwa_bottom_nav.tpl.php';

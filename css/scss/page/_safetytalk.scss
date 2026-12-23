@@ -405,24 +405,6 @@ body.digirisk-mobile-create {
     }
   }
 
-  .digirisk-safetytalk-section {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin: 14px 2px 8px;
-
-    &__title {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 14px;
-      font-weight: 700;
-      color: #1e293b;
-      text-transform: uppercase;
-    }
-  }
-
   /* Talks of a cycle, in the order they are held */
   .digirisk-safetytalk-timeline {
     display: flex;
@@ -481,16 +463,6 @@ body.digirisk-mobile-create {
       min-width: 0;
     }
 
-    &__date {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      font-weight: 600;
-      color: #475569;
-    }
-
     &__title {
       font-size: 14px;
       font-weight: 700;
@@ -508,10 +480,6 @@ body.digirisk-mobile-create {
     &__signed {
       font-weight: 700;
       color: #16a34a;
-    }
-
-    &__chevron {
-      color: #94a3b8;
     }
   }
 
@@ -549,6 +517,34 @@ body.digirisk-mobile-create {
   }
 
   /* Theme tiles, as the categories of the public ticket form */
+  .digirisk-safetytalk-theme-search {
+    position: relative;
+    margin-bottom: 6px;
+
+    i {
+      position: absolute;
+      top: 50%;
+      left: 11px;
+      font-size: 13px;
+      color: #64748b;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    input {
+      width: 100%;
+      margin: 0;
+      padding: 8px 10px 8px 32px;
+      box-sizing: border-box;
+      font-family: inherit;
+      font-size: 14px;
+      color: #1e293b;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 7px;
+    }
+  }
+
   .digirisk-safetytalk-themes {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
@@ -556,6 +552,18 @@ body.digirisk-mobile-create {
     max-height: 330px;
     overflow-y: auto;
     padding: 2px;
+
+    &__empty {
+      grid-column: 1 / -1;
+      padding: 16px 4px;
+      font-size: 13px;
+      text-align: center;
+      color: #64748b;
+    }
+  }
+
+  .digirisk-safetytalk-theme--out {
+    display: none !important;
   }
 
   .digirisk-safetytalk-theme {
