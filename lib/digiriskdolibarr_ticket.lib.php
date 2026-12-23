@@ -1768,6 +1768,34 @@ function digiriskdolibarr_ticket_card_custom_field_editor(ExtraFields $extraFiel
 }
 
 /**
+ * Type, group and assigned user of the tickets declared on the public interface (#3158, #2954)
+ *
+ * The declarant is asked for none of them. Without any setup of the entity, they stay what they have always been:
+ * type and group « Other », and nobody assigned.
+ *
+ * @return array{type_code: string, category_code: string, fk_user_assign: int} Values to set on the ticket
+ */
+function digiriskdolibarr_ticket_public_defaults(): array
+{
+    global $db;
+
+    $assignedUserID = getDolGlobalInt('DIGIRISKDOLIBARR_TICKET_PUBLIC_USER_ASSIGN');
+    if ($assignedUserID > 0) {
+        // Someone who left keeps no declaration: it would wait for a person who no longer signs in
+        $assignedUser = new User($db);
+        if ($assignedUser->fetch($assignedUserID) <= 0 || (int) $assignedUser->status !== User::STATUS_ENABLED) {
+            $assignedUserID = 0;
+        }
+    }
+
+    return [
+        'type_code'      => getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PUBLIC_TYPE_CODE') ?: 'OTHER',
+        'category_code'  => getDolGlobalString('DIGIRISKDOLIBARR_TICKET_PUBLIC_GROUP_CODE') ?: 'OTHER',
+        'fk_user_assign' => max(0, $assignedUserID),
+    ];
+}
+
+/**
  * Whether the public ticket interface of the entity may be used by the visitor (#5549)
  *
  * Without a PIN code set for the entity, everyone may declare. With one, only the session that typed it: the

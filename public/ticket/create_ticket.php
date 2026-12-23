@@ -350,11 +350,13 @@ if (empty($resHook) && $publicInterfaceUsable) {
         // Public interface has no third party attached at this point
         $object->ref = $modTicket->getNextValue(null, $object);
 
-        $object->type_code  = 'OTHER';
+        $publicDefaults = digiriskdolibarr_ticket_public_defaults();
+
+        $object->type_code  = $publicDefaults['type_code'];
         $label_type         = ($langs->trans("TicketTypeShort" . $object->type_code) != ("TicketTypeShort" . $object->type_code) ? $langs->trans("TicketTypeShort" . $object->type_code) : ($object->type_label != '-' ? $object->type_label : ''));
         $object->type_label = $label_type;
 
-        $object->category_code  = 'OTHER';
+        $object->category_code  = $publicDefaults['category_code'];
         $label_category         = ($langs->trans("TicketCategoryShort" . $object->category_code) != ("TicketCategoryShort" . $object->category_code) ? $langs->trans("TicketCategoryShort" . $object->category_code) : ($object->category_label != '-' ? $object->category_label : ''));
         $object->category_label = $label_category;
 
@@ -407,12 +409,21 @@ if (empty($resHook) && $publicInterfaceUsable) {
             if ($digiriskNotifies) {
                 $conf->global->TICKET_NOTIFICATION_EMAIL_TO = '';
             }
+            // As on the card of the core: a ticket created with its assigned user is no longer waiting for one
+            if ($publicDefaults['fk_user_assign'] > 0) {
+                $object->fk_user_assign = $publicDefaults['fk_user_assign'];
+                $object->status         = Ticket::STATUS_ASSIGNED;
+            }
             try {
                 $result = $object->create($user);
             } finally {
                 if ($digiriskNotifies) {
                     $conf->global->TICKET_NOTIFICATION_EMAIL_TO = $globalNotifyTo;
                 }
+            }
+            if ($result <= 0) {
+                // The form is shown again, and only offers to send a ticket that is not read yet
+                $object->status = Ticket::STATUS_NOT_READ;
             }
             $object->fetch($result);
             $track_id = $object->track_id;
