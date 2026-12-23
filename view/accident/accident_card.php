@@ -516,7 +516,7 @@ if (empty($reshook)) {
 	}
 
     // Add file in accident workstop
-	if ($action == 'sendfile') {
+	if ($action == 'sendfile' && $permissiontoadd) {
 		include_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 		$objectlineid = GETPOST('objectlineid');
 		if ($objectlineid > 0) {
@@ -561,7 +561,7 @@ if (empty($reshook)) {
 		}
 	}
 
-	if ($action == 'removefile') {
+	if ($action == 'removefile' && $permissiontoadd) {
 		include_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
 		$filetodelete = GETPOST('filetodelete');
 		$objectlineid = GETPOST('objectlineid');
@@ -594,7 +594,7 @@ if (empty($reshook)) {
 	}
 
     // Action clone object
-    if ($action == 'confirm_clone' && $confirm == 'yes') {
+    if ($action == 'confirm_clone' && $confirm == 'yes' && $permissiontoadd) {
         $options['label']      = GETPOST('clone_label');
         $options['workstop']   = GETPOST('clone_workstop');
         $options['lesion']     = GETPOST('clone_lesion');
