@@ -252,9 +252,7 @@ class RiskSign extends SaturneObject
      * Fetch the risk signs every ancestor of an element carries
      *
      * "Inherited" is what the element card shows under the same setting: declared higher in the
-     * tree and applying downwards. The parent chain is read from the validated elements, which one
-     * cached query already holds, so an unvalidated element ends the walk - its own risk signs are
-     * excluded by the status filter anyway, and those of its parents are then left out too.
+     * tree and applying downwards.
      *
      * @param  DigiriskElement $object      Element the document is generated for
      * @param  string          $status      Status conditions shared with the caller
@@ -266,22 +264,7 @@ class RiskSign extends SaturneObject
      */
     private static function fetchInheritedRiskSigns(DigiriskElement $object, string $status, string $join, string $select, array $moreSelects): array
     {
-        global $db;
-
-        $digiriskElement  = new DigiriskElement($db);
-        $digiriskElements = $digiriskElement->getActiveDigiriskElements('all');
-        if (!is_array($digiriskElements)) {
-            $digiriskElements = [];
-        }
-
-        $ancestorIds = [];
-        $parentId    = (int) $object->fk_parent;
-        // An id already seen means fk_parent forms a cycle: stop rather than loop forever
-        while ($parentId > 0 && !isset($ancestorIds[$parentId])) {
-            $ancestorIds[$parentId] = $parentId;
-            $parentId               = isset($digiriskElements[$parentId]) ? (int) $digiriskElements[$parentId]->fk_parent : 0;
-        }
-
+        $ancestorIds = $object->getAncestorIds();
         if (empty($ancestorIds)) {
             return [];
         }

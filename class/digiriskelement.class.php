@@ -1042,6 +1042,36 @@ class DigiriskElement extends SaturneObject
     }
 
     /**
+     * Get the ids of the GP/UT above this one, the nearest first
+     *
+     * What an element inherits is declared higher in the tree. The parent chain is read from the validated
+     * elements, which one cached query already holds, so an unvalidated element ends the walk: the caller
+     * filters on the status anyway, and what its own parents carry is then left out too.
+     *
+     * @return array<int, int> Ids indexed by id
+     * @throws Exception
+     */
+    public function getAncestorIds(): array
+    {
+        // A fresh object: a caller may have trimmed $this->fields (the element card unsets fk_parent)
+        $digiriskElement  = new self($this->db);
+        $digiriskElements = $digiriskElement->getActiveDigiriskElements('all');
+        if (!is_array($digiriskElements)) {
+            $digiriskElements = [];
+        }
+
+        $ancestorIds = [];
+        $parentId    = (int) $this->fk_parent;
+        // An id already seen means fk_parent forms a cycle: stop rather than loop forever
+        while ($parentId > 0 && !isset($ancestorIds[$parentId])) {
+            $ancestorIds[$parentId] = $parentId;
+            $parentId               = isset($digiriskElements[$parentId]) ? (int) $digiriskElements[$parentId]->fk_parent : 0;
+        }
+
+        return $ancestorIds;
+    }
+
+    /**
      * Return the ids of the validated elements reachable from the root through validated ancestors only
      *
      * An element under a trashed or archived groupment, or whose parent no longer exists, is out of the
