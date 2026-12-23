@@ -301,6 +301,61 @@ class AccidentInvestigation extends SaturneObject
     }
 
     /**
+     * Get what the investigation still misses, to finish it before it is locked - issue #3622
+     *
+     * The causes are analysed by the causality tree or by the ITAMAMI method: one of them is enough. The actions are
+     * created once the investigation is validated, their absence is not told before
+     *
+     * @param  Accident              $accident  Accident of the investigation
+     * @param  User                  $victim    Victim of the accident
+     * @param  int                   $nbActions Number of actions of the investigation
+     * @return array<string, string>            Page where to fill it in by label, empty when the investigation cannot be modified any more
+     * @throws Exception
+     */
+    public function getMissingInformation(Accident $accident, User $victim, int $nbActions): array
+    {
+        global $conf;
+
+        require_once DOL_DOCUMENT_ROOT . '/core/lib/files.lib.php';
+        dol_include_once('/saturne/class/saturnesignature.class.php');
+
+        $isDraft      = $this->status == self::STATUS_DRAFT;
+        $accidentUrl  = dol_buildpath('/digiriskdolibarr/view/accident/accident_card.php', 1) . '?id=' . $accident->id . '&action=edit';
+        $cardUrl      = dol_buildpath('/digiriskdolibarr/view/accidentinvestigation/accidentinvestigation_card.php', 1) . '?id=' . $this->id;
+        $actionsUrl   = dol_buildpath('/digiriskdolibarr/view/accidentinvestigation/accidentinvestigation_actions.php', 1) . '?id=' . $this->id;
+        $attendantUrl = dol_buildpath('/saturne/view/saturne_attendants.php', 1) . '?id=' . $this->id . '&module_name=' . $this->module . '&object_type=' . $this->element . '&attendant_table_mode=simple';
+
+        $treeDir  = $conf->digiriskdolibarr->multidir_output[$this->entity ?: $conf->entity] . '/accidentinvestigation/' . $this->ref . '/causality_tree';
+        $analysis = $this->itamami_individual . $this->itamami_task . $this->itamami_activity . $this->itamami_material . $this->itamami_environment;
+        $hasCause = dol_strlen(trim($analysis)) > 0 || dol_strlen((string) $this->causality_tree) > 0 || !empty(dol_dir_list($treeDir, 'files'));
+
+        $signatory   = new SaturneSignature($this->db, $this->module, $this->element);
+        $signatories = $signatory->fetchSignatories($this->id, $this->element);
+
+        $missing = [];
+        if (!dol_strlen($accident->getLocationNomUrl())) {
+            $missing['AccidentLocation'] = $accidentUrl;
+        }
+        if ($victim->id <= 0) {
+            $missing['UserVictim'] = $accidentUrl;
+        }
+        if (!dol_strlen(trim(dol_string_nohtmltag((string) $this->circumstances)))) {
+            $missing['Circumstances'] = $isDraft ? $cardUrl . '&action=edit' : '';
+        }
+        if (!$hasCause) {
+            $missing['AccidentInvestigationCauses'] = $isDraft ? $cardUrl . '&action=edit' : '';
+        }
+        if (!is_array($signatories) || empty($signatories)) {
+            $missing['Attendants'] = $attendantUrl;
+        }
+        if ($this->fk_task > 0 && $nbActions == 0) {
+            $missing['ActionsTab'] = $actionsUrl;
+        }
+
+        return $missing;
+    }
+
+    /**
      * Path of the causality tree photo the documents print: its medium thumb, made on the spot when missing, as for a
      * photo sent before that size existed (#4436), or the photo itself when no thumb can be made
      *

@@ -20,6 +20,11 @@
   }
 }
 
+// What the investigation still misses: its links follow one another in a line, the Saturne notice spaces them out
+.wpeo-notice.accidentinvestigation-missing .notice-subtitle a {
+  margin: 0;
+}
+
 // ITAMAMI schema of the accident investigation card: the individual, the prescribed task, the material and the
 // environment sit at the corners of a cross whose middle is the real activity, then an arrow leads to the accident
 $itamami-colors: (

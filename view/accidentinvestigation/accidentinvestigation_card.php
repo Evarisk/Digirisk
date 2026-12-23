@@ -48,6 +48,7 @@ require_once __DIR__ . '/../../class/accident.class.php';
 require_once __DIR__ . '/../../class/accidentinvestigation.class.php';
 require_once __DIR__ . '/../../class/digiriskdocuments/accidentinvestigationdocument.class.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_accidentinvestigation.lib.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_action.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_media.lib.php';
 require_once __DIR__ . '/../../lib/digiriskdolibarr_task.lib.php';
 
@@ -335,6 +336,31 @@ if ($action == 'create') {
 	// Print form confirm.
 	print $formConfirm;
 
+	// Curative and corrective actions of the actions tab, the late ones as its planning tells them (#3622)
+	$actionTypeLabels = [1 => 'CurativeActions', 2 => 'CorrectiveActions'];
+	$actionsByType    = [];
+	foreach (array_keys($actionTypeLabels) as $actionType) {
+		$actionsByType[$actionType] = digiriskdolibarr_get_actions_by_type($db, (int) $object->fk_task, $actionType);
+	}
+	$nbActions     = count(array_merge(...array_values($actionsByType)));
+	$nbLateActions = 0;
+	foreach (digiriskdolibarr_get_actions_gantt($db, $actionsByType)['rows'] as $actionRows) {
+		$nbLateActions += count(array_keys(array_column($actionRows, 'state'), 'late'));
+	}
+
+	if ($object->status < AccidentInvestigation::STATUS_LOCKED) {
+		$missingInformation = [];
+		foreach ($object->getMissingInformation($accident, $victim, $nbActions) as $missingLabel => $missingUrl) {
+			$missingInformation[] = $missingUrl !== '' ? '<a href="' . dol_escape_htmltag($missingUrl) . '">' . $langs->trans($missingLabel) . '</a>' : $langs->trans($missingLabel);
+		}
+		if (!empty($missingInformation)) {
+			print '<div class="wpeo-notice notice-warning accidentinvestigation-missing"><div class="notice-content">';
+			print '<div class="notice-title">' . $langs->trans('AccidentInvestigationMissingInformation') . '</div>';
+			print '<div class="notice-subtitle">' . implode(' &middot; ', $missingInformation) . '</div>';
+			print '</div></div>';
+		}
+	}
+
 	print '<div class="fichecenter accidentinvestigation-fields">';
 	print '<div class="fichehalfleft">';
 	print '<table class="border centpercent tableforfield">';
@@ -344,6 +370,26 @@ if ($action == 'create') {
 	print '<td class="valuefield fieldname_fk_accident">' . $object->showOutputField($object->fields['fk_accident'], 'fk_accident', (string) $object->fk_accident, '', '', '', 0) . '</td></tr>';
 	print '<tr class="field_user_victim"><td class="titlefieldmiddle">' . $langs->trans('UserVictim') . '</td>';
 	print '<td class="valuefield">' . ($victim->id > 0 ? $victim->getNomUrl(1) : '') . '</td></tr>';
+	print '<tr class="field_accident_location"><td class="titlefieldmiddle">' . $langs->trans('AccidentLocation') . '</td>';
+	print '<td class="valuefield">' . $accident->getLocationNomUrl() . '</td></tr>';
+
+	$actionsSummary = [];
+	foreach ($actionsByType as $actionType => $actions) {
+		if (!empty($actions)) {
+			$actionsSummary[] = $langs->trans($actionTypeLabels[$actionType]) . ' : ' . count($actions);
+		}
+	}
+	print '<tr class="field_actions"><td class="titlefieldmiddle">' . $langs->trans('ActionsTab') . '</td><td class="valuefield">';
+	if ($object->fk_task > 0) {
+		print '<a href="' . dol_buildpath('/digiriskdolibarr/view/accidentinvestigation/accidentinvestigation_actions.php', 1) . '?id=' . $object->id . '">';
+		print '<i class="fas fa-tasks pictofixedwidth"></i>' . ($nbActions > 0 ? implode(' &middot; ', $actionsSummary) : $langs->trans('NoActionsYet')) . '</a>';
+		if ($nbLateActions > 0) {
+			print ' <span class="badge badge-danger">' . $langs->trans('AccidentInvestigationLateActions', $nbLateActions) . '</span>';
+		}
+	} else {
+		print '<span class="opacitymedium">' . $langs->trans('InvestigationNotValidatedYet') . '</span>';
+	}
+	print '</td></tr>';
 	$object->fields['fk_accident']['visible'] = 0;
 	$keyforbreak = 'note_public';
 
