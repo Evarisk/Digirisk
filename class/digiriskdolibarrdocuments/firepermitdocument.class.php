@@ -226,10 +226,10 @@ class FirePermitDocument extends DigiriskDocuments
 
 		if (!empty($preventionplanlines) && $preventionplanlines > 0) {
 			foreach ($preventionplanlines as $line) {
-				$digiriskelement->fetch($line->fk_element);
+				$hasElement = $line->fk_element > 0 && $digiriskelement->fetch($line->fk_element) > 0;
 
 				$json['FirePermit']['PreventionPlan']['risk'][$line->id]['ref']               = $line->ref;
-				$json['FirePermit']['PreventionPlan']['risk'][$line->id]['unite_travail']     = $digiriskelement->ref . " - " . $digiriskelement->label;
+				$json['FirePermit']['PreventionPlan']['risk'][$line->id]['unite_travail']     = $hasElement ? $digiriskelement->ref . ' - ' . $digiriskelement->label : '';
 				$json['FirePermit']['PreventionPlan']['risk'][$line->id]['description']       = $line->description;
 				$json['FirePermit']['PreventionPlan']['risk'][$line->id]['name']              = $risk->getDangerCategoryName($line);
 				$json['FirePermit']['PreventionPlan']['risk'][$line->id]['prevention_method'] = $line->prevention_method;

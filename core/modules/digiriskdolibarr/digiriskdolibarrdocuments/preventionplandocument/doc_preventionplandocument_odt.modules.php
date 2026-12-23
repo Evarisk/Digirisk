@@ -120,10 +120,10 @@ class doc_preventionplandocument_odt extends SaturneDocumentModel
 			if ($foundTagForLines) {
 				if (is_array($preventionplanlines) && !empty($preventionplanlines)) {
 					foreach ($preventionplanlines as $line) {
-						$digiriskelement->fetch($line->fk_element);
+						$hasElement = $line->fk_element > 0 && $digiriskelement->fetch($line->fk_element) > 0;
 
 						$tmpArray['key_unique'] = $line->ref;
-						$tmpArray['unite_travail'] = $digiriskelement->ref . " - " . $digiriskelement->label;
+						$tmpArray['unite_travail'] = $hasElement ? $digiriskelement->ref . ' - ' . $digiriskelement->label : ' ';
 						$tmpArray['action'] = $line->description;
 						$tmpArray['risk_photo'] = dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $risk->getDangerCategory(
 								$line

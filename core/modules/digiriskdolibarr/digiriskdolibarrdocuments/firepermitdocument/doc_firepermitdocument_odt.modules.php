@@ -123,10 +123,11 @@ class doc_firepermitdocument_odt extends SaturneDocumentModel
 			if ($foundTagForLines) {
 				if (is_array($preventionplanlines) && !empty($preventionplanlines)) {
 					foreach ($preventionplanlines as $line) {
-						$digiriskelement->fetch($line->fk_element);
+						// A risk of the prevention plan may have no location: the element read before is not its own (#3524)
+						$hasElement = $line->fk_element > 0 && $digiriskelement->fetch($line->fk_element) > 0;
 
 						$tmpArray['key_unique'] = $line->ref;
-						$tmpArray['unite_travail'] = $digiriskelement->ref . " - " . $digiriskelement->label;
+						$tmpArray['unite_travail'] = $hasElement ? $digiriskelement->ref . ' - ' . $digiriskelement->label : ' ';
 						$tmpArray['action'] = $line->description;
 						$tmpArray['risk_photo'] = dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $risk->getDangerCategory($line) . '.png', 0);
 						$tmpArray['nomPicto'] = (!empty($conf->global->DIGIRISKDOLIBARR_DOCUMENT_SHOW_PICTO_NAME) ? $risk->getDangerCategoryName($line) : ' ');
