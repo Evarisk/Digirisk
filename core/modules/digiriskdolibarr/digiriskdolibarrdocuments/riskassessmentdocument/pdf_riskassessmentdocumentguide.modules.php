@@ -25,8 +25,9 @@
  *          de cotation, le referentiel des familles de danger, la lecture des tableaux et le
  *          programme de prevention - est ici, dans un document a part que l'on remet avec lui.
  *
- *          Le texte est fixe, seuls la societe et le referentiel des familles de danger viennent
- *          de la base : le guide reste juste meme quand l'evaluation n'est pas commencee.
+ *          Le texte est fixe, seuls la societe, le referentiel des familles de danger et le reglage
+ *          de la cotation des RPS viennent de la base : le guide reste juste meme quand l'evaluation
+ *          n'est pas commencee.
  */
 
 // Load DigiriskDolibarr libraries
@@ -949,10 +950,11 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
         $this->chips($pdf, $factors, $size, $this->categoryColors[7]);
 
         $this->subTitle($pdf, $outputLangs->transnoentities('DigiriskGuideToolsMatching'), $size, 70);
-        $widths = [$width * 0.26, $width * 0.14, $width * 0.34, $width * 0.26];
+        $widths = [$width * 0.19, $width * 0.11, $width * 0.195, $width * 0.305, $width * 0.20];
         $header = [
             ['text' => $outputLangs->transnoentities('DigiriskGuideLevel'), 'align' => 'C'],
             ['text' => $outputLangs->transnoentities('RiskCotation'), 'align' => 'C'],
+            $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskGuideToolRpsShort')),
             $outputLangs->transnoentities('DigiriskGuideToolAsbestos'),
             $outputLangs->transnoentities('DigiriskGuideToolChemicalShort')
         ];
@@ -961,11 +963,20 @@ class pdf_riskassessmentdocumentguide extends ModelePDFDigiriskDolibarrDocument
             $rows[] = [
                 $this->levelCell($level, $outputLangs),
                 ['text' => $range, 'align' => 'C', 'bold' => true],
+                $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskGuideRpsLevel' . $level)),
                 $outputLangs->transnoentities('DigiriskGuideAsbestosLevel' . $level),
                 $outputLangs->transnoentities('DigiriskGuideSeirichLevel' . $level)
             ];
         }
         $this->table($pdf, $header, $rows, $widths, $size);
+
+        // Les RPS sont les seuls que le module cote lui-meme : le guide dit comment, selon le reglage de l'entite
+        $cotations = array_map('strval', Risk::PSYCHOSOCIAL_SCALE_COTATIONS);
+        $this->callout($pdf, $outputLangs->transnoentities('DigiriskGuideRpsRatingTitle'), [
+            $outputLangs->transnoentities(Risk::getPsychosocialRatingLangKey('DigiriskGuideRpsRating1')),
+            $outputLangs->transnoentities('DigiriskGuideRpsRating2', $cotations[1], $cotations[2], $cotations[3], $cotations[4]),
+            $outputLangs->transnoentities('DigiriskGuideRpsRating3', $cotations[3])
+        ], $size, $this->categoryColors[7]);
     }
 
     /**
