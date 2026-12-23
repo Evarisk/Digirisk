@@ -452,7 +452,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
                     'dureeEntretien'             => $evaluator->duration . ' min',
                     'nomUtilisateur'             => $evaluator->userLastName,
                     'prenomUtilisateur'          => $evaluator->userFirstName,
-                    'travailUtilisateur'         => $evaluator->job
+                    'travailUtilisateur'         => $evaluator->getJobLabel($outputLangs)
                 ];
 
                 static::setTmpArrayVars($tmpArray, $listLines, $outputLangs);
@@ -674,7 +674,7 @@ abstract class ModeleODTDigiriskDolibarrDocument extends SaturneDocumentModel
             $moreParam['riskSigns'] = $loadRiskSignInfos['riskSigns'];
             static::setRiskSignsSegment($odfHandler, $outputLangs, $moreParam);
 
-            $moreParam['evaluators'] = $loadEvaluatorInfos['evaluators'];
+            $moreParam['evaluators'] = empty($moreParam['nameAllEvaluators']) ? Evaluator::getDocumentEvaluators($loadEvaluatorInfos['evaluators']) : $loadEvaluatorInfos['evaluators'];
             static::setEvaluatorsSegment($odfHandler, $outputLangs, $moreParam);
 
             $moreParam['accidents'] = $loadAccidentInfos['accidents'];

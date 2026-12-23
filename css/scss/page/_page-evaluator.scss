@@ -1,0 +1,25 @@
+/** Star in front of the evaluator: filled for a referent of the GP/UT (#4353) */
+.evaluator-referent {
+  appearance: none;
+  margin: 0 4px 0 0;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: rgba(0, 0, 0, 0.35);
+  font-size: 1.1em;
+  line-height: 1;
+  cursor: pointer;
+
+  &[aria-pressed="true"] {
+    color: #e9ad4f;
+  }
+
+  &:not(:disabled):hover,
+  &:focus-visible {
+    color: #e9ad4f;
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+}

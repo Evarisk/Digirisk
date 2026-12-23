@@ -483,6 +483,13 @@ if (digiriskdolibarr_feature_enabled('riskassessment')) {
     print '<td><input type="submit" class="button" name="save" value="' . $langs->trans("Save") . '">';
     print '</td></tr>';
 
+    // Evaluators named in the documents: all of them, or the referents only (#4353)
+    print '<tr class="oddeven"><td>' . $langs->trans('EvaluatorShowOnlyReferents') . '</td>';
+    print '<td>' . $langs->trans('EvaluatorShowOnlyReferentsDescription') . '</td>';
+    print '<td>' . saturne_constant_onoff('DIGIRISKDOLIBARR_EVALUATOR_SHOW_ONLY_REFERENTS', $permissiontowrite) . '</td>';
+    print '<td></td>';
+    print '</tr>';
+
     print '</table>';
     print '</form>';
 }

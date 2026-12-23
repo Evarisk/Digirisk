@@ -31,6 +31,8 @@ window.digiriskdolibarr.evaluator.event = function() {
 	$( document ).on( 'click', '.evaluator-create', window.digiriskdolibarr.evaluator.createEvaluator );
 	$( document ).on( 'change', '#fk_user_employer', window.digiriskdolibarr.evaluator.selectUser );
 
+	$( document ).on( 'click', '.evaluator-referent', window.digiriskdolibarr.evaluator.toggleReferent );
+
 	$( document ).on( 'click', '#openCreateUser', window.digiriskdolibarr.evaluator.openCreateUser );
 	$( document ).on( 'click', '.user-create .wpeo-button', window.digiriskdolibarr.evaluator.createUser );
 };
@@ -157,6 +159,47 @@ window.digiriskdolibarr.evaluator.createEvaluator = function ( event ) {
 		}
 	});
 
+};
+
+/**
+ * Désigne l'évaluateur comme référent du GP/UT, ou lui retire ce rôle (#4353).
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.evaluator.toggleReferent = function() {
+	const $star      = $(this);
+	const isReferent = $star.attr('aria-pressed') !== 'true';
+
+	$star.prop('disabled', true);
+
+	$.ajax({
+		url: document.URL.split('#')[0] + '&action=setReferent&token=' + window.saturne.toolbox.getToken(),
+		type: 'POST',
+		data: JSON.stringify({
+			evaluatorID: $star.data('evaluator-id'),
+			isReferent: isReferent
+		}),
+		processData: false,
+		contentType: 'application/json',
+		dataType: 'json',
+		success: function( resp ) {
+			if (!resp.success) {
+				$.jnotify(resp.message, 'error', true);
+				return;
+			}
+			$star.attr('aria-pressed', isReferent ? 'true' : 'false');
+			$star.find('i').toggleClass('fas', isReferent).toggleClass('far', !isReferent);
+		},
+		error: function( xhr ) {
+			$.jnotify(xhr.status + ' ' + xhr.statusText, 'error', true);
+		},
+		complete: function() {
+			$star.prop('disabled', false);
+		}
+	});
 };
 
 /**

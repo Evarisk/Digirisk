@@ -365,3 +365,6 @@ UPDATE llx_document_model SET libelle = 'DU-PRESENTATION-16-9' WHERE nom = 'csep
 
 -- 23.14.x - RPS questionnaires: comment of the employee on each question (issue #6088)
 ALTER TABLE llx_digiriskdolibarr_rpsresponse ADD question_comments mediumtext NULL AFTER answers;
+
+-- 23.15.x - Referents among the evaluators of a GP/UT, marked by a star on their line (issue #4353)
+ALTER TABLE llx_digiriskdolibarr_evaluator ADD is_referent smallint DEFAULT 0 NOT NULL AFTER job;

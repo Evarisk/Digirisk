@@ -243,6 +243,32 @@ if (empty($reshook)) {
 		}
 	}
 
+	// Star of an evaluator: referent of the GP/UT or not (#4353)
+	if ($action == 'setReferent' && $permissiontoadd) {
+		$data = json_decode(file_get_contents('php://input'), true);
+
+		$evaluatorID = (int) ($data['evaluatorID'] ?? 0);
+
+		// Only an evaluator of the list of this page: the one of the GP/UT, or of the user on their own tab
+		$isListed = $evaluatorID > 0 && $evaluator->fetch($evaluatorID) > 0 && $evaluator->status > Evaluator::STATUS_DELETED
+			&& in_array((int) $evaluator->entity, array_map('intval', explode(',', getEntity($evaluator->element))), true)
+			&& ($fromid > 0 ? (int) $evaluator->fk_user === (int) $fromid : (int) $evaluator->fk_parent === (int) $object->id);
+
+		$message = '';
+		if (!$isListed) {
+			$message = $langs->transnoentities('ErrorRecordNotFound');
+		} else {
+			$evaluator->is_referent = empty($data['isReferent']) ? 0 : 1;
+			if ($evaluator->update($user) <= 0) {
+				$message = $langs->transnoentities($evaluator->error ?: 'Error');
+			}
+		}
+
+		header('Content-Type: application/json');
+		print json_encode(['success' => $message === '' ? 1 : 0, 'message' => $message]);
+		exit;
+	}
+
 	if ( ! $error && $action == 'getEvaluatorJob' && $permissiontoadd) {
 		$data = json_decode(file_get_contents('php://input'), true);
 		$userID = $data['userID'];
@@ -680,7 +706,9 @@ if ($object->id > 0 || $fromid > 0) {
 					// Objet dédié et neuf à chaque ligne : fetch() laisse l'objet intact quand il échoue, la ligne
 					// afficherait alors l'utilisateur de la ligne précédente (ou l'utilisateur connecté pour la première)
 					$userAssigned = new User($db);
-					print '<td>' . ($userAssigned->fetch($evaluator->$key) > 0 ? $userAssigned->getNomUrl(1) : '');
+					$isReferent   = !empty($evaluator->is_referent);
+					print '<td class="nowraponall"><button type="button" class="evaluator-referent" data-evaluator-id="' . $evaluator->id . '" aria-pressed="' . ($isReferent ? 'true' : 'false') . '" title="' . dol_escape_htmltag($langs->trans('Referent')) . '"' . ($permissiontoadd ? '' : ' disabled') . '><i class="' . ($isReferent ? 'fas' : 'far') . ' fa-star"></i></button>';
+					print ($userAssigned->fetch($evaluator->$key) > 0 ? $userAssigned->getNomUrl(1) : '');
 				} elseif ($key == 'fk_parent') {
 					$parentElement = new DigiriskElement($db);
 					print '<td>' . ($parentElement->fetch($evaluator->fk_parent) > 0 ? $parentElement->getNomUrl(1, 'blank', 0, '', -1, 1) : '');
