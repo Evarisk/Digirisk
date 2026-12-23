@@ -912,6 +912,11 @@ $ticket-setup-lavender: #b7b5db;
       padding: 0 18px 16px 48px;
     }
 
+    // What a category takes from the one above, as long as it sets nothing of its own
+    &--on .ticket-setup-section__inherited {
+      display: none;
+    }
+
     &--on .ticket-setup-section__body {
       display: flex;
       flex-direction: column;

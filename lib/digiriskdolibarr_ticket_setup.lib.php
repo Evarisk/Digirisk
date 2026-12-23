@@ -216,7 +216,8 @@ function digiriskdolibarr_ticket_setup_count_tickets(Categorie $category): int
  *
  * @param  int        $categoryId Ticket category picked, the main one when it is not in its tree
  * @return array|null             main, selected, depth (0 for the main category, 1 for a register, 2 for a choice
- *                                under it), register, registers, choices, config, inherited, fields, hiddenFields;
+ *                                under it), register, registers, choices, config, inherited, fields, hiddenFields,
+ *                                inheritedMail (see digiriskdolibarr_ticket_category_mail());
  *                                null without main category
  */
 function digiriskdolibarr_ticket_setup_load(int $categoryId): ?array
@@ -278,6 +279,8 @@ function digiriskdolibarr_ticket_setup_load(int $categoryId): ?array
     }
     $setup['config']    = digiriskdolibarr_ticket_setup_config($setup['selected']);
     $setup['inherited'] = $inherited;
+    // The mail of the categories above, taken when this one sets nothing and replaced otherwise (#5898)
+    $setup['inheritedMail'] = digiriskdolibarr_ticket_category_mail($path);
 
     $setup += digiriskdolibarr_ticket_setup_fields($setup['config'], $inherited, $pathIds);
 
@@ -550,10 +553,12 @@ function digiriskdolibarr_ticket_setup_set_option(array $setup, string $option, 
 
         case 'recipients':
             $recipients = array_filter(array_map('intval', GETPOST('value', 'array')));
-            // The mail of a category goes out with a template only (#4595): the first one available stands for it until
-            // another one is picked, and it leaves with the last recipient
+            // The mail of a category goes out with a template only (#4595): the one of the category above (#5898), else the
+            // first one available, stands for it until another one is picked, and it leaves with the last recipient
             $mailTemplate = (int) ($setup['config']['mail_template'] ?? 0);
             if (empty($recipients)) {
+                $mailTemplate = '';
+            } elseif ($mailTemplate <= 0 && $setup['inheritedMail']['mail_template'] > 0) {
                 $mailTemplate = '';
             } elseif ($mailTemplate <= 0) {
                 $mailTemplate = (int) array_key_first(digiriskdolibarr_ticket_setup_mail_templates());
@@ -566,10 +571,12 @@ function digiriskdolibarr_ticket_setup_set_option(array $setup, string $option, 
 
         case 'mail_template':
             $mailTemplate = GETPOSTINT('value');
-            if (!array_key_exists($mailTemplate, digiriskdolibarr_ticket_setup_mail_templates())) {
+            // The empty entry, only offered when a category above gives the template (#5898)
+            $isInherited  = $mailTemplate == 0 && $setup['inheritedMail']['mail_template'] > 0;
+            if (!$isInherited && !array_key_exists($mailTemplate, digiriskdolibarr_ticket_setup_mail_templates())) {
                 return -1;
             }
-            return digiriskdolibarr_ticket_setup_save_config($category, [$option => (string) $mailTemplate]);
+            return digiriskdolibarr_ticket_setup_save_config($category, [$option => $isInherited ? '' : (string) $mailTemplate]);
     }
 
     return -1;

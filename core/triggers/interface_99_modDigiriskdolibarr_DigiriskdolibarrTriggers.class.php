@@ -497,62 +497,53 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $substitutions = null;
                 $categories    = $object->getCategoriesCommon('ticket');
                 if (is_array($categories) && !empty($categories)) {
-                    $category = new Categorie($this->db);
-                    foreach ($categories as $categoryID) {
-                        $category->fetch($categoryID);
-                        $categoryConfigs = json_decode($category->array_options['options_ticket_category_config'] ?? '');
+                    dol_include_once('/digiriskdolibarr/lib/digiriskdolibarr_ticket.lib.php');
 
-                        // The empty entry of the mail template selector is stored as -1, a string that PHP
-                        // reads as true : a category carrying recipients but no template used to fetch the
-                        // template -1, leave SaturneMail::$topic uninitialized, and make the whole public
-                        // declaration fatal right after the ticket had been created
-                        $mailTemplateID = (int) ($categoryConfigs->mail_template ?? 0);
-                        if ($mailTemplateID > 0 && !empty($categoryConfigs->recipients)) {
-                            $saturneMail = new SaturneMail($this->db);
-                            if ($saturneMail->fetch($mailTemplateID) <= 0) {
-                                dol_syslog('TICKET_PUBLIC_INTERFACE_CREATE : mail template ' . $mailTemplateID . ' of category ' . $categoryID . ' not found, no mail sent', LOG_WARNING);
-                                continue;
-                            }
+                    // The category under another one replaces its mail, and takes from it what it does not set (#5898)
+                    foreach (digiriskdolibarr_ticket_declaration_mails($categories) as $categoryMail) {
+                        $saturneMail = new SaturneMail($this->db);
+                        if ($saturneMail->fetch($categoryMail['mail_template']) <= 0) {
+                            dol_syslog('TICKET_PUBLIC_INTERFACE_CREATE : mail template ' . $categoryMail['mail_template'] . ' of category ' . $categoryMail['mail_template_source'] . ' not found, no mail sent', LOG_WARNING);
+                            continue;
+                        }
 
-                            // The template of a category used to leave as typed, __TICKET_*__ keys and
-                            // __(Key)__ translations included - issue #5282. It gets the substitutions of
-                            // the declaration mail, built once for all the categories of the ticket
-                            if ($substitutions === null) {
-                                $substitutions = $this->ticketSubmittedSubstitutions($object, $langs);
-                            }
-                            $mailSubject = make_substitutions((string) $saturneMail->topic, $substitutions, $langs);
-                            $mailContent = make_substitutions((string) $saturneMail->content, $substitutions, $langs);
+                        // The template of a category used to leave as typed, __TICKET_*__ keys and
+                        // __(Key)__ translations included - issue #5282. It gets the substitutions of
+                        // the declaration mail, built once for all the categories of the ticket
+                        if ($substitutions === null) {
+                            $substitutions = $this->ticketSubmittedSubstitutions($object, $langs);
+                        }
+                        $mailSubject = make_substitutions((string) $saturneMail->topic, $substitutions, $langs);
+                        $mailContent = make_substitutions((string) $saturneMail->content, $substitutions, $langs);
 
-                            $recipients = explode(',', $categoryConfigs->recipients);
-                            foreach ($recipients as $recipientID) {
-                                $userTmp = new User($this->db);
-                                $userTmp->fetch($recipientID);
-                                $sendto = $userTmp->email;
-                                if (dol_strlen($sendto) && (!empty($conf->global->MAIN_MAIL_EMAIL_FROM))) {
-                                    require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
+                        foreach ($categoryMail['recipients'] as $recipientID) {
+                            $userTmp = new User($this->db);
+                            $userTmp->fetch($recipientID);
+                            $sendto = $userTmp->email;
+                            if (dol_strlen($sendto) && (!empty($conf->global->MAIN_MAIL_EMAIL_FROM))) {
+                                require_once DOL_DOCUMENT_ROOT . '/core/class/CMailFile.class.php';
 
-                                    $from = $conf->global->MAIN_MAIL_EMAIL_FROM;
-                                    $trackid = 'tic' . $object->id;
+                                $from = $conf->global->MAIN_MAIL_EMAIL_FROM;
+                                $trackid = 'tic' . $object->id;
 
-                                    // Create form object
-                                    // Send mail (substitutionarray must be done just before this)
-                                    $mailfile = new CMailFile($mailSubject, $sendto, $from, $mailContent, array(), array(), array(), "", "", 0, -1, '', '', $trackid, '', 'ticket');
-                                    if ($mailfile->error || !$mailfile->sendfile()) {
-                                        $langs->load('other');
-                                        $this->logTicketMailFailure($object, $user, $langs, $langs->transnoentities('ErrorFailedToSendMail', dol_escape_htmltag($from), dol_escape_htmltag($sendto)) . ($mailfile->error ? '<br>' . $mailfile->error : ''));
-                                    } else {
-                                        $actioncomm->elementtype   = 'ticket';
-                                        $actioncomm->label         = $langs->transnoentities('TicketCreationMailWellSent');
-                                        $actioncomm->note_private  = $langs->transnoentities('TicketCreationMailSent', $sendto) . '<br>';
-                                        $actioncomm->note_private .= $mailSubject . '<br>';
-                                        $actioncomm->note_private .= $mailContent;
-                                        $result = $actioncomm->create($user);
-                                    }
+                                // Create form object
+                                // Send mail (substitutionarray must be done just before this)
+                                $mailfile = new CMailFile($mailSubject, $sendto, $from, $mailContent, array(), array(), array(), "", "", 0, -1, '', '', $trackid, '', 'ticket');
+                                if ($mailfile->error || !$mailfile->sendfile()) {
+                                    $langs->load('other');
+                                    $this->logTicketMailFailure($object, $user, $langs, $langs->transnoentities('ErrorFailedToSendMail', dol_escape_htmltag($from), dol_escape_htmltag($sendto)) . ($mailfile->error ? '<br>' . $mailfile->error : ''));
                                 } else {
-                                    // A recipient of the category without email, or no sender configured
-                                    $langs->load('errors');
-                                    $this->logTicketMailFailure($object, $user, $langs, $langs->transnoentities('ErrorFieldRequired', $langs->transnoentitiesnoconv(dol_strlen($sendto) ? 'MailFrom' : 'MailTo')) . ' (' . dol_escape_htmltag($userTmp->getFullName($langs)) . ')');
+                                    $actioncomm->elementtype   = 'ticket';
+                                    $actioncomm->label         = $langs->transnoentities('TicketCreationMailWellSent');
+                                    $actioncomm->note_private  = $langs->transnoentities('TicketCreationMailSent', $sendto) . '<br>';
+                                    $actioncomm->note_private .= $mailSubject . '<br>';
+                                    $actioncomm->note_private .= $mailContent;
+                                    $result = $actioncomm->create($user);
                                 }
+                            } else {
+                                // A recipient of the category without email, or no sender configured
+                                $langs->load('errors');
+                                $this->logTicketMailFailure($object, $user, $langs, $langs->transnoentities('ErrorFieldRequired', $langs->transnoentitiesnoconv(dol_strlen($sendto) ? 'MailFrom' : 'MailTo')) . ' (' . dol_escape_htmltag($userTmp->getFullName($langs)) . ')');
                             }
                         }
                     }

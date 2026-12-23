@@ -577,7 +577,8 @@ window.digiriskdolibarr.ticketSetup.changeClearable = function() {
     var $input = $section.find('[data-option="' + option + '"], [data-global-option="' + option + '"]');
     if (option === 'recipients') {
       var recipients = $('#ticket_setup_recipients').val() || [];
-      if (recipients.length) {
+      // Switched off, it also drops the template picked for the recipients of the category above
+      if (recipients.length || !isOn) {
         setup.send({action: 'setOption', option: option, value: isOn ? recipients : ['']}, false);
       }
       return;
