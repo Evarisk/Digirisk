@@ -1033,6 +1033,8 @@ class DigiriskElement extends SaturneObject
     /**
      * Return fk_object from wp_digi_id extrafields
      *
+     * Several imports may hold the same source id: the element of the last one is returned (#2602)
+     *
      * @param $wp_digi_id
      * @return array|int                 int <0 if KO, array of pages if OK
      * @throws Exception
@@ -1052,6 +1054,7 @@ class DigiriskElement extends SaturneObject
         $sql .= ' FROM ' . MAIN_DB_PREFIX . $this->table_element . '_extrafields as t';
         $sql .= ' WHERE wp_digi_id = ' . $wp_digi_id;
         $sql .= ' AND entity = ' . ((int) $conf->entity);
+        $sql .= ' ORDER BY fk_object DESC';
 
         $resql = $this->db->query($sql);
 
