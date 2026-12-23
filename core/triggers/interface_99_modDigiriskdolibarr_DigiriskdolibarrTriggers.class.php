@@ -792,6 +792,17 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
 				break;
 
             case 'ACCIDENTMETADATA_CREATE' :
+            case 'ACCIDENTMETADATA_MODIFY' :
+                // The record has no ref: the event, on the accident, says what it is about
+                $actioncomm->elementtype = 'accident@digiriskdolibarr';
+                $actioncomm->fk_element  = $object->fk_accident;
+
+                $label             = $langs->transnoentities($action == 'ACCIDENTMETADATA_CREATE' ? 'AccidentMetaDataCreateTrigger' : 'AccidentMetaDataModifyTrigger');
+                $actioncomm->label = $this->addChangesSummary($label, $object);
+
+                $result = $actioncomm->create($user);
+                break;
+
             case 'ACCIDENTLESION_CREATE' :
 			case 'ACCIDENTWORKSTOP_CREATE' :
 				$actioncomm->elementtype = 'accident@digiriskdolibarr';
@@ -921,8 +932,18 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
      */
     private function getModificationLabel($object, string $typeLabel, Translate $langs): string
     {
-        $label = $langs->transnoentities('ObjectModifyTrigger', $typeLabel, $object->ref);
+        return $this->addChangesSummary($langs->transnoentities('ObjectModifyTrigger', $typeLabel, $object->ref), $object);
+    }
 
+    /**
+     * Complete the label of an event with what the update changes
+     *
+     * @param  string $label  Label of the event
+     * @param  object $object Object of the trigger
+     * @return string         Label, followed by the changes if there are any
+     */
+    private function addChangesSummary(string $label, $object): string
+    {
         // A published Saturne may not have the method yet
         $changes = method_exists($object, 'getChangesSummary') ? $object->getChangesSummary() : '';
 

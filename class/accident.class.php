@@ -1199,8 +1199,8 @@ class Accident extends SaturneObject
      */
     public function getWorkStopSqlFilter(string $bucket): string
     {
-        // Two parts of the accidents without work stop, told apart by the register of minor accidents. The CERFA tab
-        // keeps the line of each save, only the last one is active
+        // Two parts of the accidents without work stop, told apart by the register of minor accidents. Until #3197 the
+        // CERFA tab kept the line of each save, only the last one is active
         if (in_array($bucket, [self::FIRST_AID_FILTER, self::WITHOUT_FIRST_AID_FILTER])) {
             return $this->getWorkStopSqlFilter(self::NO_WORK_STOP_FILTER)
                  . ' AND t.rowid ' . ($bucket == self::FIRST_AID_FILTER ? 'IN' : 'NOT IN')
@@ -1750,28 +1750,75 @@ class AccidentMetaData extends SaturneObject
 	}
 
     /**
-     * Create object into database
+     * Get the choices of the lists of the form, "-1" being saved when nothing is chosen
      *
-     * @param  User        $user      User that creates
-     * @param  int<0,1>    $noTrigger 0 = launch triggers after, 1 = disable triggers
-     * @return int<-1,max>            Return integer 0 < if KO, ID of created object if OK
+     * @return array<string, array<int, string>> Translation keys by value, for each field
      */
-    public function create(User $user, int $noTrigger = 0): int
+    public static function getChoices(): array
     {
-        $result = $this->createCommon($user, $noTrigger);
+        return [
+            'accident_noticed'                => [1 => 'Found', 2 => 'Known'],
+            'accident_notice_by'              => [1 => 'ByEmployer', 2 => 'ByEmployees'],
+            'consequence'                     => [1 => 'WithoutWorkStop', 2 => 'WithWorkStop', 3 => 'Fatal'],
+            'first_person_noticed_is_witness' => [1 => 'Witness', 2 => 'FirstPersonNoticed']
+        ];
+    }
 
-        if ($result > 0) {
-            $sql                                                                              = "UPDATE " . MAIN_DB_PREFIX . "$this->table_element";
-            $sql                                                                             .= " SET status = 0";
-            if (isset($this->ismultientitymanaged) && $this->ismultientitymanaged == 1) $sql .= ' WHERE entity IN (' . getEntity($this->table_element) . ')';
-            else $sql                                                                        .= ' WHERE 1 = 1';
-            $sql                                                                             .= " AND fk_accident = " . $this->fk_accident;
-            $sql                                                                             .= " AND rowid != " . $result;
+    /**
+     * Get the fields whose value differs from the one of oldcopy
+     *
+     * A list left empty is saved as -1, empty or null: going from one to the other changes nothing for the user
+     *
+     * @return array<string, array{label: string, old: string, new: string}> Changes by field
+     */
+    public function getChangedFields(): array
+    {
+        $listFields = array_merge(array_keys(self::getChoices()), ['relative_location', 'fk_user_witness', 'fk_soc_responsible', 'fk_soc_responsible_insurance_society']);
 
-            $this->db->query($sql);
+        return array_filter(parent::getChangedFields(), function (array $change, string $field) use ($listFields): bool {
+            return !in_array($field, $listFields, true) || $change['old'] !== $change['new'];
+        }, ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * Get the value of a field as a user reads it, in plain text
+     *
+     * @param  string $field  Name of the field
+     * @param  mixed  $value  Value of the field
+     * @param  object $source Object the value comes from: this one, or the one of oldcopy
+     * @return string         Readable value, empty when the field has none
+     */
+    protected function getReadableFieldValue(string $field, $value, object $source): string
+    {
+        global $langs;
+
+        $emptyValue = $langs->transnoentities('EmptyFieldValue');
+        $choices    = self::getChoices();
+        if (isset($choices[$field])) {
+            return isset($choices[$field][(int) $value]) ? $langs->transnoentities($choices[$field][(int) $value]) : $emptyValue;
         }
 
-        return $result;
+        switch ($field) {
+            case 'relative_location':
+                return empty($value) || $value == '-1' ? $emptyValue : $langs->transnoentities($value);
+            case 'workhours_morning_date_start':
+            case 'workhours_morning_date_end':
+            case 'workhours_afternoon_date_start':
+            case 'workhours_afternoon_date_end':
+                // Only the hour is asked, the day saved with it means nothing
+                return empty($value) ? $emptyValue : dol_print_date($value, 'hour', 'tzuser');
+            case 'fk_user_witness':
+                $witness = new User($this->db);
+
+                return $value > 0 && $witness->fetch((int) $value) > 0 ? $witness->getFullName($langs) : $emptyValue;
+            case 'fk_soc_responsible':
+            case 'fk_soc_responsible_insurance_society':
+                $thirdParty = new Societe($this->db);
+
+                return $value > 0 && $thirdParty->fetch((int) $value) > 0 ? (string) $thirdParty->name : $emptyValue;
+        }
+
+        return parent::getReadableFieldValue($field, $value, $source);
     }
 }
 

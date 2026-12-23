@@ -476,6 +476,7 @@ AccidentWorkStopDeleteTrigger = Zwolnienie lekarskie %s usunięte z wypadku
 AccidentModifyTrigger         = Wypadek %s zmodyfikowany
 AccidentDeleteTrigger         = Wypadek %s usunięty
 AccidentMetaDataCreateTrigger = Zapis danych uzupełniających wypadku
+AccidentMetaDataModifyTrigger = Zmieniono dane uzupełniające wypadku
 AccidentLesionCreateTrigger   = Uraz %s dodany do wypadku
 AccidentLesionModifyTrigger   = Uraz %s zmodyfikowany przy wypadku
 AccidentLesionDeleteTrigger   = Uraz %s usunięty z wypadku

@@ -476,6 +476,7 @@ AccidentWorkStopDeleteTrigger = Concediul medical %s a fost șters din accident
 AccidentModifyTrigger         = Accidentul %s a fost modificat
 AccidentDeleteTrigger         = Accidentul %s a fost șters
 AccidentMetaDataCreateTrigger = Înregistrarea datelor suplimentare ale accidentului
+AccidentMetaDataModifyTrigger = Datele complementare ale accidentului au fost modificate
 AccidentLesionCreateTrigger   = Leziunea %s a fost adăugată la accident
 AccidentLesionModifyTrigger   = Leziunea %s a fost modificată la accident
 AccidentLesionDeleteTrigger   = Leziunea %s a fost ștearsă din accident

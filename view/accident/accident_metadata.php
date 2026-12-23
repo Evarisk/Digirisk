@@ -109,6 +109,9 @@ if (empty($reshook)) {
 
 	// Action to update record
 	if ($action == 'update' && $permissiontoadd) {
+		// The data of an accident are one record, updated at each save: its history is in the agenda (#3197)
+		$accidentmetadata->fetch(0, '', ' AND fk_accident = ' . ((int) $object->id) . ' AND status = ' . AccidentMetaData::STATUS_VALIDATED);
+
 		// Get parameters
 		$relative_location                    = GETPOST('relative_location');
 		$victim_activity                      = GETPOST('victim_activity', 'restricthtml');
@@ -117,38 +120,45 @@ if (empty($reshook)) {
 		$accident_nature_doubt                = GETPOST('accident_nature_doubt', 'restricthtml');
 		$accident_nature_doubt_link           = GETPOST('accident_nature_doubt_link');
 		$victim_transported_to                = GETPOST('victim_transported_to');
-		$collateral_victim                    = GETPOST('collateral_victim');
+		$collateral_victim                    = GETPOST('collateral_victim') ? 1 : 0;
 		$accident_noticed                     = GETPOST('accident_noticed');
 		$accident_notice_by                   = GETPOST('accident_notice_by');
-		$accident_described_by_victim         = GETPOST('accident_described_by_victim');
-		$registered_in_accident_register      = GETPOST('registered_in_accident_register');
+		$accident_described_by_victim         = GETPOST('accident_described_by_victim') ? 1 : 0;
+		$registered_in_accident_register      = GETPOST('registered_in_accident_register') ? 1 : 0;
 		$register_number                      = GETPOST('register_number');
 		$consequence                          = GETPOST('consequence');
-		$police_report                        = GETPOST('police_report');
+		$police_report                        = GETPOST('police_report') ? 1 : 0;
 		$police_report_by                     = GETPOST('police_report_by');
 		$first_person_noticed_is_witness      = GETPOST('first_person_noticed_is_witness');
-		$thirdparty_responsibility            = GETPOST('thirdparty_responsibility');
-		$accident_investigation               = GETPOST('accident_investigation');
+		$thirdparty_responsibility            = GETPOST('thirdparty_responsibility') ? 1 : 0;
+		$accident_investigation               = GETPOST('accident_investigation') ? 1 : 0;
 		$accident_investigation_link          = GETPOST('accident_investigation_link');
 		$cerfa_link                           = GETPOST('cerfa_link');
 		$fk_user_witness                      = GETPOST('fk_user_witness');
 		$fk_soc_responsible                   = GETPOST('fk_soc_responsible');
 		$fk_soc_responsible_insurance_society = GETPOST('fk_soc_responsible_insurance_society');
-		$fk_accident                          = GETPOST('id');
+		$fk_accident                          = $object->id;
 
-		$workhours_morning_date_start   = dol_mktime(GETPOSTINT('datewmshour'), GETPOSTINT('datewmsmin'), 0, (int) dol_print_date(dol_now(), '%m'), (int) dol_print_date(dol_now(), '%d'), (int) dol_print_date(dol_now(), '%Y'), 'tzuser');
-		$workhours_morning_date_end     = dol_mktime(GETPOSTINT('datewmehour'), GETPOSTINT('datewmemin'), 0, (int) dol_print_date(dol_now(), '%m'), (int) dol_print_date(dol_now(), '%d'), (int) dol_print_date(dol_now(), '%Y'), 'tzuser');
-		$workhours_afternoon_date_start = dol_mktime(GETPOSTINT('datewashour'), GETPOSTINT('datewasmin'), 0, (int) dol_print_date(dol_now(), '%m'), (int) dol_print_date(dol_now(), '%d'), (int) dol_print_date(dol_now(), '%Y'), 'tzuser');
-		$workhours_afternoon_date_end   = dol_mktime(GETPOSTINT('datewaehour'), GETPOSTINT('datewaemin'), 0, (int) dol_print_date(dol_now(), '%m'), (int) dol_print_date(dol_now(), '%d'), (int) dol_print_date(dol_now(), '%Y'), 'tzuser');
+		// Only the hour is asked: the day already saved is kept, an hour left as it was is not a change
+		$getWorkHour = function (string $prefix, $savedHour) {
+			[$year, $month, $day] = array_map('intval', explode('-', dol_print_date(!empty($savedHour) ? $savedHour : dol_now(), '%Y-%m-%d', 'tzuser')));
+
+			return dol_mktime(GETPOSTINT($prefix . 'hour'), GETPOSTINT($prefix . 'min'), 0, $month, $day, $year, 'tzuser');
+		};
+
+		$workhours_morning_date_start   = $getWorkHour('datewms', $accidentmetadata->workhours_morning_date_start);
+		$workhours_morning_date_end     = $getWorkHour('datewme', $accidentmetadata->workhours_morning_date_end);
+		$workhours_afternoon_date_start = $getWorkHour('datewas', $accidentmetadata->workhours_afternoon_date_start);
+		$workhours_afternoon_date_end   = $getWorkHour('datewae', $accidentmetadata->workhours_afternoon_date_end);
 
 		$accident_notice_date = dol_mktime(GETPOSTINT('datenhour'), GETPOSTINT('datenmin'), 0, GETPOSTINT('datenmonth'), GETPOSTINT('datenday'), GETPOSTINT('datenyear'));
 		$register_date        = dol_mktime(GETPOSTINT('daterhour'), GETPOSTINT('datermin'), 0, GETPOSTINT('datermonth'), GETPOSTINT('daterday'), GETPOSTINT('dateryear'));
 
 		// Initialize object AccidentMetaData
-		$now                             = dol_now();
-		$accidentmetadata->date_creation = $accidentmetadata->db->idate($now);
-		$accidentmetadata->tms           = $now;
-		$accidentmetadata->status        = 1;
+		if (empty($accidentmetadata->id)) {
+			$accidentmetadata->date_creation = $db->idate(dol_now());
+			$accidentmetadata->status        = AccidentMetaData::STATUS_VALIDATED;
+		}
 
 		$accidentmetadata->relative_location = $relative_location;
 		$accidentmetadata->victim_activity   = $victim_activity;
@@ -193,7 +203,7 @@ if (empty($reshook)) {
 		$accidentmetadata->fk_accident                          = $fk_accident;
 
 		if (!$error) {
-			$result = $accidentmetadata->create($user);
+			$result = $accidentmetadata->id > 0 ? $accidentmetadata->update($user) : $accidentmetadata->create($user);
 			if ($result > 0) {
 				// Update Accident metadata OK
 				setEventMessages($langs->trans('AccidentMetaDataSave'), []);
@@ -231,6 +241,13 @@ saturne_header(0, '', $title, $help_url);
 
 // Part to edit record
 if ($id && $action == 'edit') {
+	$choices = AccidentMetaData::getChoices();
+
+	// In the time zone of the user, the one the hours are saved in: otherwise each save shifted them on a server in UTC
+	$selectWorkHour = function (string $prefix, $savedHour) use ($form): string {
+		return $form->selectDate($savedHour, $prefix, 1, 1, 0, '', 0, 0, 0, '', '', '', '', 1, '', '', 'tzuserrel');
+	};
+
 	print load_fiche_titre($title, '', "digiriskdolibarr_color@digiriskdolibarr");
 
 	print '<form method="POST" action="' . $_SERVER["PHP_SELF"] . '">';
@@ -299,24 +316,24 @@ if ($id && $action == 'edit') {
 
 	//VictimWorkHours
 	print '<tr><td class="minwidth400">' . $form->textwithpicto($langs->trans("VictimWorkHours"), $langs->trans("VictimWorkHoursTooltip")) . '</td><td>';
-	print $langs->trans("FromDigirisk") . ' ' . $form->selectDate($accidentmetadata->workhours_morning_date_start, 'datewms', 1, 1, 0, '', 0) . ' ' . $langs->trans("At") . ' ' . $form->selectDate($accidentmetadata->workhours_morning_date_end, 'datewme', 1, 1, 0, '', 0) . ' ' . $langs->trans("AndFrom") . ' ' . $form->selectDate($accidentmetadata->workhours_afternoon_date_start, 'datewas', 1, 1, 0, '', 0) . ' ' . $langs->trans("At") . ' ' . $form->selectDate($accidentmetadata->workhours_afternoon_date_end, 'datewae', 1, 1, 0, '', 0);
+	print $langs->trans("FromDigirisk") . ' ' . $selectWorkHour('datewms', $accidentmetadata->workhours_morning_date_start) . ' ' . $langs->trans("At") . ' ' . $selectWorkHour('datewme', $accidentmetadata->workhours_morning_date_end) . ' ' . $langs->trans("AndFrom") . ' ' . $selectWorkHour('datewas', $accidentmetadata->workhours_afternoon_date_start) . ' ' . $langs->trans("At") . ' ' . $selectWorkHour('datewae', $accidentmetadata->workhours_afternoon_date_end);
 	print '</td></tr>';
 
 	print '<tr></tr>';
 
 	//AccidentNoticed
 	print '<tr><td class="minwidth400">' . $langs->trans("AccidentNoticed") . '</td><td>';
-	print $form->selectarray('accident_noticed', array('1' => $langs->trans('Found'), '2' => $langs->trans('Known')), $accidentmetadata->accident_noticed, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
+	print $form->selectarray('accident_noticed', array_map([$langs, 'trans'], $choices['accident_noticed']), $accidentmetadata->accident_noticed, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
 	print '</td></tr>';
 
 	//AccidentNoticeDate
 	print '<tr><td class="minwidth400"><label for="accident_notice_date">' . $langs->trans("AccidentNoticeDate") . '</label></td><td>';
-	print $form->selectDate($accidentmetadata->accident_notice_date, 'daten', 1, 1, 0, '', 1, 1);
+	print $form->selectDate($accidentmetadata->accident_notice_date, 'daten', 1, 1, 1, '', 1, 1);
 	print '</td></tr>';
 
 	//AccidentNoticeBy
 	print '<tr><td class="minwidth400">' . $langs->trans("AccidentNoticeBy") . '</td><td>';
-	print $form->selectarray('accident_notice_by', array('1' => $langs->trans('ByEmployer'), '2' => $langs->trans('ByEmployees')), $accidentmetadata->accident_notice_by, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
+	print $form->selectarray('accident_notice_by', array_map([$langs, 'trans'], $choices['accident_notice_by']), $accidentmetadata->accident_notice_by, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
 	print '</td></tr>';
 
 	//AccidentDescribedByVictim
@@ -347,7 +364,7 @@ if ($id && $action == 'edit') {
 
 	//Consequence
 	print '<tr><td class="minwidth400">' . $form->textwithpicto($langs->trans("Consequence"), $langs->trans("ConsequenceTooltip")) . '</td><td>';
-	print $form->selectarray('consequence', array('1' => $langs->trans('WithoutWorkStop'), '2' => $langs->trans('WithWorkStop'), '3' => $langs->trans('Fatal')), $accidentmetadata->consequence, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
+	print $form->selectarray('consequence', array_map([$langs, 'trans'], $choices['consequence']), $accidentmetadata->consequence, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
 	print '</td></tr>';
 
 	print '<tr></tr>';
@@ -366,7 +383,7 @@ if ($id && $action == 'edit') {
 
 	//FirstPersonNoticedIsWitness
 	print '<tr><td class="minwidth400">' . img_picto('', 'user') . ' ' . $form->textwithpicto($langs->trans("FirstPersonNoticedIsWitness"), $langs->trans("FirstPersonNoticedIsWitnessTooltip")) . '</td><td>';
-	print $form->selectarray('first_person_noticed_is_witness', array('1' => $langs->trans('Witness'), '2' => $langs->trans('FirstPersonNoticed')), $accidentmetadata->first_person_noticed_is_witness, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
+	print $form->selectarray('first_person_noticed_is_witness', array_map([$langs, 'trans'], $choices['first_person_noticed_is_witness']), $accidentmetadata->first_person_noticed_is_witness, -1, 0, 0, '', 0, 0, 0, '', 'minwidth400', 1);
 
 	//FKUserWitness
 	$userlist = $form->select_dolusers('', 'fk_user_witness', 0, null, 0, '', '', $conf->entity, 0, 0, '(u.statut:=:1)', 0, '', 'minwidth300', 0, 1);
@@ -522,42 +539,9 @@ if ((empty($action) || ($action != 'create' && $action != 'edit'))) {
         $object->relative_location = '';
     }
 
-	//Accident Noticed
-	if (empty($object->accident_noticed) || $object->accident_noticed < 0) {
-		$object->accident_noticed = '';
-	} else if ($object->accident_noticed == 1) {
-		$object->accident_noticed = $langs->trans('Found');
-	} else if ($object->accident_type == 2) {
-		$object->accident_noticed = $langs->trans('Known');
-	}
-
-	//AccidentNoticeBy
-	if (empty($object->accident_notice_by) || $object->accident_notice_by < 0) {
-		$object->accident_notice_by = '';
-	} else if ($object->accident_notice_by == 1) {
-		$object->accident_notice_by = $langs->trans('ByEmployer');
-	} else if ($object->accident_notice_by == 2) {
-		$object->accident_notice_by = $langs->trans('ByEmployees');
-	}
-
-	//Consequence
-	if (empty($object->consequence) || $object->consequence < 0) {
-		$object->consequence = '';
-	} else if ($object->consequence == 1) {
-		$object->consequence = $langs->trans('WithoutWorkStop');
-	} else if ($object->consequence == 2) {
-		$object->consequence = $langs->trans('WithWorkStop');
-	} else if ($object->consequence == 3) {
-		$object->consequence = $langs->trans('Fatal');
-	}
-
-	//FirstPersonNoticedIsWitness
-	if (empty($object->first_person_noticed_is_witness) || $object->first_person_noticed_is_witness < 0) {
-		$object->first_person_noticed_is_witness = '';
-	} else if ($object->first_person_noticed_is_witness == 1) {
-		$object->first_person_noticed_is_witness = $langs->trans('Witness');
-	} else if ($object->first_person_noticed_is_witness == 2) {
-		$object->first_person_noticed_is_witness = $langs->trans('FirstPersonNoticed');
+	// Lists of the form, their value being the position of the choice
+	foreach (AccidentMetaData::getChoices() as $field => $choices) {
+		$object->$field = isset($choices[(int) $object->$field]) ? $langs->trans($choices[(int) $object->$field]) : '';
 	}
 
 	$usertmp->fetch($object->fk_user_witness);
