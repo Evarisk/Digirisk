@@ -30,4 +30,5 @@ if (file_exists('../digiriskdolibarr.main.inc.php')) {
     die('Include of digiriskdolibarr main fails');
 }
 
-header('Location: ' . saturne_feature_page_url('DigiriskDolibarr'));
+// The settings with a Saturne older than its Modules page
+header('Location: ' . (function_exists('saturne_feature_page_url') ? saturne_feature_page_url('DigiriskDolibarr') : dol_buildpath('/digiriskdolibarr/admin/setup.php', 1)));

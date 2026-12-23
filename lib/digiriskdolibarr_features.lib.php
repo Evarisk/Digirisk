@@ -266,6 +266,21 @@ function digiriskdolibarr_feature_usage_sources(): array
 }
 
 /**
+ * Load the engine of the modules, missing with a Saturne older than the one Digirisk needs
+ *
+ * The hooks of Digirisk run on every page of Dolibarr: with such a Saturne every module is shown, instead of a site that
+ * is down, its page of the modules included. Activating Digirisk again then asks for the right Saturne.
+ *
+ * @return void
+ */
+function digiriskdolibarr_load_feature_engine(): void
+{
+    if (!function_exists('saturne_feature_enabled') && file_exists(dol_buildpath('/saturne/lib/feature.lib.php'))) {
+        dol_include_once('/saturne/lib/feature.lib.php');
+    }
+}
+
+/**
  * Tell whether a module is on: its own switch, the modules it requires and the Dolibarr module it relies on
  *
  * @param  string $key Module
@@ -273,9 +288,9 @@ function digiriskdolibarr_feature_usage_sources(): array
  */
 function digiriskdolibarr_feature_enabled(string $key): bool
 {
-    dol_include_once('/saturne/lib/feature.lib.php');
+    digiriskdolibarr_load_feature_engine();
 
-    return saturne_feature_enabled('digiriskdolibarr', $key);
+    return !function_exists('saturne_feature_enabled') || saturne_feature_enabled('digiriskdolibarr', $key);
 }
 
 /**
@@ -286,9 +301,9 @@ function digiriskdolibarr_feature_enabled(string $key): bool
  */
 function digiriskdolibarr_feature_url_visible(string $url): bool
 {
-    dol_include_once('/saturne/lib/feature.lib.php');
+    digiriskdolibarr_load_feature_engine();
 
-    return saturne_feature_url_visible($url, 'digiriskdolibarr');
+    return !function_exists('saturne_feature_url_visible') || saturne_feature_url_visible($url, 'digiriskdolibarr');
 }
 
 /**
@@ -300,7 +315,7 @@ function digiriskdolibarr_feature_url_visible(string $url): bool
  */
 function digiriskdolibarr_feature_object_visible(string $object): bool
 {
-    dol_include_once('/saturne/lib/feature.lib.php');
+    digiriskdolibarr_load_feature_engine();
 
-    return saturne_feature_object_visible('digiriskdolibarr', $object);
+    return !function_exists('saturne_feature_object_visible') || saturne_feature_object_visible('digiriskdolibarr', $object);
 }

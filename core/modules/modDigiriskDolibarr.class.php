@@ -2099,7 +2099,8 @@ class modDigiriskdolibarr extends DolibarrModules
 
 		// Each entry follows the switch of the module its page belongs to (Digirisk > Modules). A Saturne older than this
 		// page is refused by init(), the descriptor is read before it by the list of the modules of Dolibarr
-		dol_include_once('/saturne/lib/feature.lib.php');
+		require_once __DIR__ . '/../../lib/digiriskdolibarr_features.lib.php';
+		digiriskdolibarr_load_feature_engine();
 		if (function_exists('saturne_feature_add_menu_conditions')) {
 			$this->menu = saturne_feature_add_menu_conditions('digiriskdolibarr', $this->menu);
 		}

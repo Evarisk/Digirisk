@@ -151,9 +151,9 @@ function digiriskdolibarr_admin_prepare_head(): array
     // Load translation files required by the page
     saturne_load_langs();
 
-    // Initialize values: the Modules tab first. The tabs of the modules turned off there are removed by Saturne
-    // (completeTabsHead)
-    $head = saturne_feature_admin_head('DigiriskDolibarr');
+    // Initialize values: the Modules tab first, missing with a Saturne older than it. The tabs of the modules turned off
+    // there are removed by Saturne (completeTabsHead)
+    $head = function_exists('saturne_feature_admin_head') ? saturne_feature_admin_head('DigiriskDolibarr') : [];
     $h    = count($head);
 
     if (!getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENTDOCUMENT_MENU_HIDDEN') || !getDolGlobalInt('DIGIRISKDOLIBARR_RISKENVIRONMENTAL_MENU_HIDDEN')) {
