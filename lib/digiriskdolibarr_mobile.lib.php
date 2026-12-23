@@ -772,7 +772,7 @@ function digiriskMobileRenderWorkflow(array $steps, string $refHtml = '', bool $
 }
 
 /**
- * Build a QR code as an image tag, ready to be dropped in an HTML page.
+ * Draw a QR code as the data URL of a PNG image, for the source of an image or a download link.
  *
  * A PNG rather than an inline SVG, which is not an image to the browser: no "Copy image" on a right click, nothing on
  * a long press on a phone. The page holds the image itself: the mobile interfaces are shown right after a creation, on
@@ -780,10 +780,9 @@ function digiriskMobileRenderWorkflow(array $steps, string $refHtml = '', bool $
  * part of the image: the code still reads once pasted in a document or a message.
  *
  * @param  string $data Content to encode
- * @param  string $alt  Alternative text of the image
- * @return string       Image tag scaling to its container, empty string when nothing to encode or without GD
+ * @return string       Data URL, empty string when nothing to encode or without GD
  */
-function digiriskGetQrCodeImage(string $data, string $alt): string
+function digiriskGetQrCodeDataUrl(string $data): string
 {
     if (!dol_strlen($data) || !function_exists('imagecreate')) {
         return '';
@@ -820,7 +819,21 @@ function digiriskGetQrCodeImage(string $data, string $alt): string
     imagepng($image);
     $png = (string) ob_get_clean();
 
-    return '<img class="digirisk-qr-code" src="data:image/png;base64,' . base64_encode($png) . '" alt="' . dol_escape_htmltag($alt) . '">';
+    return 'data:image/png;base64,' . base64_encode($png);
+}
+
+/**
+ * Build a QR code as an image tag, ready to be dropped in an HTML page.
+ *
+ * @param  string $data Content to encode
+ * @param  string $alt  Alternative text of the image
+ * @return string       Image tag scaling to its container, empty string when nothing to encode or without GD
+ */
+function digiriskGetQrCodeImage(string $data, string $alt): string
+{
+    $dataUrl = digiriskGetQrCodeDataUrl($data);
+
+    return $dataUrl === '' ? '' : '<img class="digirisk-qr-code" src="' . $dataUrl . '" alt="' . dol_escape_htmltag($alt) . '">';
 }
 
 /**
