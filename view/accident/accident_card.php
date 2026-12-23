@@ -1111,11 +1111,8 @@ if ($object->id > 0 && (empty($action) || ($action != 'create' && $action != 'ed
 	print $form->textwithpicto($langs->trans("AccidentType"), $langs->trans("GaugeCounter"), 1, 'info');
 	print '</td>';
 	print '<td>';
-	if ($object->accident_type == 0) {
-		print $langs->trans('WorkAccidentStatement');
-	} elseif ($object->accident_type == 1) {
-		print $langs->trans('CommutingAccident');
-	}
+	// A work accident may be saved without a type, which PHP 8 no longer takes for 0 (#6271)
+	print $langs->trans($object->accident_type == 1 ? 'CommutingAccident' : 'WorkAccidentStatement');
 	print '</td></tr>';
 
 	//Accident date -- Date de l'accident
