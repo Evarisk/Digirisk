@@ -64,6 +64,7 @@ $hookmanager->initHooks(array('digiriskelementcard', 'globalcard')); // Note tha
 
 //Security check
 $permissiontoread = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'read');
+$permissiontoadd  = $user->hasRight('digiriskdolibarr', 'digiriskelement', 'write');
 
 saturne_check_access($permissiontoread, $object);
 
@@ -82,6 +83,37 @@ if (empty($reshook)) {
 	$error = 0;
 
 	$backurlforlist = dol_buildpath('/digiriskdolibarr/view/digiriskstandard/digiriskstandard_card.php?id=1', 1);
+
+	// Review of the elements ticked in the tree, left unchanged: all of them or none (#6154)
+	if ($action == 'review_elements' && $permissiontoadd) {
+		$reviewedIds = array_unique(array_filter(GETPOST('toselect', 'array:int')));
+
+		$db->begin();
+		foreach ($reviewedIds as $reviewedId) {
+			$reviewedElement = new DigiriskElement($db);
+			if ($reviewedElement->fetch((int) $reviewedId) <= 0) {
+				setEventMessages($langs->trans('ErrorRecordNotFound'), [], 'errors');
+				$error++;
+			} elseif ($reviewedElement->review($user) <= 0) {
+				setEventMessages($reviewedElement->error, $reviewedElement->errors, 'errors');
+				$error++;
+			}
+		}
+
+		if (empty($reviewedIds)) {
+			setEventMessages($langs->trans('NoElementToReview'), [], 'warnings');
+		} elseif ($error == 0) {
+			setEventMessages($langs->trans('ElementsReviewed', count($reviewedIds)), []);
+		}
+		if ($error > 0) {
+			$db->rollback();
+		} else {
+			$db->commit();
+		}
+
+		header('Location: ' . digirisk_organization_return_url());
+		exit;
+	}
 
 	if (empty($backtopage) || ($cancel && empty($id))) {
 		if (empty($backtopage) || ($cancel && strpos($backtopage, '__ID__'))) {
@@ -130,6 +162,12 @@ if (!empty($results)) :
         <div class="organization-header">
             <h3 class='title' id='title0'><?php echo getDolGlobalString('MAIN_INFO_SOCIETE_NOM') ?></h3>
             <span class="unsaved-indicator"><i class="fas fa-exclamation-circle"></i> <?php echo $langs->trans('UnsavedChanges') ?></span>
+            <?php if ($permissiontoadd) : ?>
+            <div class="element-review-bar">
+                <label><input type="checkbox" class="element-review-check-all"> <?php echo $langs->trans('SelectAll'); ?></label>
+                <button type="button" class="butAction element-review-open" disabled><?php echo $langs->trans('ReviewElement'); ?> (<span class="element-review-count">0</span>)</button>
+            </div>
+            <?php endif; ?>
         </div>
 
         <div class='container'>
@@ -142,6 +180,22 @@ if (!empty($results)) :
 <?php
 // Shared organization dialogs + JS config
 require __DIR__ . '/../../core/tpl/digiriskelement/digiriskelement_organization_tree.tpl.php';
+if ($permissiontoadd) : ?>
+<!-- The boxes ticked in the tree belong to this form (attribute form) -->
+<dialog id="element-review-dialog">
+    <form method="POST" id="element-review-form" action="<?php echo dol_escape_htmltag(digirisk_organization_return_url()); ?>">
+        <input type="hidden" name="token" value="<?php echo newToken(); ?>">
+        <input type="hidden" name="action" value="review_elements">
+        <h3 class="modal-title"><?php echo $langs->trans('ReviewElement'); ?></h3>
+        <p><?php echo $langs->trans('ConfirmReviewElements'); ?></p>
+        <p><strong><?php echo $langs->trans('NbElementsToReview'); ?> : <span class="element-review-count">0</span></strong></p>
+        <div class="modal-actions">
+            <button type="submit" class="button"><?php echo $langs->trans('Confirm'); ?></button>
+            <button type="button" class="button element-review-cancel"><?php echo $langs->trans('Cancel'); ?></button>
+        </div>
+    </form>
+</dialog>
+<?php endif;
 print '<hr>';
 
 else :

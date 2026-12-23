@@ -101,6 +101,9 @@ class DigiriskElement extends SaturneObject
         'show_in_selector' => ['type' => 'boolean', 'label' => 'ShowInSelectOnPublicTicketInterface', 'enabled' => '1', 'position' => 106, 'notnull' => 1, 'visible' => 1, 'default' => 1,],
         // Share of the company workforce present in the element, NULL while it is not entered
         'people_percentage' => ['type' => 'double(24,8)', 'label' => 'PeoplePercentage', 'enabled' => '1', 'position' => 107, 'notnull' => 0, 'visible' => 0,],
+        // Last time the element was reviewed and left unchanged, and who confirmed it (#6154)
+        'date_review'      => ['type' => 'datetime', 'label' => 'DigiriskElementReviewDate', 'enabled' => '1', 'position' => 108, 'notnull' => 0, 'visible' => 0,],
+        'fk_user_review'   => ['type' => 'integer:User:user/class/user.class.php', 'label' => 'DigiriskElementReviewUser', 'enabled' => '1', 'position' => 109, 'notnull' => 0, 'visible' => 0,],
         'fk_user_creat'    => ['type' => 'integer:User:user/class/user.class.php', 'label' => 'UserAuthor', 'enabled' => '1', 'position' => 110, 'notnull' => 1, 'visible' => -2, 'foreignkey' => 'user.rowid',],
         'fk_user_modif'    => ['type' => 'integer:User:user/class/user.class.php', 'label' => 'UserModif', 'enabled' => '1', 'position' => 120, 'notnull' => -1, 'visible' => -2,],
         'fk_parent'        => ['type' => 'integer', 'label' => 'ParentElement', 'enabled' => '1', 'position' => 130, 'notnull' => 1, 'visible' => 1, 'default' => 0,],
@@ -126,6 +129,16 @@ class DigiriskElement extends SaturneObject
      * @var float|string|null Share of the company workforce present in the element, from 0 to 100
      */
     public $people_percentage;
+
+    /**
+     * @var int|string|null Last time the element was reviewed and left unchanged
+     */
+    public $date_review;
+
+    /**
+     * @var int|string|null User who confirmed the last review
+     */
+    public $fk_user_review;
 
     public $fk_user_creat;
     public $fk_user_modif;
@@ -638,6 +651,64 @@ class DigiriskElement extends SaturneObject
         $obj   = $resql ? $this->db->fetch_object($resql) : null;
 
         return $obj ? (int) $obj->lastrank + 1 : 1;
+    }
+
+    /**
+     * Tell whether the review of the element can be confirmed: an element of the entity, in use, and not the bin
+     *
+     * @return bool
+     */
+    public function isReviewable(): bool
+    {
+        global $conf;
+
+        return $this->id > 0 && (int) $this->status === self::STATUS_VALIDATED && (int) $this->entity === (int) $conf->entity
+            && (int) $this->id !== getDolGlobalInt('DIGIRISKDOLIBARR_DIGIRISKELEMENT_TRASH');
+    }
+
+    /**
+     * Confirm that the element was reviewed and that its content is still right, without changing it (#6154)
+     *
+     * The date is one of those the last update of the element is taken from, see digirisk_element_last_updates(). Only
+     * the last review is kept on the element, its agenda keeps them all with their author.
+     *
+     * @param  User      $user      User that reviewed the element
+     * @param  int<0,1>  $noTrigger 0 = launch triggers after, 1 = disable triggers
+     * @return int<-2,1>            Return integer < 0 if KO, > 0 if OK
+     */
+    public function review(User $user, int $noTrigger = 0): int
+    {
+        global $langs;
+
+        if (!$this->isReviewable()) {
+            $this->errors[] = $langs->trans('ErrorDigiriskElementNotReviewable', $this->ref);
+            return -1;
+        }
+
+        $now = dol_now();
+
+        $this->db->begin();
+
+        $sql  = 'UPDATE ' . MAIN_DB_PREFIX . $this->table_element;
+        $sql .= " SET date_review = '" . $this->db->idate($now) . "', fk_user_review = " . ((int) $user->id);
+        $sql .= ' WHERE rowid = ' . ((int) $this->id);
+        if (!$this->db->query($sql)) {
+            $this->errors[] = $this->db->lasterror();
+            $this->db->rollback();
+            return -2;
+        }
+
+        $this->date_review    = $now;
+        $this->fk_user_review = $user->id;
+
+        if (!$noTrigger && $this->call_trigger('DIGIRISKELEMENT_REVIEW', $user) < 0) {
+            $this->db->rollback();
+            return -2;
+        }
+
+        $this->db->commit();
+
+        return 1;
     }
 
     /**

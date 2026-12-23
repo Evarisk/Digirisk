@@ -58,11 +58,14 @@ window.digiriskdolibarr.organization.event = function() {
 	$(document).on('click', '#confirm-delete-yes', window.digiriskdolibarr.organization.confirmDelete);
 	$(document).on('click', '.confirm-delete-cancel', window.digiriskdolibarr.organization.closeDelete);
 	$(document).on('click', '.organization-tree .ref-badge', window.digiriskdolibarr.organization.navigateToElement);
-	$(document).on('submit', '#quick-add-dialog form, form.digiriskelement-create-form', window.digiriskdolibarr.organization.preventDoubleSubmit);
+	$(document).on('change', '.element-review-check, .element-review-check-all', window.digiriskdolibarr.organization.selectToReview);
+	$(document).on('click', '.element-review-open', window.digiriskdolibarr.organization.openReview);
+	$(document).on('click', '.element-review-cancel', window.digiriskdolibarr.organization.closeReview);
+	$(document).on('submit', '#quick-add-dialog form, #element-review-form, form.digiriskelement-create-form', window.digiriskdolibarr.organization.preventDoubleSubmit);
 	// A page restored from the back-forward cache keeps the flag of its last submission
 	$(window).on('pageshow', function(event) {
 		if (event.originalEvent && event.originalEvent.persisted) {
-			$('#quick-add-dialog form, form.digiriskelement-create-form').removeData('submitting');
+			$('#quick-add-dialog form, #element-review-form, form.digiriskelement-create-form').removeData('submitting');
 		}
 	});
 };
@@ -368,6 +371,56 @@ window.digiriskdolibarr.organization.confirmDelete = function() {
  */
 window.digiriskdolibarr.organization.closeDelete = function() {
 	let dialog = document.getElementById('confirm-delete-dialog');
+	if (dialog && typeof dialog.close === 'function') {
+		dialog.close();
+	}
+};
+
+/**
+ * Coche les GP/UT dont la revue est à valider : cocher un groupement coche tout ce qu'il contient (#6154).
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.organization.selectToReview = function() {
+	let $boxes = $('.organization-tree .element-review-check');
+	let $scope = $(this).is('.element-review-check-all') ? $boxes : $(this).closest('li.route').find('> .space .element-review-check');
+
+	$scope.prop('checked', $(this).prop('checked'));
+
+	let nbChecked = $boxes.filter(':checked').length;
+	$('.element-review-check-all').prop('checked', nbChecked > 0 && nbChecked === $boxes.length);
+	$('.element-review-count').text(nbChecked);
+	$('.element-review-open').prop('disabled', nbChecked === 0);
+};
+
+/**
+ * Ouvre le dialog de confirmation de la revue des GP/UT cochés.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.organization.openReview = function() {
+	let dialog = document.getElementById('element-review-dialog');
+	if (dialog && typeof dialog.showModal === 'function') {
+		dialog.showModal();
+	}
+};
+
+/**
+ * Ferme le dialog de confirmation de la revue.
+ *
+ * @since   23.15.0
+ * @version 23.15.0
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.organization.closeReview = function() {
+	let dialog = document.getElementById('element-review-dialog');
 	if (dialog && typeof dialog.close === 'function') {
 		dialog.close();
 	}

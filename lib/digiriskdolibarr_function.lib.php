@@ -610,7 +610,8 @@ function digirisk_element_label(DigiriskElement $object, string $moreClass = '')
  * Last update of each GP/UT of the entity, shown next to its ref in the navigation tree - issue #1860
  *
  * What updates the risk assessment of an element: a risk added or changed, and its assessments, its actions, the
- * evaluators and the signs of the element. Not the element itself, whose tms moves when the tree is only reordered.
+ * evaluators and the signs of the element, and its review when it was confirmed without a change (#6154). Not the
+ * element itself, whose tms moves when the tree is only reordered.
  * Its creation is the date of an element left as it was created. One request for the whole tree, kept for the
  * branches the page renders later (navigation.js loads a folded groupment when it is unfolded)
  *
@@ -635,6 +636,7 @@ function digirisk_element_last_updates(): array
     $sql .= ' UNION ALL SELECT ev.fk_parent, ev.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_evaluator AS ev WHERE ev.entity = ' . $entity;
     $sql .= ' UNION ALL SELECT rs.fk_element, rs.tms FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_risksign AS rs WHERE rs.entity = ' . $entity;
     $sql .= ' UNION ALL SELECT d.rowid, d.date_creation FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS d WHERE d.entity = ' . $entity;
+    $sql .= ' UNION ALL SELECT d.rowid, d.date_review FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_digiriskelement AS d WHERE d.entity = ' . $entity . ' AND d.date_review IS NOT NULL';
     $sql .= ') AS u GROUP BY u.fk_element';
 
     $lastUpdates = [];
@@ -787,6 +789,7 @@ function display_recurse_tree_organization($digiriskElementTree, $i = 1, $riskIn
 
 	if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'read')) {
 		if ( ! empty($digiriskElementTree)) {
+			$lastUpdates = digirisk_element_last_updates();
 			foreach ($digiriskElementTree as $element) {
                 $obj = $element['object'];
                 $type = $obj->element_type;
@@ -828,6 +831,14 @@ function display_recurse_tree_organization($digiriskElementTree, $i = 1, $riskIn
                         </div>
                         
                         <?php echo digirisk_element_label($obj); ?>
+
+                        <?php // The elements to review are the ones left unchanged for the longest time: their date is next to the box (#6154) ?>
+                        <?php if (!empty($lastUpdates[(int) $obj->id])) { ?>
+                        <span class="opacitymedium small nowraponall paddingleft paddingright" title="<?php echo dol_escape_htmltag($langs->trans('DigiriskElementLastUpdateHelp')); ?>"><?php echo $langs->trans('DigiriskElementLastUpdate', dol_print_date($lastUpdates[(int) $obj->id], 'day', 'tzuser')); ?></span>
+                        <?php } ?>
+                        <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'write') && $obj->isReviewable()) { ?>
+                        <input type="checkbox" class="element-review-check marginleftonly marginrightonly" name="toselect[]" value="<?php echo ((int) $obj->id); ?>" form="element-review-form" aria-label="<?php echo dol_escape_htmltag($langs->trans('SelectElementToReview', $obj->ref)); ?>">
+                        <?php } ?>
 
                         <div class="risk-badges">
                             <?php foreach(array(4 => 'black', 3 => 'red', 2 => 'orange', 1 => 'grey') as $scale => $colorClass) { ?>

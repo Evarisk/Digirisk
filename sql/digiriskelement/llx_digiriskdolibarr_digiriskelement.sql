@@ -28,6 +28,8 @@ CREATE TABLE llx_digiriskdolibarr_digiriskelement(
   photo            varchar(255),
   show_in_selector boolean DEFAULT TRUE NOT NULL,
   people_percentage double(24,8),
+  date_review      datetime,
+  fk_user_review   integer,
   fk_user_creat    integer NOT NULL,
 	fk_user_modif    integer,
 	fk_parent        integer DEFAULT 0 NOT NULL,

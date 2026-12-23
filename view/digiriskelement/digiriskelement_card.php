@@ -254,6 +254,16 @@ if (empty($reshook)) {
 		}
 	}
 
+	// The element was reviewed and stays as it is: only the date of the review changes (#6154)
+	if ($action == 'confirm_review' && $confirm == 'yes' && $permissiontoadd) {
+		if ($object->review($user) > 0) {
+			setEventMessages($langs->trans('ElementReviewed', $object->ref), []);
+			header('Location: ' . $_SERVER['PHP_SELF'] . '?id=' . $object->id);
+			exit;
+		}
+		setEventMessages($object->error, $object->errors, 'errors');
+	}
+
 	if ($action == 'confirm_unarchive' && GETPOST('confirm') == 'yes' && $permissiontoadd) {
 		$object->fetch($id);
 		$result = $object->unarchive($user);
@@ -506,6 +516,11 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 		$formconfirm = $form->formconfirm($_SERVER["PHP_SELF"] . '?id=' . $object->id, $langs->trans('ArchiveObject', $object->ref), $langs->trans('ConfirmArchiveDigiriskElement'), 'confirm_archive', '', 'yes', 1);
 	}
 
+	// Confirmation of the review: what is confirmed is told, the date is the proof of it
+	if ($action == 'review' && $permissiontoadd && $object->isReviewable()) {
+		$formconfirm = $form->formconfirm($_SERVER['PHP_SELF'] . '?id=' . $object->id, $langs->trans('ReviewElement') . ' - ' . $object->ref, $langs->trans('ConfirmReviewElement'), 'confirm_review', '', 'yes', 1, 230, 560);
+	}
+
 	// Confirmation to clone: what the copy is called, where it goes and what it takes over. Nothing done on the
 	// source is done on the copy yet: its actions are left out unless asked for
 	if ($action == 'clone' && $permissiontoadd && $canClone) {
@@ -572,6 +587,20 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 
 	print '<tr><td class="titlefield">' . $langs->trans('PreventionOfficers') . '</td>';
 	print '<td>' . (!empty($preventionOfficers) ? implode(', ', $preventionOfficers) : '<span class="opacitymedium">&mdash;</span>') . '</td></tr>';
+
+	// * Last review - Derniere revue (#6154) *
+
+	if ($object->id > 0 && !$isTrash) {
+		$reviewUser = new User($db);
+		print '<tr><td class="titlefield">' . $form->textwithpicto($langs->trans('DigiriskElementReviewDate'), $langs->trans('DigiriskElementReviewDateHelp')) . '</td><td>';
+		if (empty($object->date_review)) {
+			print '<span class="opacitymedium">&mdash;</span>';
+		} else {
+			print dol_print_date($object->date_review, 'dayhour', 'tzuser');
+			print $object->fk_user_review > 0 && $reviewUser->fetch($object->fk_user_review) > 0 ? ' - ' . $reviewUser->getNomUrl(1) : '';
+		}
+		print '</td></tr>';
+	}
 
 	// * People - Personnes presentes *
 
@@ -654,6 +683,13 @@ if ((empty($action) || ($action != 'edit' && $action != 'create'))) {
 				print '<a class="butAction" id="actionButtonEdit" href="' . $_SERVER["PHP_SELF"] . '?id=' . $object->id . '&action=edit">' . $langs->trans("Modify") . '</a>' . "\n";
 			} else {
 				print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans("NotEnoughPermissions")) . '">' . $langs->trans('Modify') . '</a>' . "\n";
+			}
+
+			// Review of an element left unchanged
+			if ($permissiontoadd && $object->isReviewable() && !array_key_exists($object->id, $trashList)) {
+				print '<a class="butAction" id="actionButtonReview" href="' . $_SERVER['PHP_SELF'] . '?id=' . $object->id . '&action=review&token=' . newToken() . '">' . $langs->trans('ReviewElement') . '</a>' . "\n";
+			} else {
+				print '<a class="butActionRefused classfortooltip" href="#" title="' . dol_escape_htmltag($langs->trans($permissiontoadd ? 'CanNotDoThis' : 'NotEnoughPermissions')) . '">' . $langs->trans('ReviewElement') . '</a>' . "\n";
 			}
 
 			// Clone
