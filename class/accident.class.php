@@ -1274,6 +1274,7 @@ class Accident extends SaturneObject
         $userEmployer->fetch($this->fk_user_employer);
 
         //1 : Accident in DU / GP, 2 : Accident in society, 3 : Accident in another location
+        $accidentLocation = $langs->trans('NoData');
         switch ($this->external_accident) {
             case 1:
                 if (!empty($this->fk_standard)) {
@@ -1290,11 +1291,15 @@ class Accident extends SaturneObject
                 break;
             case 2:
                 require_once DOL_DOCUMENT_ROOT . '/societe/class/societe.class.php';
-                $society          = new Societe($this->db);
-                $society->fetch($this->fk_soc);
-                $accidentLocation = $society->ref . " - " . $society->label;
+                $society = new Societe($this->db);
+                if ($this->fk_soc > 0 && $society->fetch($this->fk_soc) > 0) {
+                    $accidentLocation = $society->name;
+                }
+                break;
             case 3:
-                $accidentLocation = (dol_strlen($this->accident_location) > 0 ? $this->accident_location : $langs->trans('NoData'));
+                if (dol_strlen($this->accident_location) > 0) {
+                    $accidentLocation = $this->accident_location;
+                }
                 break;
         }
 
