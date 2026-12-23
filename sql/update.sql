@@ -368,3 +368,8 @@ ALTER TABLE llx_digiriskdolibarr_rpsresponse ADD question_comments mediumtext NU
 
 -- 23.15.x - Referents among the evaluators of a GP/UT, marked by a star on their line (issue #4353)
 ALTER TABLE llx_digiriskdolibarr_evaluator ADD is_referent smallint DEFAULT 0 NOT NULL AFTER job;
+
+-- 23.15.x - Dates of an accident investigation: as timestamp, they were mandatory in the tables created by a MySQL or a
+-- MariaDB where a timestamp is not null unless told otherwise, and the investigation was refused without them (issue #6254)
+ALTER TABLE llx_digiriskdolibarr_accident_investigation MODIFY COLUMN date_start datetime NULL;
+ALTER TABLE llx_digiriskdolibarr_accident_investigation MODIFY COLUMN date_end datetime NULL;
