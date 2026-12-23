@@ -2097,10 +2097,12 @@ class modDigiriskdolibarr extends DolibarrModules
 			'user'     => 0,
 		];
 
-		// Each entry follows the switch of the module its page belongs to (admin/modules.php)
-		require_once __DIR__ . '/../../lib/digiriskdolibarr_feature.lib.php';
-		foreach ($this->menu as $menuKey => $menu) {
-			$this->menu[$menuKey]['enabled'] .= digiriskdolibarr_feature_menu_condition($menu['url'], $menu['enabled']);
+		// Each entry follows the switch of the module its page belongs to (Digirisk > Modules). A Saturne older than this
+		// page is refused by init(), the descriptor is read before it by the list of the modules of Dolibarr
+		require_once __DIR__ . '/../../lib/digiriskdolibarr_features.lib.php';
+		digiriskdolibarr_load_feature_engine();
+		if (function_exists('saturne_feature_add_menu_conditions')) {
+			$this->menu = saturne_feature_add_menu_conditions('digiriskdolibarr', $this->menu);
 		}
 
 		// Exports profiles provided by this module
@@ -2440,9 +2442,8 @@ class modDigiriskdolibarr extends DolibarrModules
         // A new entity starts with the essential modules only, the others wait in the list of the modules. An entity already
         // running gets them all, whatever menus it hid, the weather alerts keeping their state, and activating again keeps
         // the choices. The versions before 8.1.2 did not record theirs, the standard they created tells them apart
-        require_once __DIR__ . '/../../lib/digiriskdolibarr_feature.lib.php';
-        if (!digiriskdolibarr_feature_chosen()) {
-            digiriskdolibarr_feature_choose($previousDbVersion === '' && !getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD'));
+        if (saturne_feature_choose('digiriskdolibarr', $previousDbVersion === '' && !getDolGlobalInt('DIGIRISKDOLIBARR_ACTIVE_STANDARD')) < 0) {
+            return -1;
         }
 
 		$sql = [];

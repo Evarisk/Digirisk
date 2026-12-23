@@ -66,7 +66,7 @@ class DigiriskDolibarrDashboard
         ];
 
         // The blocks of a module that is off (Digirisk > Modules) are not loaded
-        require_once __DIR__ . '/../lib/digiriskdolibarr_feature.lib.php';
+        require_once __DIR__ . '/../lib/digiriskdolibarr_features.lib.php';
         foreach (digiriskdolibarr_features() as $featureKey => $feature) {
             if (!empty($feature['dashboard']) && !digiriskdolibarr_feature_enabled($featureKey)) {
                 foreach ($feature['dashboard'] as $dashboardType) {
