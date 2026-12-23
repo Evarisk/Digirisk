@@ -913,6 +913,7 @@ RiskAssessmentDocumentContent = Atașat găsiți arhiva ZIP și PDF-ul documentu
 
 # Date
 AuditReportDocument     = Raport de evoluție
+AuditReportDocumentGenerated    = Generarea raportului de evoluție
 Auditreportdocument     = Raport de evoluție
 AuditReportDocumentsMin = rapoarte de evoluție
 auditreportdocument.odt = Raport de evoluție

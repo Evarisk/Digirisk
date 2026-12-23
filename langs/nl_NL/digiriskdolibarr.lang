@@ -913,6 +913,7 @@ RiskAssessmentDocumentContent = Bijgaand vindt u het ZIP-bestand en de PDF van d
 
 # Gegevens
 AuditReportDocument     = Evolutierapport
+AuditReportDocumentGenerated    = Genereren van het evolutierapport
 Auditreportdocument     = Evolutierapport
 AuditReportDocumentsMin = evolutierapporten
 auditreportdocument.odt = Evolutierapport

@@ -913,6 +913,7 @@ RiskAssessmentDocumentContent = In allegato trovi lo ZIP e il PDF del documento 
 
 # Dati
 AuditReportDocument     = Rapporto di evoluzione
+AuditReportDocumentGenerated    = Generazione del rapporto di evoluzione
 Auditreportdocument     = Rapporto di evoluzione
 AuditReportDocumentsMin = rapporti di evoluzione
 auditreportdocument.odt = Rapporto di evoluzione
