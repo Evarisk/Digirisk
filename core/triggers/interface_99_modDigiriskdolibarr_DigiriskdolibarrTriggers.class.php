@@ -340,6 +340,10 @@ class InterfaceDigiriskdolibarrTriggers extends DolibarrTriggers
                 $actioncomm->elementid   = $object->id;
 
                 $actioncomm->label = $langs->transnoentities('ObjectDeleteTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                // Moved to the bin first, then deleted with everything the bin held (#3271)
+                if (!empty($object->context['emptytrash'])) {
+                    $actioncomm->label = $langs->transnoentities('DigiriskElementEmptyTrashTrigger', $langs->transnoentities(ucfirst($object->element_type)), $object->ref);
+                }
 
                 $result = $actioncomm->create($user);
                 break;

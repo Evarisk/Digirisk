@@ -759,6 +759,10 @@ function display_recurse_tree($digiriskElementTree, $i = 1, $openIds = true)
                     <?php if ($user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete') && !$isTrash && !$isTrashed) : ?>
                     <div class="wpeo-button button-square-40 button-red wpeo-tooltip-event delete-element-btn" data-direction="bottom" data-color="light" aria-label="<?php echo $langs->trans('Delete'); ?>" data-id="<?php echo $obj->id; ?>" data-ref="<?php echo $obj->ref; ?>"><i class="fas fa-trash"></i></div>
                     <?php endif; ?>
+                    <?php // The bin is emptied from its card, where the number of elements to delete is confirmed (#3271) ?>
+                    <?php if ($isTrash && $hasChildren && $user->hasRight('digiriskdolibarr', 'digiriskelement', 'delete')) : ?>
+                    <a class="wpeo-button button-square-40 button-red wpeo-tooltip-event empty-trash-btn" data-direction="bottom" data-color="light" aria-label="<?php echo dol_escape_htmltag($langs->trans('EmptyTrash')); ?>" href="<?php echo dol_buildpath('/digiriskdolibarr/view/digiriskelement/digiriskelement_card.php', 1) . '?id=' . $obj->id . '&action=empty_trash&token=' . newToken(); ?>"><i class="fas fa-dumpster"></i></a>
+                    <?php endif; ?>
                 </div>
             </div>
             <ul class="sub-list space space-<?php echo $i; ?> ui-sortable <?php echo $type; ?>" id="space<?php echo $obj->id; ?>" value="<?php echo $i; ?>"<?php echo ($hasChildren && !$isRendered) ? ' data-lazy="1"' : ''; ?>><?php if ($isRendered) { display_recurse_tree($element['children'], $i + 1, $openIds); } ?></ul>

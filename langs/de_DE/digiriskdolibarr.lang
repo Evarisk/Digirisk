@@ -1004,6 +1004,13 @@ TrashGroupment             = Papierkorb-Gruppierung
 DeletedElements            = Papierkorb
 DeletedDigiriskElement     = In den Papierkorb verschobene Gruppierungen / Arbeitseinheiten
 ShowDeletedDigiriskElement = Die Gruppierungen / Arbeitseinheiten anzeigen, die sich im Papierkorb befinden
+EmptyTrash                 = Papierkorb leeren
+ConfirmEmptyTrash          = Der Papierkorb enthält %s Element(e), Unterelemente eingeschlossen. Sie werden mit ihren Risiken endgültig gelöscht und können nicht wiederhergestellt werden.
+ConfirmEmptyTrashNumber    = Geben Sie zur Bestätigung die Anzahl der zu löschenden Elemente ein
+TrashEmptied               = Papierkorb geleert: %s Element(e) gelöscht
+ErrorEmptyTrashNumber      = Es wurde nichts gelöscht: Die eingegebene Zahl entspricht nicht der Anzahl der Elemente im Papierkorb (%s)
+TrashIsEmpty               = Der Papierkorb ist leer
+DigiriskElementEmptyTrashTrigger = %s %s endgültig gelöscht, Papierkorb geleert
 
 #
 # WorkUnit - Arbeitseinheit

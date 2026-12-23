@@ -1004,6 +1004,13 @@ TrashGroupment             = Prullenbakgroepering
 DeletedElements            = Prullenbak
 DeletedDigiriskElement     = Groeperingen / Werkeenheden in de prullenbak geplaatst
 ShowDeletedDigiriskElement = De groeperingen / werkeenheden weergeven die zich in de prullenbak bevinden
+EmptyTrash                 = Prullenbak legen
+ConfirmEmptyTrash          = De prullenbak bevat %s element(en), subelementen inbegrepen. Ze worden met hun risico's definitief verwijderd en kunnen niet meer worden hersteld.
+ConfirmEmptyTrashNumber    = Typ ter bevestiging het aantal te verwijderen elementen
+TrashEmptied               = Prullenbak geleegd: %s element(en) verwijderd
+ErrorEmptyTrashNumber      = Er is niets verwijderd: het getypte aantal komt niet overeen met het aantal elementen in de prullenbak (%s)
+TrashIsEmpty               = De prullenbak is leeg
+DigiriskElementEmptyTrashTrigger = %s %s definitief verwijderd, prullenbak geleegd
 
 #
 # WorkUnit - Werkeenheid

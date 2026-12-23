@@ -263,6 +263,117 @@ class DigiriskElement extends SaturneObject
     }
 
     /**
+     * Return the ids of everything the bin of the current entity holds
+     *
+     * Only the element put in the bin carries STATUS_TRASHED: what was under it keeps its own status, archived
+     * elements included, so the content is read from the parents and not from the status.
+     *
+     * @return array<int, int> Ids indexed by id, without the bin itself
+     * @throws Exception
+     */
+    public function getTrashContentIds(): array
+    {
+        global $conf;
+
+        $trashID = $this->getTrashID();
+        if ($trashID <= 0) {
+            return [];
+        }
+
+        $sql    = 'SELECT t.rowid, t.fk_parent FROM ' . $this->db->prefix() . $this->table_element . ' AS t';
+        $sql   .= ' WHERE t.entity = ' . ((int) $conf->entity) . ' AND t.status <> ' . self::STATUS_DELETED;
+        $resql  = $this->db->query($sql);
+        if (!$resql) {
+            $this->errors[] = $this->db->lasterror();
+            return [];
+        }
+
+        $childrenByParent = [];
+        while ($obj = $this->db->fetch_object($resql)) {
+            $childrenByParent[(int) $obj->fk_parent][] = (int) $obj->rowid;
+        }
+        $this->db->free($resql);
+
+        $contentIds = [];
+        $queue      = $childrenByParent[$trashID] ?? [];
+        while (!empty($queue)) {
+            $elementID = array_shift($queue);
+            // A loop of parents in corrupted data must neither hang the page nor catch the bin
+            if ($elementID == $trashID || isset($contentIds[$elementID])) {
+                continue;
+            }
+            $contentIds[$elementID] = $elementID;
+            $queue                  = array_merge($queue, $childrenByParent[$elementID] ?? []);
+        }
+
+        return $contentIds;
+    }
+
+    /**
+     * Empty the bin of the current entity (#3271)
+     *
+     * What it holds takes STATUS_DELETED: it leaves the bin for good, and nothing offers to restore it any more. The
+     * rows, their risks and their documents stay in place, as for every other deleted object of the module: the audit
+     * report lists what was deleted, and a document unique already issued keeps what it was made from.
+     *
+     * @param  User      $user      User that empties the bin
+     * @param  int<0,1>  $noTrigger 0 = launch triggers after, 1 = disable triggers
+     * @return int                  Number of deleted elements, < 0 if KO
+     * @throws Exception
+     */
+    public function emptyTrash(User $user, int $noTrigger = 0): int
+    {
+        global $langs;
+
+        dol_syslog(__METHOD__, LOG_DEBUG);
+
+        if ($this->getTrashID() <= 0) {
+            $langs->load('digiriskdolibarr@digiriskdolibarr');
+            $this->errors[] = $langs->trans('ErrorTrashNotFound');
+            return -1;
+        }
+
+        $contentIds = $this->getTrashContentIds();
+        if (!empty($this->errors)) {
+            return -1;
+        }
+
+        $this->db->begin();
+
+        foreach ($contentIds as $elementID) {
+            $digiriskElement = new self($this->db);
+            $result          = $digiriskElement->fetch($elementID);
+            if ($result > 0) {
+                // The agenda tells this deletion from the move to the bin
+                $digiriskElement->context['emptytrash'] = 1;
+
+                $wasTrashed = (int) $digiriskElement->status === self::STATUS_TRASHED;
+                $result     = $digiriskElement->setDeleted($user, $noTrigger);
+                // The audit report dates a deletion by tms: an element put in the bin during a period must stay in the
+                // report of that period, whenever the bin is emptied
+                if ($result > 0 && $wasTrashed) {
+                    $sql = 'UPDATE ' . $this->db->prefix() . $this->table_element . " SET tms = '" . $this->db->idate($digiriskElement->tms) . "' WHERE rowid = " . ((int) $elementID);
+                    if (!$this->db->query($sql)) {
+                        $digiriskElement->errors[] = $this->db->lasterror();
+                        $result                    = -1;
+                    }
+                }
+            }
+            if ($result <= 0) {
+                $this->error  = $digiriskElement->error;
+                $this->errors = $digiriskElement->errors;
+                $this->db->rollback();
+                return -1;
+            }
+        }
+
+        $this->db->commit();
+        self::$activeElementsCache = [];
+
+        return count($contentIds);
+    }
+
+    /**
      * Copy an element with its risks, so that only what differs has to be entered (#4583)
      *
      * The card of the source is taken over: description, photos, prevention officers, extrafields, visibility on the

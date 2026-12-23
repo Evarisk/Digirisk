@@ -1004,6 +1004,13 @@ TrashGroupment             = Zgrupowanie w koszu
 DeletedElements            = Kosz
 DeletedDigiriskElement     = Zgrupowania / Jednostki pracy przeniesione do kosza
 ShowDeletedDigiriskElement = Pokaż zgrupowania / jednostki pracy znajdujące się w koszu
+EmptyTrash                 = Opróżnij kosz
+ConfirmEmptyTrash          = Liczba elementów w koszu: %s, łącznie z elementami podrzędnymi. Zostaną trwale usunięte wraz z ich ryzykami i nie będzie można ich przywrócić.
+ConfirmEmptyTrashNumber    = Aby potwierdzić, wpisz liczbę elementów do usunięcia
+TrashEmptied               = Kosz opróżniony, liczba usuniętych elementów: %s
+ErrorEmptyTrashNumber      = Nic nie usunięto: wpisana liczba nie odpowiada liczbie elementów w koszu (%s)
+TrashIsEmpty               = Kosz jest pusty
+DigiriskElementEmptyTrashTrigger = %s %s trwale usunięto, kosz opróżniony
 
 #
 # WorkUnit - Jednostka pracy
