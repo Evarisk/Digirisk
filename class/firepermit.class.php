@@ -458,6 +458,21 @@ class FirePermit extends SaturneObject
 	}
 
     /**
+     * Load dashboard info: the fire permits by state of their signatures
+     *
+     * @return array     Widgets
+     * @throws Exception
+     */
+    public function load_dashboard(): array
+    {
+        require_once __DIR__ . '/../lib/digiriskdolibarr_signature.lib.php';
+
+        $widget = digiriskGetSignatureWidget($this);
+
+        return empty($widget) ? [] : ['widgets' => [$this->element => $widget]];
+    }
+
+    /**
      * Write information of trigger description
      *
      * @return string Description to display in actioncomm->note_private

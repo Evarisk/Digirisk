@@ -38,6 +38,7 @@ if (isModEnabled('categorie')) {
 
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../../class/firepermit.class.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_signature.lib.php';
 
 // Global variables definitions
 global $conf, $db, $hookmanager, $langs, $user;
@@ -102,6 +103,11 @@ $excludeFields = [];
 // t.<key> would be, so the column stays sortable and its search input is the standard third party picker
 $object->fields['extsociety'] = ['type' => 'integer:Societe:societe/class/societe.class.php', 'label' => 'ExtSociety', 'enabled' => 1, 'position' => 205, 'visible' => 2, 'noedit' => 1, 'csslist' => 'tdoverflowmax150', 'otheralias' => ''];
 $excludeFields[]              = 'extsociety';
+
+// Signatures obtained out of those expected, computed from the signatures like the attendant columns below. The filter is
+// built by the printFieldListSearch hook
+$object->fields['signatures'] = ['type' => 'varchar(16)', 'label' => 'Signatures', 'enabled' => 1, 'position' => 190, 'visible' => 2, 'noedit' => 1, 'csslist' => 'center nowraponall', 'disablesort' => 1, 'arrayofkeyval' => array_map([$langs, 'transnoentities'], digiriskSignatureStates())];
+$excludeFields[]              = 'signatures';
 
 // One column per attendant role of the dictionary (MasterWorker, ExtSocietyResponsible, ExtSocietyAttendant).
 // They are computed from the signatures: offering a sort or a search input would build a criteria on a
