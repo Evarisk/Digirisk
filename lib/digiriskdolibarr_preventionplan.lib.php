@@ -522,9 +522,10 @@ function digiriskPreventionPlanReusableContent(DoliDB $db, PreventionPlan $plan)
     $schedules = new SaturneSchedules($db);
     $schedules->fetch(0, '', ' AND element_type = "preventionplan" AND element_id = ' . ((int) $plan->id) . ' AND status = 1');
     foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
-        $parts = explode(' ', (string) $schedules->$day);
-        $content['schedule_' . $day . '_am'] = $parts[0] ?? 'N/A';
-        $content['schedule_' . $day . '_pm'] = $parts[1] ?? 'N/A';
+        // An empty half day shows N/A next to a filled one, a day without any hours stays empty
+        list($morning, $afternoon) = digiriskdolibarr_split_day_hours((string) $schedules->$day);
+        $content['schedule_' . $day . '_am'] = $morning;
+        $content['schedule_' . $day . '_pm'] = ($morning !== '' && $afternoon === '') ? 'N/A' : $afternoon;
     }
 
     return $content;

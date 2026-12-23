@@ -200,13 +200,13 @@ class FirePermitDocument extends DigiriskDocuments
 
 		$saturneSchedules->fetch(0, '', $morewhere);
 
-		$opening_hours_monday    = explode(' ', $saturneSchedules->monday);
-		$opening_hours_tuesday   = explode(' ', $saturneSchedules->tuesday);
-		$opening_hours_wednesday = explode(' ', $saturneSchedules->wednesday);
-		$opening_hours_thursday  = explode(' ', $saturneSchedules->thursday);
-		$opening_hours_friday    = explode(' ', $saturneSchedules->friday);
-		$opening_hours_saturday  = explode(' ', $saturneSchedules->saturday);
-		$opening_hours_sunday    = explode(' ', $saturneSchedules->sunday);
+		$opening_hours_monday    = digiriskdolibarr_split_day_hours($saturneSchedules->monday);
+		$opening_hours_tuesday   = digiriskdolibarr_split_day_hours($saturneSchedules->tuesday);
+		$opening_hours_wednesday = digiriskdolibarr_split_day_hours($saturneSchedules->wednesday);
+		$opening_hours_thursday  = digiriskdolibarr_split_day_hours($saturneSchedules->thursday);
+		$opening_hours_friday    = digiriskdolibarr_split_day_hours($saturneSchedules->friday);
+		$opening_hours_saturday  = digiriskdolibarr_split_day_hours($saturneSchedules->saturday);
+		$opening_hours_sunday    = digiriskdolibarr_split_day_hours($saturneSchedules->sunday);
 
 		// Un jour sans horaire de l'apres-midi (ou un permis sans horaires) n'a qu'une moitie a exploser
 		$json['FirePermit']['lundi_matin']    = $opening_hours_monday[0]    ?? '';

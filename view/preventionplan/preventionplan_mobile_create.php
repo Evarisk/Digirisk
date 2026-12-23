@@ -105,6 +105,12 @@ $uploadToken   = saturne_get_upload_token($uploadContext);
 
 $isEdit  = false;
 
+// Hours of the company, morning and afternoon of each day: default of a new plan, and what the copy button puts back
+$companyHours = [];
+foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
+    $companyHours[$day] = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_' . dol_strtoupper($day)));
+}
+
 // Default dates from admin config
 $defaultStartToday = getDolGlobalInt('DIGIRISKDOLIBARR_PREVENTIONPLAN_DEFAULT_DATE_START_TODAY', 1);
 $defaultDuration   = getDolGlobalInt('DIGIRISKDOLIBARR_PREVENTIONPLAN_DEFAULT_DURATION', 30);
@@ -166,19 +172,9 @@ if ($id > 0 && $object->fetch($id) > 0) {
     }
 } else {
     // Default values for new plan
-    $defaultDays = [
-        'monday'    => $conf->global->MAIN_INFO_OPENINGHOURS_MONDAY ?? '',
-        'tuesday'   => $conf->global->MAIN_INFO_OPENINGHOURS_TUESDAY ?? '',
-        'wednesday' => $conf->global->MAIN_INFO_OPENINGHOURS_WEDNESDAY ?? '',
-        'thursday'  => $conf->global->MAIN_INFO_OPENINGHOURS_THURSDAY ?? '',
-        'friday'    => $conf->global->MAIN_INFO_OPENINGHOURS_FRIDAY ?? '',
-        'saturday'  => $conf->global->MAIN_INFO_OPENINGHOURS_SATURDAY ?? '',
-        'sunday'    => $conf->global->MAIN_INFO_OPENINGHOURS_SUNDAY ?? ''
-    ];
-    foreach ($defaultDays as $day => $val) {
-        $parts = explode(' ', trim($val));
-        $prefill['schedule_' . $day . '_am'] = !empty($parts[0]) ? $parts[0] : 'N/A';
-        $prefill['schedule_' . $day . '_pm'] = !empty($parts[1]) ? $parts[1] : 'N/A';
+    foreach ($companyHours as $day => $halfDays) {
+        $prefill['schedule_' . $day . '_am'] = $halfDays[0] !== '' ? $halfDays[0] : 'N/A';
+        $prefill['schedule_' . $day . '_pm'] = $halfDays[1] !== '' ? $halfDays[1] : 'N/A';
     }
 }
 
@@ -310,9 +306,7 @@ if ($action == 'add_mobile' && $permissiontoadd) {
     // Schedules
     $schedules = [];
     foreach (['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as $day) {
-        $am = trim(GETPOST('schedule_' . $day . '_am', 'alphanohtml'));
-        $pm = trim(GETPOST('schedule_' . $day . '_pm', 'alphanohtml'));
-        $schedules[$day] = trim($am . ' ' . $pm);
+        $schedules[$day] = digiriskdolibarr_join_day_hours(GETPOST('schedule_' . $day . '_am', 'alphanohtml'), GETPOST('schedule_' . $day . '_pm', 'alphanohtml'));
     }
 
     // Selected risks (danger categories) — read here so both the create and the edit paths can use them.

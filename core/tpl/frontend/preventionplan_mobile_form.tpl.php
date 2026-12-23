@@ -20,7 +20,7 @@
  * \ingroup digiriskdolibarr
  * \brief   Creation form screen of the mobile prevention plan interface.
  *          Expects: $conf, $form, $langs, $mysoc, $user, $savedSignature, $uploadToken,
- *                   $masterWorkerUser, $signsAsMasterWorker, $currentMasterWorker.
+ *                   $masterWorkerUser, $signsAsMasterWorker, $currentMasterWorker, $companyHours.
  */
 
 global $conf, $langs, $mysoc, $user;
@@ -217,27 +217,12 @@ foreach ($signalisationCategories as $signalisationItem) {
                 </div>
                 <script>
                 document.getElementById('btn-copy-company-hours').addEventListener('click', function() {
-                    var hours = {
-                        'monday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_MONDAY ?? ''); ?>,
-                        'tuesday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_TUESDAY ?? ''); ?>,
-                        'wednesday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_WEDNESDAY ?? ''); ?>,
-                        'thursday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_THURSDAY ?? ''); ?>,
-                        'friday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_FRIDAY ?? ''); ?>,
-                        'saturday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_SATURDAY ?? ''); ?>,
-                        'sunday': <?php print json_encode($conf->global->MAIN_INFO_OPENINGHOURS_SUNDAY ?? ''); ?>
-                    };
+                    var hours = <?php print json_encode($companyHours); ?>;
                     for (var day in hours) {
-                        var str = hours[day].trim();
-                        var am = '', pm = '';
-                        if (str) {
-                            var parts = str.split(' ');
-                            if (parts.length > 0) am = parts[0];
-                            if (parts.length > 1) pm = parts[1];
-                        }
                         var inputAm = document.querySelector('input[name="schedule_' + day + '_am"]');
                         var inputPm = document.querySelector('input[name="schedule_' + day + '_pm"]');
-                        if (inputAm) inputAm.value = am;
-                        if (inputPm) inputPm.value = pm;
+                        if (inputAm) inputAm.value = hours[day][0];
+                        if (inputPm) inputPm.value = hours[day][1];
                     }
                 });
                 </script>

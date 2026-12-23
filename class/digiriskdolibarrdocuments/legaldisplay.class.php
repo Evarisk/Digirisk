@@ -23,6 +23,7 @@
 
 // Load DigiriskDolibarr libraries
 require_once __DIR__ . '/../digiriskdocuments.class.php';
+require_once __DIR__ . '/../../lib/digiriskdolibarr_function.lib.php';
 
 /**
  * Class for LegalDisplay
@@ -77,13 +78,13 @@ class LegalDisplay extends DigiriskDocuments
 				$thirdparty_openinghours = new SaturneSchedules($this->db);
 				$thirdparty_openinghours->fetch(0, '', $morewhere);
 
-                $labourHoursMonday    = explode(' ', $thirdparty_openinghours->monday);
-                $labourHoursTuesday   = explode(' ', $thirdparty_openinghours->tuesday);
-                $labourHoursWednesday = explode(' ', $thirdparty_openinghours->wednesday);
-                $labourHoursThursday  = explode(' ', $thirdparty_openinghours->thursday);
-                $labourHoursFriday    = explode(' ', $thirdparty_openinghours->friday);
-                $labourHoursSaturday  = explode(' ', $thirdparty_openinghours->saturday);
-                $labourHoursSunday    = explode(' ', $thirdparty_openinghours->sunday);
+                $labourHoursMonday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->monday);
+                $labourHoursTuesday   = digiriskdolibarr_split_day_hours($thirdparty_openinghours->tuesday);
+                $labourHoursWednesday = digiriskdolibarr_split_day_hours($thirdparty_openinghours->wednesday);
+                $labourHoursThursday  = digiriskdolibarr_split_day_hours($thirdparty_openinghours->thursday);
+                $labourHoursFriday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->friday);
+                $labourHoursSaturday  = digiriskdolibarr_split_day_hours($thirdparty_openinghours->saturday);
+                $labourHoursSunday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->sunday);
 
                 $json['LegalDisplay']['occupational_health_service']['monday_morning']    = $labourHoursMonday[0];
                 $json['LegalDisplay']['occupational_health_service']['tuesday_morning']   = $labourHoursTuesday[0];
@@ -137,13 +138,13 @@ class LegalDisplay extends DigiriskDocuments
 				$thirdparty_openinghours = new SaturneSchedules($this->db);
 				$thirdparty_openinghours->fetch(0, '', $morewhere);
 
-                $detectiveHoursMonday    = explode(' ', $thirdparty_openinghours->monday);
-                $detectiveHoursTuesday   = explode(' ', $thirdparty_openinghours->tuesday);
-                $detectiveHoursWednesday = explode(' ', $thirdparty_openinghours->wednesday);
-                $detectiveHoursThursday  = explode(' ', $thirdparty_openinghours->thursday);
-                $detectiveHoursFriday    = explode(' ', $thirdparty_openinghours->friday);
-                $detectiveHoursSaturday  = explode(' ', $thirdparty_openinghours->saturday);
-                $detectiveHoursSunday    = explode(' ', $thirdparty_openinghours->sunday);
+                $detectiveHoursMonday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->monday);
+                $detectiveHoursTuesday   = digiriskdolibarr_split_day_hours($thirdparty_openinghours->tuesday);
+                $detectiveHoursWednesday = digiriskdolibarr_split_day_hours($thirdparty_openinghours->wednesday);
+                $detectiveHoursThursday  = digiriskdolibarr_split_day_hours($thirdparty_openinghours->thursday);
+                $detectiveHoursFriday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->friday);
+                $detectiveHoursSaturday  = digiriskdolibarr_split_day_hours($thirdparty_openinghours->saturday);
+                $detectiveHoursSunday    = digiriskdolibarr_split_day_hours($thirdparty_openinghours->sunday);
 
                 $json['LegalDisplay']['detective_work']['monday_morning']    = $detectiveHoursMonday[0];
                 $json['LegalDisplay']['detective_work']['tuesday_morning']   = $detectiveHoursTuesday[0];
@@ -234,13 +235,13 @@ class LegalDisplay extends DigiriskDocuments
 				$json['LegalDisplay']['safety_rule']['phone']                      = $responsible_prevent->office_phone;
 			}
 
-			$opening_hours_monday    = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_MONDAY'));
-			$opening_hours_tuesday   = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_TUESDAY'));
-			$opening_hours_wednesday = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_WEDNESDAY'));
-			$opening_hours_thursday  = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_THURSDAY'));
-			$opening_hours_friday    = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_FRIDAY'));
-			$opening_hours_saturday  = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_SATURDAY'));
-			$opening_hours_sunday    = explode(' ', getDolGlobalString('MAIN_INFO_OPENINGHOURS_SUNDAY'));
+			$opening_hours_monday    = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_MONDAY'));
+			$opening_hours_tuesday   = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_TUESDAY'));
+			$opening_hours_wednesday = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_WEDNESDAY'));
+			$opening_hours_thursday  = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_THURSDAY'));
+			$opening_hours_friday    = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_FRIDAY'));
+			$opening_hours_saturday  = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_SATURDAY'));
+			$opening_hours_sunday    = digiriskdolibarr_split_day_hours(getDolGlobalString('MAIN_INFO_OPENINGHOURS_SUNDAY'));
 
 			$json['LegalDisplay']['working_hour']['monday_morning']    = $opening_hours_monday[0];
 			$json['LegalDisplay']['working_hour']['tuesday_morning']   = $opening_hours_tuesday[0];
