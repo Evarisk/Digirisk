@@ -374,15 +374,16 @@ function digiriskdolibarr_ticket_setup_fields(array $config, array $inherited, a
     }
 
     $pictos = [
-        'photo'                             => 'fa-camera',
-        'audio'                             => 'fa-microphone',
-        'digiriskdolibarr_ticket_email'     => 'fa-envelope',
-        'digiriskdolibarr_ticket_service'   => 'fa-network-wired',
-        'digiriskdolibarr_ticket_firstname' => 'fa-user',
-        'digiriskdolibarr_ticket_lastname'  => 'fa-user',
-        'digiriskdolibarr_ticket_phone'     => 'fa-phone',
-        'digiriskdolibarr_ticket_location'  => 'fa-map-marker-alt',
-        'digiriskdolibarr_ticket_date'      => 'fa-calendar-alt'
+        'photo'                                   => 'fa-camera',
+        'audio'                                   => 'fa-microphone',
+        'digiriskdolibarr_ticket_email'           => 'fa-envelope',
+        'digiriskdolibarr_ticket_service'         => 'fa-network-wired',
+        'digiriskdolibarr_ticket_firstname'       => 'fa-user',
+        'digiriskdolibarr_ticket_lastname'        => 'fa-user',
+        'digiriskdolibarr_ticket_phone'           => 'fa-phone',
+        'digiriskdolibarr_ticket_location'        => 'fa-map-marker-alt',
+        'digiriskdolibarr_ticket_date'            => 'fa-calendar-alt',
+        'digiriskdolibarr_ticket_danger_category' => 'fa-exclamation-triangle'
     ];
     $typePictos = ['select' => 'fa-list-ul', 'date' => 'fa-calendar-alt', 'datetime' => 'fa-calendar-alt', 'int' => 'fa-hashtag', 'boolean' => 'fa-check-square', 'text' => 'fa-align-left'];
 
@@ -411,7 +412,7 @@ function digiriskdolibarr_ticket_setup_fields(array $config, array $inherited, a
             'lockedVisible'  => $lockedVisible,
             'lockedRequired' => $lockedVisible && $lockedRequired,
             'source'         => $inherited['flags'][$fieldKey . '_visible'] ?? 0,
-            'custom'         => digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $fieldKey)
+            'custom'         => digiriskdolibarr_ticket_is_editable_extrafield($extraFields, $fieldKey)
         ];
     }
 

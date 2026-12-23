@@ -2837,6 +2837,8 @@ class modDigiriskdolibarr extends DolibarrModules
             return -1;
         }
 
+        require_once __DIR__ . '/../../lib/digiriskdolibarr_ticket.lib.php';
+
         $commonExtraFieldsValue = [
             'alwayseditable' => 1, 'list' => 1, 'help' => '', 'entity' => 0, 'langfile' => 'digiriskdolibarr@digiriskdolibarr', 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('project')", 'moreparams' => ['css' => 'minwidth100 maxwidth300']
         ];
@@ -2862,6 +2864,9 @@ class modDigiriskdolibarr extends DolibarrModules
             'ticket_category_config' => ['Label' => 'TicketCategoryConfig', 'type' => 'text', 'elementtype' => ['categorie'], 'position' => $this->numero . 10, 'list' => 0, 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('categorie') && isModEnabled('ticket')", 'moreparams' => []],
 
 			'ticket_categories' => ['Label' => 'Categories', 'type' => 'text', 'elementtype' => ['ticket'], 'position' => 1, 'list' => 2, 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('categorie') && isModEnabled('ticket')", 'moreparams' => []],
+
+            // Danger category of a register (#4347), shown on the public interface by the categories that ask for it
+            'digiriskdolibarr_ticket_danger_category' => ['Label' => 'AccidentDangerCategory', 'type' => 'select', 'elementtype' => ['ticket'], 'position' => $this->numero . 65, 'params' => digiriskdolibarr_ticket_danger_category_choices(), 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('ticket')"],
 
             // QQOQCCP analysis of the ticket (#5549): filled and shown by its own tab and document, hidden from the native card
             'digiriskdolibarr_qqoqcp_what'    => ['Label' => 'QQOQCPWhat',    'type' => 'text',     'elementtype' => ['ticket'], 'position' => $this->numero . 80, 'list' => 0, 'enabled' => "isModEnabled('digiriskdolibarr') && isModEnabled('ticket')", 'moreparams' => []],

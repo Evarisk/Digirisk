@@ -94,7 +94,7 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
         $accidents = [];
         foreach (array_chunk($accidentIds, 500) as $chunkIds) {
             $sql  = 'SELECT t.rowid, t.ref, t.label, t.status, t.accident_type, t.external_accident, t.fk_element, t.fk_standard, t.fk_soc,';
-            $sql .= ' t.accident_location, t.accident_date, t.description, t.fk_ticket, t.fk_user_employer, t.date_creation,';
+            $sql .= ' t.accident_location, t.accident_date, t.danger_category, t.description, t.fk_ticket, t.fk_user_employer, t.date_creation,';
             $sql .= ' s.nom as thirdparty_name, tk.ref as ticket_ref, ds.ref as standard_ref';
             $sql .= ' FROM ' . MAIN_DB_PREFIX . 'digiriskdolibarr_accident as t';
             $sql .= ' LEFT JOIN ' . MAIN_DB_PREFIX . 'societe as s ON s.rowid = t.fk_soc';
@@ -186,6 +186,7 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
                 'type'           => $langs->transnoentities($obj->accident_type == 1 ? 'CommutingAccident' : 'WorkAccidentStatement'),
                 'location'       => $this->getLocation($obj, $mysoc->name),
                 'element'        => ($obj->external_accident == 1 && (int) $obj->fk_element > 0) ? ($this->elementLabels[(int) $obj->fk_element] ?? '') : '',
+                'dangerCategory' => $this->getPlainText($langs->transnoentities($accident->fields['danger_category']['arrayofkeyval'][$obj->danger_category] ?? '')),
                 'status'         => $this->getPlainText($langs->transnoentities($accident->fields['status']['arrayofkeyval'][(int) $obj->status] ?? (string) $obj->status)),
                 'victim'         => $victimName !== '' ? $victimName : $notFilled,
                 'workStops'      => $workStops,
@@ -312,6 +313,7 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
             ['label' => $langs->transnoentities('Label'), 'width' => 26, 'format' => 'longtext'],
             ['label' => $langs->transnoentities('AccidentDate'), 'width' => 16, 'format' => 'datetime'],
             ['label' => $langs->transnoentities('AccidentType'), 'width' => 18],
+            ['label' => $langs->transnoentities('AccidentDangerCategory'), 'width' => 30, 'format' => 'longtext'],
             ['label' => $langs->transnoentities('AccidentLocation'), 'width' => 26, 'format' => 'longtext'],
             ['label' => $langs->transnoentities('Victim'), 'width' => 20],
             ['label' => $langs->transnoentities('UserEmployer'), 'width' => 20],
@@ -343,6 +345,7 @@ class DigiriskAccidentExport extends DigiriskXlsxExport
                 $obj->label,
                 $this->getExcelDate($record['date'], true),
                 $record['type'],
+                $record['dangerCategory'],
                 $record['location'],
                 $record['victim'],
                 $this->userNames[(int) $obj->fk_user_employer] ?? '',

@@ -2530,6 +2530,51 @@ function digiriskdolibarr_ticket_is_custom_extrafield(ExtraFields $extraFields, 
 }
 
 /**
+ * Whether the ticket category configuration edits and deletes a field: the choices of the danger category are the ones of
+ * the INRS reference list, set at each activation of the module (#4347)
+ *
+ * @param  ExtraFields $extraFields Extrafields of the ticket, fetched
+ * @param  string      $fieldKey    Field, as named by the configuration
+ * @return bool                     True for a field added from the configuration
+ */
+function digiriskdolibarr_ticket_is_editable_extrafield(ExtraFields $extraFields, string $fieldKey): bool
+{
+    return $fieldKey != 'digiriskdolibarr_ticket_danger_category' && digiriskdolibarr_ticket_is_custom_extrafield($extraFields, $fieldKey);
+}
+
+/**
+ * Choices of the danger category of a register, taken from the INRS reference list (#4347)
+ *
+ * Dolibarr reads 0 as nothing chosen in a list, which is the position of the first category: the keys are prefixed.
+ *
+ * @return array<string, string> Names of the danger categories by key
+ */
+function digiriskdolibarr_ticket_danger_category_choices(): array
+{
+    require_once __DIR__ . '/../class/riskanalysis/risk.class.php';
+
+    $choices = [];
+    foreach (Risk::getDangerCategoryNames() as $position => $name) {
+        $choices['category_' . $position] = $name;
+    }
+
+    return $choices;
+}
+
+/**
+ * Danger category told by a register, as the accidents and the risks have it (#4347)
+ *
+ * @param  array<string, mixed> $ticketOptions Extrafields of the ticket
+ * @return int|null                            Position of the danger category, null when the register does not tell it
+ */
+function digiriskdolibarr_ticket_danger_category(array $ticketOptions): ?int
+{
+    $choice = (string) ($ticketOptions['options_digiriskdolibarr_ticket_danger_category'] ?? '');
+
+    return preg_match('/^category_(\d+)$/', $choice, $matches) ? (int) $matches[1] : null;
+}
+
+/**
  * Name of the extrafield created for a label typed in the ticket category configuration: the prefix the public
  * interface picks its fields with, then the label without accents, lowercase, only letters, digits and underscores,
  * short enough for a column name
