@@ -766,6 +766,7 @@ GravityRateTooltip                 = Anzahl der Tage der Arbeitsunfähigkeit je 
 FrequencyRateTF2Tooltip            = Anzahl der Unfälle mit und ohne Arbeitsunfähigkeit, ohne Erste Hilfe, je geleistete Arbeitsstunden x 1 000 000
 FrequencyRateTF3Tooltip            = Anzahl der Unfälle mit Arbeitsunfähigkeit, ohne Arbeitsunfähigkeit und mit Erster Hilfe je geleistete Arbeitsstunden x 1 000 000<br>Erste Hilfe: Unfall ohne Arbeitsunfähigkeit, im Register der Bagatellunfälle eingetragen
 GravityIndexTooltip                = Summe der Grade der dauerhaften Erwerbsminderung je geleistete Arbeitsstunden x 1 000 000
+CommutingAccidentsExcluded         = Ohne Wegeunfälle
 NbWorkedHoursTooltip               = Die Anzahl der geleisteten Arbeitsstunden wurde manuell eingegeben
 DocumentGeneratedWithVersioning    = Beim Versionieren erzeugtes Dokument
 

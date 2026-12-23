@@ -766,6 +766,7 @@ GravityRateTooltip                 = Número de días de baja laboral por horas 
 FrequencyRateTF2Tooltip            = Número de accidentes con y sin baja laboral, sin contar los primeros auxilios, por horas trabajadas x 1 000 000
 FrequencyRateTF3Tooltip            = Número de accidentes con baja, sin baja y de primeros auxilios por horas trabajadas x 1 000 000<br>Primeros auxilios: accidente sin baja inscrito en el registro de accidentes leves
 GravityIndexTooltip                = Suma de los grados de incapacidad permanente por horas trabajadas x 1 000 000
+CommutingAccidentsExcluded         = Sin contar los accidentes in itinere
 NbWorkedHoursTooltip               = El número de horas trabajadas se ha introducido manualmente
 DocumentGeneratedWithVersioning    = Documento generado durante el versionado
 

@@ -892,6 +892,7 @@ GravityRateTooltip                 = Number of days of work stoppage per hours w
 FrequencyRateTF2Tooltip            = Number of accidents with and without work stoppage, first aid excluded, per hours worked x 1,000,000
 FrequencyRateTF3Tooltip            = Number of accidents with work stoppage, without work stoppage and first aid per hours worked x 1,000,000<br>First aid: accident without work stoppage entered in the register of minor accidents
 GravityIndexTooltip                = Sum of the permanent disability rates per hours worked x 1,000,000
+CommutingAccidentsExcluded         = Commuting accidents excluded
 NbWorkedHoursTooltip               = The number of hours worked was entered manually
 DocumentGeneratedWithVersioning    = Document generated during versioning
 

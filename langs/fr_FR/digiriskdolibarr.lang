@@ -894,6 +894,7 @@ GravityRateTooltip                 = Nombre de jours d'arrêt de travail par heu
 FrequencyRateTF2Tooltip            = Nombre d'accidents avec et sans arrêt de travail, hors premiers soins, par heures travaillées x 1 000 000
 FrequencyRateTF3Tooltip            = Nombre d'accidents avec arrêt, sans arrêt et de premiers soins par heures travaillées x 1 000 000<br>Premiers soins : accident sans arrêt inscrit au registre des accidents bénins
 GravityIndexTooltip                = Somme des taux d'incapacité permanente par heures travaillées x 1 000 000
+CommutingAccidentsExcluded         = Hors accidents de trajet
 NbWorkedHoursTooltip               = Le nombre d'heures travaillées a été saisi manuellement
 DocumentGeneratedWithVersioning    = Document généré lors du versionnage
 
