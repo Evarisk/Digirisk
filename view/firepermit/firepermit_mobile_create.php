@@ -900,9 +900,11 @@ if (!$permissiontoadd) {
 $pwaHeaderTitle = $title;
 require_once __DIR__ . '/../../core/tpl/frontend/digiriskdolibarr_pwa_header.tpl.php';
 
-if ($created > 0) {
+if ($created > 0 && $object->fetch($created) <= 0) {
+    // Deleted since, or a link kept from elsewhere: the success screen needs an object (#6248)
+    print '<div class="error">' . $langs->trans('ErrorRecordNotFound') . '</div>';
+} elseif ($created > 0) {
     // Success screen
-    $object->fetch($created);
     require_once __DIR__ . '/../../core/tpl/frontend/firepermit_mobile_success.tpl.php';
 } else {
     // Creation form screen
