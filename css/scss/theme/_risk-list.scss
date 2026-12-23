@@ -661,11 +661,15 @@ $rl-badges: (
         line-height: 1.6;
       }
 
-      /* Link to the setting that stops these offers (#6110), quieter than the button */
-      &__setting {
+      /* Stops these offers for the user (#6137), quieter than the button */
+      &__stop {
+        padding: 0;
+        border: 0;
+        background: none;
         font-size: 11px;
         color: $rl-faint;
         text-decoration: underline;
+        cursor: pointer;
 
         &:hover {
           color: $rl-text;
@@ -1241,5 +1245,27 @@ $rl-badges: (
         color: $rl-faint;
       }
     }
+  }
+}
+
+/* Offers to assess a risk again stopped by the user (#6137): one quiet line above the list, empty otherwise */
+.risk-reassess-stopped {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: $rl-muted;
+
+  &:not(:has(button)) {
+    display: none;
+  }
+
+  &__resume {
+    margin-left: 4px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 12px;
+    color: $rl-text;
+    text-decoration: underline;
+    cursor: pointer;
   }
 }

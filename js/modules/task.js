@@ -51,6 +51,7 @@ window.digiriskdolibarr.riskassessmenttask.event = function() {
 	$( document ).on( 'click', '.risk-reassess-proposal__dismiss', function() {
 		$(this).closest('.risk-reassess-proposal').remove();
 	});
+	$( document ).on( 'click', '.risk-reassess-proposal__stop, .risk-reassess-stopped__resume', window.digiriskdolibarr.riskassessmenttask.setReassessProposal );
 	// Fields of the cards edited in place (#6171), by the editors of the actions tabs
 	$( document ).on( 'click', '.riskassessment-tasks .digirisk-actions-cell', window.digiriskdolibarr.actions.editCell );
 	$( document ).on( 'digiriskActionsCellLeft', '.riskassessment-tasks', window.digiriskdolibarr.riskassessmenttask.refreshPendingTasks );
@@ -160,6 +161,46 @@ window.digiriskdolibarr.riskassessmenttask.openReassessment = function () {
 
 	proposal.remove();
 	$('#risk_row_' + riskId + ' .risk-evaluation-add').first().trigger('click');
+};
+
+/**
+ * Stop the offers to assess a risk again once a task is done, or get them back, for the current user only (#6137).
+ *
+ * The page posted back holds the offers as they are now shown, the template of the next ones and the line to get them
+ * back. The offers about an outdated assessment are not concerned and stay.
+ *
+ * @return {void}
+ */
+window.digiriskdolibarr.riskassessmenttask.setReassessProposal = function () {
+	let button = $(this);
+	let label  = button.text().trim();
+
+	button.prop('disabled', true);
+
+	$.ajax({
+		url: document.URL,
+		type: 'POST',
+		data: { action: 'setReassessProposal', enabled: button.hasClass('risk-reassess-stopped__resume') ? 1 : 0, token: window.saturne.toolbox.getToken() },
+		success: function ( resp ) {
+			let page = $(resp);
+
+			$('#riskReassessProposal').remove();
+			$('.risk-reassess-stopped').first().before(page.find('#riskReassessProposal')).replaceWith(page.find('.risk-reassess-stopped').first());
+
+			$('.risk-reassess-proposal:not(.risk-reassess-proposal--outdated)').remove();
+			page.find('.risk-reassess-proposal').each(function () {
+				let row = $('#risk_row_' + $(this).attr('data-risk-id'));
+				if (!row.find('.risk-reassess-proposal').length) {
+					row.find('.risk-evaluation-add').first().closest('.table-cell-header').after(this);
+				}
+			});
+		},
+		error: function () {
+			button.prop('disabled', false);
+			$('.messageErrorRiskList').find('.notice-title').text(label);
+			$('.messageErrorRiskList').removeClass('hidden');
+		}
+	});
 };
 
 /**

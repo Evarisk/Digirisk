@@ -220,7 +220,7 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
     </div>
     <!-- A task of the risk just done: its row offers to assess the risk again (#5644), see task.js. Not once the
          setting asks for no more offers (#6110): task.js finds no template -->
-    <?php if (!getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL')) : ?>
+    <?php if (Risk::isReassessProposalEnabled()) : ?>
     <template id="riskReassessProposal">
         <?php
         $reassessRiskId = 0;
@@ -229,6 +229,14 @@ print '<input type="hidden" name="contextpage" value="' . $contextpage . '">';
         ?>
     </template>
     <?php endif; ?>
+    <!-- Stopped by the user for themselves (#6137), not by the entity: the place to get these offers back, see task.js -->
+    <div class="risk-reassess-stopped">
+        <?php if (!Risk::isReassessProposalEnabled() && !getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL') && $permissiontoadd) : ?>
+            <i class="fas fa-bell-slash"></i>
+            <span><?php echo $langs->trans('RiskReassessProposalStopped'); ?></span>
+            <button type="button" class="risk-reassess-stopped__resume"><?php echo $langs->trans('RiskReassessProposalResume'); ?></button>
+        <?php endif; ?>
+    </div>
     <!-- Notices of the list, set by digiriskdolibarr_risk_actions.tpl.php: an assessment confirmed from its row (#6063),
          see riskAssessment.js, or a mass action (#6063, #6066), shown at once in the list form.js puts back. A message of
          setEventMessages() would never show there: form.js keeps the form of the answer only -->
@@ -363,7 +371,7 @@ $usersList                    = digirisk_get_user_list();
 $riskAssessmentsOrderedByRisk = digirisk_get_risk_assessments_by_risk();
 // Their row asks to assess them again, or to confirm an outdated assessment, see digiriskdolibarr_riskassessment_view.tpl.php.
 // An action done asks nothing once the setting says so (#6110): the list filter and the dashboards still count them
-$risksWithActionDone          = getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL') ? [] : array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE));
+$risksWithActionDone          = Risk::isReassessProposalEnabled() ? array_flip($risk->getRiskIdsForReview(Risk::REVIEW_ACTION_DONE)) : [];
 $risksOutdated                = array_flip($risk->getRiskIdsForReview(Risk::REVIEW_OUTDATED));
 
 $deletedElements = $digiriskelement->getMultiEntityTrashList();
