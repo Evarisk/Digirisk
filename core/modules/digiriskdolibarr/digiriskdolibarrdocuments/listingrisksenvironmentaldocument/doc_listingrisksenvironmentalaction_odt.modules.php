@@ -69,6 +69,8 @@ class doc_listingrisksenvironmentalaction_odt extends ModeleODTDigiriskDolibarrD
         $moreParam['digiriskElements'] = $digiriskElement->fetchDigiriskElementFlat($parentId, [], 'current', true);
         $moreParam['filterRisk']       = ' AND t.type = \'riskenvironmental\'';
 
+        $moreParam['pictoLegendRiskType'] = 'riskenvironmental';
+
         return parent::fillTagsLines($odfHandler, $outputLangs, $moreParam);
     }
 }

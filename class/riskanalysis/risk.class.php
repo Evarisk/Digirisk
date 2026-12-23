@@ -1108,6 +1108,29 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Get the danger families to explain in the legend of a document, in the order of the INRS reference list - issue #4316
+     *
+     * The legend is of no use when the name of the family is already printed under each pictogram
+     *
+     * @param  string $riskType Type of risk ('risk', 'riskenvironmental', etc.)
+     * @return array            List of ['name' => string, 'picto' => string (full path)], empty when there is nothing to explain
+     */
+    public static function getDangerCategoriesLegend(string $riskType = 'risk'): array
+    {
+        if (getDolGlobalInt('DIGIRISKDOLIBARR_DOCUMENT_SHOW_PICTO_NAME')) {
+            return [];
+        }
+
+        $dangerCategories = self::getDangerCategories($riskType);
+        usort($dangerCategories, static fn (array $first, array $second): int => (int) $first['position'] <=> (int) $second['position']);
+
+        return array_map(static fn (array $dangerCategory): array => [
+            'name'  => (string) $dangerCategory['name'],
+            'picto' => dol_buildpath('/digiriskdolibarr/img/categorieDangers/' . $dangerCategory['thumbnail_name'] . '.png', 0)
+        ], $dangerCategories);
+    }
+
+    /**
      * Get the danger categories a risk list is filtered on, read from the request
      *
      * The field of the lists posts several of them (see getDangerCategoryFilter()), the links of the dashboards only one,
