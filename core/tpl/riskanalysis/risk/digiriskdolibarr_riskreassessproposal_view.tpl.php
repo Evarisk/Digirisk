@@ -29,7 +29,6 @@
  * - $reassessRiskId int       Risk the offer is about, 0 for the <template> task.js clones
  * - $reassessReview string    Optional, Risk::REVIEW_OUTDATED for an outdated assessment, else an action done
  * - $langs          Translate Translation object
- * - $user           User      Current user: the offer after an action done links to its setting for whoever may open it
  */
 
 $reassessOutdated = ($reassessReview ?? '') === Risk::REVIEW_OUTDATED;
@@ -45,9 +44,7 @@ $reassessOutdated = ($reassessReview ?? '') === Risk::REVIEW_OUTDATED;
         <i class="fas fa-check-circle risk-reassess-proposal__icon"></i>
         <span class="risk-reassess-proposal__text"><?php echo $langs->trans('RiskReassessProposal'); ?></span>
         <button type="button" class="wpeo-button button-blue button-radius-2 risk-reassess-proposal__open"><?php echo $langs->trans('RiskReassessProposalButton'); ?></button>
-        <?php if ($user->hasRight('digiriskdolibarr', 'adminpage', 'read')) : ?>
-            <a class="risk-reassess-proposal__setting" href="<?php echo dol_buildpath('/digiriskdolibarr/admin/config/riskassessmentdocument.php', 1); ?>#riskassessmentreviewdelay" title="<?php echo dol_escape_htmltag($langs->trans('RiskAssessmentNoReassessProposal')); ?>"><?php echo $langs->trans('RiskReassessProposalSetting'); ?></a>
-        <?php endif; ?>
+        <button type="button" class="risk-reassess-proposal__stop" title="<?php echo dol_escape_htmltag($langs->trans('RiskReassessProposalSettingHelp')); ?>"><?php echo $langs->trans('RiskReassessProposalSetting'); ?></button>
     <?php endif; ?>
     <button type="button" class="risk-reassess-proposal__dismiss" aria-label="<?php echo dol_escape_htmltag($langs->trans('Close')); ?>"><i class="fas fa-times"></i></button>
 </div>

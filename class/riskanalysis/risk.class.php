@@ -3158,6 +3158,19 @@ class Risk extends SaturneObject
     }
 
     /**
+     * Tell whether the risk lists offer the current user to assess a risk again once one of its tasks is done
+     *
+     * The setting of the entity stops the offer for everyone (#6110), the one of a user under the same name for this
+     * user only (#6137)
+     *
+     * @return bool True when the offer is shown
+     */
+    public static function isReassessProposalEnabled(): bool
+    {
+        return !getDolGlobalInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL') && !getDolUserInt('DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL');
+    }
+
+    /**
      * Get the SQL expression of the date of an assessment, the one the risk lists show
      *
      * The assessment date when DIGIRISKDOLIBARR_SHOW_RISKASSESSMENT_DATE is on, the creation date of the assessment

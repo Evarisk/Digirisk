@@ -384,6 +384,15 @@ if (!$error && ($action == 'confirmStillRelevant' || $massaction == 'stillreleva
     }
 }
 
+// Stop the offers to assess a risk again once a task is done, or get them back, for the current user only (#6137): posted
+// by task.js, which takes the offers from the page it gets back
+if (!$error && $action == 'setReassessProposal' && $permissiontoadd) {
+    require_once DOL_DOCUMENT_ROOT . '/core/lib/functions2.lib.php';
+
+    // An empty value makes dol_set_user_param delete the parameter
+    dol_set_user_param($db, $conf, $user, ['DIGIRISKDOLIBARR_RISKASSESSMENT_NO_REASSESS_PROPOSAL' => GETPOSTINT('enabled') ? '' : 1]);
+}
+
 if ( ! $error && $action == "deleteEvaluation" && $permissiontodelete) {
     $evaluationId = GETPOST('deletedEvaluationId');
 
