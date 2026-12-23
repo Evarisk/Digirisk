@@ -75,6 +75,7 @@ class Evaluator extends SaturneObject
 		'duration'        => array('type' => 'smallint', 'label' => 'EvaluationDuration', 'enabled' => '1', 'position' => 80, 'notnull' => 0, 'visible' => 1, 'index' => 1,),
 		'assignment_date' => array('type' => 'datetime', 'label' => 'AssignmentDate', 'enabled' => '1', 'position' => 90, 'notnull' => 1, 'visible' => 1,),
 		'job'             => array('type' => 'varchar(80)', 'label' => 'PostOrFunction', 'enabled' => '1', 'position' => 140, 'notnull' => 0, 'visible' => 1,),
+		'is_referent'     => array('type' => 'boolean', 'label' => 'Referent', 'enabled' => '1', 'position' => 150, 'notnull' => 1, 'visible' => 0, 'default' => 0, 'comment' => "Referent of the GP/UT among its evaluators"),
 		'fk_user_creat'   => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'UserAuthor', 'enabled' => '1', 'position' => 110, 'notnull' => 1, 'visible' => 0, 'foreignkey' => 'user.rowid',),
 		'fk_user_modif'   => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'UserModif', 'enabled' => '1', 'position' => 120, 'notnull' => -1, 'visible' => 0,),
 		'fk_user'         => array('type' => 'integer:User:user/class/user.class.php', 'label' => 'UserAssigned', 'enabled' => '1', 'position' => 130, 'notnull' => 1, 'visible' => 1, 'default' => 0,),
@@ -96,6 +97,11 @@ class Evaluator extends SaturneObject
 	 * @var string|null Position held by the user when assigned to the evaluation
 	 */
 	public $job;
+
+	/**
+	 * @var int|string Referent of the GP/UT among its evaluators - issue #4353
+	 */
+	public $is_referent = 0;
 
 	public $fk_user_creat;
 	public $fk_user_modif;
@@ -156,6 +162,32 @@ class Evaluator extends SaturneObject
         }
 
         return $array;
+    }
+
+    /**
+     * Get the evaluators a document names: the referents first, or the referents only according to the setup - issue #4353
+     *
+     * The counts of the documents are left out of it: they give the number of employees involved in the assessment
+     *
+     * @param  self[] $evaluators Evaluators, by id
+     * @return self[]             Evaluators to name, by id, in the order received apart from the referents
+     */
+    public static function getDocumentEvaluators(array $evaluators): array
+    {
+        $referents = array_filter($evaluators, static fn ($evaluator): bool => !empty($evaluator->is_referent));
+
+        return getDolGlobalInt('DIGIRISKDOLIBARR_EVALUATOR_SHOW_ONLY_REFERENTS') ? $referents : $referents + $evaluators;
+    }
+
+    /**
+     * Get the position held by the evaluator, followed by the mention of the referent - issue #4353
+     *
+     * @param  Translate $outputLangs Lang object to use for output
+     * @return string                 Position, empty for an evaluator without position who is not a referent
+     */
+    public function getJobLabel(Translate $outputLangs): string
+    {
+        return implode(' - ', array_filter([(string) $this->job, !empty($this->is_referent) ? $outputLangs->transnoentities('Referent') : ''], static fn (string $part): bool => $part !== ''));
     }
 
     /**

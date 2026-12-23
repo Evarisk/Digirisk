@@ -25,6 +25,7 @@ CREATE TABLE llx_digiriskdolibarr_evaluator(
 	duration        integer,
 	assignment_date datetime NOT NULL,
   job             varchar(80),
+	is_referent     smallint DEFAULT 0 NOT NULL,
 	fk_user_creat   integer NOT NULL,
 	fk_user_modif   integer,
 	fk_user         integer DEFAULT 0 NOT NULL,

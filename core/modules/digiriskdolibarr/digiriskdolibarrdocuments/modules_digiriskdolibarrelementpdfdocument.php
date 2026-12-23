@@ -270,7 +270,8 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
             'totalRisks'    => (int) ($riskInfos['current']['totalRisks'] ?? 0),
             'elements'      => $elements,
             'scopeElements' => $scope,
-            'evaluators'    => $evaluators,
+            // Ceux que le document nomme : les referents d'abord, ou eux seuls selon le reglage - issue #4353
+            'evaluators'    => Evaluator::getDocumentEvaluators($evaluators),
             'nbEvaluators'  => count($evaluators),
             'levelCounts'   => [1 => 0, 2 => 0, 3 => 0, 4 => 0],
             'auditStart'    => 0,
@@ -414,7 +415,7 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
         // Ou se trouve l'element, et qui l'a evalue
         $evaluatorNames = [];
         foreach ($stats['evaluators'] as $evaluator) {
-            $evaluatorNames[] = trim($evaluator->userFirstName . ' ' . dol_strtoupper((string) $evaluator->userLastName));
+            $evaluatorNames[] = trim($evaluator->userFirstName . ' ' . dol_strtoupper((string) $evaluator->userLastName)) . (!empty($evaluator->is_referent) ? ' - ' . $outputLangs->transnoentities('Referent') : '');
         }
         if (count($evaluatorNames) > 5) {
             $more           = count($evaluatorNames) - 4;
@@ -490,7 +491,7 @@ abstract class ModelePDFDigiriskDolibarrElementDu extends pdf_riskassessmentdocu
                 $row[] = $evaluator->digiriskElementRef . ' - ' . $evaluator->digiriskElementLabel;
             }
             $row[]  = ['text' => trim($evaluator->userFirstName . ' ' . dol_strtoupper((string) $evaluator->userLastName)), 'bold' => true];
-            $row[]  = (string) $evaluator->job;
+            $row[]  = $evaluator->getJobLabel($outputLangs);
             $row[]  = ['text' => dol_print_date($evaluator->assignment_date, 'day', 'tzuser', $outputLangs), 'align' => 'C'];
             $row[]  = ['text' => ((int) $evaluator->duration) . ' min', 'align' => 'C'];
             $rows[] = $row;

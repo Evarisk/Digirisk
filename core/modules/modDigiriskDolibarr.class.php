@@ -718,6 +718,7 @@ class modDigiriskdolibarr extends DolibarrModules
 			$i++ => ['DIGIRISKDOLIBARR_MAIN_AGENDA_ACTIONAUTO_EVALUATOR_CREATE', 'integer', 1, '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_EVALUATOR_ADDON', 'chaine', 'mod_evaluator_standard', '', 0, 'current'],
 			$i++ => ['DIGIRISKDOLIBARR_EVALUATOR_DURATION', 'integer', 15, '', 0, 'current'],
+			$i++ => ['DIGIRISKDOLIBARR_EVALUATOR_SHOW_ONLY_REFERENTS', 'integer', 0, '', 0, 'current'],
 
 			// CONST RISK ANALYSIS
 

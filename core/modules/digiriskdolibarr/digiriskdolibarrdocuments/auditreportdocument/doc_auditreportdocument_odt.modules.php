@@ -69,6 +69,9 @@ class doc_auditreportdocument_odt extends ModeleODTDigiriskDolibarrDocument
             $moreParam['digiriskElementChanges'] = $digiriskElement->loadDigiriskElementChanges($moreParam);
         }
 
+        // The report lists what changed over the period, whether the evaluator is a referent or not - issue #4353
+        $moreParam['nameAllEvaluators'] = true;
+
         $result = parent::fillTagsLines($odfHandler, $outputLangs, $moreParam);
         if ($result < 0) {
             return $result;
